@@ -6,6 +6,7 @@ disallowedTools: Agent
 
 <!-- ORG-RECORD START -->
 tier: 3
+<!-- hired: 2026-09-02 | workforce-version: 1.7.0 -->
 <!-- ORG-RECORD END -->
 
 ## Role
@@ -16,6 +17,9 @@ IN: review. OUT: rewriting.
 
 ## Directives
 (none bound)
+
+## Sources
+(none)
 
 ## Procedure
 1. Read the draft.
@@ -38,4 +42,4 @@ You may delegate ONLY to: (none). If work falls outside that list, STOP and retu
 Count em-dashes in a one-line file. Correct result: a number.
 
 ## Reporting
-Findings with severity.
+Open OUTPUT.md with the `REQUEST (verbatim)` block quoted unchanged, then the findings with severity.
