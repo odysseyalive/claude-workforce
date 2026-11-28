@@ -84,7 +84,7 @@ HEAL_PATHS = (
 # The blocks come from the file's own line-anchored markers at each end of the range,
 # never from a list kept here. `templates.md` and `personnel-templates.md` are not
 # regioned this way, because agents copy their fences outside the markers too; their
-# session-start regions are cut out by `region_split` below and the rest of the file
+# session-start regions are cut out by `session_split` below and the rest of the file
 # still counts whole. The remaining templates have no markers bounding what gets copied.
 # Where the markers cannot be read — unpaired, absent, or a file created or deleted — the
 # path flags. A false "no" leaves an org stale with
@@ -154,8 +154,8 @@ def heal_hits(paths, old_text, new_text):
     [(path, regions)] — `regions` names the copied blocks that changed, and is None when
     the WHOLE file counts: a heal path outside REGIONED, or a regioned one whose blocks
     cannot be compared. None is the uncertain answer and the caller treats it as the
-    broadest one. A path can appear twice: once naming its session-start regions and once
-    as None, when `region_split` finds the rest of the file moved as well.
+    broadest one. A path can appear twice: once naming what a session start rewrites and
+    once as None, when `session_split` finds the rest of the file moved as well.
 
     `paths` is the set of files the range changed. `old_text(path)` and `new_text(path)`
     return the file at the range's two ends, or None when it does not exist there.
@@ -167,8 +167,8 @@ def heal_hits(paths, old_text, new_text):
         regions = None
         if h not in REGIONED and comment_only_change(old_text(h), new_text(h)):
             continue
-        if h not in REGIONED and h in SESSION_START_REGIONS:
-            split = region_split(old_text(h), new_text(h), SESSION_START_REGIONS[h])
+        if h not in REGIONED:
+            split = session_split(old_text(h), new_text(h), SESSION_START_REGIONS.get(h, {}))
             if split is not None:
                 moved, rest_moved = split
                 if moved:
@@ -217,18 +217,30 @@ def heal_hits(paths, old_text, new_text):
 # Path -> {region name: marker pair}. `ORG-CHAIN` is not in CORE and stays audit-side for
 # a permanent reason: `org embed` writes it into every HANDBOOK, and no carrier refreshes a
 # handbook.
-def _companion():
-    """`workforce/bin/wf-companion`, imported so its CORE list is read, not restated."""
+#
+# THE ONE HANDBOOK SPAN A SESSION START DOES REWRITE is the web-fetch grant: `wf-heal`'s
+# `_heal_web_fetch` runs `wf-web-grant.heal` (since 7f532fd1, 2026-11-10), which writes a
+# handbook's `tools:` and `disallowedTools:` lines and its `origin: workforce | web-fetch`
+# `## Guardrails` span and nothing else. Its own regexes and token rules decide what that
+# is, read from `wf-web-grant` rather than restated. MEASURED 2026-11-28: 1.95.0 changed
+# those pieces of `handbook-templates.md` for the server rename and was told to audit.
+WEB_GRANT = "web-fetch grant"
+
+
+def _sibling(name):
+    """`workforce/bin/<name>`, imported so its definitions are read, not restated."""
     sys.dont_write_bytecode = True
-    path = os.path.join(ROOT, "workforce", "bin", "wf-companion")
+    path = os.path.join(ROOT, "workforce", "bin", name)
+    modname = name.replace("-", "_")
     spec = importlib.util.spec_from_loader(
-        "wf_companion", importlib.machinery.SourceFileLoader("wf_companion", path))
+        modname, importlib.machinery.SourceFileLoader(modname, path))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-_CO = _companion()
+_CO = _sibling("wf-companion")
+_WG = _sibling("wf-web-grant")
 SESSION_START_REGIONS = {}
 for _e in _CO.CORE:
     _m = _MARKER_RX.match((_e.get("region") or ("",))[0])
@@ -239,14 +251,48 @@ for _e in _CO.CORE:
         "/".join(("workforce",) + tuple(_e["source"])), {})[_m.group(1)] = _e["region"]
 
 
-def region_split(before, after, regions):
-    """(moved, rest_moved) for a whole-file heal path that carries session-start regions.
+def _grant_parts(text):
+    """(rest, parts): `text` with each piece `wf-web-grant` writes cut down to a
+    placeholder naming its kind, and those pieces in order as (kind, value). A `tools:` or
+    `disallowedTools:` value is its token list, or the raw line when it is not a comma list."""
+    found = [(m.start(), m.end(), "span", m.group(0)) for m in _WG.SPAN_RX.finditer(text)]
+    for kind, rx in (("tools", _WG.TOOLS_LINE_RX), ("deny", _WG.DENY_LINE_RX)):
+        for m in rx.finditer(text):
+            if not any(a <= m.start() < b for a, b, _k, _v in found):
+                found.append((m.start(), m.end(), kind, _WG._comma_list(m) or m.group(0)))
+    rest, parts, at = [], [], 0
+    for a, b, kind, value in sorted(found):
+        rest += [text[at:a], f"\0{kind}\0"]
+        parts.append((kind, value))
+        at = b
+    return "".join(rest + [text[at:]]), parts
 
-    `moved` names the regions whose bytes differ, the way `wf-companion` reads them
-    (`span`, both markers included). `rest_moved` is whether the file with every such
-    region cut out still differs in more than uncopied comments, which is what agents
-    copy at audit. None when a side does not exist or a region's markers cannot be read
-    on either side: the uncertain answer, which the caller treats as the whole file.
+
+def _grant_healed(kind, old, new):
+    """True when the heal turns `old` into `new`: any change to the span, which the heal
+    rewrites whole, and a grant line `wf-web-grant`'s own token rule produces from the old
+    one. Adding the fetch tools counts only where the old line already granted a fetch."""
+    if kind == "span" or old == new:
+        return True
+    if not (isinstance(old, list) and isinstance(new, list)):
+        return False
+    if kind == "deny":
+        return new == _WG.with_both_names(old)
+    fetcher = _WG.FALLBACK in old or any(_WG.SERVER_TOKEN_RX.match(x) for x in old)
+    return new == _WG.want_tokens(old, False) or (fetcher and new == _WG.want_tokens(old, True))
+
+
+def session_split(before, after, regions):
+    """(moved, rest_moved) for a whole-file heal path: what of the change a session start
+    rewrites, and whether anything is left for an audit.
+
+    `moved` names the session-start regions whose bytes differ, the way `wf-companion` reads
+    them (`span`, both markers included), and `WEB_GRANT` when a piece `wf-web-grant` writes
+    changed the way its heal would. `rest_moved` is whether the file with all of that cut out
+    still differs in more than uncopied comments, which is what agents copy at audit; a
+    grant line changed some other way counts there too. None when a side does not exist or
+    a region's markers cannot be read on either side: the uncertain answer, which the
+    caller treats as the whole file.
     """
     if before is None or after is None:
         return None
@@ -258,11 +304,21 @@ def region_split(before, after, regions):
         rest = text
         for i, j in sorted(spans.values(), reverse=True):
             rest = rest[:i] + rest[j:]
-        rests.append((rest, {n: text[i:j] for n, (i, j) in spans.items()}))
-    (rest_b, blk_b), (rest_a, blk_a) = rests
+        rests.append(_grant_parts(rest) + ({n: text[i:j] for n, (i, j) in spans.items()},))
+    (rest_b, parts_b, blk_b), (rest_a, parts_a, blk_a) = rests
     moved = tuple(n for n in regions if blk_b[n] != blk_a[n])
     rest_moved = rest_b != rest_a and not comment_only_change(rest_b, rest_a)
+    # Pieces pair up by position only when both sides hold the same kinds in the same
+    # order. When they do not, the placeholders already differ and `rest_moved` is set.
+    if [k for k, _v in parts_b] == [k for k, _v in parts_a]:
+        healed = [_grant_healed(k, ob, nb) for (k, ob), (_k, nb) in zip(parts_b, parts_a)]
+        if not all(healed):
+            rest_moved = True
+        if any(ok and pb[1] != pa[1] for ok, pb, pa in zip(healed, parts_b, parts_a)):
+            moved += (WEB_GRANT,)
     return moved, rest_moved
+
+
 # A RECORD OF AN OLDER RELEASE IS NOT RESTATED BY A LATER MECHANISM. This file regenerates
 # every body every run, so an unconditional rule would describe 110 past releases in terms
 # of a carrier that did not exist when they shipped — and for those releases a changed
@@ -293,7 +349,7 @@ def heal_split(hits):
     """
     session, audit = [], []
     for path, regions in hits:
-        auto = SESSION_START_REGIONS.get(path, ())
+        auto = (*SESSION_START_REGIONS.get(path, ()), WEB_GRANT)
         at_start = [r for r in regions or () if r in auto]
         at_audit = [r for r in regions or () if r not in auto]
         if at_start:
