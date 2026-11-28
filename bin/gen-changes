@@ -43,6 +43,8 @@ Regenerating from history rather than appending means the record cannot rot: it 
 projection of the commits, and a maintainer who forgets to write an entry has not
 created a gap, because there is no entry to write.
 """
+import importlib.machinery
+import importlib.util
 import os
 import re
 import subprocess
@@ -80,10 +82,12 @@ HEAL_PATHS = (
 # blocks, and still told every user to re-audit.
 #
 # The blocks come from the file's own line-anchored markers at each end of the range,
-# never from a list kept here. Every other heal path stays whole-file: agents copy
-# `templates.md` fences outside `WF-PRINCIPLES`, and the remaining templates have no
-# markers bounding what gets copied. Where the markers cannot be read — unpaired, absent,
-# or a file created or deleted — the path flags. A false "no" leaves an org stale with
+# never from a list kept here. `templates.md` and `personnel-templates.md` are not
+# regioned this way, because agents copy their fences outside the markers too; their
+# session-start regions are cut out by `region_split` below and the rest of the file
+# still counts whole. The remaining templates have no markers bounding what gets copied.
+# Where the markers cannot be read — unpaired, absent, or a file created or deleted — the
+# path flags. A false "no" leaves an org stale with
 # nothing to say so; a false "yes" costs one audit.
 REGIONED = ("workforce/references/procedures/org.md",)
 _MARKER_RX = re.compile(r"<!-- ([A-Z][A-Z0-9-]*) (START|END)\b")
@@ -150,7 +154,8 @@ def heal_hits(paths, old_text, new_text):
     [(path, regions)] — `regions` names the copied blocks that changed, and is None when
     the WHOLE file counts: a heal path outside REGIONED, or a regioned one whose blocks
     cannot be compared. None is the uncertain answer and the caller treats it as the
-    broadest one.
+    broadest one. A path can appear twice: once naming its session-start regions and once
+    as None, when `region_split` finds the rest of the file moved as well.
 
     `paths` is the set of files the range changed. `old_text(path)` and `new_text(path)`
     return the file at the range's two ends, or None when it does not exist there.
@@ -162,6 +167,15 @@ def heal_hits(paths, old_text, new_text):
         regions = None
         if h not in REGIONED and comment_only_change(old_text(h), new_text(h)):
             continue
+        if h not in REGIONED and h in SESSION_START_REGIONS:
+            split = region_split(old_text(h), new_text(h), SESSION_START_REGIONS[h])
+            if split is not None:
+                moved, rest_moved = split
+                if moved:
+                    hits.append((h, moved))
+                if rest_moved:
+                    hits.append((h, None))
+                continue
         if h in REGIONED:
             before, after = old_text(h), new_text(h)
             if before == after:
@@ -191,17 +205,64 @@ def heal_hits(paths, old_text, new_text):
 # send every user to an audit with nothing left for it to heal. The user, 2026-10-12:
 # "I don't have to run an audit after this update, correct?"
 #
-# ONLY WHERE THIS GENERATOR CAN SEE THE REGION. `refresh_drifted` also refreshes
-# `WF-PRINCIPLES` in `templates.md` and `WF-LEDGER-DOCTRINE` in `personnel-templates.md`.
-# Neither path is in REGIONED, because agents copy those files outside the markers too, so
-# a change to one is whole-file here and this generator cannot tell which half moved. They
-# stay audit-side under the rule REGIONED already states: a false "no" leaves an org stale
-# with nothing to say so, a false "yes" costs one audit. `ORG-CHAIN` is audit-side for a
-# different and permanent reason — `org embed` writes it into every HANDBOOK, and no
-# carrier refreshes a handbook.
-SESSION_START_REGIONS = {
-    "workforce/references/procedures/org.md": ("ORG-DISPATCH-CHECKPOINT",),
-}
+# READ FROM `wf-companion`'s CORE, NEVER LISTED HERE. `refresh_drifted` walks CORE, so CORE
+# is the whole truth of what a session start rewrites, and a second list here drifted from
+# it: this table named only `ORG-DISPATCH-CHECKPOINT` while CORE also refreshed
+# `WF-PRINCIPLES` (`templates.md`) and `WF-LEDGER-DOCTRINE` (`personnel-templates.md`).
+# MEASURED 2026-11-28: 1.96.0 changed Principle 12 inside `WF-PRINCIPLES` alone, and its
+# record told every user to audit for it, while `wf-companion` on a real project already
+# reported the region `DRIFTED ... would refresh`. CORE at 86c175e named the same three
+# regions, so SESSION_START_FROM holds for all of them.
+#
+# Path -> {region name: marker pair}. `ORG-CHAIN` is not in CORE and stays audit-side for
+# a permanent reason: `org embed` writes it into every HANDBOOK, and no carrier refreshes a
+# handbook.
+def _companion():
+    """`workforce/bin/wf-companion`, imported so its CORE list is read, not restated."""
+    sys.dont_write_bytecode = True
+    path = os.path.join(ROOT, "workforce", "bin", "wf-companion")
+    spec = importlib.util.spec_from_loader(
+        "wf_companion", importlib.machinery.SourceFileLoader("wf_companion", path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_CO = _companion()
+SESSION_START_REGIONS = {}
+for _e in _CO.CORE:
+    _m = _MARKER_RX.match((_e.get("region") or ("",))[0])
+    if not _m:
+        sys.exit(f"gen-changes: wf-companion CORE entry {_e['name']!r} has no region "
+                 "marker this generator can name; the session-start set cannot be read")
+    SESSION_START_REGIONS.setdefault(
+        "/".join(("workforce",) + tuple(_e["source"])), {})[_m.group(1)] = _e["region"]
+
+
+def region_split(before, after, regions):
+    """(moved, rest_moved) for a whole-file heal path that carries session-start regions.
+
+    `moved` names the regions whose bytes differ, the way `wf-companion` reads them
+    (`span`, both markers included). `rest_moved` is whether the file with every such
+    region cut out still differs in more than uncopied comments, which is what agents
+    copy at audit. None when a side does not exist or a region's markers cannot be read
+    on either side: the uncertain answer, which the caller treats as the whole file.
+    """
+    if before is None or after is None:
+        return None
+    rests = []
+    for text in (before, after):
+        spans = {n: _CO.span(text, m) for n, m in regions.items()}
+        if None in spans.values():
+            return None
+        rest = text
+        for i, j in sorted(spans.values(), reverse=True):
+            rest = rest[:i] + rest[j:]
+        rests.append((rest, {n: text[i:j] for n, (i, j) in spans.items()}))
+    (rest_b, blk_b), (rest_a, blk_a) = rests
+    moved = tuple(n for n in regions if blk_b[n] != blk_a[n])
+    rest_moved = rest_b != rest_a and not comment_only_change(rest_b, rest_a)
+    return moved, rest_moved
 # A RECORD OF AN OLDER RELEASE IS NOT RESTATED BY A LATER MECHANISM. This file regenerates
 # every body every run, so an unconditional rule would describe 110 past releases in terms
 # of a carrier that did not exist when they shipped — and for those releases a changed
