@@ -110,6 +110,9 @@ def _uses_fetch(line):
 # (`""` for the server-level entry, `__web_fetch`, `__*`, ...).
 SERVER_TOKEN_RX = re.compile(r"^mcp__(" + "|".join(map(re.escape, SERVERS)) + r")((?:__.*)?)$")
 
+# `bin/gen-changes` imports SPAN_RX, TOOLS_LINE_RX, DENY_LINE_RX, `_comma_list`,
+# `with_both_names` and `want_tokens` to tell a shipped change this heal rewrites at session
+# start from one that waits for an audit. Renaming one breaks that generator loudly.
 SPAN_OPEN = "<!-- origin: workforce | modifiable: true | web-fetch -->"
 SPAN_RX = re.compile(r"^" + re.escape(SPAN_OPEN) + r"\n.*?^<!-- /origin -->\n?", re.M | re.S)
 # One line on purpose. It carries NEVER, so `wf-conform`'s body-vs-grant row reads it as a
