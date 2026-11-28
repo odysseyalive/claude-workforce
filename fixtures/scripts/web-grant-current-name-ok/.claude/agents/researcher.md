@@ -16,7 +16,7 @@ Reads vendor pages and records their lead times.
 ## Guardrails
 - NEVER report PASS on an unrun check.
 <!-- origin: workforce | modifiable: true | web-fetch -->
-- **Web fetch.** Fetch every page with `mcp__e2e-proof-mcp__web_fetch`, or with `mcp__playwright-mcp__web_fetch` (the same server under its earlier name) when only that one is among your tools, and find pages with `WebSearch`. When neither is among your tools, fetch with `WebFetch` instead and name that fallback in your report. NEVER use `WebFetch` while either `web_fetch` tool is among your tools, and NEVER report the network unavailable while any fetch tool is.
+- **Web fetch.** Fetch every page with `mcp__e2e-proof-mcp__web_fetch` and find pages with `WebSearch`. When `mcp__e2e-proof-mcp__web_fetch` is not among your tools, fetch with `WebFetch` instead and name that fallback in your report. NEVER use `WebFetch` while `mcp__e2e-proof-mcp__web_fetch` is among your tools, and NEVER report the network unavailable while either fetch tool is.
 <!-- /origin -->
 ## Reporting
 Write OUTPUT.md.

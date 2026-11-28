@@ -8,20 +8,25 @@ THE RULE (user, 2026-11-10): "for item 05, we need to set up the playwright-mcp 
 (not a suggestion), if the mcp doesn't exist, it falls back to native tools." And: "the
 playwright-mcp is mainly for page fetch". So this governs PAGE FETCH only. Discovery is
 native `WebSearch`; interactive browsing (`browser_*`) is not touched here, except by name.
+`playwright-mcp` is the server's earlier name; it is `e2e-proof-mcp` now.
 
-THE SERVER IS RENAMED, AND BOTH NAMES ARE GRANTED UNTIL THE OLD ONE IS DROPPED (2026-11-27).
-`playwright-mcp` becomes `e2e-proof-mcp`: the same server with the same tool names, so after
-its installer runs every tool is `mcp__e2e-proof-mcp__<name>` instead of
-`mcp__playwright-mcp__<name>`. A host can hold either name, and an employee has to keep its web
-access across the switch, so `SERVERS` lists both. Any grant naming one server name is given
-the other beside it: a server-level entry, a tool-level one (`..__browser_click`) and a
-`disallowedTools:` entry alike, in every governed handbook and not only the page-fetching ones,
-because an e2e employee that drives `browser_*` loses its browser the same way. Nothing is
-removed, so a handbook that carries only the old name heals to carry both, and one that already
-carries both is left alone. The old name leaves `SERVERS` in a later release.
+ONE SERVER NAME. THE EARLIER ONE IS RETIRED (user, 2026-11-28: playwright-mcp "is deprecated
+and won't be back"). The server was renamed `playwright-mcp` -> `e2e-proof-mcp` on 2026-11-27,
+the same server with the same tool names under a new prefix, and 1.95.0-1.96.1 granted both
+names through the switch. Every host has switched, so `SERVER` is the current name alone
+and `RETIRED` holds the old one. A grant entry under the retired name, server-level or tool-level
+(`mcp__playwright-mcp__browser_click`), in `tools:` or `disallowedTools:`, in any governed
+handbook and not only a page-fetching one, is rewritten to the same entry under the current
+name, or dropped where that entry is already there. The old two-name rule line is refreshed
+to the one-name line below. Nothing else is removed: `mcp__e2e-proof-mcp`, `WebFetch` and
+every other entry keep their place, so a handbook naming no retired name is left byte for
+byte. Body text naming the old prefix in `## Procedure` or `## Verification` is NOT rewritten,
+because `contract-stamp` hashes it; `wf-conform` reads that prefix as the current server
+(`MCP_SERVER_ALIASES`), so the stale mention does not turn a gate red. A host configured only
+under the retired name reads ABSENT: no employee holds that name any more, so `WebFetch` is
+what it can fetch with.
 
-ONE GRANT ON EVERY HOST: `tools:` carries `mcp__e2e-proof-mcp`, `mcp__playwright-mcp`, `WebFetch`
-and `WebSearch`.
+ONE GRANT ON EVERY HOST: `tools:` carries `mcp__e2e-proof-mcp`, `WebFetch` and `WebSearch`.
 The choice between the two fetch tools is made per host at the call, not in the tracked file:
 `wf-webfetch-guard` (a PreToolUse hook) denies `WebFetch` where the server is configured, which
 ENFORCES it, and the `## Guardrails` line below tells the model the same, which is ADVISORY. the user runs projects across several servers, and a `tools:` line
@@ -45,8 +50,8 @@ WHICH HANDBOOKS. Governed ones (an ORG-RECORD marker) with a comma-list `tools:`
 that is not a prohibition. Mentioning a tool is not using it: "`Grep`/`Glob`/`WebFetch` do
 not reach subagents" is a sentence about a tool, not a step that uses one. A delegating tier
 has no `tools:` line and inherits both tools, so it is reported and never edited. For the
-second name alone, every governed handbook whose `tools:` or `disallowedTools:` names either
-server name.
+retired name alone, every governed handbook whose `tools:` or `disallowedTools:` names the
+server under either name.
 
 WHAT IT WRITES, and nothing else: the `tools:` and `disallowedTools:` lines, and one `origin: workforce` span
 at the end of `## Guardrails` stating the rule to the employee. Neither is in the
@@ -68,11 +73,11 @@ import os
 import re
 import sys
 
-# The current name first, then the earlier one. Order is what gets written, and what is
-# named first in the rule line; detection accepts any entry.
-SERVERS = ("e2e-proof-mcp", "playwright-mcp")
-PRIMARIES = tuple(f"mcp__{s}" for s in SERVERS)
-FETCH_TOOLS = tuple(f"mcp__{s}__web_fetch" for s in SERVERS)
+# The server's one name, and the names it no longer answers to (header, ONE SERVER NAME).
+SERVER = "e2e-proof-mcp"
+RETIRED = ("playwright-mcp",)
+PRIMARY = f"mcp__{SERVER}"
+FETCH_TOOL = f"mcp__{SERVER}__web_fetch"
 FALLBACK = "WebFetch"
 DISCOVER = "WebSearch"
 
@@ -106,23 +111,24 @@ def _uses_fetch(line):
     return False
 
 
-# One grant entry naming either server name: group 1 the name, group 2 what follows it
-# (`""` for the server-level entry, `__web_fetch`, `__*`, ...).
-SERVER_TOKEN_RX = re.compile(r"^mcp__(" + "|".join(map(re.escape, SERVERS)) + r")((?:__.*)?)$")
+# One grant entry naming the server, and one naming it under a retired name: group 1 the
+# name, group 2 what follows it (`""` for the server-level entry, `__web_fetch`, `__*`, ...).
+SERVER_TOKEN_RX = re.compile(r"^mcp__(" + re.escape(SERVER) + r")((?:__.*)?)$")
+RETIRED_TOKEN_RX = re.compile(r"^mcp__(" + "|".join(map(re.escape, RETIRED)) + r")((?:__.*)?)$")
 
 # `bin/gen-changes` imports SPAN_RX, TOOLS_LINE_RX, DENY_LINE_RX, `_comma_list`,
-# `with_both_names` and `want_tokens` to tell a shipped change this heal rewrites at session
-# start from one that waits for an audit. Renaming one breaks that generator loudly.
+# `names_the_server`, `current_names` and `want_tokens` to tell a shipped change this heal
+# rewrites at session start from one that waits for an audit. Renaming one breaks that
+# generator loudly.
 SPAN_OPEN = "<!-- origin: workforce | modifiable: true | web-fetch -->"
 SPAN_RX = re.compile(r"^" + re.escape(SPAN_OPEN) + r"\n.*?^<!-- /origin -->\n?", re.M | re.S)
 # One line on purpose. It carries NEVER, so `wf-conform`'s body-vs-grant row reads it as a
 # rule about a tool rather than a use of one, on a host where the grant names no server.
-RULE = (f"- **Web fetch.** Fetch every page with `{FETCH_TOOLS[0]}`, or with `{FETCH_TOOLS[1]}` "
-        f"(the same server under its earlier name) when only that one is among your tools, and "
-        f"find pages with `{DISCOVER}`. When neither is among your tools, fetch with `{FALLBACK}` "
-        f"instead and name that fallback in your report. NEVER use `{FALLBACK}` while either "
-        f"`web_fetch` tool is among your tools, and NEVER report the network unavailable while "
-        f"any fetch tool is.")
+RULE = (f"- **Web fetch.** Fetch every page with `{FETCH_TOOL}` and find pages with "
+        f"`{DISCOVER}`. When `{FETCH_TOOL}` is not among your tools, fetch with `{FALLBACK}` "
+        f"instead and name that fallback in your report. NEVER use `{FALLBACK}` while "
+        f"`{FETCH_TOOL}` is among your tools, and NEVER report the network unavailable while "
+        f"either fetch tool is.")
 SPAN = f"{SPAN_OPEN}\n{RULE}\n<!-- /origin -->\n"
 
 
@@ -148,8 +154,9 @@ def _claude_json_paths():
 
 
 def detect(root):
-    """-> (server, where, searched). `server` is the configured name out of `SERVERS`, or
-    None, so it reads as the PRESENT flag; `where` names the file and key that said PRESENT."""
+    """-> (server, where, searched). `server` is `SERVER` when it is configured, or None, so it
+    reads as the PRESENT flag; `where` names the file and key that said PRESENT. A retired
+    name is not looked for: no grant names it, so no employee could call it."""
     root = os.path.abspath(root)
     sources = []
     for p in _claude_json_paths():
@@ -169,10 +176,8 @@ def detect(root):
             sources.append((f"{p} mcpServers", data.get("mcpServers")))
     searched = [s for s, _ in sources]
     for where, servers in sources:
-        if isinstance(servers, dict):
-            for name in SERVERS:
-                if name in servers:
-                    return name, f"{where}.{name}", searched
+        if isinstance(servers, dict) and SERVER in servers:
+            return SERVER, f"{where}.{SERVER}", searched
     return None, None, searched
 
 
@@ -214,25 +219,34 @@ def fetches(body):
     return False
 
 
-def with_both_names(tokens):
-    """Each entry naming one server name, with the same entry under every other name beside
-    it, current name first. Existing entries keep their order; nothing is removed."""
+def names_the_server(token):
+    """True when one grant entry names the server, under its name or a retired one."""
+    return bool(SERVER_TOKEN_RX.match(token) or RETIRED_TOKEN_RX.match(token))
+
+
+def current_names(tokens):
+    """`tokens` with each entry under a retired name rewritten to the same entry under the
+    current one, in its place, or dropped where that entry is already granted. Every other
+    entry is kept as it stands, so a list naming no retired name comes back equal."""
     out = []
     for t in tokens:
-        m = SERVER_TOKEN_RX.match(t)
-        group = [f"mcp__{s}{m.group(2)}" for s in SERVERS] if m else [t]
-        for g in group:
-            if g not in out and (g == t or g not in tokens):
-                out.append(g)
+        m = RETIRED_TOKEN_RX.match(t)
+        if not m:
+            out.append(t)
+            continue
+        twin = f"mcp__{SERVER}{m.group(2)}"
+        if twin not in tokens and twin not in out:
+            out.append(twin)
     return out
 
 
 def want_tokens(tokens, fetching=True):
-    """The same grant on every host. Only ever adds, so a second run anywhere is a no-op."""
-    out = with_both_names(tokens)
+    """The same grant on every host. Adds what is missing and renames a retired entry, never
+    removes anything else, so a second run anywhere is a no-op."""
+    out = current_names(tokens)
     if fetching:
         if not any(SERVER_TOKEN_RX.match(t) for t in out):
-            out.extend(PRIMARIES)
+            out.append(PRIMARY)
         for t in (FALLBACK, DISCOVER):
             if t not in out:
                 out.append(t)
@@ -248,13 +262,14 @@ def _comma_list(line_match):
 
 
 def names_server(body):
-    """True when the frontmatter's `tools:` or `disallowedTools:` names either server name."""
+    """True when the frontmatter's `tools:` or `disallowedTools:` names the server, under its
+    name or a retired one."""
     fm = FM_RX.match(body)
     if not fm:
         return False
     for rx in (TOOLS_LINE_RX, DENY_LINE_RX):
         m = rx.search(fm.group(1))
-        if m and any(SERVER_TOKEN_RX.match(t) for t in (_comma_list(m) or [])):
+        if m and any(names_the_server(t) for t in (_comma_list(m) or [])):
             return True
     return False
 
@@ -277,13 +292,15 @@ def plan(body):
     if tl is not None:
         want = want_tokens(tokens, fetching)
         changes += [f"+{t}" for t in want if t not in tokens]
+        changes += [f"-{t}" for t in tokens if t not in want]
         if want != tokens:
             edits.append((tl.start(1), tl.end(1), ", ".join(want)))
     dl = DENY_LINE_RX.search(fm.group(1))
     deny = _comma_list(dl) if dl else None
     if deny:
-        want = with_both_names(deny)
+        want = current_names(deny)
         changes += [f"+disallowed {t}" for t in want if t not in deny]
+        changes += [f"-disallowed {t}" for t in deny if t not in want]
         if want != deny:
             edits.append((dl.start(1), dl.end(1), ", ".join(want)))
     new = body
@@ -341,7 +358,7 @@ def run(root, execute):
         lines = [f"web fetch: {server} PRESENT ({where}) -> primary `mcp__{server}__web_fetch`, "
                  f"discovery `{DISCOVER}`"]
     else:
-        lines = [f"web fetch: {' / '.join(SERVERS)} ABSENT (searched {len(searched)} config "
+        lines = [f"web fetch: {SERVER} ABSENT (searched {len(searched)} config "
                  f"source(s)) -> native fallback `{FALLBACK}`, discovery `{DISCOVER}`"]
         for p in fallback_denied(root):
             lines.append(f"web fetch: `{FALLBACK}` is DENIED by {p} permissions.deny, so no "
@@ -379,7 +396,7 @@ def run(root, execute):
 
 def heal(root, progress=None):
     """`wf-heal`'s entry: execute, and return the lines to show, or "" when nothing moved.
-    Near zero when there is nothing to do: no handbook names a fetch or either server name,
+    Near zero when there is nothing to do: no handbook names a fetch or the server under any name,
     and no config is read."""
     paths = handbooks(root)
     if not paths:

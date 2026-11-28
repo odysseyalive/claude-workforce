@@ -15,8 +15,7 @@ work is a skill, not an employee). It has a deterministic half and a research ha
   its competencies. No network, no spawn, same answer every run.
 - **Research:** a `WebSearch → mcp__e2e-proof-mcp__web_fetch` discover-then-verify pass over the
   role's industry standard and the named practitioners who set it (§ The masters), falling back to
-  `WebFetch` for the fetch where the server is not configured under either name, `e2e-proof-mcp` or
-  its earlier `playwright-mcp` (§ The research), run by the
+  `WebFetch` for the fetch where `e2e-proof-mcp` is not configured (§ The research), run by the
   invoking context with its own tools, then distilled and cached with its citations.
 
 This file is the mechanism doc for both halves and for the dossier they produce. It is a reference, not
@@ -136,9 +135,8 @@ The pass is Francis's global discover-then-verify, run by the invoking context w
    standards", and so on for the role.
 2. **Verify.** Fetch the top results and read them — never cite a search snippet unread. Prefer
    primary and authoritative sources over listicles. **The fetch tool is a rule** (user, 2026-11-10):
-   `mcp__e2e-proof-mcp__web_fetch` when it is among your tools, `mcp__playwright-mcp__web_fetch` (its
-   earlier name) when only that one is; otherwise native `WebFetch`. Never use `WebFetch` while either
-   server tool is present. Say which one fetched in the run's report, the fallback by name:
+   `mcp__e2e-proof-mcp__web_fetch` when it is among your tools; otherwise native `WebFetch`. Never use
+   `WebFetch` while the server's tool is present. Say which one fetched in the run's report, the fallback by name:
    `fetch: WebFetch (e2e-proof-mcp not configured)`.
 3. **Distill** into the dossier schema above, writing the **industry-standard** bar, set high.
 4. **Find the masters** and map them onto that bar (§ The masters). The bar comes first, so the

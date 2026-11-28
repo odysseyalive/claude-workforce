@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""wf-webfetch-guard — PreToolUse hook on WebFetch: where e2e-proof-mcp (formerly playwright-mcp)
-is configured, a page is fetched through it, and `WebFetch` is refused.
+"""wf-webfetch-guard — PreToolUse hook on WebFetch: where e2e-proof-mcp is configured, a page is
+fetched through it, and `WebFetch` is refused.
 
 THE RULE (user, 2026-11-10): "for item 05, we need to set up the playwright-mcp as a primary
 (not a suggestion), if the mcp doesn't exist, it falls back to native tools." `wf-web-grant`
-grants every page-fetching employee `mcp__e2e-proof-mcp`, `mcp__playwright-mcp`, `WebFetch` and
-`WebSearch` on every host, so a project that moves between servers never rewrites its tracked
+grants every page-fetching employee `mcp__e2e-proof-mcp`, `WebFetch` and `WebSearch` on every
+host, so a project that moves between servers never rewrites its tracked
 `tools:` lines. That leaves the choice between the fetch tools to be made per host, at the call.
 
-THE SERVER WAS RENAMED (2026-11-27): `playwright-mcp` is now `e2e-proof-mcp`, same tools. A host
-configured under either name denies `WebFetch`, and the reason names the `web_fetch` tool of
-the name that host actually configured, which is the one the agent can call.
+THE SERVER WAS RENAMED (2026-11-27) AND ITS OLD NAME IS RETIRED (2026-11-28): `playwright-mcp` is
+now `e2e-proof-mcp`, same tools. Only the current name denies `WebFetch`. No grant names
+`playwright-mcp` any more, so on a host configured only under it the agent holds no `web_fetch`
+to be sent to, and `WebFetch` is its fetch.
 
 TWO LAYERS, AND WHAT EACH IS WORTH.
   - The `## Guardrails` line `wf-web-grant` writes tells the employee to use `web_fetch` while

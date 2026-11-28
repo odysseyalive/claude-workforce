@@ -152,10 +152,12 @@ AGENT_ALLOWLIST_RX = re.compile(r"^(?:tools|disallowedTools):.*\bAgent\(", re.M)
 # the server `playwright`, then reported it missing from a grant that contained it.
 MCP_TOOL_RX = re.compile(r"mcp__([A-Za-z0-9-]+)")
 # ONE SERVER UNDER TWO NAMES. `playwright-mcp` was renamed `e2e-proof-mcp` (2026-11-27), same
-# server and same tool names, and both are accepted until the old name is dropped in a later
-# release. A body naming either is served by a grant naming either, so the row below compares
-# servers through this map. `wf-web-grant` is what gives a handbook carrying one name the
-# other; this row only refuses to call either half of the pair missing.
+# server and same tool names, and the old name is retired (2026-11-28): `wf-web-grant` rewrites
+# it out of every `tools:` and `disallowedTools:` line. It does not rewrite a `## Procedure` or
+# `## Verification` step that still names `mcp__playwright-mcp__web_fetch`, because
+# `contract-stamp` hashes that text. So the row below still compares servers through this
+# map: a body naming the old prefix is served by the current grant, and the heal that removed
+# the old name from the grant does not turn this gate red.
 MCP_SERVER_ALIASES = {"playwright-mcp": "e2e-proof-mcp"}
 # LINE-ANCHORED AT COLUMN 0, byte-identical to `wf-census`'s IMMUTABLE_OPEN and to
 # every other counter in this distribution — an indented marker is a markdown code

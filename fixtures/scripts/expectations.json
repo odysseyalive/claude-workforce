@@ -18323,7 +18323,7 @@
     ],
     "exit": 0,
     "want": [
-      "web fetch: e2e-proof-mcp / playwright-mcp ABSENT"
+      "web fetch: e2e-proof-mcp ABSENT"
     ],
     "not": [
       "exporter.md",
@@ -18344,12 +18344,16 @@
     ],
     "exit": 0,
     "want": [
-      "healed  researcher.md  +mcp__e2e-proof-mcp; +mcp__playwright-mcp; +WebFetch; +WebSearch; rule line added to `## Guardrails`"
+      "healed  researcher.md  +mcp__e2e-proof-mcp; +WebFetch; +WebSearch; rule line added to `## Guardrails`"
+    ],
+    "not": [
+      "+mcp__playwright-mcp",
+      "Traceback"
     ],
     "after": {
       ".claude/agents/researcher.md": {
         "want": [
-          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, mcp__playwright-mcp, WebFetch, WebSearch",
+          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, WebFetch, WebSearch",
           "<!-- origin: workforce | modifiable: true | web-fetch -->"
         ]
       }
@@ -19246,71 +19250,51 @@
       "Traceback"
     ]
   },
-  "web-grant-old-name-heals-to-both": {
-    "_why": "THE RENAME, OLD-ONLY INSTALL (2026-11-27). `playwright-mcp` became `e2e-proof-mcp`, same tools under a new prefix, and an employee has to keep its web access before and after a host's installer runs. This handbook is what 1.88.0-1.94.0 wrote: the old server name alone and the old one-name rule line. `--execute` must add `mcp__e2e-proof-mcp` beside the old entry, never remove the old one, and refresh the rule line to name both. On 1.94.0 it reads `ok` and the employee loses `web_fetch` the moment the host switches.",
+  "web-grant-old-name-only-is-renamed": {
+    "_why": "THE RETIRED NAME, OLD-ONLY HANDBOOK. `playwright-mcp` became `e2e-proof-mcp` (2026-11-27) and the old name is retired (user, 2026-11-28: deprecated, won't be back). This handbook is what 1.88.0-1.94.0 wrote: the old server name alone and the old one-name rule line. `--execute` must put `mcp__e2e-proof-mcp` in the old entry's place, so the employee keeps its server, drop the old entry, keep `WebFetch` and `WebSearch`, and refresh the rule line to the one-name line naming the current tool. On 1.96.1 it ADDS the new name beside the old one and keeps writing both.",
     "script": "wf-web-grant",
     "args": [
       "--execute"
     ],
     "exit": 0,
     "want": [
-      "healed  researcher.md  +mcp__e2e-proof-mcp; rule line refreshed"
+      "healed  researcher.md  +mcp__e2e-proof-mcp; -mcp__playwright-mcp; rule line refreshed"
     ],
     "not": [
       "+mcp__playwright-mcp",
+      "-WebFetch",
       "Traceback"
     ],
     "after": {
       ".claude/agents/researcher.md": {
         "want": [
-          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, mcp__playwright-mcp, WebFetch, WebSearch",
-          "or with `mcp__playwright-mcp__web_fetch` (the same server under its earlier name) when only that one is among your tools"
+          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, WebFetch, WebSearch",
+          "- **Web fetch.** Fetch every page with `mcp__e2e-proof-mcp__web_fetch` and find pages with `WebSearch`."
         ],
         "once": [
           "<!-- origin: workforce | modifiable: true | web-fetch -->"
         ],
         "not": [
+          "mcp__playwright-mcp, ",
+          "under its earlier name",
           "Fetch every page with `mcp__playwright-mcp__web_fetch` and find pages with"
         ]
       }
     }
   },
-  "web-grant-new-name-heals-to-both": {
-    "_why": "THE RENAME, NEW-ONLY INSTALL. A handbook written by hand against the new name alone, on a host whose installer has not run yet, holds a grant that resolves to nothing there. `--execute` must add the old name beside the new one and touch nothing else: the rule line already reads as the current release writes it, so no `rule line` change may be reported.",
+  "web-grant-current-name-ok": {
+    "_why": "A HANDBOOK ALREADY ON THE CURRENT NAME IS LEFT BYTE FOR BYTE. It carries `mcp__e2e-proof-mcp`, `WebFetch`, `WebSearch` and the one-name rule line this release writes, so `--execute` reads `ok`, writes nothing and exits 0. This is also the second run of every heal case above: what they write is this. On 1.96.1 it heals `+mcp__playwright-mcp` and puts the retired name back.",
     "script": "wf-web-grant",
     "args": [
       "--execute"
     ],
     "exit": 0,
     "want": [
-      "healed  researcher.md  +mcp__playwright-mcp"
-    ],
-    "not": [
-      "+mcp__e2e-proof-mcp",
-      "rule line",
-      "Traceback"
-    ],
-    "after": {
-      ".claude/agents/researcher.md": {
-        "want": [
-          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, mcp__playwright-mcp, WebFetch, WebSearch"
-        ],
-        "once": [
-          "<!-- origin: workforce | modifiable: true | web-fetch -->"
-        ]
-      }
-    }
-  },
-  "web-grant-both-names-ok": {
-    "_why": "THE RENAME, BOTH NAMES. A handbook carrying both server names and the current rule line is conformant: the report-only run exits 0 and reads `ok`, and `--execute` would write nothing. A heal that kept re-adding an alias, or reordered the pair, would print `heal` and exit 1 here.",
-    "script": "wf-web-grant",
-    "exit": 0,
-    "want": [
       "ok      researcher.md"
     ],
     "not": [
-      "heal ",
       "healed",
+      "playwright-mcp",
       "Traceback"
     ],
     "after": {
@@ -19319,15 +19303,46 @@
       }
     }
   },
-  "web-grant-browser-grant-gets-both-names": {
-    "_why": "THE RENAME REACHES AN EMPLOYEE THAT FETCHES NO PAGE. An e2e tester granted `browser_*` tools by name under the old prefix loses its browser at the switch exactly as a fetcher loses `web_fetch`, and a `disallowedTools:` entry under the old name stops denying anything. Each tool-level entry gets its new-name twin beside it, in both lines. It fetches nothing, so it gets no `WebFetch`, no `WebSearch` and no rule line. `plain.md` names no server and must not be touched or mentioned.",
+  "web-grant-both-names-drop-old": {
+    "_why": "THE RETIRED NAME, BOTH-NAMES HANDBOOK: what 1.95.0-1.96.1 wrote into every page-fetching handbook, and what odyssey-alive DEF-2026-11-28 found the heal putting back after a hand removal. `--execute` must drop `mcp__playwright-mcp` and keep `mcp__e2e-proof-mcp`, `WebFetch` and `WebSearch` in place, and refresh the two-name rule line, removing its `or with mcp__playwright-mcp__web_fetch ... when only that one is among your tools` fallback clause. On 1.96.1 this reads `ok` and nothing is removed.",
     "script": "wf-web-grant",
     "args": [
       "--execute"
     ],
     "exit": 0,
     "want": [
-      "healed  tester.md  +mcp__e2e-proof-mcp__browser_navigate; +mcp__e2e-proof-mcp__browser_snapshot; +disallowed mcp__e2e-proof-mcp__movie_record"
+      "healed  researcher.md  -mcp__playwright-mcp; rule line refreshed"
+    ],
+    "not": [
+      "+mcp__",
+      "-mcp__e2e-proof-mcp",
+      "-WebFetch",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/researcher.md": {
+        "want": [
+          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, WebFetch, WebSearch",
+          "- **Web fetch.** Fetch every page with `mcp__e2e-proof-mcp__web_fetch` and find pages with `WebSearch`."
+        ],
+        "once": [
+          "<!-- origin: workforce | modifiable: true | web-fetch -->"
+        ],
+        "not": [
+          "playwright-mcp"
+        ]
+      }
+    }
+  },
+  "web-grant-browser-grant-renamed": {
+    "_why": "THE RETIRED NAME REACHES AN EMPLOYEE THAT FETCHES NO PAGE. An e2e tester granted `browser_*` tools by name under the old prefix holds tools no host serves, and a `disallowedTools:` entry under the old name denies nothing. Each tool-level entry is moved to the same tool under the current name, in its place, in both lines, and the old entry is gone. It fetches nothing, so it gets no `WebFetch`, no `WebSearch` and no rule line. `plain.md` names no server and must not be touched or mentioned. On 1.96.1 the old entries stay beside their new twins.",
+    "script": "wf-web-grant",
+    "args": [
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "healed  tester.md  +mcp__e2e-proof-mcp__browser_navigate; +mcp__e2e-proof-mcp__browser_snapshot; -mcp__playwright-mcp__browser_navigate; -mcp__playwright-mcp__browser_snapshot; +disallowed mcp__e2e-proof-mcp__movie_record; -disallowed mcp__playwright-mcp__movie_record"
     ],
     "not": [
       "plain.md",
@@ -19338,10 +19353,11 @@
     "after": {
       ".claude/agents/tester.md": {
         "want": [
-          "tools: Read, Bash, mcp__e2e-proof-mcp__browser_navigate, mcp__playwright-mcp__browser_navigate, mcp__e2e-proof-mcp__browser_snapshot, mcp__playwright-mcp__browser_snapshot",
-          "disallowedTools: Agent, mcp__e2e-proof-mcp__movie_record, mcp__playwright-mcp__movie_record"
+          "tools: Read, Bash, mcp__e2e-proof-mcp__browser_navigate, mcp__e2e-proof-mcp__browser_snapshot\n",
+          "disallowedTools: Agent, mcp__e2e-proof-mcp__movie_record\n"
         ],
         "not": [
+          "playwright-mcp",
           "web-fetch -->",
           "WebFetch"
         ]
@@ -19364,16 +19380,17 @@
       "Traceback"
     ]
   },
-  "web-grant-detects-old-name": {
-    "_why": "The control for web-grant-detects-new-name: a host still configured under the old name reads PRESENT too, and names the old name's `web_fetch`, the tool an employee there can actually call.",
+  "web-grant-retired-name-reads-absent": {
+    "_why": "The control for web-grant-detects-new-name: a host configured only under the retired name `playwright-mcp` reads ABSENT and names the native fallback, because no grant carries that name any more and so no employee there holds its `web_fetch`. On 1.96.1 it read PRESENT and named `mcp__playwright-mcp__web_fetch` as the primary.",
     "script": "wf-web-grant",
     "exit": 0,
     "want": [
-      "web fetch: playwright-mcp PRESENT (",
-      ".mcp.json mcpServers.playwright-mcp) -> primary `mcp__playwright-mcp__web_fetch`"
+      "web fetch: e2e-proof-mcp ABSENT (",
+      "-> native fallback `WebFetch`"
     ],
     "not": [
-      "ABSENT",
+      "PRESENT",
+      "playwright-mcp",
       "Traceback"
     ]
   },
@@ -19392,23 +19409,8 @@
       "Traceback"
     ]
   },
-  "webfetch-guard-old-name-denies": {
-    "_why": "Before the rename reaches a host: configured under `playwright-mcp`, the guard still denies `WebFetch`, and names the old name's tool, not the new one the host does not have.",
-    "script": "wf-webfetch-guard",
-    "stdin_raw": "{\"tool_name\": \"WebFetch\", \"tool_input\": {\"url\": \"https://example.com\"}, \"cwd\": \".\", \"hook_event_name\": \"PreToolUse\"}",
-    "exit": 0,
-    "want": [
-      "\"permissionDecision\": \"deny\"",
-      "playwright-mcp is configured on this host",
-      "Call `mcp__playwright-mcp__web_fetch` with the same url"
-    ],
-    "not": [
-      "mcp__e2e-proof-mcp__web_fetch",
-      "Traceback"
-    ]
-  },
-  "webfetch-guard-other-server-allows": {
-    "_why": "The control for both guard cases: a host whose `.mcp.json` configures some other server, and neither name, allows `WebFetch`, the native fallback. A guard that denied on any configured server would pass the two deny cases and fail this one.",
+  "webfetch-guard-retired-name-allows": {
+    "_why": "The retired name is not the server. A host configured only under `playwright-mcp` allows `WebFetch`: no grant names that server any more, so the agent holds no `web_fetch` to be sent to, and a deny would leave it no fetch at all. On 1.96.1 this call was denied and the reason named `mcp__playwright-mcp__web_fetch`.",
     "script": "wf-webfetch-guard",
     "stdin_raw": "{\"tool_name\": \"WebFetch\", \"tool_input\": {\"url\": \"https://example.com\"}, \"cwd\": \".\", \"hook_event_name\": \"PreToolUse\"}",
     "exit": 0,
@@ -19417,13 +19419,23 @@
       "Traceback"
     ]
   },
-  "heal-web-grant-old-name-at-session-start": {
-    "_why": "The path that reaches an existing org with no audit and no typed command: `wf-heal` at SessionStart. A page-fetching handbook carrying only the old server name, as every org healed by 1.88.0-1.94.0 does, is given the new name and the two-name rule line the next time the project is opened.",
+  "webfetch-guard-other-server-allows": {
+    "_why": "The control for webfetch-guard-new-name-denies: a host whose `.mcp.json` configures some other server, and not `e2e-proof-mcp`, allows `WebFetch`, the native fallback. A guard that denied on any configured server would pass the deny case and fail this one.",
+    "script": "wf-webfetch-guard",
+    "stdin_raw": "{\"tool_name\": \"WebFetch\", \"tool_input\": {\"url\": \"https://example.com\"}, \"cwd\": \".\", \"hook_event_name\": \"PreToolUse\"}",
+    "exit": 0,
+    "not": [
+      "deny",
+      "Traceback"
+    ]
+  },
+  "heal-web-grant-drops-old-name-at-session-start": {
+    "_why": "The path that reaches an existing org with no audit and no typed command: `wf-heal` at SessionStart. A page-fetching handbook carrying both server names and the two-name rule line, as every org healed by 1.95.0-1.96.1 does, loses `mcp__playwright-mcp` and the line's fallback clause the next time the project is opened. Its `## Procedure` step still names `mcp__playwright-mcp__web_fetch` and is left alone, because `contract-stamp` hashes it. On 1.96.1 this session start writes nothing and the old name stays.",
     "script": "wf-heal",
     "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
     "exit": 0,
     "want": [
-      "healed  researcher.md  +mcp__e2e-proof-mcp; rule line refreshed"
+      "healed  researcher.md  -mcp__playwright-mcp; rule line refreshed"
     ],
     "not": [
       "Traceback",
@@ -19432,13 +19444,17 @@
     "after": {
       ".claude/agents/researcher.md": {
         "want": [
-          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, mcp__playwright-mcp, WebFetch, WebSearch"
+          "tools: Read, Write, Bash, mcp__e2e-proof-mcp, WebFetch, WebSearch",
+          "1. Fetch each vendor page with `mcp__playwright-mcp__web_fetch`."
+        ],
+        "not": [
+          "under its earlier name"
         ]
       }
     }
   },
   "conform-mcp-either-name-satisfies": {
-    "_why": "ONE SERVER UNDER TWO NAMES IS NOT A MISSING GRANT. After the rename a body may name either prefix and a grant may carry either: `oldbody` invokes the old name and is granted the new, `newbody` the reverse, `bothbody` carries both. All three must pass the body-vs-grant row. On 1.94.0 `oldbody` and `newbody` each fail it, so a heal that adds the second name would be the only thing standing between a renamed host and a red gate.",
+    "_why": "ONE SERVER UNDER TWO NAMES IS NOT A MISSING GRANT. After the rename a body may name either prefix and a grant may carry either: `oldbody` invokes the old name and is granted the new, `newbody` the reverse, `bothbody` carries both. All three must pass the body-vs-grant row. On 1.94.0 `oldbody` and `newbody` each fail it. Since the old name was retired (2026-11-28) `wf-web-grant` takes `mcp__playwright-mcp` out of every grant but cannot rewrite a contract-hashed `## Procedure` step naming it, so `oldbody` is the shape every healed org with such a step holds, and it must stay green.",
     "script": "wf-conform",
     "exit": 0,
     "want": [

@@ -353,10 +353,10 @@ For anything with a browser in the loop — a site, a dev server, a UI change, a
 verification tier-1 command usually does not exist. `e2e-proof-mcp` supplies tier 2.
 
 **It was `playwright-mcp` until 2026-11-27**: the same server and the same tool names under a new
-prefix, `mcp__e2e-proof-mcp__<name>` where it was `mcp__playwright-mcp__<name>`. A host carries one
-name or the other until its installer has run, so every grant here names both, and `wf-web-grant`
-gives a grant that carries one name the other. The earlier name is dropped in a later release. The
-measurements below were taken under the earlier name and are quoted as taken.
+prefix, `mcp__e2e-proof-mcp__<name>` where it was `mcp__playwright-mcp__<name>`. The earlier name is
+retired (2026-11-28): a grant names `e2e-proof-mcp` alone, and `wf-web-grant` moves a grant entry
+still under the old name to the new one. The measurements below were taken under the earlier name and
+are quoted as taken.
 
 **Why it is the right fit here specifically, and not just a nice tool:**
 
@@ -420,7 +420,7 @@ no budget.
 | **IC** | **`tools:` naming the server, plus `disallowedTools: Agent`** | `SKILL.md` rule 3 refuses to register an IC without both lines, and an explicit `tools:` is a hard ceiling for MCP (fact 13) — so the server must be named inside it |
 
 ```yaml
-tools: Read, Write, Bash, mcp__e2e-proof-mcp, mcp__playwright-mcp
+tools: Read, Write, Bash, mcp__e2e-proof-mcp
 disallowedTools: Agent
 ```
 

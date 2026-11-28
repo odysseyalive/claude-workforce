@@ -277,8 +277,8 @@ def _grant_healed(kind, old, new):
     if not (isinstance(old, list) and isinstance(new, list)):
         return False
     if kind == "deny":
-        return new == _WG.with_both_names(old)
-    fetcher = _WG.FALLBACK in old or any(_WG.SERVER_TOKEN_RX.match(x) for x in old)
+        return new == _WG.current_names(old)
+    fetcher = _WG.FALLBACK in old or any(_WG.names_the_server(x) for x in old)
     return new == _WG.want_tokens(old, False) or (fetcher and new == _WG.want_tokens(old, True))
 
 
