@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.96.3 | 2026-11-28 | docs | no | (pending — message lands on the next regeneration) |
 | 1.96.2 | 2026-11-28 | handbook, audit, changes, hooks, scripts, platform | **yes** | Release 1.96.2: the session-start heal retires playwright-mcp from every handbook's web-fetch grant |
 | 1.96.1 | 2026-11-28 | changes, scripts, installer | no | Release 1.96.1: change records and wf-due say audit only when an org's copied text genuinely needs one |
 | 1.96.0 | 2026-11-28 | chart, principles, changes, hooks, scripts | no | Release 1.96.0: a running employee is sent only its own task, and a completely different task becomes its own Work list item and its own lead or employee |
