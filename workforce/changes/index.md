@@ -8,14 +8,14 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
-| 1.96.0 | 2026-11-28 | chart, principles, changes, hooks, scripts | **yes** | Release 1.96.0: a running employee is sent only its own task, and a completely different task becomes its own Work list item and its own lead or employee |
+| 1.96.0 | 2026-11-28 | chart, principles, changes, hooks, scripts | no | Release 1.96.0: a running employee is sent only its own task, and a completely different task becomes its own Work list item and its own lead or employee |
 | 1.95.1 | 2026-11-28 | changes, scripts, installer | no | Release 1.95.1: wf-conform reads hyphenated MCP servers whole, wf-map --tests finds test files named after the target |
 | 1.95.0 | 2026-11-27 | handbook, audit, changes, hooks, scripts, installer, platform | **yes** | Release 1.95.0: web access survives the playwright-mcp to e2e-proof-mcp rename |
 | 1.94.0 | 2026-11-27 | handbook, chart, changes, hooks, scripts, installer, platform | **yes** | Release 1.94.0: a hung background shell is caught, diagnosed and negotiated |
 | 1.93.0 | 2026-11-27 | changes | no | Release 1.93.0: writing a handoff folds the other job folders into it |
 | 1.92.2 | 2026-11-27 | changes, scripts, installer | no | Release 1.92.2: a session started in your home folder saves handoffs there without asking, and user-scope hook wiring works from any folder |
 | 1.92.1 | 2026-11-27 | audit, verify, changes, hooks, scripts, installer | no | Release 1.92.1: memory saved for your home folder is no longer offered to every project under it |
-| 1.92.0 | 2026-11-26 | principles, audit, changes, hooks, scripts, installer | **yes** | Release 1.92.0: a rule kept in Claude memory is caught and applied in the project, and a handoff no longer asks which account picks it up |
+| 1.92.0 | 2026-11-26 | principles, audit, changes, hooks, scripts, installer | no | Release 1.92.0: a rule kept in Claude memory is caught and applied in the project, and a handoff no longer asks which account picks it up |
 | 1.91.0 | 2026-11-25 | audit, changes, scripts | no | Release 1.91.0: five upstream inbox fixes, a wf-catalog restore that follows no link, and a chooser hook with no known wrong fire |
 | 1.90.0 | 2026-11-25 | update, changes, hooks, scripts, installer | no | Release 1.90.0: the work list spans sessions and accounts, handoffs carry across accounts, and install prunes only its own root |
 | 1.89.0 | 2026-11-19 | handbook, chart, audit, verify, update, changes, hooks, scripts, installer, platform | **yes** | Release 1.89.0: the main session cannot hold the turn, and working files a restart must not lose get a job folder |
