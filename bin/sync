@@ -47,6 +47,7 @@ now.
 
 import os
 import shutil
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -218,6 +219,49 @@ _prior = {t: _record_lines(t) for t in targets}
 # target NEWER than its source therefore means the target was written after the last
 # sync — which is the definition of a runtime-first edit. Equal mtimes with differing
 # content cannot be ordered and are reported as UNDATED rather than guessed at.
+#
+# MTIME IS NECESSARY, NOT SUFFICIENT. Anything that rewrites a runtime file with an OLDER
+# version stamps it newer than source while carrying nothing source lacks. MEASURED
+# 2026-11-28: a `--personal` refresh refused on 14 files whose mtimes fell between the
+# source edits and the release commit. `/workforce update`, run from another project, had
+# installed the published 1.96.0 over it minutes earlier; every flagged file held that
+# committed text, and the peer synced with `--force`, the habit this refusal exists to
+# break. So a
+# candidate whose content is a blob git has already committed at that source path is a
+# STALE COPY, not an edit, and is replaced like any other. Only content no commit ever held
+# keeps the refusal. Nothing is stored for this: git's history is the record, and only the
+# files that already differ are hashed — one `git log` and one `git hash-object` per run.
+def _committed_blobs(srcs):
+    """{source path: every blob id git has committed at it}. Empty on any git failure,
+    which leaves every candidate refused — the safe direction."""
+    try:
+        r = subprocess.run(["git", "log", "--format=", "--raw", "--no-abbrev", "--no-renames",
+                            "--"] + srcs, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    blobs = {}
+    if r.returncode != 0:
+        return blobs
+    for line in r.stdout.splitlines():
+        # `:100644 100644 <old> <new> M\t<path>`
+        meta, _tab, path = line.partition("\t")
+        f = meta.split()
+        if line.startswith(":") and len(f) >= 4:
+            blobs.setdefault(path, set()).update(f[2:4])
+    return blobs
+
+
+def _blob_ids(paths):
+    """The blob id each file would have if committed, in order; None on any failure."""
+    try:
+        r = subprocess.run(["git", "hash-object", "--no-filters", "--"] + paths,
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    ids = r.stdout.split()
+    return ids if r.returncode == 0 and len(ids) == len(paths) else None
+
+
 def runtime_first_edits():
     out = []
     for src, _x in ENTRIES:
@@ -241,10 +285,17 @@ def runtime_first_edits():
                 out.append((dest, src, "NEWER than source"))
             elif dest_mtime == src_mtime:
                 out.append((dest, src, "same mtime, different content — UNDATED"))
-    return out
+    if not out:
+        return out, []
+    known = _committed_blobs(sorted({src for _d, src, _w in out}))
+    ids = _blob_ids([dest for dest, _s, _w in out])
+    if ids is None:
+        return out, []
+    stale = [row for row, blob in zip(out, ids) if blob in known.get(row[1], ())]
+    return [row for row in out if row not in stale], stale
 
 
-_ahead = runtime_first_edits()
+_ahead, _stale = runtime_first_edits()
 if _ahead and "--force" not in argv:
     print("REFUSING — a runtime copy holds edits that are not in source.")
     print("This script deletes each target and rebuilds it from the manifest, so these")
@@ -260,6 +311,12 @@ if _ahead:
     print(f"--force: DISCARDING {len(_ahead)} runtime-first edit(s):")
     for dest, _src, why in _ahead:
         print(f"  ! {dest}  ({why})")
+    print()
+if _stale:
+    print(f"replacing {len(_stale)} stale runtime file(s) — each holds a version of its "
+          f"source that git has already committed, so nothing is lost:")
+    for dest, _src, why in _stale:
+        print(f"  ~ {dest}  ({why})")
     print()
 
 for t in targets:
