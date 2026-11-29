@@ -101,7 +101,7 @@ reference-wiring, and printed as `INV-SOURCES`/`INV-SEAM`.)*
 | 4 | marker pairing verified; unpaired files excluded | `INV-MARKERS` | references/legacy-markers.md |
 | 5 | registration verified before a skill is retired | `INV-REGISTER` | references/procedures/hire.md |
 | 6 | the org verifies before the sweep | `INV-VERIFY` | references/procedures/audit.md |
-| 7 | every budget question rendered, **no question beyond the six**, and each call asked alone in its message in the table's order (the order half is the run's own report — advisory) | `INV-BUDGET` | references/audit-setup.md |
+| 7 | every budget question rendered, **no ask beyond those `audit-setup.md` § The question budget counts** (six setup questions, seven on a bare project, one `DECIDED` prompt, and the `!` hand-backs), and each call asked alone in its message in the table's order (the order half is the run's own report — advisory) | `INV-BUDGET` | references/audit-setup.md |
 | 8 | the file census leaves no residual | `INV-CENSUS` | references/procedures/audit.md |
 | 9 | no dead wiring after hook relocation | `INV-HOOKS` | references/procedures/audit.md |
 | 10 | ledger migration matches the filesystem | `INV-LEDGER` | references/procedures/ledger.md |
