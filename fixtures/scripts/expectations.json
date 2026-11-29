@@ -12264,6 +12264,58 @@
       "+ released    g"
     ]
   },
+  "stamp-restamp-audit-held": {
+    "_why": "AN AUDIT'S AUTHORITY IS NOT A RELEASE (cold read round 3, R47). g's amendment has no `released` after it and no DEGRADED mark, so its re-probe failed or never ran. Against ba64bcff's wf-stamp an audit-run-dir `--restamp` wrote `+ restamped` and the stale digest was gone: a contract stamp over text no probe passed. Fixed, it prints `~ held`, writes nothing, and the MISMATCH stays for Step 6b's AMD-authorized restamp.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  UNRELEASED since",
+      "mismatch 1"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-degraded": {
+    "_why": "The control for stamp-restamp-audit-held: the same unreleased handbook, but its EMP Release Record carries the DEGRADED mark `not probed (spawning unavailable)` (SKILL.md Off-the-Street Release Gate rule 3b). No probe can reach it on this host, so an audit's authority still stamps it, and the run exits 1 on the UNRELEASED row alone.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "+ restamped   g",
+      "! UNRELEASED  g"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "not": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
   "stamp-restamp-unreleased": {
     "_why": "The amend.md order made mechanical: Step 7 restamps after Step 6 records the re-probe. An AMD-authorized restamp of a handbook whose amendment has no release is refused, and the stale digest stays.",
     "after": {

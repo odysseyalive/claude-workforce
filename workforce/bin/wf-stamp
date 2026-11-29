@@ -1499,6 +1499,25 @@ def prior_stamp_evidence(root, path, ledger):
     return None
 
 
+# The DEGRADED mark the Off-the-Street Release Gate (SKILL.md rule 3b) writes on a handbook no
+# probe could reach. It is the one UNRELEASED state an audit's authority may still stamp.
+DEGRADED_MARK = "not probed (spawning unavailable)"
+
+
+def is_degraded(root, name, body):
+    """True when the handbook or its EMP file's Release Record carries the DEGRADED mark."""
+    if DEGRADED_MARK in body:
+        return True
+    pattern = os.path.join(root, ".claude", "workforce", "personnel", f"EMP-*-{glob.escape(name)}.md")
+    for emp in glob.glob(pattern):
+        try:
+            if DEGRADED_MARK in open(emp, encoding="utf-8").read():
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def release_state(ledger, rel):
     """The `amended` record that has no `released` after it, or None."""
     amended = None
@@ -1519,7 +1538,7 @@ def resolve_authority(root, arg):
     so it is accepted on exactly the two authorities the procedures name: an `AMD` record
     under `.claude/workforce/personnel/` (`amend.md` Step 7), which then reaches only the
     handbooks it names, or an audit's run directory under `.claude/workforce/work/audit-*`
-    (`audit.md` Step 5-STAMP). An order dispatched by `/org` holds neither, so an employee
+    (`procedures/audit/step-5-stamp.md` Step 5-STAMP). An order dispatched by `/org` holds neither, so an employee
     cannot restamp inside one without citing a record that a later reader can open."""
     if not arg:
         return None, ("no --authority given. --restamp needs the AMD record that authorized "
@@ -1637,9 +1656,25 @@ def stamp_contracts(root, args):
                 why = "authority"
             elif authority[0] == "amd" and release_state(ledger, _rel(root, path)):
                 why = "unreleased"
+            elif (authority[0] == "audit" and release_state(ledger, _rel(root, path))
+                    and not is_degraded(root, name, body)):
+                # AN AUDIT'S AUTHORITY IS NOT A RELEASE. It covers every handbook, so before
+                # this branch it stamped over an amendment whose re-probe FAILED or had not
+                # run, and the stamp then read as the eval baseline of text no probe passed.
+                # Only a DEGRADED handbook, which no probe can reach on this host, is
+                # stamped unreleased (SKILL.md Off-the-Street Release Gate rule 3b).
+                why = "held"
             if why:
                 counts[state] += 1
                 refused.append(name)
+                if why == "held":
+                    rec = release_state(ledger, _rel(root, path))
+                    print(f"  ~ held        {name}  UNRELEASED since `{rec.get('authority')}` and "
+                          f"not marked `{DEGRADED_MARK}`: an audit's authority does not stamp text "
+                          f"no probe has passed. The MISMATCH stays. After the re-probe passes, "
+                          f"restamp it under its AMD: `wf-stamp --execute --restamp --authority "
+                          f"<AMD record> --agent {name}`.")
+                    continue
                 if state == "MISMATCH":
                     print(f"  ✗ MISMATCH    {label}")
                     print(f"      recorded sha256:{recorded[7:19]}… · recomputed sha256:{want[:12]}…")
@@ -1771,7 +1806,7 @@ def stamp_contracts(root, args):
 
 
 # ── the version stamps ──────────────────────────────────────────────────────────
-# `audit.md` Step 5d item 3: "Set `workforce-version:` to the installed version, bump
+# `procedures/audit/step-5d-doctrine-refresh.md` Step 5d item 3: "Set `workforce-version:` to the installed version, bump
 # `handbook-version:`". No shipped script wrote either (nsayka-wawa DEF-Q-002, 2026-10-10:
 # `--execute --restamp` set the contract stamps and left all 17 handbooks at
 # `workforce-version: 1.61.0`, and the run set them by hand). Both fields live on the
