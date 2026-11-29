@@ -211,6 +211,18 @@ This is the `DERIVABLE` class only, and it is everything survey time can honestl
 class — lines this run is about to make false — cannot exist yet and belongs to Step 7
 (`verify.md` § The user's own files).
 
+### Work that needs nothing a later step produces is dispatched here
+
+**Work that reads only what exists before Step 1 is dispatched as soon as the survey has listed
+it, and runs beside Steps 1a through 5.** The main session dispatches each item as a plain subagent
+that writes only its own file, each with its `.spawn` edge (`procedures/org.md` rung 1a), in waves under the concurrent cap (`platform.md` fact 8), which every
+other wave in flight shares:
+
+- **The re-measurement of each `deferred.md` row carried in from an earlier run whose reproduction
+  reads only the installed release and a scratch copy it makes itself** (§ Step 6b).
+
+The step that consumes a result reads it when the run gets there, and waits there for one still out.
+
 ## Step 1a — Mode fork
 
 | Condition | Mode |
@@ -1884,6 +1896,37 @@ Order: **conversions (each reduced at T7b) → **staging the removal set (Step 6
 principles → **memory rules (Step 6-K)** → model rewrite (Step 6-M) → `org index` → `org embed` → **seed evaluator additions + refresh house rules (Step 6-E)** →
 `wf-claude-md` → `checksums` → `verify` → **discharge (Step 6b)** → the sweep.** *(Step 6-G, the git pin-guard install, sits between `checksums` and `verify`. The install is RETIRED — its script was removed on the user's marks — and the step now REMOVES a stranded guard instead of installing one, through the `--heal` this audit already runs. Measured 2026-10-10: four repositories on one workstation were still running the retired copy on every commit.)*
 
+**The main session performs its own steps in exactly this order, whether or not an arrow below
+joins two of them.** An arrow is a dependency only where the later step reads or rewrites what the
+earlier one wrote, and the arrows decide one thing: when a unit the main session dispatches may
+start. These are the arrows that are dependencies, with the reason for each:
+
+- **Every step that writes a handbook comes before `org index`.** Those steps are conversions, Step
+  6-S and `handbooks` (all three through the conversion journal), Step 6a's `Tier ceiling:` restamp,
+  Step 6-K's amendments, and Step 6-M's `model:` pins. `org index` reads every handbook's
+  frontmatter, `ORG-RECORD` and contract stamp, and the journal (`procedures/org.md` § Mode:
+  `index`, steps 1 and 1a). The chart is written last, from committed rows (`SKILL.md` §
+  Atomic-or-Absent Conversion Gate, rule 8). So `org index` also waits for every unit handed to a
+  Lead to come back with its re-probe verdict recorded (`procedures/amend.md` Step 6).
+- **Charter and principles, `handbooks` and data skills come before Step 6-K**, because a memory
+  rule's home may be any of them (§ Step 6-K).
+- **`org index` → `org embed` → `wf-claude-md` → `checksums` → `verify`.** Embed generates each
+  `ORG-CHAIN` block from the chart. `wf-claude-md` compares against handbooks in their final
+  position, and `checksums` hashes the immutable blocks in theirs (§ Step 6-S, the paragraphs after
+  its `--review` line).
+- **Step 6-E comes before `checksums` and `verify`.** It writes regions into catalog files that hold
+  immutable spans, and `verify` checks its result (§ Step 6-E).
+- **`verify` → discharge → the sweep**, for the reason given under **Discharge sits between `verify`
+  and the sweep** below.
+
+**The work the main session dispatches runs beside it, and goes out the moment its arrows allow.**
+The main session is one context, so the steps it performs itself run one after another. Time is
+saved in what it hands to agents: a unit handed to a Lead (§ Handing steps to a Lead), and a Step 6b
+row's re-measurement or repair. Dispatch each one as soon as every arrow into it is satisfied.
+Dispatch units that write different files together, and units that write the same file one after
+another (`procedures/org.md` rung 12g), in waves under the concurrent cap (`platform.md` fact 8).
+Keep working down the line while they run, and read each result at the step that consumes it.
+
 **`org index` runs UNCONDITIONALLY here — every audit, every mode.** It maintains the project-local
 `/org` receptionist at `${CLAUDE_PROJECT_DIR}/.claude/skills/org/SKILL.md` (`procedures/org.md` step 2,
 `references/scopes.md` § The `/org` receptionist is project-local), and a missing `/org` after the run
@@ -1903,7 +1946,16 @@ them every companion is materialized or refreshed on every run, and `INV-COMPANI
 
 **Discharge sits between `verify` and the sweep** because it is the last step that may still change the
 tree, and the sweep is the first that cannot be undone. A queue drained after the deletion is a queue
-drained too late; a queue drained before `verify` is one whose repairs nothing re-checked.
+drained too late. It follows `verify` because `verify`'s findings are among the rows it drains.
+**Its fixpoint ends by re-running what its own writes made stale, and then `verify`, so no repair
+reaches the sweep unchecked.** When a repair wrote a handbook, or a row hired or retired an
+employee, that is `org index` → `org embed` → `wf-claude-md` → `checksums`, run once after the last
+discharge write and before that `verify`. That is what "the chart is written last" means across
+Step 6: the run's last chart write comes after its last handbook write, from committed rows. The
+closing `verify` is part of the loop. A finding it reports is a new row, the loop resolves it, and
+the fixpoint is the pass whose `verify` adds no row. A repair to a handbook is an amendment through
+`procedures/amend.md`, and that procedure's Step 7 restamps the contract stamp on the `AMD`'s
+authority.
 
 ### Conversions REDUCE — this is the step, and it runs unasked
 
@@ -2529,12 +2581,28 @@ step can still change, and a finding first computed inside the report is one not
 
 **Under `--review`: classify and print, discharge nothing.** The run changed nothing to drain.
 
-**This step and `org index` run one after the other, never at the same time.** `org index` rewrites
-the chart, its `## Roster` included, and `/org` (`procedures/org.md` § Mode: `index`). Discharge
-writes `deferred.md` plus whatever its rows repair, and a row that hires or retires reaches the
-chart too (`hire.md`, `retire.md`). Two writers of one chart in parallel leave whichever finished
-last. The probes and research above fan out because each writes only its own file, and these two do
-not.
+**Discharge's measurements fan out. Its writes and `org index` never overlap.**
+
+- **Each row is re-measured by its own agent** (`procedures/discharge.md` § How the work is
+  dispatched). Every re-measurement the queue owes goes out at once, in waves under the concurrent
+  cap (`platform.md` fact 8), never one row after another inside one agent. A re-measurement re-runs
+  the row's reproduction against the installed release and writes only
+  `<run-dir>/discharge-<row-id>/OUTPUT.md`. A row carried in from an earlier run whose reproduction
+  reads only the installed release and a scratch copy it makes itself needs nothing this run
+  produces, so it was dispatched at Step 1 (§ Step 1, Work that needs nothing a later step
+  produces). Every other row is dispatched here: one whose reproduction reads the project tree,
+  because Steps 2 through 6 change that tree, and every row this run added, whatever its
+  reproduction reads.
+- **Each repair is its own unit.** Repairs that write different files go together, and repairs that
+  write the same file go one after another (`procedures/org.md` rung 12g). A repair that amends an
+  IC is handed to that IC's Lead (§ Handing steps to a Lead).
+- **The main session alone classifies the rows and writes `deferred.md`, here at Step 6b.** A
+  re-measurement that returned earlier waits in its `OUTPUT.md` until then.
+- **Those writes and `org index` run one after the other, never at the same time.** `org index`
+  rewrites the chart, its `## Roster` included, and `/org` (`procedures/org.md` § Mode: `index`).
+  Discharge writes `deferred.md` plus whatever its rows repair, and a row that hires or retires
+  reaches the chart too (`hire.md`, `retire.md`). Two writers of one chart in parallel leave
+  whichever finished last. A re-measurement writes neither, so it may run while `org index` does.
 
 ## Step 6c — The sweep (the only step that deletes)
 
