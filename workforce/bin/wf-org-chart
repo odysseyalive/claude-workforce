@@ -235,8 +235,13 @@ SLACK = 14 * 3600   # a bare date is a local day somewhere between UTC-12 and UT
 VERDICT_FILE_RX = re.compile(r"^probe-verdicts\.(?:tsv|md)$")
 CLOSED_RX = re.compile(r"^closed:\s*(\S+)\s+(?:returned\s+|verdict=)(\S.*?)\s*$", re.M)
 CALLEE_RX = re.compile(r"^(?:callee:\s*(\S+)|\S+\s+\S+\s+->\s+(\S+))\s*$", re.M)
+# A SECOND PROBE OF ONE HANDBOOK IN ONE RUN TAKES `-2`, then `-3` (`staging.md` § Phase B):
+# `audit-to-probe-<name>-2.spawn`. The first form's name group then ends in `-2`, which names no
+# agent, so `_probe_target` also tries the name with that suffix taken off. An agent whose own
+# name ends in a number still matches whole first.
 PROBE_FORMS = (re.compile(r"^(?:re-?)?probe-(.+?)(?:-r\d+)?$"),
-               re.compile(r"^(.+?)-(?:re-?probe|probe|cold-reader)(?:-r\d+)?$"))
+               re.compile(r"^(.+?)-(?:re-?probe|probe|cold-reader)(?:-r?\d+)?$"))
+PROBE_SUFFIX_RX = re.compile(r"-r?\d+$")
 TS_RX = re.compile(r"^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$")
 EMP_TABLE_RX = re.compile(r"^\|\s*Release Record\s*\|\s*(.+?)\s*\|\s*$", re.M)
 LEAD_VERDICT_RX = re.compile(r"^\**`?(PASS|FAIL|AMBIGUOUS|UNAVAILABLE)\b`?\**")
@@ -283,8 +288,11 @@ def _mtime(path):
 def _probe_target(callee, names):
     for rx in PROBE_FORMS:
         m = rx.match(callee)
-        if m and m.group(1) in names:
-            return m.group(1)
+        if not m:
+            continue
+        for cand in (m.group(1), PROBE_SUFFIX_RX.sub("", m.group(1))):
+            if cand in names:
+                return cand
     return None
 
 
