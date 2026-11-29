@@ -154,6 +154,15 @@ customer's first Lead probe failed against the placeholder and was filed against
 spawn ledger is what `review` diffs against the chart — a run whose spawns are invisible to it has no
 backstop at all (`enforcement.md`: the chain of command detects, it does not prevent).
 
+**One probe per handbook per change set satisfies every step that owes one.** A change set is
+every edit made to a handbook since its last probe, the version stamp included. Its probe goes out
+once the caller's last step that edits the handbook has run, and a handbook is never probed twice
+for the same unprobed edits. In `audit`, Step 5's change set closes when Step 5h has run, so a
+handbook that Steps 5c, 5d and 5h all edited gets one probe, after 5h. A verdict that opens an
+amendment starts a new change set, and that gets its own probe. The record lines a run rewrites
+over a change set are records of it, not edits to it, and open no probe. Those are the contract
+stamp and the directive pins `wf-stamp` writes, and Step 6a's `Tier ceiling:` line.
+
 **The probes of a run are independent cold executors, so they are dispatched in waves, never one
 after another.** Each probe reads its own handbook, writes only its own `probe-<name>/` directory and
 `.spawn` edge, and needs no other probe's verdict. Dispatch every probe the run owes at once, in waves
