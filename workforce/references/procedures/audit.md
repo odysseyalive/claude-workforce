@@ -3136,7 +3136,7 @@ EDGES      7 spawns this run · 7 edge files recorded · 14 telemetry rows · 0 
 ```
 
 **The third number is the whole point.** Every spawn writes
-`.claude/workforce/work/<run-id>/<caller>-to-<callee>.spawn` before the `Agent` call (dispatch rung 1;
+`.claude/workforce/work/<run-id>/<caller>-to-<callee>.spawn` immediately before the `Agent` call, stamped as rung 1a states (dispatch rung 1;
 `staging.md` § Phase B for probes), and `review` diffs those edges against the chart to find a
 dispatch the org chart never authorized. **An unrecorded spawn is invisible to that check forever** —
 it cannot be reconstructed after the run.

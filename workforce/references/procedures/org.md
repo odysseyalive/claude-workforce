@@ -260,8 +260,13 @@ someone can read instead of re-derive.
    1a. **The edge file is a record, not a touch-file.** It carries the order's provenance in named
    fields, one per line: `run-id:`, `caller:`, `callee:`, `rung:`, `request:` (the REQUEST block,
    verbatim), `task:`, `exit-criteria:`, `artifact:`, `callee-kind:` (`subagent` or `teammate`, per
-   clause 1c), and `closed:` (an ISO8601 stamp, written at close-out per clause 6g; a `teammate`
-   edge with no `closed:` is an agent nobody shut down). An edge missing `request:` or `exit-criteria:`
+   clause 1c), `opened:`, and `closed:` (written at close-out per clause 6g; a `teammate` edge with
+   no `closed:` is an agent nobody shut down). **Both times are UTC in one format, read from the
+   clock by `date -u +%Y-%m-%dT%H:%M:%SZ` at the moment the line is written.** `opened:` is written
+   immediately before this edge's `Agent` call, and `closed:` when that agent's report has been
+   read, on every edge, a plain subagent's included. Never a local offset, never a time carried over from an earlier write, and never edges
+   opened or closed in a batch after the fact: a wave's edges are written just before the message
+   that spawns that wave. An edge missing `request:` or `exit-criteria:`
    records a dispatch cut loose from its ask — which is the defect these fields exist to make
    visible, because a `review` cannot detect spec loss in an edge that never recorded the spec.
    Measured 2026-09-01 on a real org before this clause existed: 252 recorded edges, mean 3.5 lines,
@@ -445,7 +450,8 @@ someone can read instead of re-derive.
      is what makes this rare: a plain subagent needs no close-out, so the common case is nothing to do.
      **This is the step the incident was missing.** Teammates were not the defect; nothing anywhere
      shut one down.
-   - **Append `closed: <ISO8601>Z` to each `<caller>-to-<callee>.spawn` edge** (clause 1a). The edge
+   - **Append `closed: <UTC time>` to each `<caller>-to-<callee>.spawn` edge**, stamped as clause
+     1a states. The edge
      is the only durable record that the close-out happened; a shutdown nobody wrote down is
      indistinguishable at `review` from one that never happened.
    - **Say what is still running, or say nothing is.** One line, in the reply that reports the order
