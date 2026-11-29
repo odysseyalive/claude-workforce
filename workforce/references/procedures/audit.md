@@ -32,7 +32,7 @@ refuses from a subagent (`platform.md` fact 25).
 `procedures/amend.md`.** Four things owe such an amendment: Step 5c's diff of a handbook against its
 dossier, the DEF a Phase B probe verdict opens, a Step 6-K memory rule whose home is an IC's
 handbook, and a Step 6b repair. The Lead runs the re-probe and the doctrine audit that procedure
-owes, and the order is written as § Handing steps to a Lead states. An IC with no Lead on the chart
+owes, and the order is written as § Handing a unit to a Lead states. An IC with no Lead on the chart
 is amended by the main session. The main session performs every other write itself, including Step
 5d's shipped deltas, Steps 5e and 5h, and Step 6a's restamp, and dispatches only the plain
 subagents a step names. *Measured 2026-11-29 on odyssey-alive: a run that followed an earlier
@@ -89,7 +89,7 @@ receipt asserts against, and Step 0.6's record check decides whether Step 4b spa
 
 **Nothing below writes anything until those gates have run.**
 
-## Handing steps to a Lead — the order carries its slice of this file
+## Handing a unit to a Lead — the order carries its slice of this file
 
 **A Lead handed a unit of this audit (the opening of this file says which) reads the steps that unit
 falls under and nothing else of this file or of `audit-setup.md`.** This file is over 200 KB, and a Lead that reads all of it before acting spends
@@ -2065,7 +2065,7 @@ start. These are the arrows that are dependencies, with the reason for each:
 
 **The work the main session dispatches runs beside it, and goes out the moment its arrows allow.**
 The main session is one context, so the steps it performs itself run one after another. Time is
-saved in what it hands to agents: a unit handed to a Lead (§ Handing steps to a Lead), and a Step 6b
+saved in what it hands to agents: a unit handed to a Lead (§ Handing a unit to a Lead), and a Step 6b
 row's re-measurement or repair. Dispatch each one as soon as every arrow into it is satisfied.
 Dispatch units that write different files together, and units that write the same file one after
 another (`procedures/org.md` rung 12g), in waves under the concurrent cap (`platform.md` fact 8).
@@ -2656,7 +2656,7 @@ step can still change, and a finding first computed inside the report is one not
   reproduction reads.
 - **Each repair is its own unit.** Repairs that write different files go together, and repairs that
   write the same file go one after another (`procedures/org.md` rung 12g). A repair that amends an
-  IC is handed to that IC's Lead (§ Handing steps to a Lead).
+  IC is handed to that IC's Lead (§ Handing a unit to a Lead).
 - **The main session alone classifies the rows and writes `deferred.md`, here at Step 6b.** A
   re-measurement that returned earlier waits in its `OUTPUT.md` until then.
 - **Those writes and `org index` run one after the other, never at the same time.** `org index`

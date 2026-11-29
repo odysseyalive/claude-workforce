@@ -38,7 +38,7 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
 - **The charter question**, a seventh setup question on a bare project and nowhere else (below).
 - **Step 6b's one `DECIDED` prompt**, asked only when at least one row is `DECIDED`. It holds every
   row that no evidence in the project can settle (`procedures/discharge.md` § Classification). Among
-  them are a question a Lead hands back that no step settles (`procedures/audit.md` § Handing steps
+  them are a question a Lead hands back that no step settles (`procedures/audit.md` § Handing a unit
   to a Lead) and Step 5h's run-directory retention. It is asked once the discharge loop holds
   nothing open but `DECIDED` rows and the two survivor categories, and its answers are applied
   before the loop's closing re-scan.
