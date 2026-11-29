@@ -217,24 +217,47 @@ a conversion. Recompute worst-case fan-out into the header (`procedure-for-proce
 employees is valid: write the explicit "no employees yet" notice only when there are no COMMITTED
 rows and no adopted rows.
 
-**Stamp the header with the running release.** Read `WORKFORCE-VERSION` from the installed
-`references/version.md` and write it into the `Generated:` line as `| workforce-version: <value>`
-(`org-chart-format.md` § `workforce-version:` on the header). **Read the number, never type it** — a
-hand-written version is a restated constant, which is the drift Core Principle 9(a) fails a run over.
-This is the one line `audit` opens to learn whether the org predates the release it is running, so a
-chart written without it costs every later run nine handbook reads to recover a number this step had
-in hand.
+**Run the producer for the deterministic lines, and never type them:**
+
+```bash
+"$WF/bin/wf-org-chart" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute
+```
+
+It writes the header's `Generated:` line (the installed `WORKFORCE-VERSION`, read and never typed,
+`org-chart-format.md` § `workforce-version:` on the header), the `headcount:` line with the
+worst-case fan-out, and the verbatim honesty paragraph ending in the measured deny line. In every
+`### @agent-<name>` block it writes the `- Contract stamp:` and `- Release:` lines. It also adds a
+block for an agent that has none and drops a GHOST's. It writes nothing else, and it reports the
+version transition, every `CONTRACT-DRIFT`, `UNRELEASED` and `ORPHAN`, for step 7
+(`org-chart-format.md` § What `wf-org-chart` writes). Exit 2 means it refused and wrote nothing;
+report its reason as the step's failure.
+
+**Write what it reports `ROLE-UNWRITTEN`, and only that.** Each named block holds the literal
+`- Role: UNWRITTEN` marker. Replace it with the Role · Scope · Exit criteria · Verification ·
+Escalates to line from the handbook, then re-run the producer. It keeps the line you wrote, and it
+exits 0 once nothing is owed. Never edit a line it owns: the next run overwrites it.
+
+**A probe verdict reaches the chart only through a record workforce already writes:** a
+`probe-verdicts.tsv` row under the run dir, a probe edge's `.spawn` closed `returned <VERDICT>` or
+`verdict=<VERDICT>`, a `wf-stamp --released` event, or an EMP Release Record
+(`org-chart-format.md` § What `wf-org-chart` writes). A verdict written only in prose reaches none
+of them, and its block reads `not probed`. Records that disagree and cannot be put in time order
+read `NOT RELEASED` with the conflict named. Never resolve them toward PASS by editing the line.
+
+*Measured 2026-11-29 on odyssey-alive (audit-20261129T180554Z): an index done by hand took 36
+minutes and a 708K context to re-type these lines across 22 blocks. The producer does it in under a
+second.*
 
 **7. Report** NEW / REMOVED / UPDATED / UNCHANGED, plus every failure row. **Name the version
 transition** when the prior chart's stamp differs from the one just written — `indexed by 1.28.0,
 now 1.30.2` — and say `no prior stamp` where the prior chart had none. An unremarked bump reads as
 an ordinary re-index.
 
-**8. Verify.** Re-read the chart: header present, honesty line verbatim, **the `workforce-version:`
-value equals the installed `WORKFORCE-VERSION`** in `references/version.md`, every roster row has a file on disk, fan-out
-arithmetic matches the roster. Failures are reported, not silently retried. The stamp is re-read
-rather than assumed written, because a generator that does not read back what it wrote is the
-failure `org-chart-format.md` opens on.
+**8. Verify.** `wf-org-chart` reads back what it wrote: it re-reads the chart and re-derives it, and
+it exits 2 if either the bytes or a second pass differ. So the header, the honesty line, the
+`workforce-version:` value and the fan-out are verified by its exit code. Re-run it after the Role
+lines are written; it must exit 0. Then check by reading the chart that every roster row has a
+file on disk. Failures are reported, not silently retried.
 
 ---
 

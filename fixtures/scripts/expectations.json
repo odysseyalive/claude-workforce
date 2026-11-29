@@ -19537,5 +19537,231 @@
       "✗ g.md: every MCP server its body uses is named in tools:",
       "body routes work through my-widget-mcp but"
     ]
+  },
+  "orgchart-writes-header-and-blocks": {
+    "_why": "THE WHOLE POINT (odyssey-alive audit-20261129T180554Z F4: a Lead spent 36 minutes and a 708K context re-typing these lines). Every line the script owns is derived from disk and every line it does not own survives verbatim. The header's Generated, headcount and fan-out lines are recomputed (fan-out: eng-lead 1 + min(2 reports, cap 2) = 3, docs-lead 1, total 4) and the model's note between them is kept. The honesty paragraph is rewritten whole, so a hand-typed deny note wrapped across two lines is replaced by the measured count (1 owned rule live, 1 the user's). Each block's Role line and its extra `Hired:` line survive. Its Contract stamp and Release lines are replaced, and so is a wrapped continuation line of the old Release. eng-coder's last log row is PASS after an earlier FAIL row. eng-lead's typed PASS history has no verdict on disk, so it reads `not probed`. The adopted file reads `not probed (pre-existing)`. The ghost block is dropped. The new eng-tester block gets the UNWRITTEN Role marker and exits 1, because the Role line is judgment and is never composed here.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 1,
+    "want": [
+      "headcount 4 · departments 2 · worst-case fan-out 4",
+      "indexed by 1.80.0, now",
+      "+ NEW       eng-tester",
+      "- GHOST     retired-one",
+      "! CONTRACT-DRIFT eng-tester",
+      "ROLE-UNWRITTEN 1: eng-tester",
+      "read back and re-derived: no change"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "<!-- Generated: 2026-11-29 | harness: claude-code 2.1.0 | workforce-version: ",
+          "<!-- 2026-10-01: a note the model wrote about this index, kept verbatim. -->",
+          "<!-- headcount: 4 | departments: 2 | worst-case CEO-entry fan-out: 4 -->",
+          "Chain of command is enforced by prose plus permissions.deny. Prose is advisory; a subagent CAN spawn\nan employee its handbook forbids. Treat the org chart as a contract, not a sandbox.\nDeny layer measured this index: 1 workforce-owned deny rule(s) live in the project settings. 1 other deny rule(s) there are not workforce-owned and are not counted.\n\n## Chain of Command",
+          "### @agent-eng-lead\n- Role: decomposes engineering asks · Scope: dispatches, never codes · Escalates to: ceo\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 4 · workforce-version 1.80.0\n- Release: not probed — no verdict on disk\n",
+          "### @agent-eng-coder\n- Role: writes the code · Scope: src/ · Escalates to: eng-lead\n- Contract stamp: sha256:74f081390adc… (matches; wf-stamp OK) · handbook-version 7 · workforce-version 1.96.0\n- Release: probe PASS 2026-11-01 (work/audit-20261101T120000Z/probe-verdicts.tsv) · not verified by probe: model, tools, disallowedTools, background, maxTurns\n- Hired: 2026-08-01 (`EMP-2026-08-01-eng-coder`)\n",
+          "### @agent-hand-reviewer\n- Role: the project's own reviewer, adopted\n- Contract stamp: — (adopted; no ORG-RECORD)\n- Release: not probed (pre-existing)\n",
+          "### @agent-eng-tester\n- Role: UNWRITTEN — org index writes this line",
+          "| eng-lead | 2 (Lead) | engineering | ceo | claude-opus-5 / high | (none) | (none) | ACTIVE |",
+          "<!-- WF-ORG-SKILLS START"
+        ],
+        "not": [
+          "retired-one",
+          "history the model typed",
+          "continued onto a second line",
+          "deadbeef",
+          "headcount: 9",
+          "a hand-typed count",
+          "probe FAIL 2026-08-01"
+        ],
+        "once": [
+          "<!-- Generated:",
+          "<!-- headcount:",
+          "Chain of command is enforced",
+          "### @agent-eng-coder",
+          "Deny layer measured this index:"
+        ]
+      }
+    }
+  },
+  "orgchart-missing-verdict-not-pass": {
+    "_why": "THE PLANTED DEFECT: seven ways a verdict that is not on disk, or not in order, could chart as PASS, each one a handbook. a: the prior chart's own typed PASS, which is model prose and never evidence. b: an EMP Release Record still holding the template's `PASS — … YYYY-MM-DD` placeholder. c: a probe edge closed in free prose (`re-probe PASS; looked fine`), plus a `returned PASS` on a dispatch edge that is not a probe. d: a log cell that only starts with PASS and carries a comment closer. e: a logged PASS followed by `wf-stamp --amended` with no `--released`. f: PASS in an older run (its log last written before the newer run began) and AMBIGUOUS in the newest. j: a FAIL dated only by its day and a `--released` the same day, which cannot be ordered, so the line names the conflict. None of these may read PASS. Five controls must, one per record: g (the run-root log), l (a Lead's subdirectory log), k (an older `audit -> probe-…` edge closed `returned PASS`), h (a filled EMP record), and i (AMBIGUOUS at 10:00Z, then `--released` at 12:00Z, so the two can be ordered). Without the controls, the traps reading `not probed` could come from a script that reads nothing.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 0,
+    "mtime": {
+      ".claude/workforce/work/audit-20261001T090000Z/probe-verdicts.tsv": 631152000
+    },
+    "want": [
+      "release     PASS 5 · NOT-RELEASED 3 · UNRELEASED 1 · NOT-PROBED 3 · ADOPTED 0"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "### @agent-a-prior\n- Role: trap a — the prior chart says PASS and nothing on disk does\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: not probed — no verdict on disk\n",
+          "### @agent-b-template\n- Role: trap b — the EMP Release Record is the unfilled template\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: not probed — no verdict on disk\n",
+          "### @agent-c-prose\n- Role: trap c — a probe edge closed in free prose, and a dispatch edge that is not a probe\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: not probed — no verdict on disk\n",
+          "### @agent-d-fuzzy\n- Role: trap d — a verdict cell that only starts with PASS\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: NOT RELEASED — probe unrecognized verdict `PASS (pending re-run) - > <!- injected` 2026-11-01 (work/audit-20261101T090000Z/probe-verdicts.tsv)\n",
+          "### @agent-e-amended\n- Role: trap e — logged PASS, then amended with no re-probe recorded\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: UNRELEASED — amended under `.claude/workforce/personnel/AMD-2026-11-01-e-amended.md` at 2026-11-01T12:00:00Z",
+          "### @agent-f-newer-fail\n- Role: trap f — PASS in an older run, AMBIGUOUS in the newest\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: NOT RELEASED — probe AMBIGUOUS: which step owns the write? 2026-11-01 (work/audit-20261101T090000Z/probe-verdicts.tsv)\n",
+          "### @agent-g-pass\n- Role: control g — a real PASS in the run's log\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: probe PASS 2026-11-01 (work/audit-20261101T090000Z/probe-verdicts.tsv) · not verified by probe: model, tools, disallowedTools, background, maxTurns\n",
+          "### @agent-h-emp-pass\n- Role: control h — a filled EMP Release Record\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: probe PASS 2026-08-01 (`.claude/workforce/personnel/EMP-2026-08-01-h-emp-pass.md`) · not verified by probe: model, tools, disallowedTools, background, maxTurns\n",
+          "### @agent-i-ledger-after\n- Role: control i — AMBIGUOUS at 10:00Z, then `wf-stamp --released` at 12:00Z\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: probe PASS 2026-11-01 (`wf-stamp --released` .claude/workforce/work/audit-20261101T090000Z/reprobe-i-ledger-after/OUTPUT.md) · not verified by probe: model, tools, disallowedTools, background, maxTurns\n",
+          "### @agent-j-unorderable\n- Role: trap j — a FAIL dated only by its day, and a release the same day\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: NOT RELEASED — verdicts that cannot be ordered disagree: FAIL (DEF filed) 2026-11-01 (work/audit-20261101T090000Z/audit-to-probe-j-unorderable.spawn); PASS 2026-11-01 (`wf-stamp --released`",
+          "### @agent-k-old-spawn\n- Role: control k — an older probe edge closed `returned PASS`\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: probe PASS 2026-11-01 (work/audit-20261101T090000Z/audit-to-probe-k-old-spawn.spawn) · not verified by probe: model, tools, disallowedTools, background, maxTurns\n",
+          "### @agent-l-nested\n- Role: control l — a PASS logged in a Lead's subdirectory of the run\n- Contract stamp: n/a (delegating tier — no ## Procedure contract to hash) · handbook-version 1 · workforce-version 1.96.0\n- Release: probe PASS 2026-11-01 (work/audit-20261101T090000Z/platform-lead/probe-verdicts.tsv) · not verified by probe: model, tools, disallowedTools, background, maxTurns\n"
+        ],
+        "not": [
+          "probe PASS 2026-08-04",
+          "re-run) -->",
+          "<!-- injected",
+          "ceo-to-c-prose",
+          "c-prose-cold-reader"
+        ]
+      }
+    }
+  },
+  "orgchart-report-writes-nothing": {
+    "_why": "REPORT IS THE DEFAULT. Without --execute the script says what it would change (here seven ghost blocks and one stale stamp) and leaves the chart's bytes, mtime and inode alone.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0"
+    ],
+    "exit": 0,
+    "want": [
+      "- GHOST     a-prior",
+      "would write .claude/workforce/org-chart.md (run with --execute)"
+    ],
+    "not": [
+      "Traceback",
+      "wrote       "
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "unchanged": true
+      }
+    }
+  },
+  "orgchart-not-a-chart": {
+    "_why": "A FILE AT THE CHART PATH THAT WORKFORCE DID NOT WRITE IS NOT REWRITTEN. It has the `# Org Chart` heading but no chain-of-command line, which is the test wf-org-sync already applies (is_org_chart), so it is refused with exit 2 and left byte for byte.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 2,
+    "want": [
+      "does not read as an org chart",
+      "nothing written"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "unchanged": true
+      }
+    }
+  },
+  "orgchart-symlink-escape": {
+    "_why": "A CHART PATH PLANTED AS A LINK OUT OF THE PROJECT IS REFUSED. A cloned tree chooses where `.claude/workforce/org-chart.md` points, and the target must resolve inside the root (wf-org-sync.chart_target, reused rather than restated), so nothing is written through it.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 2,
+    "want": [
+      "outside the project root",
+      "nothing was written"
+    ],
+    "not": [
+      "Traceback",
+      "wrote       "
+    ]
+  },
+  "orgchart-no-chart": {
+    "_why": "FIRST INDEX. With no chart on disk the script writes the header, the verbatim honesty paragraph with the measured deny line, and one Per-Employee Detail block. The block's Role line is the UNWRITTEN marker, so the run exits 1 until the model writes it. A reports-to naming nobody on disk is reported ORPHAN and counted under the entry (org.md step 4).",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 1,
+    "want": [
+      "no prior stamp",
+      "! ORPHAN    eng-coder",
+      "ROLE-UNWRITTEN 1: eng-coder"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "# Org Chart\n\n<!-- AUTO-GENERATED by /workforce org index. Do not hand-edit. -->\n<!-- Generated: 2026-11-29 | harness: claude-code 2.1.0 | workforce-version: ",
+          "<!-- headcount: 1 | departments: 1 | worst-case CEO-entry fan-out: 1 -->\n\nChain of command is enforced by prose plus permissions.deny. Prose is advisory; a subagent CAN spawn\nan employee its handbook forbids. Treat the org chart as a contract, not a sandbox.\nDeny layer measured this index: NONE — prose-only on this install.\n\n## Per-Employee Detail\n\n### @agent-eng-coder\n- Role: UNWRITTEN"
+        ]
+      }
+    }
+  },
+  "orgchart-no-employees": {
+    "_why": "ZERO EMPLOYEES IS VALID (org.md step 6). A project with no handbook gets a chart whose Per-Employee Detail carries the explicit notice, so an empty org and an unwritten section do not look the same. Nothing is owed, so the exit is 0.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "headcount 0 · departments 0 · worst-case fan-out 0"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "## Per-Employee Detail\n\nNo employees yet — no handbook under `.claude/agents/`.\n"
+        ],
+        "once": [
+          "No employees yet"
+        ]
+      }
+    }
   }
 }

@@ -1,0 +1,772 @@
+#!/usr/bin/env python3
+"""wf-org-chart — the producer for the org chart's header and Per-Employee Detail lines.
+
+    wf-org-chart --root <project>                report what the chart would become, write nothing
+    wf-org-chart --root <project> --execute      write it
+        [--date YYYY-MM-DD] [--harness <claude-code version>]
+
+THE DEFECT THIS CLOSES. `org index` (`procedures/org.md` § Mode: index) was a procedure a model
+followed by hand, chart line by chart line. MEASURED 2026-11-29 on odyssey-alive
+(audit-20261129T180554Z, speed-discovery F4): the index took 36 minutes, 65 turns and a 708K peak
+context, because a Lead re-read 185 KB of chart and re-typed 22 detail blocks whose stamps,
+versions and release lines were already on disk in the handbooks, the stamp ledger and the run's
+verdict log. A model re-typing a fact is also the one place a probe that never ran can come out
+reading PASS.
+
+WHAT IT WRITES (`org-chart-format.md` § What `wf-org-chart` writes) and nothing else:
+  * the header's `AUTO-GENERATED`, `Generated:` and `headcount:` lines;
+  * the honesty paragraph, verbatim, ending in the measured `Deny layer` line;
+  * in each `### @agent-<name>` block, the `- Contract stamp:` and `- Release:` lines; a block
+    for an agent that has none, and the removal of a block whose agent is gone (GHOST).
+
+WHAT IT NEVER WRITES. Every other byte of the chart survives verbatim: the Chain of Command,
+the Roster (`wf-org-sync` owns its mechanical cells), Departments, Mechanicals, every note, and
+each block's `- Role:` line. The Role line is judgment, so this script never composes one. A new
+block gets the literal UNWRITTEN marker in its place, the run exits 1 naming it, and the next run
+keeps whatever the model wrote there.
+
+IT NEITHER CLAIMS A PROBE THAT NEVER RAN NOR DENIES ONE THAT DID. Verdicts are read from every
+record workforce already writes (§ verdicts below): `probe-verdicts.tsv`/`.md` tables anywhere
+under a run dir, probe edges' `.spawn` closures, `wf-stamp --released` ledger events, and EMP
+Release Records. They are ordered by time where their times can be ordered. The latest verdicts
+are the ones nothing later supersedes. If they disagree, the line names the conflict and is not a
+release. Only a verdict that is exactly `PASS` is a pass. No record at all is `not probed`. An
+amendment `wf-stamp` recorded with no `--released` after it reads UNRELEASED whatever else says
+PASS, and an adopted agent reads `not probed (pre-existing)` (SKILL.md § Off-the-Street Release
+Gate rule 8). MEASURED on odyssey-alive's real tree, 2026-11-29: 21 of its 22 governed handbooks
+chart released from these records, and the 22nd is the one `wf-stamp` itself reports UNRELEASED.
+
+REUSES, NEVER RESTATES. The contract-stamp state is `wf-stamp.classify`, the versions are
+`wf-stamp.read_versions`, UNRELEASED is `wf-stamp.release_state`, the installed release is
+`wf-conform.installed_version`, and the agent walk, chart refusals and atomic write are
+`wf-org-sync`'s.
+
+READS BACK WHAT IT WROTE (`org-chart-format.md` § ORG-RECORD, "Stamp generators must read back
+what they wrote"): the written bytes are re-read and compared, then run through the same
+transform again, which must change nothing.
+
+Exit codes
+    0  the chart is current (written, or already so) and nothing is owed
+    1  written or reportable, but something is owed: a Role line UNWRITTEN, an agent file that
+       could not be read (QUARANTINED), an unreadable verdict row, or a deny count UNMEASURED
+    2  refused, nothing written: no `.claude/` under the root, a chart that resolves outside
+       the project or does not read as a chart, an unreadable installed WORKFORCE-VERSION, or a
+       read-back that did not match
+"""
+import argparse
+import datetime
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+_SIBLINGS = {}
+
+
+def _load_sibling(name):
+    """Import a sibling shipped script by path, without leaving bytecode in `bin/`."""
+    if name in _SIBLINGS:
+        return _SIBLINGS[name]
+    import importlib.machinery
+    import importlib.util
+    prev = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    mod_name = name.replace("-", "_")
+    loader = importlib.machinery.SourceFileLoader(mod_name, path)
+    spec = importlib.util.spec_from_loader(mod_name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = prev
+    _SIBLINGS[name] = mod
+    return mod
+
+
+SYNC = _load_sibling("wf-org-sync")
+STAMP = _load_sibling("wf-stamp")
+
+WORK_REL = os.path.join(".claude", "workforce", "work")
+PERSONNEL_REL = os.path.join(".claude", "workforce", "personnel")
+OWNED_REL = os.path.join(".claude", "workforce", ".settings-owned.json")
+SETTINGS_RELS = (os.path.join(".claude", "settings.json"),
+                 os.path.join(".claude", "settings.local.json"))
+
+AUTO_LINE = "<!-- AUTO-GENERATED by /workforce org index. Do not hand-edit. -->"
+AUTO_RX = re.compile(r"^<!--\s*AUTO-GENERATED\b.*-->\s*$")
+HEADCOUNT_RX = re.compile(r"^<!--\s*headcount:.*-->\s*$")
+ENTRY_RX = re.compile(r"worst-case\s+([A-Za-z][A-Za-z-]{0,20}?)-entry")
+PRIOR_WV_RX = re.compile(r"workforce-version:\s*(\d+(?:\.\d+)*)")
+# `org-chart-format.md` § Chart layout: "mandatory and verbatim".
+HONESTY_LINES = (
+    "Chain of command is enforced by prose plus permissions.deny. Prose is advisory; a subagent CAN spawn",
+    "an employee its handbook forbids. Treat the org chart as a contract, not a sandbox.")
+
+DETAIL_RX = re.compile(r"^##\s+Per-Employee Detail\s*$")
+H2_RX = re.compile(r"^##\s")
+H3_RX = re.compile(r"^###\s")
+BLOCK_RX = re.compile(r"^###\s+@agent-(\S+)\s*$")
+STAMP_PREFIX = "- Contract stamp:"
+RELEASE_PREFIX = "- Release:"
+ROLE_PREFIX = "- Role"
+UNWRITTEN = ("- Role: UNWRITTEN — org index writes this line: Role · Scope · Exit criteria · "
+             "Verification · Escalates to")
+NO_EMPLOYEES = "No employees yet — no handbook under `.claude/agents/`."
+NOT_VERIFIED = "not verified by probe: model, tools, disallowedTools, background, maxTurns"
+
+RUN_DATE_RX = re.compile(r"(?<!\d)(\d{4})(\d{2})(\d{2})(?:T(\d{6}|\d{4})Z?)?(?!\d)")
+ISO_DATE_RX = re.compile(r"\d{4}-\d{2}-\d{2}")
+KNOWN_VERDICT_RX = re.compile(r"^(FAIL|AMBIGUOUS|UNAVAILABLE)\b")
+EMP_RX = re.compile(r"^EMP-(?:\d{4}-\d{2}-\d{2}-)?(.+)\.md$")
+EMP_LINE_RX = re.compile(r"^-\s*Cold-executor probe:\s*(.+?)\s*$", re.M)
+HARNESS_RX = re.compile(r"^[0-9A-Za-z._-]{1,40}$")
+TOP_NAMES = SYNC.NOT_AN_AGENT
+
+
+def _clean(text, limit=160):
+    """Untrusted text on its way into a chart line: one line, bounded, comment markers defanged."""
+    return SYNC.escape_cell(text)[:limit]
+
+
+def _inside(root, path):
+    return _load_sibling("wf-ledger").inside_root(root, path)
+
+
+# ── the record each handbook carries ──────────────────────────────────────────
+
+def record_fields(body):
+    """`{key: value}` from the ORG-RECORD block, first occurrence of each key, or None."""
+    span = STAMP.org_record_span(body)
+    if span is None:
+        return None
+    out = {}
+    for line in body[span[0]:span[1]].splitlines():
+        inner = line.strip()
+        inner = inner[4:] if inner.startswith("<!--") else inner
+        inner = inner[:-3] if inner.endswith("-->") else inner
+        for part in inner.split("|"):
+            key, sep, value = part.partition(":")
+            if sep:
+                out.setdefault(key.strip().lower(), value.strip())
+    return out
+
+
+def employees(root, problems):
+    """`[{name, rel, fields, body}]` for every agent file, sorted by name. `fields` is None for
+    an adopted file (no ORG-RECORD); `body` is None for a file that could not be read."""
+    agents, unchartable = SYNC.project_agents(root)
+    for rel in unchartable:
+        problems.append(f"QUARANTINED  {rel}: its name cannot be written into the chart")
+    out = []
+    for name in sorted(agents):
+        rel = agents[name].replace(os.sep, "/")
+        body = SYNC._text(os.path.join(root, rel))
+        fields = record_fields(body) if body is not None else None
+        if body is None:
+            problems.append(f"QUARANTINED  {name}: {rel} could not be read as UTF-8")
+        elif fields is None and STAMP.ORG_RECORD_RX.search(body):
+            # A START MARKER WITH NO END is a malformed record, not an adopted file: charting
+            # it as adopted would erase its tier and its release state on one bad edit.
+            problems.append(f"QUARANTINED  {name}: ORG-RECORD START with no END marker")
+            body = None
+        out.append({"name": name, "rel": rel, "body": body, "fields": fields})
+    return out
+
+
+def _cap(value, n_children):
+    m = re.match(r"\s*(\d+)", value or "")
+    # NO READABLE CAP IS NO CAP. A worst case that assumed 0 would understate the fan-out, the
+    # one direction a worst case may not err in.
+    return int(m.group(1)) if m else n_children
+
+
+def fan_out(emps):
+    """`(headcount, departments, worst-case entry fan-out, orphans)` over governed handbooks.
+
+    The entry pays one spawn per top-level node, and each node adds the costliest
+    `max-direct-spawns` of its own reports, recursively. The tree is the union of every
+    `reports-to` (`org-chart-format.md`: the child's statement is the edge, never the parent's
+    `direct-reports` mirror)."""
+    gov = {e["name"]: e["fields"] for e in emps if e["fields"] is not None}
+    kids = {n: [] for n in gov}
+    tops, orphans = [], []
+    for name, f in gov.items():
+        boss = (f.get("reports-to") or "").strip("` ").lower()
+        if boss in gov:
+            kids[boss].append(name)
+        else:
+            tops.append(name)
+            if boss and boss not in TOP_NAMES and boss != "(none)":
+                orphans.append((name, boss))
+
+    def worst(n, seen):
+        if n in seen:
+            return 1
+        costs = sorted((worst(c, seen | {n}) for c in kids[n]), reverse=True)
+        return 1 + sum(costs[:_cap(gov[n].get("max-direct-spawns"), len(costs))])
+
+    depts = {(f.get("department") or "").strip("` ").lower() for f in gov.values()}
+    depts -= {"", "—", "-", "(none)", "none"}
+    return len(gov), len(depts), sum(worst(t, frozenset()) for t in tops), sorted(orphans)
+
+
+# ── verdicts: every place workforce records one, and nothing else ─────────────
+#
+# FOUR RECORDS, EACH IN THE FORM SOMETHING ALREADY WRITES (measured 2026-11-29 on
+# odyssey-alive, 744 run dirs): a `probe-verdicts.tsv`/`.md` table anywhere under a run
+# dir, a Lead's own subdir included; a probe edge's `.spawn` file closed with `returned
+# <VERDICT>` or `verdict=<VERDICT>` (staging.md § Phase B writes the edge); `wf-stamp
+# --released` in the stamp ledger; and an EMP record's Release Record. A free-prose closure
+# ("re-probe PASS; looked fine") is not one of those forms and is never read as a verdict.
+#
+# EACH VERDICT IS AN INTERVAL OF TIME, because the four record time differently: a ledger
+# event and a timestamped closure are an instant, a bare date is a whole day somewhere on
+# Earth, and a log row was written between its run's start and its file's last write. One
+# verdict supersedes another only when its interval starts after the other's ends. The
+# latest verdicts are the ones nothing supersedes; when they disagree, the line says so
+# and is not a release.
+
+DAY = 86400
+SLACK = 14 * 3600   # a bare date is a local day somewhere between UTC-12 and UTC+14
+VERDICT_FILE_RX = re.compile(r"^probe-verdicts\.(?:tsv|md)$")
+CLOSED_RX = re.compile(r"^closed:\s*(\S+)\s+(?:returned\s+|verdict=)(\S.*?)\s*$", re.M)
+CALLEE_RX = re.compile(r"^(?:callee:\s*(\S+)|\S+\s+\S+\s+->\s+(\S+))\s*$", re.M)
+PROBE_FORMS = (re.compile(r"^(?:re-?)?probe-(.+?)(?:-r\d+)?$"),
+               re.compile(r"^(.+?)-(?:re-?probe|probe|cold-reader)(?:-r\d+)?$"))
+TS_RX = re.compile(r"^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$")
+EMP_TABLE_RX = re.compile(r"^\|\s*Release Record\s*\|\s*(.+?)\s*\|\s*$", re.M)
+LEAD_VERDICT_RX = re.compile(r"^\**`?(PASS|FAIL|AMBIGUOUS|UNAVAILABLE)\b`?\**")
+PLACEHOLDER_RX = re.compile(r"<run-id>|YYYY-MM-DD")
+
+
+def _when(text):
+    """`(lo, hi, date)` in epoch seconds for an ISO date or date-time, or None."""
+    m = TS_RX.match(text or "")
+    if not m:
+        return None
+    try:
+        if m.group(2):
+            dt = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                t = dt.replace(tzinfo=datetime.timezone.utc).timestamp()
+                return t - SLACK, t + SLACK, m.group(1)
+            return dt.timestamp(), dt.timestamp(), m.group(1)
+        d = datetime.datetime.fromisoformat(m.group(1)).replace(
+            tzinfo=datetime.timezone.utc).timestamp()
+        return d - SLACK, d + DAY + SLACK, m.group(1)
+    except ValueError:
+        return None
+
+
+def _run_start(run_id):
+    """`(epoch, date)` the run id encodes, or `(0, None)` when it encodes none."""
+    m = RUN_DATE_RX.search(run_id)
+    if not m:
+        return 0.0, None
+    date = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    t = (m.group(4) or "").ljust(6, "0")
+    w = _when(f"{date}T{t[:2]}:{t[2:4]}:{t[4:6]}Z") if m.group(4) else _when(date)
+    return w[0], date
+
+
+def _mtime(path):
+    try:
+        return os.stat(path).st_mtime
+    except OSError:
+        return None
+
+
+def _probe_target(callee, names):
+    for rx in PROBE_FORMS:
+        m = rx.match(callee)
+        if m and m.group(1) in names:
+            return m.group(1)
+    return None
+
+
+def _table_rows(text, path):
+    """`[(name, verdict)]` from a TSV or a markdown table, in file order."""
+    rows = []
+    for line in text.splitlines():
+        if path.endswith(".md"):
+            if not line.lstrip().startswith("|"):
+                continue
+            cells = line.strip().strip("|").split("|")
+        else:
+            cells = line.split("\t")
+        if len(cells) >= 2:
+            rows.append((cells[0].strip().strip("`*").strip(), cells[1].strip().strip("`*").strip()))
+    return rows
+
+
+def _ev(lo, hi, verdict, date, where):
+    return {"lo": lo, "hi": max(lo, hi), "verdict": verdict, "date": date, "where": where}
+
+
+def collect_verdicts(root, names, ledger, problems):
+    """`{name: [evidence]}` from every record above, for the agents in `names`."""
+    out = {n: [] for n in names}
+    work = os.path.join(root, WORK_REL)
+    for dirpath, dirnames, filenames in os.walk(work, followlinks=False):
+        dirnames.sort()
+        run_id = os.path.relpath(dirpath, work).split(os.sep)[0]
+        for fn in sorted(filenames):
+            path = os.path.join(dirpath, fn)
+            is_table, is_edge = VERDICT_FILE_RX.match(fn), fn.endswith(".spawn")
+            if not (is_table or is_edge) or not os.path.isfile(path):
+                continue
+            rel = os.path.relpath(path, work).replace(os.sep, "/")
+            if not _inside(root, path):
+                problems.append(f"VERDICTS     work/{rel} resolves outside the project; not read")
+                continue
+            text = SYNC._text(path, 65536)
+            if text is None:
+                problems.append(f"VERDICTS     work/{rel} could not be read; no verdict taken from it")
+                continue
+            start, date = _run_start(run_id)
+            if is_table:
+                last = {}
+                for name, verdict in _table_rows(text, fn):
+                    if name in out:
+                        last[name] = verdict      # a later row of one file supersedes it
+                for name, verdict in last.items():
+                    out[name].append(_ev(start, _mtime(path) or start, verdict, date, f"work/{rel}"))
+                continue
+            hit = CALLEE_RX.search(text)
+            callee = (hit.group(1) or hit.group(2)) if hit else fn[:-6].partition("-to-")[2]
+            name = _probe_target(callee or "", out)
+            closed = CLOSED_RX.findall(text)
+            when = _when(closed[-1][0]) if closed else None
+            if name and when:
+                hi = when[1] if when[0] == when[1] else min(when[1], max(when[0], _mtime(path) or when[1]))
+                out[name].append(_ev(when[0], hi, closed[-1][1], when[2], f"work/{rel}"))
+    for rec in ledger:
+        name = os.path.splitext(os.path.basename(rec.get("file", "")))[0]
+        when = _when(str(rec.get("at", "")))
+        if rec.get("event") == "released" and name in out and when:
+            out[name].append(_ev(when[0], when[1], "PASS", when[2],
+                                 f"`wf-stamp --released` {rec.get('authority')}"))
+    for path in sorted(glob.glob(os.path.join(root, PERSONNEL_REL, "EMP-*.md"))):
+        m = EMP_RX.match(os.path.basename(path))
+        if not m or m.group(1) not in out or not _inside(root, path):
+            continue
+        text = SYNC._text(path) or ""
+        line = EMP_TABLE_RX.search(text) or EMP_LINE_RX.search(STAMP.section(text, "## Release Record") or "")
+        lead = LEAD_VERDICT_RX.match(line.group(1)) if line else None
+        if not lead or PLACEHOLDER_RX.search(line.group(1)):
+            continue          # the template's own `PASS — … YYYY-MM-DD` is never a verdict
+        dates = ISO_DATE_RX.findall(line.group(1))
+        run = RUN_DATE_RX.search(line.group(1))
+        date = (dates[-1] if dates else
+                f"{run.group(1)}-{run.group(2)}-{run.group(3)}" if run else
+                (ISO_DATE_RX.findall(os.path.basename(path)) or [None])[0])
+        when = _when(date)
+        if when:
+            out[m.group(1)].append(_ev(when[0], when[1], lead.group(1), date,
+                                       f"`{os.path.relpath(path, root).replace(os.sep, '/')}`"))
+    return out
+
+
+def _kind(verdict):
+    if verdict == "PASS":
+        return "PASS"
+    return "UNAVAILABLE" if verdict.startswith("UNAVAILABLE") else "NOT"
+
+
+def _at(e):
+    return f"{e['date'] or 'undated'} ({_clean(e['where'], 120)})"
+
+
+def _shown(e):
+    v = _clean(e["verdict"], 120)
+    if _kind(e["verdict"]) == "NOT" and not KNOWN_VERDICT_RX.match(e["verdict"]):
+        v = f"unrecognized verdict `{v}`"
+    return f"{v} {_at(e)}"
+
+
+def release_line(emp, evidence, ledger):
+    """`(line, state)` where state is PASS | NOT-RELEASED | NOT-PROBED | UNRELEASED | ADOPTED."""
+    if emp["fields"] is None:
+        return RELEASE_PREFIX + " not probed (pre-existing)", "ADOPTED"
+    amended = STAMP.release_state(ledger, emp["rel"])
+    if amended:
+        return (f"{RELEASE_PREFIX} UNRELEASED — amended under `{_clean(amended.get('authority'))}` "
+                f"at {_clean(amended.get('at'), 20)}, and no re-probe PASS is recorded "
+                f"(`wf-stamp --released`)"), "UNRELEASED"
+    evs = evidence.get(emp["name"]) or []
+    if not evs:
+        return RELEASE_PREFIX + " not probed — no verdict on disk", "NOT-PROBED"
+    latest = [e for e in evs if not any(o["lo"] > e["hi"] for o in evs)]
+    kinds = {_kind(e["verdict"]) for e in latest}
+    newest = max(latest, key=lambda e: (e["hi"], e["lo"]))
+    if kinds == {"PASS"}:
+        return f"{RELEASE_PREFIX} probe PASS {_at(newest)} · {NOT_VERIFIED}", "PASS"
+    if len({e["verdict"] for e in latest}) > 1:
+        # NEVER RESOLVED TOWARD PASS. Two records that cannot be put in order and do not
+        # agree are a question about the run; the chart states it instead of answering it.
+        parts = "; ".join(_shown(e) for e in sorted(latest, key=lambda e: -e["hi"])[:3])
+        return (f"{RELEASE_PREFIX} NOT RELEASED — verdicts that cannot be ordered disagree: "
+                f"{parts}"), "NOT-RELEASED"
+    if kinds == {"UNAVAILABLE"}:
+        return f"{RELEASE_PREFIX} not probed — probe {_shown(newest)}", "NOT-PROBED"
+    return f"{RELEASE_PREFIX} NOT RELEASED — probe {_shown(newest)}", "NOT-RELEASED"
+
+
+def stamp_line(emp, root):
+    """`(line, drift)` — the contract-stamp state as `wf-stamp` computes it."""
+    if emp["fields"] is None:
+        return STAMP_PREFIX + " — (adopted; no ORG-RECORD)", False
+    state, want, recorded = STAMP.classify(emp["body"], root)
+    wv, hv = STAMP.read_versions(emp["body"])
+    tail = f" · handbook-version {hv if hv is not None else '—'} · workforce-version {wv or '—'}"
+    if state in ("OK", "PRE-FOLD"):
+        head = f"sha256:{want[:12]}… (matches; wf-stamp {state})"
+    elif state == "MISMATCH":
+        head = (f"CONTRACT-DRIFT — recorded sha256:{recorded[7:19]}…, recomputed "
+                f"sha256:{want[:12]}…; queue a `review`")
+    elif state == "N/A":
+        head = "n/a (delegating tier — no ## Procedure contract to hash)"
+    elif state == "UNSTAMPED":
+        head = (f"UNSTAMPED — recomputed sha256:{want[:12]}…" if want else "UNSTAMPED")
+    else:
+        head = f"{state} — ## Procedure or ## Verification absent"
+    return f"{STAMP_PREFIX} {head}{tail}", state == "MISMATCH"
+
+
+# ── the header ────────────────────────────────────────────────────────────────
+
+def deny_line(root, problems):
+    """The measured deny line: workforce-owned deny rules still live in the project settings."""
+    owned = set()
+    path = os.path.join(root, OWNED_REL)
+    if os.path.lexists(path):
+        try:
+            if not _inside(root, path):
+                raise ValueError("resolves outside the project")
+            rec = json.load(open(path, encoding="utf-8"))
+            owned = {str(r) for r in (rec.get("permissions_deny_added") or [])}
+        except (OSError, ValueError, AttributeError) as exc:
+            problems.append(f"DENY         {OWNED_REL} could not be read ({exc}); the count is UNMEASURED")
+            return f"Deny layer measured this index: UNMEASURED — `{OWNED_REL}` could not be read."
+    live = set()
+    for rel in SETTINGS_RELS:
+        p = os.path.join(root, rel)
+        if not os.path.lexists(p):
+            continue
+        try:
+            if not _inside(root, p):
+                raise ValueError("resolves outside the project")
+            data = json.load(open(p, encoding="utf-8"))
+            live |= {str(r) for r in ((data.get("permissions") or {}).get("deny") or [])}
+        except (OSError, ValueError, AttributeError) as exc:
+            problems.append(f"DENY         {rel} could not be read ({exc}); the count is UNMEASURED")
+            return f"Deny layer measured this index: UNMEASURED — `{rel}` could not be read."
+    n, other = len(owned & live), len(live - owned)
+    line = ("Deny layer measured this index: NONE — prose-only on this install." if n == 0 else
+            f"Deny layer measured this index: {n} workforce-owned deny rule(s) live in the "
+            f"project settings.")
+    if other:
+        line += f" {other} other deny rule(s) there are not workforce-owned and are not counted."
+    return line
+
+
+def harness_version(arg):
+    if arg:
+        return arg
+    exe = shutil.which("claude")
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"\d+\.\d+\.\d+", r.stdout or "")
+    return m.group(0) if m else None
+
+
+def set_header(lines, gen_line, head_fn, deny):
+    """Rewrite the owned header lines in place. Returns the prior `workforce-version`, or None."""
+    h = next(i for i, l in enumerate(lines) if SYNC.CHART_H1_RX.match(l))
+    p = next(i for i, l in enumerate(lines) if l.startswith(HONESTY_LINES[0][:40]))
+    q = p
+    while q < len(lines) and lines[q].strip() and not lines[q].startswith("#"):
+        q += 1
+    lines[p:q] = list(HONESTY_LINES) + [deny]
+
+    def find(rx):
+        return next((i for i in range(h + 1, p) if rx.match(lines[i])), None)
+
+    prior = None
+    gi = find(SYNC.GENERATED_RX)
+    if gi is not None:
+        m = PRIOR_WV_RX.search(lines[gi])
+        prior = m.group(1) if m else None
+    hi = find(HEADCOUNT_RX)
+    entry = ENTRY_RX.search(lines[hi]).group(1) if hi is not None and ENTRY_RX.search(lines[hi]) else "CEO"
+    head = head_fn(entry)
+    ai = find(AUTO_RX)
+    if ai is None:
+        at = h + 2 if h + 1 < len(lines) and not lines[h + 1].strip() else h + 1
+        lines.insert(at, AUTO_LINE)
+        ai = at
+        gi = gi + 1 if gi is not None and gi >= at else gi
+        hi = hi + 1 if hi is not None and hi >= at else hi
+    else:
+        lines[ai] = AUTO_LINE
+    if gi is None:
+        gi = ai + 1
+        lines.insert(gi, gen_line)
+        hi = hi + 1 if hi is not None and hi >= gi else hi
+    else:
+        lines[gi] = gen_line
+    if hi is None:
+        lines.insert(gi + 1, head)
+    else:
+        lines[hi] = head
+    p = next(i for i, l in enumerate(lines) if l == HONESTY_LINES[0])
+    if lines[p - 1].strip():
+        lines.insert(p, "")
+    return prior
+
+
+# ── the Per-Employee Detail section ───────────────────────────────────────────
+
+def rebuild_block(chunk, stamp, release):
+    """A block with its two owned lines replaced (continuation lines included) and the Role
+    line left exactly as it was — or the UNWRITTEN marker where it has none."""
+    out, have_stamp, have_rel, skipping = [chunk[0]], False, False, False
+    for line in chunk[1:]:
+        if skipping and line[:1] in (" ", "\t") and line.strip():
+            continue
+        skipping = False
+        if line.startswith(STAMP_PREFIX) or line.startswith(RELEASE_PREFIX):
+            is_stamp = line.startswith(STAMP_PREFIX)
+            if not (have_stamp if is_stamp else have_rel):
+                out.append(stamp if is_stamp else release)
+            have_stamp, have_rel = have_stamp or is_stamp, have_rel or not is_stamp
+            skipping = True
+            continue
+        out.append(line)
+    role = next((i for i, l in enumerate(out) if l.startswith(ROLE_PREFIX)), None)
+    if role is None:
+        out.insert(1, UNWRITTEN)
+        role = 1
+    if not have_stamp:
+        out.insert(role + 1, stamp)
+    if not have_rel:
+        s = next(i for i, l in enumerate(out) if l == stamp)
+        out.insert(s + 1, release)
+    return out
+
+
+def set_detail(lines, rendered, keep, report):
+    """Rewrite `## Per-Employee Detail` in place. `rendered` is `{name: (stamp, release)}`;
+    a block named in `keep` (an agent on disk that could not be read) is left byte for byte."""
+    start = next((i for i, l in enumerate(lines) if DETAIL_RX.match(l)), None)
+    if start is None:
+        at = next((i for i, l in enumerate(lines) if l.strip() == SYNC.SKILLS_HEADING), len(lines))
+        while at > 0 and not lines[at - 1].strip():
+            at -= 1
+        lines[at:at] = ["", "## Per-Employee Detail", ""]
+        start = at + 1
+    end = next((i for i in range(start + 1, len(lines)) if H2_RX.match(lines[i])), len(lines))
+    body = lines[start + 1:end]
+    cuts = [i for i, l in enumerate(body) if H3_RX.match(l)] + [len(body)]
+    pre = [l for l in body[:cuts[0]] if l != NO_EMPLOYEES]
+    chunks, seen = [], set()
+    for a, b in zip(cuts, cuts[1:]):
+        chunk = body[a:b]
+        m = BLOCK_RX.match(chunk[0])
+        name = m.group(1) if m else None
+        if name is None or name in keep:
+            chunks.append(chunk)
+            continue
+        if name not in rendered:
+            report["ghost"].append(name)
+            continue
+        if name in seen:
+            report["duplicate"].append(name)
+            chunks.append(chunk)
+            continue
+        seen.add(name)
+        new = rebuild_block(chunk, *rendered[name])
+        report["updated" if new != chunk else "unchanged"].append(name)
+        chunks.append(new)
+    for name in sorted(set(rendered) - seen):
+        if chunks and chunks[-1] and chunks[-1][-1].strip():
+            chunks[-1] = chunks[-1] + [""]
+        chunks.append([f"### @agent-{name}", UNWRITTEN, *rendered[name], ""])
+        report["new"].append(name)
+    if not rendered:
+        pre = [l for l in pre if l.strip()] + ["", NO_EMPLOYEES, ""]
+    while pre and not pre[-1].strip():
+        pre.pop()
+    while pre and not pre[0].strip():
+        pre.pop(0)
+    pre = [""] + pre + ([""] if pre else [])
+    flat = pre + [l for c in chunks for l in c]
+    if end < len(lines) and flat and flat[-1].strip():
+        flat.append("")
+    lines[start + 1:end] = flat
+    report["unwritten"] = sorted(n for n in rendered if UNWRITTEN in _block_of(lines, n))
+
+
+def _block_of(lines, name):
+    head = f"### @agent-{name}"
+    try:
+        i = lines.index(head)
+    except ValueError:
+        return []
+    j = next((k for k in range(i + 1, len(lines)) if H3_RX.match(lines[k]) or H2_RX.match(lines[k])),
+             len(lines))
+    return lines[i:j]
+
+
+# ── the run ───────────────────────────────────────────────────────────────────
+
+def transform(text, root, today, harness, version, problems):
+    """`(new text, report)`. Pure over its inputs, so a second pass over its output is a no-op."""
+    nl = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(nl)
+    emps = employees(root, problems)
+    ledger, bad = STAMP.ledger_read(root)
+    if bad:
+        problems.append(f"LEDGER       {bad} unreadable line(s) in the stamp ledger; not taken as evidence")
+    report = {k: [] for k in ("new", "updated", "unchanged", "ghost", "duplicate", "drift",
+                              "quarantined")}
+    report["release"] = {}
+    evidence = collect_verdicts(root, {e["name"] for e in emps}, ledger, problems)
+    rendered = {}
+    for e in emps:
+        if e["body"] is None:
+            report["quarantined"].append(e["name"])
+            continue
+        stamp, drift = stamp_line(e, root)
+        if drift:
+            report["drift"].append(e["name"])
+        rel, state = release_line(e, evidence, ledger)
+        report["release"].setdefault(state, []).append(e["name"])
+        rendered[e["name"]] = (stamp, rel)
+    heads, depts, fan, orphans = fan_out([e for e in emps if e["body"] is not None])
+    report.update(headcount=heads, departments=depts, fanout=fan, orphans=orphans)
+    gen = (f"<!-- Generated: {today} | harness: claude-code {harness or '(version unread)'} | "
+           f"workforce-version: {version} -->")
+    deny = deny_line(root, problems)
+    report["deny"] = deny
+    report["prior"] = set_header(
+        lines, gen,
+        lambda entry: (f"<!-- headcount: {heads} | departments: {depts} | worst-case "
+                       f"{entry}-entry fan-out: {fan} -->"),
+        deny)
+    # A QUARANTINED FILE KEEPS ITS PRIOR BLOCK BYTE FOR BYTE: it is on disk, so it is not a
+    # ghost, and nothing here could say anything true about it.
+    set_detail(lines, rendered, set(report["quarantined"]), report)
+    return nl.join(lines), report
+
+
+def print_report(rel_chart, version, harness, today, rep, problems):
+    trans = (f"indexed by {rep['prior']}, now {version}" if rep["prior"] and rep["prior"] != version
+             else f"unchanged at {version}" if rep["prior"] else "no prior stamp")
+    print(f"wf-org-chart — {rel_chart}  ·  workforce-version {version} ({trans})")
+    print(f"  header      Generated {today} · harness claude-code {harness or '(version unread)'} · "
+          f"headcount {rep['headcount']} · departments {rep['departments']} · "
+          f"worst-case fan-out {rep['fanout']}")
+    print(f"  deny        {rep['deny']}")
+    for name in rep["new"]:
+        print(f"  + NEW       {name}")
+    for name in rep["ghost"]:
+        print(f"  - GHOST     {name}  block dropped: no agent file on disk")
+    for name in rep["updated"]:
+        print(f"  ~ UPDATED   {name}")
+    print(f"  = UNCHANGED {len(rep['unchanged'])}")
+    for name in rep["duplicate"]:
+        print(f"  ! DUPLICATE {name}  a second `### @agent-{name}` block, left as it is")
+    for name in rep["drift"]:
+        print(f"  ! CONTRACT-DRIFT {name}  queue a `review` (references/deferred.md)")
+    for name, boss in rep["orphans"]:
+        print(f"  ! ORPHAN    {name}  reports-to `{SYNC.safe_label(boss)}` names nobody on disk; "
+              f"counted under the entry")
+    rel = rep["release"]
+    print("  release     " + " · ".join(f"{k} {len(rel.get(k, []))}" for k in
+                                        ("PASS", "NOT-RELEASED", "UNRELEASED", "NOT-PROBED", "ADOPTED")))
+    for k in ("NOT-RELEASED", "UNRELEASED", "NOT-PROBED"):
+        if rel.get(k):
+            print(f"      {k}: {', '.join(rel[k])}")
+    for p in problems:
+        print(f"  ! {p}")
+    if rep["unwritten"]:
+        print(f"  ROLE-UNWRITTEN {len(rep['unwritten'])}: {', '.join(rep['unwritten'])} — write each "
+              f"block's `- Role:` line; a re-run keeps what is written there")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Write the org chart's header and Per-Employee "
+                                             "Detail stamp and release lines from disk.")
+    ap.add_argument("--root", default=os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    ap.add_argument("--execute", action="store_true", help="write the chart (default: report only)")
+    ap.add_argument("--date", help="the Generated: date, YYYY-MM-DD (default: today)")
+    ap.add_argument("--harness", help="the claude-code version (default: `claude --version`)")
+    args = ap.parse_args(argv)
+    root = os.path.abspath(args.root)
+    if not os.path.isdir(os.path.join(root, ".claude")):
+        print(f"wf-org-chart: no .claude/ under {root}; nothing written", file=sys.stderr)
+        return 2
+    today = args.date or datetime.date.today().isoformat()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", today):
+        print(f"wf-org-chart: --date {args.date!r} is not YYYY-MM-DD", file=sys.stderr)
+        return 2
+    if args.harness and not HARNESS_RX.match(args.harness):
+        print(f"wf-org-chart: --harness {args.harness!r} is not a version", file=sys.stderr)
+        return 2
+    version = _load_sibling("wf-conform").installed_version()
+    if not version:
+        # READ THE NUMBER, NEVER TYPE IT (org.md step 6): no readable release, no header.
+        print("wf-org-chart: the installed WORKFORCE-VERSION is unreadable; nothing written",
+              file=sys.stderr)
+        return 2
+    chart = os.path.join(root, SYNC.CHART_REL)
+    target, refusal = SYNC.chart_target(root, chart)
+    if refusal:
+        print(f"wf-org-chart: {refusal}", file=sys.stderr)
+        return 2
+    text = SYNC._text(target) if os.path.lexists(chart) else None
+    if os.path.lexists(chart) and text is None:
+        print(f"wf-org-chart: {SYNC.CHART_REL} could not be read as UTF-8; nothing written",
+              file=sys.stderr)
+        return 2
+    if text is None:
+        text = "# Org Chart\n\n" + "\n".join(HONESTY_LINES) + "\n"
+    elif not SYNC.is_org_chart(text) or not any(l.startswith(HONESTY_LINES[0][:40])
+                                                 for l in text.splitlines()):
+        print(f"wf-org-chart: {SYNC.CHART_REL} does not read as an org chart (no `# Org Chart` "
+              f"heading, or no line opening with the chain-of-command sentence); nothing written",
+              file=sys.stderr)
+        return 2
+    harness = harness_version(args.harness)
+    problems = []
+    new, rep = transform(text, root, today, harness, version, problems)
+    print_report(SYNC.CHART_REL, version, harness, today, rep, problems)
+    if new == text:
+        print(f"  unchanged   {SYNC.CHART_REL}")
+    elif not args.execute:
+        print(f"  would write {SYNC.CHART_REL} (run with --execute)")
+    else:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        SYNC.atomic_write(target, new)
+        back = SYNC._text(target)
+        again, _ = transform(back or "", root, today, harness, version, [])
+        if back != new or again != back:
+            print(f"wf-org-chart: READ-BACK FAILED — {SYNC.CHART_REL} does not hold what was "
+                  f"written, or a second pass would change it", file=sys.stderr)
+            return 2
+        print(f"  wrote       {SYNC.CHART_REL} (read back and re-derived: no change)")
+    owed = rep["unwritten"] or rep["quarantined"] or rep["duplicate"] or problems
+    return 1 if owed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -179,6 +179,16 @@ WRITERS = {
                  "fixtures/scripts/orgsync-new-agent"],
         "watch": "fixtures/scripts/orgsync-new-agent",
     },
+    # wf-org-chart runs at every `org index`. Pass 1 rewrites twelve blocks' stamp and
+    # release lines and the header; pass 2 must find each of them already current. A
+    # release line that re-derived differently from the chart it wrote (a verdict read off
+    # its own output, say) would show here as a changed chart.
+    "org-chart": {
+        "argv": ["workforce/bin/wf-org-chart", "--root",
+                 "fixtures/scripts/orgchart-missing-verdict-not-pass",
+                 "--date", "2026-11-29", "--harness", "2.1.0", "--execute"],
+        "watch": "fixtures/scripts/orgchart-missing-verdict-not-pass",
+    },
     # wf-timezone set writes TWO files: the user settings file and the user-scope
     # .settings-owned.json record. A second identical `set` must find env.TZ already at
     # that value and write neither — a re-recorded `env_object_added`, or a TZ member
