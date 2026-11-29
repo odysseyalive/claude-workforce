@@ -4187,6 +4187,42 @@ def _order_lines(text):
     return out
 
 
+def _managed_ics(root, lead, body):
+    """The ICs `lead` manages: every other handbook under `.claude/agents/` whose ORG-RECORD
+    names `lead` as its `reports-to`. The child's `reports-to` is the field the chart builds
+    every edge from (`org-chart-format.md`), so a shared `department` is not management."""
+    out = set()
+    agents = os.path.join(root, ".claude", "agents")
+    if not os.path.isdir(agents):
+        return out
+    for f in sorted(os.listdir(agents)):
+        if not f.endswith(".md") or f[:-3] == lead:
+            continue
+        try:
+            with open(os.path.join(agents, f), encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        boss = REPORTS_TO_RX.search(text)
+        if boss and boss.group(1) == lead:
+            out.add(f[:-3])
+    return out
+
+
+def _bind_ic_slots(root, lead, body, allow):
+    """THE AMEND-PATH CARVE-OUT IS BOUND TO THE LEAD'S OWN ICs. `handbook-templates.md` § Lead
+    lets a Lead write `.claude/agents/<ic>.md` and the other amend-path files for an IC it
+    manages. `_covers` reads any `<slot>` as `*`, so left alone the list would cover every
+    agent in the project, a sibling department's included, and the bound would be prose
+    only. So `<ic>` becomes each managed IC's name, and a Lead that manages none keeps no
+    `<ic>` token at all."""
+    slots = {a for a in allow if "<ic>" in a}
+    if not slots:
+        return allow
+    ics = _managed_ics(root, lead, body)
+    return (allow - slots) | {a.replace("<ic>", ic) for a in slots for ic in ics}
+
+
 def check_write_list(root, n, body, res, tally, index):
     """The § Guardrails write list, held against what orders this employee to write.
 
@@ -4206,6 +4242,7 @@ def check_write_list(root, n, body, res, tally, index):
     allow, said = write_allow_list(body)
     if not allow:
         return
+    allow = _bind_ic_slots(root, n, body, allow)
     tally["lists"] += 1
     found = []
     for label in ("## Procedure", "## Reporting"):
