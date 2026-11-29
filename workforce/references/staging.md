@@ -154,6 +154,21 @@ customer's first Lead probe failed against the placeholder and was filed against
 spawn ledger is what `review` diffs against the chart — a run whose spawns are invisible to it has no
 backstop at all (`enforcement.md`: the chain of command detects, it does not prevent).
 
+**The probes of a run are independent cold executors, so they are dispatched in waves, never one
+after another.** Each probe reads its own handbook, writes only its own `probe-<name>/` directory and
+`.spawn` edge, and needs no other probe's verdict. Dispatch every probe the run owes at once, in waves
+no wider than the session's concurrent cap (`platform.md` fact 8), and start the next wave as
+verdicts return. A batch run serially costs the sum of its probes' wall-clock, where a wave costs its
+slowest probe. Every caller of this phase inherits this rule: audit's authoring and re-probes, `hire`,
+`amend` and `review`.
+- **A probe whose `## Probe` task holds something shared goes in a wave of its own.** That covers a
+  file outside its scratch, a port, a dev server, and a database.
+- **`web_fetch` and browser renders are bound to e2e-proof-mcp's render lane, which every session on
+  the machine shares.** The lane admits only a few renders at once, fewer while an e2e suite runs, and
+  its limits belong to e2e-proof-mcp. So a wave whose probes fetch or render heavily is paced by the
+  lane, not by the spawn cap: widening it adds probes that wait for a render slot. Size such a wave
+  for the lane and leave the cap's headroom to probes that do not render.
+
 Spawns, no registration. This is the **off-the-street release gate** made mechanical: Carpenter
 requires an uninvolved party to execute the procedure cold, and a subagent is genuinely that — fresh
 isolated context, no conversation history, no memory of the authoring discussion. The uninvolved
