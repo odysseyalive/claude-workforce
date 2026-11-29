@@ -753,7 +753,7 @@ else: not an empty supersession register, not a foreign version anchor, not fore
 A run that withholds the additions for any of those reasons has confused the two appends — the error
 measured on `code-evaluator`, whose own additions sat unseeded for weeks while the catalog was, by every
 test in this section, appendable. The mechanism that performs this append is `bin/wf-seed`
-(`procedures/audit.md` § Step 6, evaluator maintenance); it keys on the insertion-point blocker alone.
+(`procedures/audit/step-6-execute.md` § Step 6, evaluator maintenance); it keys on the insertion-point blocker alone.
 
 **Ownership does not survive genuine unappendability, but the employee does** — and after the
 correction above this case is rare rather than routine, so reaching it should itself prompt a re-check. `records-ownership.md` defines a

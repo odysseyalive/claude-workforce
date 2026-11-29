@@ -53,7 +53,7 @@ the org chart.
 small. Design for what you can see — an org proposed from guesswork is worse than a small one proposed
 from facts.
 
-**Nothing at all to read?** That is charter-first (`audit.md` § Step 1a), and the evidence becomes the
+**Nothing at all to read?** That is charter-first (`procedures/audit/step-1-survey.md` § Step 1a), and the evidence becomes the
 user's **stated intent**. A charter is real evidence: *"a Next.js marketing site with a blog"* implies
 engineering and content before a single file exists. What it cannot supply is a verification command —
 see below.
@@ -271,7 +271,7 @@ for hire; a role that names none stays unstaffed and is **marked so honestly**, 
 check.
 
 This is the **same missing-role logic** audit's remediation runs against an existing org
-(`procedures/audit.md` § Step 5c), reachable whether the trigger is a greenfield design or a re-audit
+(`procedures/audit/step-5c-recruit-remediate.md` § Step 5c), reachable whether the trigger is a greenfield design or a re-audit
 (`SKILL.md` Core Principle 7c). The guardrails do not change: the minimum-viable-org and
 `headcount-skeptic` discipline still govern, panel disagreement still resolves to **fewer roles, never
 fewer departments the evidence supports**, and the result is the smallest set the work warrants — this

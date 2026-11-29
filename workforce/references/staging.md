@@ -150,24 +150,31 @@ placeholder`, opens no `DEF`, and names `/workforce audit` as the heal. *Added 2
 customer's first Lead probe failed against the placeholder and was filed against the handbook.*
 
 **Record the edge before spawning**, exactly as a dispatch does: write
-`.claude/workforce/work/<run-id>/audit-to-probe-<name>.spawn` first, with the fields and the UTC
+`.claude/workforce/work/<run-id>/<caller>-to-probe-<name>.spawn` first, the caller being `audit` for
+the main session or the Lead's name for a probe a Lead runs. A second probe of the same handbook in one
+run takes `-2`, then `-3`, on both its edge and its `probe-<name>-<n>/` directory; the first probe
+is unsuffixed, with the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
-message that spawns it. A probe is a spawn, and the
+message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned
+<VERDICT>`, the form `wf-org-chart` reads a verdict from. A probe is a spawn, and the
 spawn ledger is what `review` diffs against the chart — a run whose spawns are invisible to it has no
 backstop at all (`enforcement.md`: the chain of command detects, it does not prevent).
 
 **One probe per handbook per change set satisfies every step that owes one.** A change set is
 every edit made to a handbook since its last probe, the version stamp included. Its probe goes out
 once the caller's last step that edits the handbook has run, and a handbook is never probed twice
-for the same unprobed edits. In `audit`, Step 5's change set closes when Step 5h has run, so a
+for the same unprobed edits. A new hire's change set closes at its T5 registration, and it is probed before that; a later edit
+to it opens a new change set. In `audit`, Step 5's change set closes when Step 5h has run, so a
 handbook that Steps 5c, 5d and 5h all edited gets one probe, after 5h. A verdict that opens an
 amendment starts a new change set, and that gets its own probe. The record lines a run rewrites
 over a change set are records of it, not edits to it, and open no probe. Those are the contract
-stamp and the directive pins `wf-stamp` writes, and Step 6a's `Tier ceiling:` line.
+stamp and the directive pins `wf-stamp` writes, Step 6a's `Tier ceiling:` line, and the `model:` and
+`effort:` lines Step 6-M rewrites. A probe honors no frontmatter (`SKILL.md` Off-the-Street Release
+Gate rule 7), and a model change is not an amendment (`procedures/model-map.md` § Model Rewrite).
 
 **The probes of a run are independent cold executors, so they are dispatched in waves, never one
-after another.** Each probe reads its own handbook, writes only its own `probe-<name>/` directory and
-`.spawn` edge, and needs no other probe's verdict. Dispatch every probe the run owes at once, in waves
+after another.** Each probe reads its own handbook, writes only its own `probe-<name>/` directory, and needs no
+other probe's verdict; its caller writes its `.spawn` edge just before the spawn. Dispatch every probe the run owes at once, in waves
 no wider than the session's concurrent cap (`platform.md` fact 8), and start the next wave as
 verdicts return. A batch run serially costs the sum of its probes' wall-clock, where a wave costs its
 slowest probe. Every caller of this phase inherits this rule: audit's authoring and re-probes, `hire`,
@@ -366,10 +373,12 @@ and must never describe itself as having done so.
 
 **An orchestrator MUST NEVER infer a dispatched teammate's death from an empty or failed
 `ListAgents` or reachability check.** Liveness of a dispatched teammate is confirmed by ONE
-thing only — the artifact it was told to return: a probe writes to
-`.claude/workforce/work/<run-id>/probe-<name>/`, a handbook author returns its handbook, a
+thing only — the artifact it was told to return: a probe writes
+`.claude/workforce/work/<run-id>/probe-<name>[-<n>]/OUTPUT.md`, a handbook author returns its handbook, a
 panel member writes its brief. **Absent artifact → treat the teammate as STILL WORKING** (wait
-and poll); **present artifact → collect it, and never re-spawn.** A re-dispatch is authorized
+and poll); **present artifact → collect it, and never re-spawn.** For a probe the artifact is the `OUTPUT.md`
+at its own path, never the directory: the first probe's path is unsuffixed and a second takes `-2`
+(§ Phase B), so a second probe of a handbook is never mistaken for the first. A re-dispatch is authorized
 ONLY when the artifact is confirmed absent AND the teammate is confirmed gone by a POSITIVE
 signal — never by an empty list.
 
@@ -384,7 +393,7 @@ empty channel is not a negative one.
 *Measured on a live install: a dispatch wave read `No reachable agents` while three org-design
 panel members were still running, inferred the panel dead, and re-dispatched the whole panel —
 duplicate spawns and wasted tokens, caught only because the user stopped them by hand.
-`procedures/audit.md` § Step 5 carries the same rule for the authoring wave, and § Step 6d is
+`procedures/audit/step-5-author.md` § Step 5 carries the same rule for the authoring wave, and § Step 6d is
 why a later empty listing is EXPECTED rather than evidence of death.*
 
 ---

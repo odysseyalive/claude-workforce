@@ -46,8 +46,9 @@ the whole queue; with ids, only those rows.
 repair that exposes a stale contract, a conversion that leaves a dead reference, a reduction that
 orphans a hook — and each new row is added to the queue and discharged in **this same invocation**,
 never carried to a next run. The loop is: resolve every OPEN row, re-scan, resolve every row the
-last pass surfaced, repeat, and terminate only when a re-scan finds nothing OPEN but the two
-survivor categories below. A single pass that leaves freshly-surfaced rows OPEN is the deferment
+last pass surfaced, repeat, and terminate only when a re-scan finds nothing OPEN but the
+survivor categories below. Under `audit`, held rows and hand-backs awaiting the user's command also
+let it end (`procedures/audit/step-6b-discharge.md`). A single pass that leaves freshly-surfaced rows OPEN is the deferment
 queue rebuilding itself one level down, which is the exact failure this command exists to end.
 
 ### Classification — three outcomes, and there is no fourth
@@ -56,12 +57,13 @@ queue rebuilding itself one level down, which is the exact failure this command 
 |---|---|---|
 | **DISCHARGED** | the default for everything | the work is done in this run, and the row is closed with the evidence |
 | **DECIDED** | the row turns on a genuine either/or preference no evidence in the project can settle | put to the user as **one consolidated prompt**, then **applied in this run** — never parked as a standing "kept" refinement the user must come back to |
-| **QUEUED** | a fix in **another repository**, or a **measured host limit** with its attempt count | stays OPEN, and the cell carries the precondition |
+| **QUEUED** | a fix in **another repository**, a **measured host limit** with its attempt count, or a write the user's own `deny` or `ask` rule refuses (`references/audit-setup.md` § Step 0.05, item 1) | stays OPEN, and the cell carries the precondition |
 
-"A **user decision**" is no longer a queueable category. It is `DECIDED` — asked once at the end of the
-run and acted on — because a decision parked in a file is a decision nobody makes.
-Under `audit`, that one prompt is the only question after the setup questions, and `INV-BUDGET`
-counts it (`references/audit-setup.md` § The question budget).
+"A **user decision**" is no longer a queueable category. It is `DECIDED`, asked once and acted on in the same
+run, because a decision parked in a file is a decision nobody makes. The prompt is asked inside the
+loop, once nothing is open but `DECIDED` rows and the two survivor categories. Under `audit`, what it
+counts against and what else is counted beside it is `references/audit-setup.md` § The question
+budget.
 *Changed 2026-08-04: it was one of three legitimate categories in `deferred.md`, and rows 5 and 6 above
 are what that produced — two questions the user would have to go and find.*
 
@@ -76,8 +78,14 @@ nothing is the failure mode, and it is invisible without this check.
 
 ## How the work is dispatched
 
-**One agent per row, briefed with the row's tasklist.** The row's `what` cell is the scope; the agent
-returns the files it changed and the check it ran. Dispatch is the instrument here rather than inline
+**One re-measurement agent per row whose answer is not already in hand, and one repair unit per row
+that needs work.** The re-measurement agent re-runs the row's reproduction against the installed
+release and writes only its own `OUTPUT.md`; it repairs nothing. The repair unit is briefed with the
+row's tasklist: the row's `what` cell is the scope, and it returns the files it changed and the check
+it ran. **An answer is "already in hand"** when a measurement this run already took answers the row's
+reproduction against the installed release: a script's counted line, a `verify` finding, or a
+re-measurement's `OUTPUT.md`. A row carried in from an earlier run never starts in hand, because it
+closes only on a re-measurement against the installed release (`references/deferred.md`). Dispatch is the instrument here rather than inline
 work, because a row like *"rewrite the references in 14 skills"* is exactly the shape that exceeds one
 context — and the second user directive (`SKILL.md` § Directives) still governs the other direction:
 **a row whose answer is already in hand is closed with that answer, never with a spawn.**
@@ -103,7 +111,7 @@ that stops a run must be a number that run printed, and here the printed number 
 | delete anything | `sweep` — still the only destructive act, and this command does not shorten its gates |
 | edit an `<!-- origin: user \| immutable: true -->` span | nobody; those are never edited to tidy up after a run |
 | decide a preference on the user's behalf | the `DECIDED` prompt — a guess written into settings is indistinguishable from a decision |
-| discharge a row another command owns | that command, at its own entry (`deferred.md` § 2) |
+| discharge a row another command owns | that command, at its own entry (`deferred.md` § 2). Under `audit`, Step 6b runs that command's procedure in the run (`procedures/audit/step-6b-discharge.md`) |
 
 **It is not part of the sweep, and that is the point.** Rows 1 and 2 were *blocked by* the sweep while
 also being the work that unblocks it; running them through the destructive step was never possible.
@@ -116,12 +124,12 @@ Separating them means the sweep's preconditions get satisfied by work that never
 The provenance header (`procedures/verify.md` § Provenance header), then one line per row, then:
 
 ```
-INV-CLOSE   6 candidates · 4 discharged · 2 decided · 0 queued · 0 uncited refusals
+INV-CLOSE   6 candidates · 4 discharged · 2 decided · 0 queued · 0 held · 0 uncited refusals
 ```
 
 **`0 uncited refusals` is the number that matters**, and it prints at zero for the same reason every
 other invariant does: a missing line is silence, and silence reads as nothing having been refused.
 
-Under `--review`, and when invoked without `--execute`: classify, print every line above, write
-nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
-what was shown.
+Under `--review`, and when invoked without `--execute`: classify, print every line above, render
+no `DECIDED` prompt (print the rows it would hold), dispatch no re-measurement, write nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
+what was shown. Under `audit --review`, the audit's own closing command is named instead (`procedures/audit/modes.md`).

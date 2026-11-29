@@ -50,7 +50,7 @@ them. A pass that declines to auto-apply owes the reader the number.
 WHY THE CANARY RECORDER LIVES HERE, and not in a script of its own. PASS-STALE-CANARY
 already refuses to sweep a throwaway canary until `.claude/workforce/platform-local.md`
 records the measurement — this script is the file's only reader in the distribution.
-It had no writer anywhere: `audit.md` Step 6a and `verify.md` both instruct a run to
+It had no writer anywhere: `procedures/audit/step-6a-canary-reattempt.md` Step 6a and `verify.md` both instruct a run to
 WRITE that file on a canary PASS, and no script or step produced it, so it was
 hand-composed or silently skipped. Measured 2026-08-06 on this repository: a run
 recorded `INV-CANARY … PASS` in `org-config.md` and wrote no `platform-local.md` at
@@ -231,7 +231,7 @@ def apply_dead_hooks(root, rows, execute):
 # re-measured per harness version (`platform.md` § Staleness), so the one moment a
 # fresh canary is indispensable is exactly the moment this pass swept it away.
 # `MEASURED-ON` is now parsed and compared to the running version, which is the same
-# comparison `audit.md` Step 4b already makes before it returns `PASS (on record)`.
+# comparison `procedures/audit/step-4b-canary.md` Step 4b already makes before it returns `PASS (on record)`.
 # A running version that cannot be obtained falls to UNMEASURED and KEEPS the file:
 # this pass deletes, and an unanswerable question must not authorize a deletion.
 #
@@ -448,7 +448,7 @@ PASSES = [
 
 # ── the canary recorder ──────────────────────────────────────────────────────
 # THE PRODUCER FOR A FILE THAT HAD ONLY CONSUMERS. `staging.md` § The three outcomes,
-# `passes.md` § PASS-STALE-CANARY, `platform.md` § levels and `audit.md` Step 4b all
+# `passes.md` § PASS-STALE-CANARY, `platform.md` § levels and `procedures/audit/step-4b-canary.md` Step 4b all
 # READ `.claude/workforce/platform-local.md`; four documents told a run to write it and
 # nothing did. Every field below comes from an argument the canary returned or from
 # running `claude --version` — nothing here is composed, and a field that cannot be
@@ -534,7 +534,7 @@ MEASURED-AT:  {today}
 MEASURED-BY:  {by}
 TIER-LIMIT:   {tier_limit}
 
-**This file is the durable record of a canary that passed.** `references/procedures/audit.md`
+**This file is the durable record of a canary that passed.** `references/procedures/audit/step-4b-canary.md`
 § Step 4b reads it and returns `PASS (on record)` — skipping the spawn entirely — when its
 `MEASURED-ON` matches the running harness. Without it a canary can pass on every run forever and
 the next run still has to re-measure: a fact measured and not written down is a fact this project

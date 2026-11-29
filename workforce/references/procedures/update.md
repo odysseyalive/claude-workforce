@@ -291,7 +291,7 @@ the tree moved under it, each evaluator installed its `SKILL.md`, then read that
 proof the skill was the project's own and skipped every remaining row. One file per evaluator, no
 corpus, no agents — under `Verified: 195/195 files present`.*
 
-**Retiring the old project copies is `audit`'s half, not this one** (`audit.md` § Step 6-F). `update`
+**Retiring the old project copies is `audit`'s half, not this one** (`procedures/audit/step-6-f-evaluator-retire.md` § Step 6-F). `update`
 syncs and stops; it never walks a project.
 
 ### One fetch implementation

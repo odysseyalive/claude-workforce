@@ -234,7 +234,7 @@ because the harness moved is worse than proceeding with a stated caveat.
 ### Deferred tier canary — the follow-up `audit` promises
 
 An audit whose canary came back `UNAVAILABLE` registered its employees with the tier ceiling unverified
-and told the user `verify` re-runs it (`audit.md` Step 7). **This is where that promise is kept.**
+and told the user `verify` re-runs it (`procedures/audit/step-7-close.md` Step 7). **This is where that promise is kept.**
 
 - IF `platform-local.md` already matches the running harness → `PASS (on record)`; nothing to spawn.
 - ELSE → **run `staging.md` § Phase C with `--execute`**, and report the result with the `INV-CANARY`
@@ -670,7 +670,7 @@ for the reason § Constants gives below.
 ## Core companion freshness
 
 **The between-audit detector for the Step 4 force-refresh.** `audit` refreshes the Core companion
-skills to shipped source every run (`procedures/audit.md` § Step 4, `wf-companion`); this reports the
+skills to shipped source every run (`procedures/audit/step-4-chain-of-command.md` § Step 4, `wf-companion`); this reports the
 gap in the long stretch between audits, when a `/workforce update` has moved the shipped source under an
 org nobody has re-audited since.
 
@@ -687,7 +687,7 @@ and the per-skill rows exactly as the script prints them.
 | `DRIFTED` | it does not — **name the remedy**: `/workforce audit`, or `wf-companion --execute` |
 | `UNMANAGED` | the skill has no machine-owned region, so no refresh is possible without overwriting the project's own copy. **Report it; never call it a failure** |
 | `NO-REGION` | one marker without its pair — report and skip, never auto-repair |
-| `MIGRATE` | a Core skill older than its region: shipped items still sit inside the user's span, or `personnel-ledger` has no region. **Name the remedy: `/workforce audit`**, whose `wf-companion --execute` migrates it (`audit.md` § Step 4, its paragraph on a Core skill older than its region). Not a failure |
+| `MIGRATE` | a Core skill older than its region: shipped items still sit inside the user's span, or `personnel-ledger` has no region. **Name the remedy: `/workforce audit`**, whose `wf-companion --execute` migrates it (`procedures/audit/step-4-chain-of-command.md` § Step 4, its paragraph on a Core skill older than its region). Not a failure |
 | `SUPPLEMENT` | the same, but the split cannot be proved, so `--execute` will add the missing shipped items in a `WF-PRINCIPLES-SUPPLEMENT` block and move nothing. The row carries the reason; reproduce it |
 | `SUPPLEMENTED` | already healed that way: every current shipped item is present, in the supplement block or the user span. A settled state, reported with its reason on every run, never a failure |
 | `ABSENT` | **`--execute` materializes it** from shipped doctrine and reads it back; report mode names it and exits non-zero, because `invariants.md` row 23 makes absence a FAIL. *Until 2026-09-11 this row read "Step 0.3 materializes companions and `INV-COMPANIONS` counts them; this row defers to that gate rather than giving absence two owners" — Step 0.3 was prose and counting is not creating, so absence had zero owners and `/org` went missing through a whole audit at exit 0* |
@@ -841,7 +841,7 @@ IDENTITY bytes every spawn pays; `wf-claude-md` reports the `DUPLICATED` / `DERI
 *This file said nothing about CLAUDE.md's cost while `claude-md.md` stated that `verify` reports it.
 Doctrine on one side, silence on the other — written the same day, which is how fast that gap opens.*
 
-**`CLAUDE.md`, for content the conversion made false.** Distinct from the size proposal at `audit.md`
+**`CLAUDE.md`, for content the conversion made false.** Distinct from the size proposal at `procedures/audit/step-1-survey.md`
 Step 1, and the two never merge into one list:
 
 | Class | Test | Computed at |

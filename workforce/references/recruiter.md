@@ -109,7 +109,7 @@ Each master's URL also goes in `sources:`.
    **within the freshness window** (90 days) → reuse it as-is. Dependable, no network, no restat. This
    is the reuse that makes a non-deterministic source dependable: **cite, cache, restamp** — the same
    pattern the security catalog uses for its pinned upstream corpora (`evaluators.md` § Seeding).
-   **A re-audit does not override this rule.** § In audit's remediation and `procedures/audit.md`
+   **A re-audit does not override this rule.** § In audit's remediation and `procedures/audit/step-5c-recruit-remediate.md`
    § Step 5c force fresh research because the handbook's *bar* is what proved wrong. A `sourced: web`
    dossier inside the window already *is* fresh research, so it satisfies that forcing and is reused.
 2. **Absent, `sourced: seed`, or past the freshness window → the research below is DUE**, and it is a
@@ -249,7 +249,7 @@ employee to it. Before v1.10.0 there was no such check and dropping was the only
 one now, so there is no longer any reason to drop.
 
 **Never mark a mode `not-mechanizable` to avoid authoring the check.** The test is whether an assertion
-*exists*, not whether one is inconvenient — and the mark is auditable, because `procedures/audit.md`
+*exists*, not whether one is inconvenient — and the mark is auditable, because `procedures/audit/step-5c-recruit-remediate.md`
 § Step 5c prints the count and a run whose modes are all conveniently unmechanizable says so out loud.
 
 ---
@@ -263,7 +263,7 @@ what § Cache and freshness says: a `sourced: web` dossier stamped inside the fr
 research and satisfies this step as it stands. A seed, stale, or absent dossier triggers new research. A
 re-audit with 8- and 18-day-old web dossiers therefore re-derives both bars from those dossiers and
 researches nothing. The same discover-then-verify pass runs; the same UNAVAILABLE degradation
-applies. `procedures/audit.md` § Step 5c drives it, and the twin use — deriving the expected roster from
+applies. `procedures/audit/step-5c-recruit-remediate.md` § Step 5c drives it, and the twin use — deriving the expected roster from
 the project's domain (`org-design.md` § Where the greenfield org comes from, concretely) — is what makes
 the one mechanism reachable whether the trigger is a greenfield audit or a re-audit (`SKILL.md` Core
 Principle 7c).

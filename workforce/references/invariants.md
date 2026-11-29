@@ -240,7 +240,7 @@ the run handed back work in prose. **MEASURED 2026-08-05**: a run closed under a
 things I did not do"* — a fifth department *"proposed, not hired"* and an org reduction with *"that's
 your call"* — and every invariant passed, because neither had ever entered the queue. The candidate
 count in the summary line therefore includes **every proposal the run generated**; a proposal about the
-project's own org shape can never be `QUEUED` (`audit.md` § BLOCKING — the closing report carries NO
+project's own org shape can never be `QUEUED` (`procedures/audit/step-7-close.md` § BLOCKING — the closing report carries NO
 "what I did not do" section), so it is DISCHARGED or DECIDED, and DECIDED is applied in the same run.
 
 **Row 12 additionally asserts the queue ended EMPTY but for cited survivors, and row 17 that the
@@ -280,7 +280,7 @@ the gate unfireable.
 
 | | |
 |---|---|
-| **computed and gated** | as a precondition of the destructive step (`references/procedures/audit.md` § Step 6c) |
+| **computed and gated** | as a precondition of the destructive step (`references/procedures/audit/step-6c-sweep.md` § Step 6c) |
 | **printed** | in the closing report, before the findings (§ Step 7) |
 
 **This was wrong in the first version of this file, in the exact shape the project keeps recording.**
@@ -299,7 +299,7 @@ Run Invariants
   INV-BATCH       cap 200 · spent 20 · headroom 180 · batch 37 · RUNS THIS RUN
   INV-SUCCESSION  declared from skill-builder · 37 eligible · 37 converted · 0 unexplained
   INV-CANARY      attempt 1 UNAVAILABLE · attempt 2 PASS · 13 restamped
-  INV-CLOSE       6 candidates · 4 discharged · 2 decided · 0 queued · 0 uncited refusals
+  INV-CLOSE       6 candidates · 4 discharged · 2 decided · 0 queued · 0 held · 0 uncited refusals
   INV-REMAINDER   31 promoted · 31 reduced · 4 deleted (empty remainder) · 0 surface changes
   INV-STAGED      dispositioned 1 · staged 1 · marked 1 · 0 declined
   INV-SWEPT       staged 1 · removed 1 · refused 0 · 0 uncited refusals

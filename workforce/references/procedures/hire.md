@@ -346,7 +346,7 @@ is indistinguishable from a conversion whose T7 was skipped — which is the one
 refuses. `T2 N/A (hire)` and `T7 N/A (hire)` cost two lines and remove the ambiguity.
 
 **THE MARK IS A COMMITTED `T7c` ROW WHOSE ACTION IS `mark`, AND THAT IS THE WHOLE DEFINITION.** It is
-not an annotation in the skill, not a sidecar, and not run-local state — `audit.md` § Step 6c and
+not an annotation in the skill, not a sidecar, and not run-local state — `procedures/audit/step-6c-sweep.md` § Step 6c and
 `sweep.md` § Procedure both enumerate the removal set from those rows and nothing else, and `disband` reverses
 from the same place. **A `T7` row is the undo artifact, not the mark.** Nothing is written into the
 skill by either.
@@ -428,7 +428,7 @@ preserves instead is the only content the deletion could destroy — every
   the run as the single-file undo. **The `prior-sha` cell holds the 64-character digest and nothing
   else** — never `see .orig`, never `per-file`, never a description of where the value lives. A
   pointer cannot be compared against anything, and a cell that reads like a record while holding no
-  value is what let a COMMITTED T7 row ship with no `.orig` behind it (`audit.md` Step 6c
+  value is what let a COMMITTED T7 row ship with no `.orig` behind it (`procedures/audit/step-6c-sweep.md` Step 6c
   precondition 4, corrected 2026-08-03). `wf-conform` fails any T7 row whose `prior-sha` is not a sha.
 - **T2 is asserted, not assumed.** The extracted immutable spans are read back and compared byte-exact
   against the source before T4, and the count is journalled. **A skill whose extraction is short by even

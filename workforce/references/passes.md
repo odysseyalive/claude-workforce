@@ -158,7 +158,7 @@ whose job recurs per host and per harness version and which is never residue); a
 records a measurement **taken on the running harness**. Any one missing and the file is left alone.
 
 The third condition compares `platform-local.md`'s `MEASURED-ON` against the version the harness
-reports, which is the comparison `procedures/audit.md` Step 4b already makes before it returns
+reports, which is the comparison `procedures/audit/step-4b-canary.md` Step 4b already makes before it returns
 `PASS (on record)`. It was once a substring test for `TIER-LIMIT:`, which asks only whether a
 measurement was ever taken. On a host that had upgraded `claude`, the platform facts were stale and
 that condition was satisfied at the same time, so the pass deleted the canary a run had just written
@@ -225,7 +225,7 @@ whether it is an instruction or an example. Mention-vs-use is not decidable here
 
 `wf-apply --root <tree>` — **display by default, `--execute` is the consent.** Display prints the exact
 edit by path so it is read before it happens, the same shape `hooks.md` already applies to every write
-it makes. Wired into `audit.md` Step 1b; `--review` omits `--execute` and changes nothing.
+it makes. Wired into `procedures/audit/step-1b-census.md` Step 1b; `--review` omits `--execute` and changes nothing.
 
 Every pass declares its verdict against this mechanism, and the mechanism exists **whether or not any
 pass currently qualifies for `AUTO`**. That ordering is the directive above: build the remedy, then let

@@ -86,7 +86,7 @@ the entire mechanism. Asserted on every write.
 from the survey and writes it through `wf-companion --draft-objective`, replacing the placeholder span
 with an `origin: workforce | modifiable: true | drafted-by: …` span — never a user span, because the
 user has not written it yet. The user overturns the draft by editing it and freezes it by changing
-that opener to `origin: user | immutable: true` (`procedures/audit.md` § Step 1c).
+that opener to `origin: user | immutable: true` (`procedures/audit/step-1c-objective.md` § Step 1c).
 
 **Keep the whole file under ~120 lines.** Its cost is paid on every spawn of every employee, so
 length multiplies by headcount and fan-out. A constitution too long to preload is a constitution
@@ -211,7 +211,7 @@ items inside its own user span, and `wf-companion` skipped it. It now MIGRATES s
 TEXT, never by position — an item leaves the span only when its text is one a release shipped
 (`references/principles-history.md`) — after extracting the span verbatim to `directives/` (T2). A
 split it cannot prove becomes a `WF-PRINCIPLES-SUPPLEMENT` block below everything, named on every run
-(`procedures/audit.md` Step 4).*
+(`procedures/audit/step-4-chain-of-command.md` Step 4).*
 
 ---
 

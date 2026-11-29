@@ -97,7 +97,7 @@ Three requirements, and a handbook missing any one of them is not released:
    falls below the set's stated threshold. This is mechanical — a string comparison of two verdict
    lines — and it is the only check in this file whose ground truth is the person the work is for.
    The set lives at `${CLAUDE_PROJECT_DIR}/.claude/workforce/evals/<employee>.md`
-   (`procedures/audit.md` § Step 5f), and `INV-EVALS` (`invariants.md` row 30) counts whether it
+   (`procedures/audit/step-5f-calibrate.md` § Step 5f), and `INV-EVALS` (`invariants.md` row 30) counts whether it
    exists. *This cited the Judgment roles section of `evals.md` until 2026-09-14; that file was deleted in the
    simplification release (v1.30.2) and the eval-set rules now live in audit Step 5f.*
 2. **An uncatalogued finding may block.** Where a rule exists, cite it — naming the criterion is what
