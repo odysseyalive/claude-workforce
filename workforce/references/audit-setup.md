@@ -32,6 +32,26 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
 | 6 | 0.4d | Effort budget — Call B: creative-text, creative-visual | **1** | 2 |
 | — | 5 | Org designed from evidence, built, and reported | 0 | — |
 
+**Every ask an audit can make is counted here, and these are all of them:**
+
+- **The six setup questions above**, on every interactive run.
+- **The charter question**, a seventh setup question on a bare project and nowhere else (below).
+- **Step 6b's one `DECIDED` prompt**, asked only when at least one row is `DECIDED`. It holds every
+  row that no evidence in the project can settle (`procedures/discharge.md` § Classification). Among
+  them are a question a Lead hands back that no step settles (`procedures/audit.md` § Handing steps
+  to a Lead) and Step 5h's run-directory retention. It is asked once the discharge loop holds
+  nothing open but `DECIDED` rows and the two survivor categories, and its answers are applied
+  before the loop's closing re-scan.
+- **The `!` hand-backs.** Step 0.05 hands over one `! wf-settings-apply …` command for each write
+  the harness's classifier would refuse, and Step 6-H surfaces the same command when its write is
+  refused there. They are counted, not capped: each is a write the harness refuses from the
+  session, and there is no other way to make it (§ Step 0.05).
+
+`INV-BUDGET` prints all of them, for example `rendered 6 of 6 owed · decided prompt 1 (3 rows) ·
+hand-backs 0`, with 7 owed on a bare project. A setup question beyond those owed, a second
+`DECIDED` prompt, or any other ask is `UPHELD=false`, and the line names it verbatim. A row that
+needs the user after the prompt was asked is that second prompt: it is asked, and it is named.
+
 Everything else is a panel or an automatic gate. **Suppressed entirely** in headless, non-interactive,
 and `--quick` runs: those render nothing, write no markers, and install nothing that was not already
 authorized.
@@ -63,7 +83,7 @@ where a question is the obvious move and is refused:
 
 The only sanctioned addition is **charter-first** (asked inline here, not by a command —
 *there is no `procedures/charter.md` and this line cited one until 2026-09-10*): a bare directory has no
-evidence to read, so the charter comes from the user. That is a seventh question on an empty project and
+evidence to read, so the charter comes from the user. That is a seventh setup question on an empty project and
 nowhere else. **The ordinal is not decoration** — it grew as consent and the backup became questions and
 as the two budgets each split into two calls, and a stale ordinal here is how the ceiling quietly gains a
 slot.
@@ -836,8 +856,8 @@ The run prints **`INV-BUDGET`** — questions rendered against questions owed, *
 asked in** (`references/invariants.md`):
 
 ```
-INV-BUDGET   rendered 6 of 6 owed · 6 messages · in order
-INV-BUDGET   rendered 6 of 6 owed · 2 messages · NOT in order — calls 2-4 shared one message   UPHELD=false
+INV-BUDGET   rendered 6 of 6 owed · 6 messages · in order · decided prompt 1 (3 rows) · hand-backs 0
+INV-BUDGET   rendered 6 of 6 owed · 2 messages · NOT in order — calls 2-4 shared one message · decided prompt 0 · hand-backs 1   UPHELD=false
 ```
 
 **The order half is the run's own report, and it is advisory.** No hook can see sibling calls in one
@@ -848,8 +868,8 @@ call and says whether each call was answered before the next was issued (§ Rend
 question rendered," which catches a *missing* question and is blind to an *extra* one — so the budget was
 a ceiling with a floor-only invariant. A run that renders seven questions is as much a violation as one
 that renders five, and it is the more likely error: every added question feels locally justified.
-Print `rendered N of 6 owed`, and **N greater than 6 is UPHELD=false**, naming the surplus question
-verbatim.
+Print `rendered N of <owed> owed`, where owed is 6, or 7 on a bare project that earns the charter
+question, and **N greater than owed is UPHELD=false**, naming the surplus question verbatim.
 
 *Added 2026-08-04, after a run asked a fifth question — "Are you migrating off claude-enforcer, or
 running both systems?" — and held the org build on the answer. Three rules already forbade it: this

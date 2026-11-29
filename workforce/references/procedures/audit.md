@@ -14,7 +14,9 @@ evaluators are reached from the user install rather than written into the projec
 (`references/audit-setup.md` § Step 0.3); the org is designed from evidence and built.
 **The only questions are consent, the backup, the model budget, and the effort budget** — whether to
 proceed, whether to archive first, and which model and effort each lane runs at
-(`references/audit-setup.md` § The question budget). The lanes the budgets manage separately are
+(`references/audit-setup.md` § The question budget). The only questions after those are the
+charter question on a bare project and Step 6b's one prompt for the rows no evidence can settle,
+and the budget counts both, with the `!` hand-backs (the same section). The lanes the budgets manage separately are
 **analytical, creative-text, creative-visual, code**, plus the advisor; the advisor is an object on the
 backup call, not a lane and not a call of its own, and so is the user's time zone
 (`audit-setup.md` § Step 0.2, applied there by `wf-timezone`). Everything else is resolved by agent panels. Failures
@@ -2022,8 +2024,9 @@ unlinks it. **Retain the report.** What is stageable is a run directory whose `r
 copied to the org's own records and which no surviving record still points at; anything a record cites
 stays, and a run this audit did not itself finish is never a target. Where that leaves a project with
 hundreds of directories and no policy to thin them, say so with the numbers and let the user set the
-retention — that is a genuine either/or about their own history, resolved this run by applying their
-answer, never parked as an optional refinement.
+retention — that is a genuine either/or about their own history, so it is a `DECIDED` row in Step
+6b's one prompt (`audit-setup.md` § The question budget), resolved this run by applying the answer,
+never parked as an optional refinement.
 
 ## Step 6 — Execute
 
@@ -2504,6 +2507,7 @@ would be a decision the user never made, arriving through a command they ran for
 
 **The classifier may refuse this write, and that is the one legitimate hand-back.** When it does, surface
 the single `!` command at Step 0.05 exactly as § Step 6 requires, and never as a closing to-do list.
+`INV-BUDGET` counts it as a hand-back (`audit-setup.md` § The question budget).
 
 **Under `--review`: print what would be wired and what the output style would become, and write
 nothing.**

@@ -60,6 +60,8 @@ queue rebuilding itself one level down, which is the exact failure this command 
 
 "A **user decision**" is no longer a queueable category. It is `DECIDED` — asked once at the end of the
 run and acted on — because a decision parked in a file is a decision nobody makes.
+Under `audit`, that one prompt is the only question after the setup questions, and `INV-BUDGET`
+counts it (`references/audit-setup.md` § The question budget).
 *Changed 2026-08-04: it was one of three legitimate categories in `deferred.md`, and rows 5 and 6 above
 are what that produced — two questions the user would have to go and find.*
 
