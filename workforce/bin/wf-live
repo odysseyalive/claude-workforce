@@ -163,7 +163,7 @@ HISTORY_CUE = re.compile(
     r"\b(?:removed|retired|deleted|swept|deprecated|went|gone|no longer|used to|had been|was|"
     r"were|previously|earlier|said|did|ran|wrote"
     r"|(?<!\bis )(?<!\bare )(?<!\bbe )(?<!\bgets )(?<!\bget )"
-    r"(?:reported|returned|measured|attempted|fired))\b", re.I)
+    r"(?:reported|returned|measured|attempted|fired|kept))\b", re.I)
 SENTENCE_END = re.compile(r"(?<=[.!?])[*_`)\]]*\s+|\s\|\s|^\s*\|\s*|\s*\|\s*$")
 
 
@@ -342,7 +342,11 @@ def sentence_at(text, start, end):
 # `wf-asks.<sid>.json` and loads it, and `with_checklist` hands it to the juror.
 def artifact_names(src):
     """The per-session hand-off files a source composes: `f"wf-x.{sid}…"` or a `-flag`."""
-    return set(re.findall(r'f"(wf-[a-z-]+)\.\{', src)) | set(re.findall(r'"(wf-[a-z-]+-flag)', src))
+    # `"wf-x.%s.json" % sid` composes the same file as `f"wf-x.{sid}.json"`: `wf-task-tag`'s
+    # `wf-asks-shown` memo is written that way, and reading only the f-string form reported it
+    # stale in `platform.md`, where it is named as the file it is.
+    return (set(re.findall(r'f"(wf-[a-z-]+)\.\{', src)) | set(re.findall(r'"(wf-[a-z-]+)\.%s', src))
+            | set(re.findall(r'"(wf-[a-z-]+-flag)', src)))
 
 
 # CODE ONLY, NEVER PROSE. Splitting the raw source on `\n(?=def )` hung the comment block above
@@ -479,6 +483,12 @@ def disagreements(reg):
     """Where one part of the tree contradicts another. This is the payload."""
     out = []
     live_script = set(reg["scripts"])
+    # A SHIPPED SIBLING SKILL'S OWN bin/ IS LIVE TOO. The `timezone` skill ships `wf-timezone`
+    # under its own `bin/` (manifest.txt `exec-sibling`), and audit-setup.md § Step 0.2 runs it
+    # from there. Reading only workforce's `bin/` reported it BROKEN on every run since
+    # 2026-10-20, a correct instruction listed as a phantom.
+    for sd in skill_dirs():
+        live_script |= {n for n in names_in(os.path.join(sd, "bin")) if n.startswith("wf-")}
     # An agent is addressed as `wf-<dir>`; that name is backed by agents/<dir>/, not bin/.
     live_agent = {"wf-" + a for a in reg["agents"]} | set(reg.get("agent_hooks") or [])
 
