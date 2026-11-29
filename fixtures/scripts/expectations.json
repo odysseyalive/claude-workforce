@@ -19664,6 +19664,32 @@
       }
     }
   },
+  "orgchart-suffixed-probe-edge": {
+    "_why": "A SECOND PROBE OF ONE HANDBOOK IN ONE RUN IS SUFFIXED `-2` ON ITS EDGE (staging.md \u00a7 Phase B). m-second's first edge closed FAIL and its `-2` edge PASS later; n-lead-second is the same with a Lead as caller and AMBIGUOUS first. Against HEAD's wf-org-chart the `-2` callee names no agent, so only the first verdicts are read: `PASS 0 \u00b7 NOT-RELEASED 2`. Fixed, the suffix is taken off when the whole name matches nothing, and the later PASS is the release.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 2 \u00b7 NOT-RELEASED 0 \u00b7 UNRELEASED 0 \u00b7 NOT-PROBED 0 \u00b7 ADOPTED 0"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-m-second-2.spawn)",
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/platform-lead-to-probe-n-lead-second-2.spawn)"
+        ]
+      }
+    }
+  },
   "orgchart-not-a-chart": {
     "_why": "A FILE AT THE CHART PATH THAT WORKFORCE DID NOT WRITE IS NOT REWRITTEN. It has the `# Org Chart` heading but no chain-of-command line, which is the test wf-org-sync already applies (is_org_chart), so it is refused with exit 2 and left byte for byte.",
     "script": "wf-org-chart",
