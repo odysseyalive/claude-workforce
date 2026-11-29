@@ -750,7 +750,10 @@ You may delegate ONLY to: <names>. If work falls outside that list, STOP and ret
 `ESCALATE: <one line>` to your manager. Never spawn an employee not on this list.
 - <name> (<dept>) — <what they own>
 Escalation: <manager, or "return to your caller">
-Spawn budget: at most <N> in parallel, <M> per work order.
+Spawn budget: at most <N> in parallel, <M> per work order. It counts employees only. Outside it, you
+may spawn a gate instrument (a cold-read probe, a recruiter pass, a `workforce/agents/` template) only
+where the procedure step you are running names it, under that procedure's rules: `references/staging.md`
+for probes and templates, `references/recruiter.md` for the recruiter. Spawn nothing a step does not name.
 <!-- ORG-CHAIN END -->
 ```
 
