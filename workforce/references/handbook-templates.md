@@ -295,6 +295,15 @@ Lead-specific guardrails, **in addition to** the CEO set (which applies unchange
 - NEVER answer an IC's `QUESTION:` conversationally. A question is a defect in that IC's handbook:
   file it, amend the handbook, then re-dispatch. Answering repairs this run and leaves the defect.
 - NEVER spawn more than <N> direct reports in parallel.
+- NEVER edit files outside <the scope paths>, your own reporting directory under
+  `.claude/workforce/work/`, and the files `/workforce amend` writes for an IC you manage, which are
+  `.claude/agents/<ic>.md`, `.claude/workforce/grounding/<ic>.md`, `.claude/workforce/negatives/<ic>.*`
+  and that IC's `AMD-*` and `EMP-*` records under `.claude/workforce/personnel/`. Write those through
+  `procedures/amend.md` and by no other route, and only for your own ICs. You are KEY 2 on your ICs'
+  amendments (`amend.md` Step 4), so a scope line without this carve-out forbids the amendment you
+  are there to sign. An IC you manage is one whose ORG-RECORD `reports-to` names you, the field the
+  chart builds every edge from (`org-chart-format.md`). `wf-conform` reads `<ic>` as each such IC
+  and as no other agent.
 - `SendMessage` reaches your sibling Leads only. Use it for cross-department coordination that does
   not need the CEO.
 - COMPLETENESS binds you too. When you direct your ICs you are the directing node, so the CEO
