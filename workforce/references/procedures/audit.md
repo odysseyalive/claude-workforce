@@ -1132,7 +1132,7 @@ than an instruction to be careful.
 `handbook.md`, under the transaction order in `hire.md` § Transaction Order. Greenfield authors the whole
 roster as a batch (`hire.md` § Initial roster); brownfield authors conversions and new hires together.
 Every handbook is cold-read before its task completes; a probe failure is fixed in the same run, never
-deferred.
+deferred. The probes are dispatched in waves, as `staging.md` § Phase B states for every probe of a run.
 
 **During the authoring wave, a dispatched author's liveness is confirmed by the returned
 handbook, never by a reachability listing** — the rule is stated canonically in
@@ -1152,8 +1152,8 @@ holds every draft at once and runs out, exactly as predicted, from a constraint 
 impose.
 
 **The main context holds the roster, the returned verdicts, and the journal — never the drafts.** Run in
-waves under the concurrency cap (`procedure-for-procedures.md`), sequentially across waves; a sequential batch
-draws only on the session total (`platform.md` fact 8).
+waves under the concurrency cap (`platform.md` fact 8), sequentially across waves; a sequential batch
+draws only on the session total (the same fact).
 
 **IF the authoring capacity of THIS context is ever the stated reason to stop, convert, or defer → STOP
 and dispatch instead.** It is not a reason; it is the tell that authoring was about to be done in the
@@ -1185,6 +1185,11 @@ says the same). Diff the handbook's `## Verification` against the dossier's `## 
 gate against`. A gap is **DOCUMENT-attributed** (`SKILL.md` § Sacred-Directive Enforcement Gates,
 Failure-Attribution): the handbook did not name a failure mode the standard gates against, so the cure is
 to **amend the handbook in the same run and re-probe** it — not to flag it, not to defer it.
+**The research fans out in waves, the way the probes do** (`staging.md` § Phase B). A research pass
+reads the web, the handbook and the project, and writes one file: its role's dossier at
+`.claude/workforce/recruiting/<role-slug>.md` (`recruiter.md` § The dossier). Run one pass per role
+slug, not per employee, so two employees sharing a role never write the same dossier. The re-probes
+this item owes go in waves under the same rule.
 
 **1a. A failure mode that cannot be mechanized is CARRIED, never dropped — and this is the clause the
 step was missing.** Diffing against `## Verification` alone asks *"which researched modes became
@@ -1526,7 +1531,9 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    (`references/invariants.md` row 49) with every count, zeroes included; `failed` above zero is `NOT
    UPHELD`, and each `newer` or `adopted` handbook is named on its own line, left unwritten. Treat the edit as the amendment it is: the release gate re-opens
    (the Off-the-Street Release Gate (`SKILL.md`) rule 6) and the handbook is re-probed, or marked
-   `not probed (spawning unavailable)` DEGRADED exactly as a fresh registration would be.
+   `not probed (spawning unavailable)` DEGRADED exactly as a fresh registration would be. Every
+   handbook this step amended is re-probed in full, and the re-probes go out together in waves
+   (`staging.md` § Phase B), never one after another.
 4. **The between-audit detector is `wf-conform`'s advisory rows** (echo-back, version stamp) — this
    step is their fix, run where the fix is authorized. An advisory row is "reported, not blocking" so
    that pre-contract handbooks do not drown a `verify`; it is NEVER a license for an audit to report
@@ -2493,6 +2500,13 @@ arriving through a new door.*
 step can still change, and a finding first computed inside the report is one nothing can act on.
 
 **Under `--review`: classify and print, discharge nothing.** The run changed nothing to drain.
+
+**This step and `org index` run one after the other, never at the same time.** `org index` rewrites
+the chart, its `## Roster` included, and `/org` (`procedures/org.md` § Mode: `index`). Discharge
+writes `deferred.md` plus whatever its rows repair, and a row that hires or retires reaches the
+chart too (`hire.md`, `retire.md`). Two writers of one chart in parallel leave whichever finished
+last. The probes and research above fan out because each writes only its own file, and these two do
+not.
 
 ## Step 6c — The sweep (the only step that deletes)
 
