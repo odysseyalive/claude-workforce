@@ -150,7 +150,9 @@ placeholder`, opens no `DEF`, and names `/workforce audit` as the heal. *Added 2
 customer's first Lead probe failed against the placeholder and was filed against the handbook.*
 
 **Record the edge before spawning**, exactly as a dispatch does: write
-`.claude/workforce/work/<run-id>/audit-to-probe-<name>.spawn` first. A probe is a spawn, and the
+`.claude/workforce/work/<run-id>/audit-to-probe-<name>.spawn` first, with the fields and the UTC
+`opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
+message that spawns it. A probe is a spawn, and the
 spawn ledger is what `review` diffs against the chart — a run whose spawns are invisible to it has no
 backstop at all (`enforcement.md`: the chain of command detects, it does not prevent).
 
