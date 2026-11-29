@@ -7488,7 +7488,7 @@
     "env": {"CLAUDE_CONFIG_DIR": "${TREE}/.inbox"},
     "exit": 0,
     "want": [
-      "reopened  row 2          → upstream-reopen-newer--2.md · loose — resolved in 1.72.1, re-filed measured on 1.77.5",
+      "reopened  row 2          → upstream-reopen-newer--2.md · loose — resolved in 1.72.1, re-filed measured on 1.77.5 (the row's text changed since the close)",
       "resolved  row 3          upstream-reopen-newer--3.md — left as the maintainer closed it (1.77.5; re-filed measured on 1.77.5)",
       "resolved  row 11         upstream-reopen-newer--11.md — left as the maintainer closed it (1.72.1 on 2099-12-31; this queue was last written"
     ],
@@ -7510,6 +7510,38 @@
       ".inbox/workforce/upstream/upstream-reopen-newer--11.md": {
         "want": ["status=resolved | version=1.72.1"],
         "not": ["status=open"]
+      }
+    }
+  },
+  "upstream-reopen-carried": {
+    "_why": "odyssey-alive, run audit-20261129T180554Z on 1.96.3 (issue i2 item 3): 12 rows the maintainer marked resolved in 1.81.0 sat unchanged in deferred.md under a 2026-10-03 heading, the run re-measured none of them, and the display printed `would reopen row PL-U1 … loose — resolved in 1.81.0, re-filed measured on 1.96.3` for every one, because a newer install and a freshly written queue were the whole test. A resolved row now reopens only when the re-filing carries a measurement after the claimed fix. PL-U1 is carried verbatim under a heading naming no release, and stays closed. 28 is carried verbatim under a heading naming 1.76.0, a release BEFORE the 1.81.0 claim, and stays closed: a checker that took any release in a heading as evidence reopens it. 6 is the same text under odyssey-alive's own `re-measured against installed 1.96.3` heading, and 25 sits in a table whose header reads `Measured on 1.96.3 — evidence`: both are the queue saying they were measured after the fix, and both reopen. `upstream-reopen-newer` row 2 is the third kind of evidence, a row whose text changed since the close. Every close is dated 2026-11-05, before any checkout of this fixture, so the queue-postdates-close guard passes and only the evidence test decides.",
+    "script": "wf-upstream",
+    "args": ["--execute"],
+    "env": {"CLAUDE_CONFIG_DIR": "${TREE}/.inbox"},
+    "exit": 0,
+    "want": [
+      "resolved  row PL-U1      upstream-reopen-carried--PL-U1.md — left as the maintainer closed it (1.81.0; the row is carried unchanged since the close",
+      "resolved  row 28         upstream-reopen-carried--28.md — left as the maintainer closed it (1.81.0; the row is carried unchanged since the close",
+      "reopened  row 6          → upstream-reopen-carried--6.md · loose — resolved in 1.81.0, re-filed measured on 1.96.3 (its section heading names 1.96.3)",
+      "reopened  row 25         → upstream-reopen-carried--25.md · loose — resolved in 1.81.0, re-filed measured on 1.96.3 (its table header names 1.96.3)"
+    ],
+    "not": ["Traceback", "reopened  row PL-U1", "reopened  row 28"],
+    "after": {
+      ".inbox/workforce/upstream/upstream-reopen-carried--PL-U1.md": {
+        "want": ["status=resolved | version=1.81.0"],
+        "not": ["status=open"]
+      },
+      ".inbox/workforce/upstream/upstream-reopen-carried--28.md": {
+        "want": ["status=resolved | version=1.81.0"],
+        "not": ["status=open"]
+      },
+      ".inbox/workforce/upstream/upstream-reopen-carried--6.md": {
+        "want": ["row=6 | status=open -->", "so the claimed fix did not hold there (its section heading names 1.96.3)"],
+        "not": ["status=resolved"]
+      },
+      ".inbox/workforce/upstream/upstream-reopen-carried--25.md": {
+        "want": ["row=25 | status=open -->", "so the claimed fix did not hold there (its table header names 1.96.3)"],
+        "not": ["status=resolved"]
       }
     }
   },

@@ -141,6 +141,20 @@ fragments of a handbook line-count table, other trees' secrets and plugin code â
 them. A row owned by some other repository is still a legal survivor here; it routes to that
 repository, which is what naming it is for.
 
+**A ROW THE MAINTAINER RESOLVED REOPENS ONLY ON A NEW MEASUREMENT.** `wf-upstream` reopens a
+resolved inbox row when this queue re-files it measured on a release newer than the one that
+claimed the fix, and only then. Being newer is not enough: the queue must also postdate the close,
+and the re-filing must say it was measured. It says so in one of three ways: the row's own text
+changed since the close, its table header names the release (`Measured on 1.96.3 â€” evidence`), or
+its section heading does (`re-measured against installed 1.96.3`). A row carried forward unchanged,
+under a table and heading that name no release after the claimed one, leaves the close as it is,
+whatever shape the queue uses. So a run that re-measures a resolved row and finds it still failing
+writes that measurement into the row or files the row under a heading naming the installed release.
+A run that did not re-measure it changes nothing.
+*Measured 2026-11-29 on odyssey-alive, run `audit-20261129T180554Z` on 1.96.3: 12 rows resolved in
+1.81.0 and 1.83.3 sat unchanged under 2026-10-03 to 2026-10-16 headings, none re-measured that run,
+and every one printed `would reopen`.*
+
 **A WANT OF THIS PROJECT'S OWN IS NOT A FIX IN ANOTHER REPOSITORY, even when the row names
 workforce.** A feature or workflow change that serves this project's own job is built in this
 project's own org (its principles, hooks and handbooks) and is drained here like any other row about

@@ -41,6 +41,9 @@ and row id; it never appends and never writes a second copy. A row already `reso
 resolved while the project re-files it from the release that claimed the fix or an older one, and
 is REOPENED when the project re-files it measured on a newer release: that is the downstream
 reproduction failing against the fix, which is the one thing the close was waiting to learn.
+"Measured" means the re-filing says so: the row's text changed since the close, or its table
+header or section heading names a release after the claimed one. A row merely carried forward
+in a queue written on a newer install is not a measurement, and the close holds.
 """
 
 import argparse
@@ -310,6 +313,9 @@ def parse_rows(text, where):
             "verbatim": line.rstrip(),
             "declared": declared,
             "declared_workforce": declared_workforce,
+            # The table's header row, which `remeasured` reads for the release a column names:
+            # `| # | Gap | Resolution repo | Measured on 1.96.3 — evidence |`.
+            "header": " | ".join(headers),
             # `| Closed row | Fix, and how it was verified here |` — the table says what its rows
             # are in its first header cell, under a section heading that names only a run.
             "closed_table": bool(CLOSED_HEADING_RX.search(plain(headers[0]))),
@@ -536,6 +542,33 @@ def is_newer(measured, claimed):
     return a + (0,) * (width - len(a)) > b + (0,) * (width - len(b))
 
 
+# A release as a queue writes the one it measured on: `installed 1.96.3`, `Measured on 1.96.3`.
+# Three parts, because a two-part number in prose is as often a ratio as a release, and bounded
+# on both sides so a fourth part or a word glued to it is not read as one.
+RELEASE_RX = re.compile(r"(?<![\w.])(\d+\.\d+\.\d+)(?![\w]|\.\d)")
+INBOX_ROW_RX = re.compile(r"^## The row, verbatim\n\n```\n([^\n]*)\n```", re.M)
+
+
+def remeasured(row, existing, claimed, installed):
+    """What in this re-filing says the row was MEASURED on a release after `claimed`, or ''.
+
+    Two things count. The row's own text changed since the inbox file last recorded it, so a run
+    after the close rewrote what it found. Or the row's table header or section heading names a
+    release after `claimed` and no later than `installed` — the queue saying the rows under it
+    were re-measured there. The row's own text is NOT read for a release when it is unchanged:
+    unchanged, it is the text the maintainer closed, so any release it names predates the close.
+    """
+    m = INBOX_ROW_RX.search(existing or "")
+    if m and m.group(1) != row["verbatim"]:
+        return "the row's text changed since the close"
+    for where, text in (("its table header", row.get("header", "")),
+                        ("its section heading", row.get("section", ""))):
+        for rel in RELEASE_RX.findall(plain(text)):
+            if is_newer(rel, claimed) and not is_newer(rel, installed):
+                return "%s names %s" % (where, rel)
+    return ""
+
+
 def header_fields(text):
     """The `key=value` pairs of an inbox file's marker comment."""
     m = re.search(r"<!--\s*%s\s*\|([^>]*)-->" % re.escape(MARKER), text or "")
@@ -555,10 +588,11 @@ def verbatim_block(row):
     return "## The row, verbatim\n\n```\n%s\n```\n" % row["verbatim"]
 
 
-def render(slug, root, row, shape, why, run, version, reopened="", drafted=""):
+def render(slug, root, row, shape, why, run, version, reopened="", drafted="", evidence=""):
     """The inbox file for one row. `reopened` names the release whose claimed fix this re-filing
     measured as failing, when the row was resolved before it. `drafted` is the date this row was
-    last printed as a ready-to-file issue, or empty when it never was."""
+    last printed as a ready-to-file issue, or empty when it never was. `evidence` is what
+    `remeasured` found that says the re-filing was measured after that release."""
     cites = citations(row)
     # THE MARKER CARRIES SCRUBBED VALUES, NEVER THE RAW CELL. `row["id"]` comes from a Markdown
     # table in a file an agent edits, and this comment is MACHINE-READ — `header_fields` parses
@@ -575,8 +609,9 @@ def render(slug, root, row, shape, why, run, version, reopened="", drafted=""):
         "# %s — row %s\n\n" % (slug, row_key),
         "- status: **open**\n",
         ("- reopened: %s — marked resolved in `%s`, and this project re-filed it measured on "
-         "`%s`, so the claimed fix did not hold there\n"
-         % (time.strftime("%Y-%m-%d", time.gmtime()), reopened, version) if reopened else ""),
+         "`%s`, so the claimed fix did not hold there (%s)\n"
+         % (time.strftime("%Y-%m-%d", time.gmtime()), reopened, version, evidence)
+         if reopened else ""),
         "- project root: `%s`\n" % root,
         "- source: `.claude/workforce/deferred.md:%d`%s\n"
         % (row["line"], " (§%s)" % row["section"] if row["section"] else ""),
@@ -817,8 +852,15 @@ def record(root, args):
         # whatever is installed now. MEASURED on this machine: `amishwbf.com`'s queue was written
         # 2026-10-02 and its rows 11-13 closed 2026-10-03 in 1.74.0 — with the install at 1.80.1
         # a version test alone reopened all three on a queue that never saw the fix.
+        #
+        # AND THE RE-FILING MUST CARRY A MEASUREMENT. A newer install and a freshly written queue
+        # say only that the row is still in the file. MEASURED 2026-11-29 on odyssey-alive, run
+        # `audit-20261129T180554Z` on 1.96.3: 12 rows the maintainer closed in 1.81.0 sat
+        # unchanged under a 2026-10-03 heading, the run re-measured none of them, and the display
+        # printed `would reopen` for all 12. `remeasured` names what in the row, its table or its
+        # section says it was measured after the claimed fix; with nothing, the close holds.
         fields = header_fields(existing)
-        reopened = ""
+        reopened = evidence = ""
         if fields.get("status") == "resolved":
             claimed = fields.get("version", "")
             closed_on = re.search(r"^- status: \*\*resolved\*\* in `[^`\n]*` \((\d{4}-\d\d-\d\d)\)",
@@ -833,8 +875,16 @@ def record(root, args):
                       "this queue was last written %s, so it never measured that release)"
                       % (row["id"], name, claimed, closed_on.group(1), written or "?"))
                 continue
-            # The marker is a file anything can edit; what is carried into the body is a release.
-            reopened = claimed if VERSION_RX.fullmatch(claimed) else safe_part(claimed, "?")
+            # The marker is a file anything can edit; what is carried on is a release.
+            release = claimed if VERSION_RX.fullmatch(claimed) else safe_part(claimed, "?")
+            evidence = remeasured(row, existing, claimed, version)
+            if not evidence:
+                print("  resolved  row %-10s %s — left as the maintainer closed it (%s; the row "
+                      "is carried unchanged since the close, and neither its table header nor "
+                      "its section heading names a release after %s it was measured on)"
+                      % (row["id"], name, release, release))
+                continue
+            reopened = release
         # A DRAFT ONLY WHEN THERE IS SOMETHING NEW TO FILE. The project re-files every open row
         # on every audit, so drafting on every write hands the user the same issue each time.
         # A row is drafted when its inbox file is new, when its text changed since the file was
@@ -845,9 +895,9 @@ def record(root, args):
         draft = not maint and (not existing or verbatim_block(row) not in existing
                                or not stamp)
         drafted = today if draft else (stamp.group(1) if stamp else "")
-        body = render(slug, root, row, shape, why, run, version, reopened, drafted)
+        body = render(slug, root, row, shape, why, run, version, reopened, drafted, evidence)
         verb = ("reopen" if reopened else "add" if not existing else "update")
-        detail = (" — resolved in %s, re-filed measured on %s" % (reopened, version)
+        detail = (" — resolved in %s, re-filed measured on %s (%s)" % (reopened, version, evidence)
                   if reopened else "")
         if not args.execute:
             print("  %-9s row %-10s → %s · %s%s"
@@ -1077,7 +1127,7 @@ def inbox_row(text, fields):
     """`(root, row)` rebuilt from an inbox file's own text; `row` is None when it carries none."""
     m_root = re.search(r"^- project root: `([^`\n]*)`$", text, re.M)
     m_src = SOURCE_RX.search(text)
-    m_row = re.search(r"^## The row, verbatim\n\n```\n([^\n]*)\n```", text, re.M)
+    m_row = INBOX_ROW_RX.search(text)
     root = m_root.group(1) if m_root else ""
     if not m_row:
         return root, None
