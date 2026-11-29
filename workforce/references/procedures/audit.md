@@ -2028,7 +2028,7 @@ answer, never parked as an optional refinement.
 ## Step 6 — Execute
 
 Order: **conversions (each reduced at T7b) → **staging the removal set (Step 6-S)** → handbooks → the canary re-attempt (Step 6a) → data skills → charter and
-principles → **memory rules (Step 6-K)** → model rewrite (Step 6-M) → `org index` → `org embed` → **seed evaluator additions + refresh house rules (Step 6-E)** →
+principles → **memory rules (Step 6-K)** → model rewrite (Step 6-M) → **seed evaluator additions + refresh house rules (Step 6-E)** → **wire the shipped hooks (Step 6-H)** → **retire the project's evaluator copies (Step 6-F)** → `org index` → `org embed` →
 `wf-claude-md` → `checksums` → `verify` → **discharge (Step 6b)** → the sweep.** *(Step 6-G, the git pin-guard install, sits between `checksums` and `verify`. The install is RETIRED — its script was removed on the user's marks — and the step now REMOVES a stranded guard instead of installing one, through the `--heal` this audit already runs. Measured 2026-10-10: four repositories on one workstation were still running the retired copy on every commit.)*
 
 **The main session performs its own steps in exactly this order, whether or not an arrow below
@@ -2038,7 +2038,8 @@ start. These are the arrows that are dependencies, with the reason for each:
 
 - **Every step that writes a handbook comes before `org index`.** Those steps are conversions, Step
   6-S and `handbooks` (all three through the conversion journal), Step 6a's `Tier ceiling:` restamp,
-  Step 6-K's amendments, and Step 6-M's `model:` pins. `org index` reads every handbook's
+  Step 6-K's amendments, Step 6-M's `model:` pins, and Step 6-F's removal of registrations that
+  pointed into a retired copy. `org index` reads every handbook's
   frontmatter, `ORG-RECORD` and contract stamp, and the journal (`procedures/org.md` § Mode:
   `index`, steps 1 and 1a). The chart is written last, from committed rows (`SKILL.md` §
   Atomic-or-Absent Conversion Gate, rule 8). So `org index` also waits for every unit handed to a
@@ -2051,6 +2052,11 @@ start. These are the arrows that are dependencies, with the reason for each:
   its `--review` line).
 - **Step 6-E comes before `checksums` and `verify`.** It writes regions into catalog files that hold
   immutable spans, and `verify` checks its result (§ Step 6-E).
+- **Step 6-H comes before Step 6-F.** Step 6-F refuses to retire a file a hook registration still
+  names, and completes once `hooks` has unregistered it in the same audit (§ Step 6-F). Step 6-H's
+  call removes what a retired release left registered (§ Step 6-H).
+- **Step 6-F comes before `checksums`**, because it lifts immutable spans into `CATALOG-ANCHOR.md`
+  (§ Step 6-F).
 - **`verify` → discharge → the sweep**, for the reason given under **Discharge sits between `verify`
   and the sweep** below.
 
