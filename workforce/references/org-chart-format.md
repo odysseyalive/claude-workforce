@@ -241,9 +241,9 @@ rather than omitting the section — an absent table and an empty one must not l
 
 ## Per-Employee Detail
 ### @agent-eng-test-writer
-- Role · Scope · Exit criteria · Verification command · Escalates to
-- Eval set: 7 cases, 7/7 on 2026-07-20 · Contract stamp: sha256:…
-- Release: probe PASS 2026-07-29 · not verified by probe: model, tools, background
+- Role: … · Scope: … · Exit criteria: … · Verification: … · Escalates to: eng-lead
+- Contract stamp: sha256:3f1c… (matches; wf-stamp OK) · handbook-version 3 · workforce-version <WORKFORCE-VERSION>
+- Release: probe PASS 2026-07-29 (audit-20260729T…) · not verified by probe: model, tools, disallowedTools, background, maxTurns
 ```
 
 The honesty line is **mandatory and verbatim** (Chain-of-Command Gate). **The deny-measurement line
@@ -275,6 +275,56 @@ name — `Status` → `adopted`, a `Release Record` column → `not probed (pre-
 from frontmatter — and **a column the hook cannot fill mechanically is `—`**, which is this section's
 rule applied one artifact further out. A table with no `Status` column gets the row and a report
 saying the status could not be written; the hook never adds a column to somebody's table.
+
+## What `wf-org-chart` writes
+
+`org index` step 6 runs `wf-org-chart --root <project> --execute`. It writes the lines below from
+disk and changes no other byte of the chart.
+
+| Line | Derived from |
+|---|---|
+| `<!-- AUTO-GENERATED … -->`, `<!-- Generated: … -->` | the date, `claude --version` (or `--harness`), the installed `WORKFORCE-VERSION` |
+| `<!-- headcount: … -->` | governed handbooks (ORG-RECORD present); distinct `department:` values; worst-case entry fan-out |
+| the honesty paragraph | the verbatim text above, ending in one measured `Deny layer` line |
+| `- Contract stamp:` in each block | `wf-stamp`'s state for the handbook, plus its ORG-RECORD `handbook-version` and `workforce-version` |
+| `- Release:` in each block | the verdict sources below |
+
+**Fan-out** is computed from the tree that every `reports-to` draws. The entry pays one spawn per
+top-level node. Each node adds its costliest reports, up to its `max-direct-spawns`, recursively. A
+missing cap counts as no cap, because a worst case may not understate. The deny line counts the
+`permissions_deny_added` rules in `.claude/workforce/.settings-owned.json` that are still in
+`.claude/settings.json` or `.claude/settings.local.json`. Other deny rules there are named as not
+counted. An unreadable file makes the count `UNMEASURED`, never `NONE`.
+
+**The Release line comes from every record workforce already writes, and from nothing else.**
+It must neither claim a probe that never ran nor deny one that did. There are four records:
+
+| Record | Read as a verdict when | Its time |
+|---|---|---|
+| `probe-verdicts.tsv` or `.md` anywhere under `work/<run-id>/`, a Lead's subdirectory included | a row's first cell names the handbook; a later row of the same file supersedes an earlier one | from the run's start to the file's last write |
+| a probe edge's `.spawn` (callee `probe-<name>`, `reprobe-<name>`, `<name>-probe` or `<name>-cold-reader`) | its `closed:` line reads `returned <VERDICT>` or `verdict=<VERDICT>` | the `closed:` timestamp, or that whole day when only a date is written |
+| a `released` event in the stamp ledger | always, as PASS | its `at:` instant |
+| an EMP's `## Release Record` (table row or `- Cold-executor probe:` bullet) | it leads with the verdict and is not the template's `<run-id>` / `YYYY-MM-DD` placeholder | the day it names, or the EMP's own date |
+
+A closure written in prose ("re-probe PASS; looked fine") and an edge that is a dispatch, not a
+probe, are not verdicts. One verdict supersedes another only when its time starts after the other's
+ends. The latest verdicts are those nothing supersedes, and the line follows them:
+- all `PASS` → `probe PASS`;
+- one non-PASS verdict → `NOT RELEASED` (`not probed` for `UNAVAILABLE`);
+- disagreeing verdicts that cannot be ordered → `NOT RELEASED — verdicts that cannot be ordered
+  disagree: …`, naming each. Never resolve these toward PASS.
+
+Only a verdict that is exactly `PASS` is a pass; any other text reads `NOT RELEASED`. No record at
+all is `not probed — no verdict on disk`. An `amended` ledger record with no `released` after it
+reads `UNRELEASED`, whatever else says PASS. An adopted agent reads `not probed (pre-existing)`. The
+line is the current state, never a history: the history stays in those records.
+
+**The Role line is judgment, and the script never writes one.** A block it adds holds
+`- Role: UNWRITTEN — …`, and the script exits 1 naming it until the model writes the line. Every
+line in a block other than the two it owns is kept verbatim. That covers the Role line, `Hired:` and
+notes. A block whose agent file cannot be read is kept whole. Every section the table does not name
+is model-written or `wf-org-sync`'s: Chain of Command, Roster, Departments, Orchestrators and
+Mechanicals.
 
 ## The generated `## Skills` block
 
@@ -340,7 +390,8 @@ chart, and reports **NEW / REMOVED / UPDATED / UNCHANGED**.
 - Written **last**. Converted and hired employees come **only from COMMITTED conversion-journal
   rows**, never from the plan, so a half-converted project gets an honest chart, not an aspirational
   one. Adopted rows (§ Adopted rows) are not journal rows, and this rule never drops them.
-- Recomputes worst-case fan-out (`procedure-for-procedures.md`) into the header.
+- Recomputes worst-case fan-out into the header, through `wf-org-chart` (§ What `wf-org-chart`
+  writes).
 - **Re-derives every edge from `reports-to` and rewrites `direct-reports` to match** in governed
   handbooks only (an adopted file has no ORG-RECORD mirror, and index changes zero bytes of it),
   printing `INV-EDGES` (`references/invariants.md` row 34) with every count and reporting each
