@@ -2955,6 +2955,8 @@ row id: the next audit of the same project rewrites the same file rather than fi
 a maintainer has marked resolved stays resolved, unless this run re-files it measured on a NEWER release
 than the one that claimed the fix: then it is reopened and the output says `reopened`, because that is
 the claimed fix failing here.
+What counts as measured is the `references/deferred.md` paragraph "A ROW THE MAINTAINER RESOLVED
+REOPENS ONLY ON A NEW MEASUREMENT": a row carried forward unchanged does not reopen.
 
 **It does not close the downstream row, and must not.** `references/deferred.md` is explicit that the row
 is closed by the downstream run that RE-RUNS its own reproduction and watches it pass — never by an
