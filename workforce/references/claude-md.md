@@ -11,7 +11,7 @@ reference   3,225 B                 constraints
 
 An employee received **89% CLAUDE.md and 11% its own handbook**, in a project with no source code. That
 is the measurement behind the user directive at `SKILL.md` § Directives, and it reversed a stance this
-project had held in two places — `audit.md` Step 1 and `verify.md` § The user's own files both read
+project had held in two places — `procedures/audit/step-1-survey.md` Step 1 and `verify.md` § The user's own files both read
 *"never edit it — it is the user's file, and this is a proposal."*
 
 ---
@@ -175,7 +175,7 @@ remaining candidate it had in view as the sole possibility. A hook was never con
 was actually asking for. Left visible rather than reworded because the reasoning is persuasive and a
 later edit would re-derive it: that `CLAUDE.md` cannot be replaced by a handbook is not a reason it
 cannot be replaced at all. The hook is recorded at `procedures/hooks.md` § What is wired and in
-`procedures/audit.md` § Step 1a, which states it re-injects the request every turn.*
+`procedures/audit/step-1-survey.md` § Step 1a, which states it re-injects the request every turn.*
 
 **The cost is stated rather than hidden — this file's own thesis is bytes paid per spawn, so an addition
 that skipped the number would be the overclaim this project bars everywhere else.** In the generated

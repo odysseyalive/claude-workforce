@@ -66,7 +66,7 @@ answer**, which is a wider rule than "a command already does this."*
 29,891 B, 89% of everything an employee receives before its task**, against 476 B of routing and 3,225 B
 of its own handbook — in a project with no source code. Fact 6 is why: CLAUDE.md is injected into every
 non-fork subagent with **no per-agent opt-out**, so it is the one context cost an org cannot control and
-it is multiplied by fan-out. This directive reverses a stance held until now — `audit.md` Step 1 and
+it is multiplied by fan-out. This directive reverses a stance held until now — `procedures/audit/step-1-survey.md` Step 1 and
 `verify.md` § The user's own files both read "never edit it — it is the user's file, and this is a
 proposal." Mechanics at `references/claude-md.md`; the operational reading is — **workforce generates a
 marked region and may remove only what it can prove moved into a handbook or an extracted directive.
@@ -110,7 +110,7 @@ fit N skills into M handbooks has measured the wrong thing: the handbook was nev
 was going. And because directive one makes preservation the floor, **reduction is a transform with a
 verification — the reduced skill must still answer every invocation it answered before** — never a
 deletion with a rationale. Mechanics at `references/conversion-taxonomy.md` § The remainder test and
-§ The two paths, `references/data-skills.md`, and `references/procedures/audit.md` Step 3.*
+§ The two paths, `references/data-skills.md`, and `references/procedures/audit/step-3-dispositions.md` Step 3.*
 
 > **"If there are any directives that would get in the way of any sort of manipulation of claude's
 > claude.md, skills, hooks, scripts, from being created, edited or deleted, those directives need
@@ -208,7 +208,7 @@ applying the answer, not by parking the row), and **a proposal about the project
 QUEUED** — that was already true for org shape and is now true for every refinement the run can perform.
 The one row that legitimately survives is one whose resolution lies in **another repository** or past a
 **measured host limit**, and it is reported with that citation, never as "you chose to keep the stable
-state." Mechanics at `references/procedures/audit.md` § Step 7, `references/deferred.md`, and
+state." Mechanics at `references/procedures/audit/step-7-close.md` § Step 7, `references/deferred.md`, and
 and `references/procedures/discharge.md`. *Corrected 2026-09-10: this also cited
 a `diagnose.md` procedure "which drains to the same fixpoint against workforce's own three
 deliverables" — there is no `diagnose` command and no such file, so the sentence sent a reader to a
@@ -232,7 +232,7 @@ configuration would exceed it the recruiter surfaces a budget receipt with the r
 than silently downgrading or silently overspending. And "capable" is measured against a **freshly
 researched** standard: a present-but-unresearched bar is never counted as satisfied, and only a genuinely
 unreachable network degrades to the shipped seed, loudly and reported (`references/recruiter.md`
-§ When the network is genuinely unavailable). This directive also reaches `references/procedures/audit.md`
+§ When the network is genuinely unavailable). This directive also reaches `references/procedures/audit/step-5c-recruit-remediate.md`
 § Step 5c, which forces the same research when remediating an existing org's bars.*
 
 > **"we need to add a default directive to always use a sharable artifact to communicate complex
@@ -302,7 +302,7 @@ budget") has an owner with sign-off at that seam. And the audit **heals** an exi
 in the same run (`Step 5d`, riding the `workforce-version:` stamp the v1.6.0 batch installed), never a
 fresh-install-only improvement — directive one makes preservation the floor, so a broken org is repaired,
 not left. Mechanics at `references/handbook-templates.md` § Sources, `references/templates.md`
-§ `operating-principles`, `references/org-design.md`, `references/procedures/audit.md` § Step 5c and
+§ `operating-principles`, `references/org-design.md`, `references/procedures/audit/step-5c-recruit-remediate.md` § Step 5c and
 § Step 5d, `references/discovery.md` § Both directions, and `references/invariants.md` (`INV-SOURCES`,
 `INV-SEAM`); the operational reading is — **wire each employee to where its craft's truth lives, forbid
 reporting truth as missing before searching it, seam every deletable concern to an owner, and let the
@@ -385,9 +385,9 @@ reaches new servers, and every org already in the world stays exactly where it w
 not look broken. It generalizes the 2026-09-02 directive — *"This has to be fixed in workforce, and how
 the audit process heals broken structures like this"* — from handbook structure to **every** shipped
 mechanism. The measured case, and both halves are now history: `wf-plain-guard` shipped 2026-09-05 wired by
-nothing but a human typing `hooks --execute` — the guard was itself retired in 1.30.2 — and `audit.md` Step 6-G had read "this sits alongside the settings-hook wiring of the
+nothing but a human typing `hooks --execute` — the guard was itself retired in 1.30.2 — and `procedures/audit/step-6-g-pin-guard-retired.md` Step 6-G had read "this sits alongside the settings-hook wiring of the
 same run" the whole time while **no step performed that wiring**. Mechanics at `references/enforcement.md`
-§ Three paths, or it does not propagate, `references/procedures/audit.md` § Step 6-H,
+§ Three paths, or it does not propagate, `references/procedures/audit/step-6-h-hooks.md` § Step 6-H,
 `references/procedures/verify.md` § Hook wiring, and `wf-settings-apply --wire-defaults`, which is the
 single producer all three paths call so the wired set cannot drift between them. The operational reading
 is — **three paths or it does not propagate: the installer wires it, `audit` wires it again, and

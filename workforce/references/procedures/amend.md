@@ -78,6 +78,9 @@ resolves it rather than pretending:
 | `LOCAL`, inside a `modifiable: true` region | the department **Lead agent**, signing within the run | a real minutes-scale loop |
 | hand-authored text, any STOP condition, any `tools:`/`permissions` line, or blast radius ≥ DEPARTMENT | **the human** | target formally suspended; record `latency: pending-human-key` |
 
+**Inside `audit`, a case that needs the human key is not asked mid-run.** It goes to Step 6b's one
+prompt, and the keys an audit signs are stated in `procedures/audit.md` § Handing a unit to a Lead.
+
 **Never fabricate a latency number.** A record claiming five minutes for an amendment that waited two
 days is worse than a record admitting it waited.
 
@@ -98,7 +101,9 @@ not the surrounding paragraph, and not the section's structure.
 
 ## Step 6 — Re-release
 
-**An amended handbook is an unreleased handbook until it re-passes its probe.** Re-run Phase B; record
+**An amended handbook is an unreleased handbook until it re-passes its probe.** Inside `audit` Step
+5, this step runs in Step 5's probe wave, once that change set has closed
+(`procedures/audit/step-5c-recruit-remediate.md`). Re-run Phase B; record
 the result in the `AMD` § Re-Release Gate and in the employee's `EMP` file.
 
 **An amended-but-unprobed handbook may not be delegated to.** The mark is the ledger line Step 5
@@ -124,7 +129,9 @@ flags were removed on 2026-08-04 after six cold reads each found a fresh way to 
 command a human had written as an illustration — the last ran `rm -rf` out of a `<details>` block
 marked *"illustration only — DO NOT RUN"* and reported the handbook as RUNS *and* DISCRIMINATES. The
 falsification is still required; **it is a human's act until commands live somewhere unambiguously
-parseable** (see that script's module docstring).
+parseable** (see that script's module docstring). "A human's act" means no script runs them: the
+amending agent runs both by hand, itself, and inside an audit that is the Lead in its unit or the main
+session.
 
 ```bash
 WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR}/.claude/skills/workforce"
@@ -136,7 +143,8 @@ tell you the check works — only running it does.
 
 ## Step 7 — Record
 
-Recompute the `contract-stamp`; a changed stamp means the eval baseline is stale, so queue a `review`
+**Step 7 never runs after a FAIL.** It runs in the unit whose re-probe passes. Recompute the
+`contract-stamp`; a changed stamp means the eval baseline is stale, so queue a `review`
 (`references/deferred.md` — the queue, and who drains it). **This is the one caller that may overwrite
 a stamp** — `wf-stamp --root <tree> --execute --restamp --authority <AMD record> --agent <name>`
 (`procedures/checksums.md` § Where it runs). The `AMD` must name `.claude/agents/<name>.md`; the

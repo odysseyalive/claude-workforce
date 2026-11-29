@@ -216,7 +216,7 @@ def walk_up_to_project(start):
     `--root` DEFAULTS TO THE CURRENT DIRECTORY, AND THE CURRENT DIRECTORY IS NOT THE
     PROJECT. `$CLAUDE_PROJECT_DIR` is unset in the Bash tool — measured 2026-08-04 on
     2.1.221, the same fact `wf-apply`'s empty-`--root` guard exists for — so every
-    documented reader form (`evaluators.md` and `procedures/audit.md` Step 5d both
+    documented reader form (`evaluators.md` and `procedures/audit/step-5d-doctrine-refresh.md` Step 5d both
     cite this script with no `--root`) falls through to `os.getcwd()`. A shell that has
     `cd`ed into a subdirectory then resolves against a tree with no `.claude/` in it, and
     two of the three `install_candidates` are root-relative, so a project-scope install
@@ -894,7 +894,7 @@ PRESERVE_HEADING = "## Preserved from the retired project copy"
 
 # ── the house rules, and the producer `audit` Step 4 and Step 6-E both require ──────
 #
-# THE REGION HAD NO WRITER. `audit.md` § Step 4 ("Refresh the house rules in every
+# THE REGION HAD NO WRITER. `procedures/audit/step-4-chain-of-command.md` § Step 4 ("Refresh the house rules in every
 # installed evaluator, every run") and Step 6-E both mandate this write "never skipped,
 # never offered, never a question", both print `INV-HOUSERULES`, and no shipped script
 # emitted a single byte of it: `grep -rl WF-HOUSE-RULES` over the install's `bin/`
@@ -1417,7 +1417,7 @@ def lift_rows(proj, rows_by_rel):
 def lift_house_regions(proj, regions):
     """Move a WF-HOUSE-RULES region out of a file the retirement removes, verified.
 
-    `audit.md` Step 6-F promises the house rules survive a retirement and, for one real
+    `procedures/audit/step-6-f-evaluator-retire.md` Step 6-F promises the house rules survive a retirement and, for one real
     project, they did not: an earlier audit had propagated `code-evaluator`'s region into
     `references/guards.md`, which is corpus, so the migration removed it and the 1,634-byte
     region was recovered out of `retired/` by hand. `text-eval`'s sits in
@@ -1435,7 +1435,7 @@ def lift_house_regions(proj, regions):
 def house_state(root, kind):
     """What this kind's house rules are, where they live, and what a refresh would do.
 
-    Five verdicts, and each unrefreshed one NAMES ITS PRECONDITION — `audit.md` Step 4:
+    Five verdicts, and each unrefreshed one NAMES ITS PRECONDITION — `procedures/audit/step-4-chain-of-command.md` Step 4:
     `INV-HOUSERULES` is `NOT UPHELD` only when an unrefreshed evaluator cites nothing,
     which is the uncited-refusal shape `INV-SWEPT` uses. A run may not skip the refresh
     silently and still close clean.

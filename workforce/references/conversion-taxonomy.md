@@ -352,7 +352,7 @@ tool-calls run into the hundreds, is evidence rather than a worry (`platform.md`
 that reads an arbitrary project's transcript store this way is **`wf-runlength`** — the Fact 21 census
 generalised beyond this repo (`platform.md` § Fact 21). Run it where
 transcript history exists; where none does, the static tells stand on their own. State the
-check in the survey report, and never state a count nothing produced (`audit.md` Step 1; `SKILL.md`
+check in the survey report, and never state a count nothing produced (`procedures/audit/step-1-survey.md` Step 1; `SKILL.md`
 Core Principle 5).
 
 ### Convert toward the method — two moves, each with a home already
@@ -822,7 +822,7 @@ author works in its own context window and returns only its result
 ([sub-agents](https://code.claude.com/docs/en/sub-agents)); N handbooks cost N spawns and accumulate
 nothing in the caller. A run reaching for "I would run out of room" has found the tell that it was about
 to author in the wrong place — the remedy is to dispatch, and it is never to stop.
-`procedures/audit.md` § Step 5 carries the mechanism.
+`procedures/audit/step-5-author.md` § Step 5 carries the mechanism.
 
 **Where headroom genuinely is short, narrow the WAVE, never the run.** The concurrency cap and the
 session total are different numbers (`platform.md` fact 8), and conversions are *sequential* per-skill

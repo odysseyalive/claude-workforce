@@ -457,7 +457,7 @@ This is not a loophole in the floor — the floor never covered them, because th
 between generation and support — an `evaluator` that may be applying a mechanical checklist OR exercising
 visual taste — the classifier keeps it CREATIVE (the safe, non-cheapening side), erring toward
 `creative-text` since text is the default generative medium, and the audit NAMES the employee, the
-reading it chose, and why (`references/procedures/audit.md` Step 2), so the user can pin it down a tier
+reading it chose, and why (`references/procedures/audit/step-2-design.md` Step 2), so the user can pin it down a tier
 (§ Employee overrides) if the conservative call was wrong. **Never silently cheapen a role that might be
 authorship.**
 
@@ -524,7 +524,7 @@ budgeted deliberately, and the report is the only thing that tells them apart.
 
 Pins one employee's model and effort regardless of which department it sits in. This is the escape hatch
 for generative work the department budget forced into a non-creative department
-(`references/procedures/audit.md` Step 2): rather than widening the org to give image work its own
+(`references/procedures/audit/step-2-design.md` Step 2): rather than widening the org to give image work its own
 department, pin the image employee.
 
 | Employee | Model | Effort |

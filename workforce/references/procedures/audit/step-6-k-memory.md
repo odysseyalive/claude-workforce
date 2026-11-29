@@ -1,0 +1,55 @@
+# audit — Step 6-K: apply the rules kept in Claude memory
+
+Part of `/workforce audit`. The step order, who runs each step, and how a unit is handed to a Lead are in `procedures/audit.md`; the other step files sit beside this one in `procedures/audit/`.
+
+## Contract
+- **Runs it:** the main session, through the `reconcile-memory` skill. A rule whose home is the
+  handbook of an IC that reports to a Lead goes to that Lead as a unit (`procedures/audit.md` § Handing a unit to a Lead), and the Lead runs
+  `amend.md` in full. The main session applies every other row itself.
+- **Reads:** the survey's `wf-memory --scan`, this session's recalled memory, `operating-principles`,
+  the handbooks, the skills and the scripts.
+- **Writes:** each rule's home and its `AMD` record where it is an amendment, the `wf-memory
+  --backup` copies, and each `wf-memory --record` entry. A handed-out row is recorded after its unit
+  comes back. Memory entries are never edited.
+- **Waits for:** charter and principles, `handbooks`, and data skills, because a rule's home may be
+  any of them; and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
+- **Runs beside it:** the Lead units it hands out.
+- **Asks the user:** nothing. Step 0's consent stands for the skill's step-4 yes.
+- **Settled here:** the main session takes the skill's `wf-memory --backup` of every file a row
+  will change, before it dispatches any unit. Keys follow `procedures/audit.md` § Handing a unit to
+  a Lead. A handed-out row is recorded with `wf-memory --record` once its unit has come back with the
+  amendment released. A unit that comes back with a question leaves its row unrecorded. The row is
+  recorded when the answer is applied in Step 6b's fixpoint. In a headless run it stays unrecorded,
+  so the next scan lists it again. When the unit comes back with its re-probe failed and a DEF open,
+  the main session dispatches the DEF unit to the same Lead (`procedures/audit.md` § Handing a unit to
+  a Lead). The row is recorded when that DEF unit releases the amendment, in a headless run too. After the
+  second consecutive FAIL on one section the row is left unrecorded (`procedures/audit.md` § Handing a
+  unit to a Lead, "A failed re-probe").
+  - **The slot is finished** only when every unit it dispatched has come back and every row is
+    recorded or left by rule. That is this slot's own work, so Step 6-M, `checksums` and `verify`
+    wait for it (`procedures/audit.md` § Who runs what).
+- **Owes the release gate:** each handbook amendment is its own change set and owes its own probe
+  through `amend.md` Step 6. The Lead runs it inside its unit; the main session runs it for an IC with
+  no Lead and for a Lead's or CEO's own handbook.
+
+---
+
+## Step 6-K — Apply the rules kept in Claude memory (every audit)
+
+**The audit runs the `reconcile-memory` skill and carries no logic of its own.** User, 2026-11-26:
+a rule *"stashed where they can't be accessed by any account"* must be caught *"and applied
+correctly within the project scope"*, and *"the audit should use that skill"*. It sits after the
+charter and principles because a rule's home may be a principle, a handbook amendment or a skill
+the run has just written, and before `checksums` and `verify` so both see what it changed.
+
+Follow `reconcile-memory` from its step 1, with the survey's `wf-memory --scan` as its input. Its
+steps 2 and 3 run unasked. Step 0's consent stands for the user's yes at its step 4: the writes
+land inside the tree Step 0.2 backed up, and the skill's own `--backup` runs as well. A
+`/workforce amend` it calls for an IC that reports to a Lead is dispatched as that Lead's unit
+(`procedures/audit.md` § Handing a unit to a Lead), and the main session runs every other one. Each
+is the run's own amendment and is reported with the others. Memory
+entries are never edited.
+
+Print one line: `MEMORY RULES <n> found · <n> already in the project · <n> applied · <n> left ·
+<n> from recalled memory only`, then the skill's table. Under `--review`: the skill's steps 1 to
+3 and the table, and nothing written.

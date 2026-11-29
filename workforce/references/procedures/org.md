@@ -42,7 +42,7 @@ It writes the chart (step 6) and `/org` (steps 2 and 5). The one handbook edit i
 governed manager's `direct-reports` mirror (`org-chart-format.md` § Regeneration), needs an ORG-RECORD
 to exist, so it never reaches an adopted file. Marker blocks inside handbooks are `embed`'s job.
 
-**The audit path needs no change for this.** Audit runs `org index` unconditionally (`audit.md`
+**The audit path needs no change for this.** Audit runs `org index` unconditionally (`procedures/audit/step-6-execute.md`
 § Step 6), so an ADOPT disposition reaches the chart through step 1a like any other adopted agent.
 
 **Between two indexes, `wf-org-sync` writes these same rows, and they are ordinary adopted rows.**
@@ -472,9 +472,8 @@ someone can read instead of re-derive.
      like is not a reason to leave the agent up; re-dispatch is a new order and a new spawn. Clause 1c
      is what makes this rare: a plain subagent needs no close-out, so the common case is nothing to do.
      **This is the step the incident was missing.** Teammates were not the defect; nothing anywhere
-     shut one down.
-   - **Append `closed: <UTC time>` to each `<caller>-to-<callee>.spawn` edge**, stamped as clause
-     1a states. The edge
+     shut one down.   - **Append `closed: <UTC time>` to each `<caller>-to-<callee>.spawn` edge**, stamped as clause
+     1a states. A probe's edge closes `closed: <UTC time> returned <VERDICT>` (`staging.md` § Phase B). The edge
      is the only durable record that the close-out happened; a shutdown nobody wrote down is
      indistinguishable at `review` from one that never happened.
    - **Say what is still running, or say nothing is.** One line, in the reply that reports the order
@@ -883,7 +882,7 @@ malfunction · failure) belong to `diagnose`, which owns the vocabulary findings
 A run directory is large and permanent today because it is the only record that the run happened.
 Once its telemetry rows exist, that stops being true: **a run whose telemetry is recorded, and whose
 captures are not cited by any eval case, is reclaimable** — the row survives, the megabytes do not.
-The exception is exactly the captures an eval case names (`procedures/audit.md` § Step 5f), which are
+The exception is exactly the captures an eval case names (`procedures/audit/step-5f-calibrate.md` § Step 5f), which are
 ground truth and are never reaped. This is the standing answer to a `work/` tree that grows without
 bound and to the tension the eval-set rule otherwise creates by arguing those directories must be kept.
 *Both cited `evals.md`, deleted in v1.30.2, until 2026-09-14; the eval-set rules live in audit Step 5f.*

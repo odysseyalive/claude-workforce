@@ -1269,7 +1269,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
             # which performs nothing (DEF-Q-23). `audit` Step 5d performs it.
             res.advise(f"{n}: within the {ceiling}-line ceiling",
                        f"{_why} — {_floor_note}the split is owed, and `/workforce audit` "
-                       f"performs it (procedures/audit.md Step 5d): relocate the "
+                       f"performs it (procedures/audit/step-5d-doctrine-refresh.md Step 5d): relocate the "
                        f"heavy material (worked examples, mapping tables, reference data) into "
                        f"the grounding library or a data skill, leaving a lean core that reads "
                        f"it on demand. Never trimmed, never condensed, never handed back as a "
@@ -1434,7 +1434,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
         # computed it. `procedures/verify.md` § Handbook conformance has stated the
         # consumer since the stamp shipped — "where it is present and older than the
         # installed WORKFORCE-VERSION, report the handbook as authored under
-        # superseded doctrine" — and `procedures/audit.md` Step 5d step 4 names this
+        # superseded doctrine" — and `procedures/audit/step-5d-doctrine-refresh.md` Step 5d step 4 names this
         # script's advisory rows as "the between-audit detector" that Step 5d is the
         # fix for. Both pointed at a row that did not exist.
         #
@@ -1896,7 +1896,7 @@ def check_removal_set(root, body, staging, res):
     """The removal set has exactly one producer, and every decided removal reaches it.
 
     THE MARK IS A COMMITTED `T7c` ROW. `procedures/hire.md` § The journal, and both
-    consumers — `audit.md` § Step 6c and `sweep.md` § 3 — enumerate the removal set
+    consumers — `procedures/audit/step-6c-sweep.md` § Step 6c and `sweep.md` § 3 — enumerate the removal set
     from those rows and nothing else.
 
     This function exists because that row had a reader and no writer, twice over:
@@ -2150,7 +2150,7 @@ def _journal_skill_target(cell):
     Read off the cell, never off disk, for `_journal_path_shaped`'s reason: whether the
     target survives is the question, not a precondition of asking it. `.claude/skills/<name>`
     and `.claude/skills/<name>/SKILL.md` are skills. `.claude/workforce/work/<run-id>` is a
-    RUN DIRECTORY — `audit.md` § Step 5h reaps one through the same T-order, and it holds no
+    RUN DIRECTORY — `procedures/audit/step-5h-pre-simplification-heal.md` § Step 5h reaps one through the same T-order, and it holds no
     `SKILL.md` to copy. A cell under no `.claude/` prefix at all is treated as a skill, so a
     journal that writes bare `<name>/SKILL.md` keeps the strict single-file check it had.
     """
@@ -2212,7 +2212,7 @@ def check_journal(root, res):
     and record its sha in the journal BEFORE marking it. `.orig` is retained after the
     run and is the single-file undo."
 
-    `audit.md` Step 6c precondition 4 guarded this as *"every marked skill has its
+    `procedures/audit/step-6c-sweep.md` Step 6c precondition 4 guarded this as *"every marked skill has its
     `.orig` recorded and hashed IN THE JOURNAL"* — and that is the whole defect. It
     reads the journal to check a claim the journal makes about itself. A row can say
     `prior-sha: see .orig` with no `.orig` anywhere and satisfy it.
@@ -2278,7 +2278,7 @@ def check_journal(root, res):
         orig, tried = undo_orig(root, staging, name, swept.get(name))
 
         # A TARGET WITH NO `SKILL.md` HAS NO SINGLE-FILE UNDO, AND DEMANDING ONE FAILS THE
-        # CORRECT RUN. `audit.md` § Step 5h reaps a RUN DIRECTORY through this same T-order:
+        # CORRECT RUN. `procedures/audit/step-5h-pre-simplification-heal.md` § Step 5h reaps a RUN DIRECTORY through this same T-order:
         # `.claude/workforce/work/<run-id>/` is staged at T7s, marked at T7c and unlinked by
         # Step 6c exactly as a skill is, and it holds no `SKILL.md`. Step 6-S says so now —
         # `tree/` is the whole of that undo and no `.orig` is written, so `prior-sha` is not
@@ -2510,7 +2510,7 @@ def _hook_rows(cfg):
 # `wf-conform` (which data skills to hold to the contract) and `wf-remainder --swept-refs`
 # (which mentions are history in a record, never to be rewritten) both read this. A skill
 # is a data skill when it DECLARES the contract, never when its directory has a
-# suggestive name. The census bars that inference (`procedures/audit.md` § .censusignore).
+# suggestive name. The census bars that inference (`procedures/audit/step-1-survey.md` § .censusignore).
 # There are two declarations:
 #   1. its name follows workforce's own scheme, `records-<dataset>` (`data-skills.md`
 #      § Naming). Workforce gave it that name, so the name is itself a declaration;
@@ -2687,7 +2687,7 @@ def check_data_skill(path, body, res):
     res.add(not missing, f"{n}: data skill carries every required section",
             f"missing: {missing} — the next `/workforce audit` completes it: Step 3b § Datasets "
             f"drafts each missing section from this skill's own data and appends it, every existing "
-            f"byte kept (procedures/audit.md). `personnel-ledger` is completed from shipped source "
+            f"byte kept (procedures/audit/step-3-dispositions.md). `personnel-ledger` is completed from shipped source "
             f"by `wf-companion --execute`")
     if "## Invariants" in body:
         seg = section(body, "## Invariants") or ""
@@ -2809,7 +2809,7 @@ def check_sidecar(root, res):
     # answered a question the project alone is allowed to answer (`_load_sibling`).
     # WORKFORCE DOES NOT SURVEY ITS OWN SCRATCH AS IF IT WERE PROJECT CONTENT.
     #
-    # This is NOT the `fixtures/` default the census doctrine bars (procedures/audit.md
+    # This is NOT the `fixtures/` default the census doctrine bars (procedures/audit/step-1-survey.md
     # § .censusignore: "declared, never inferred ... no guess from directory names").
     # That rule protects the PROJECT's content from inference. These two paths are not
     # the project's — they are where this procedure itself writes, and what they hold
@@ -2870,7 +2870,7 @@ def check_sidecar(root, res):
 # ── the canary record ────────────────────────────────────────────────────────
 # A run's own report is not a record. Every INV-CANARY row that reads PASS is a claim
 # that this host was measured; `platform-local.md` is the only place that measurement
-# survives the run, and `audit.md` Step 4b returns `PASS (on record)` — skipping the
+# survives the run, and `procedures/audit/step-4b-canary.md` Step 4b returns `PASS (on record)` — skipping the
 # spawn — solely on the strength of it.
 #
 # MEASURED 2026-08-06 on this repository: `org-config.md` recorded
@@ -2929,7 +2929,7 @@ def check_canary_record(root, res):
         res.add(False, "canary record: INV-CANARY records PASS and platform-local.md exists",
                 f"`.claude/workforce/platform-local.md` is ABSENT while org-config.md "
                 f"records {rows[0].strip()[:90]!r}. The measurement was taken and never "
-                f"written down, so `audit.md` Step 4b can never return `PASS (on record)` "
+                f"written down, so `procedures/audit/step-4b-canary.md` Step 4b can never return `PASS (on record)` "
                 f"and every future run re-measures a host that was already measured. "
                 f"Write it: {RECORD_CMD}")
         return
@@ -4758,7 +4758,7 @@ def main():
         else:
             # `count()`, NOT a passing row — a passing row is never printed, so on a
             # clean org this named invariant reached NO reader while its own comment
-            # above, `audit.md` Step 5d item 2c and `verify.md` all said to report it
+            # above, `procedures/audit/step-5d-doctrine-refresh.md` Step 5d item 2c and `verify.md` all said to report it
             # including the zeroes. Customer DEF-Q-011, measured on 4 governed handbooks
             # with 0 on a literal path: the line appeared nowhere in the output. Same
             # shape as the `n/a` vs `no-sections` fix in INV-STAMP — a zero has to be

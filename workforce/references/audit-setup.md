@@ -43,8 +43,8 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
   nothing open but `DECIDED` rows and the two survivor categories, and its answers are applied
   before the loop's closing re-scan.
 - **The `!` hand-backs.** Step 0.05 hands over one `! wf-settings-apply …` command for each write
-  the harness's classifier would refuse, and Step 6-H surfaces the same command when its write is
-  refused there. They are counted, not capped: each is a write the harness refuses from the
+  the harness's classifier would refuse. Any later step whose settings write the classifier refuses
+  surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H and a Step 6b repair. They are counted, not capped: each is a write the harness refuses from the
   session, and there is no other way to make it (§ Step 0.05).
 
 `INV-BUDGET` prints all of them, for example `rendered 6 of 6 owed · decided prompt 1 (3 rows) ·
@@ -52,9 +52,10 @@ hand-backs 0`, with 7 owed on a bare project. A setup question beyond those owed
 `DECIDED` prompt, or any other ask is `UPHELD=false`, and the line names it verbatim. A row that
 needs the user after the prompt was asked is that second prompt: it is asked, and it is named.
 
-Everything else is a panel or an automatic gate. **Suppressed entirely** in headless, non-interactive,
-and `--quick` runs: those render nothing, write no markers, and install nothing that was not already
-authorized.
+Everything else is a panel or an automatic gate. **Every ask counted above is suppressed entirely in
+headless, non-interactive and `--quick` runs:** those render nothing, write no markers, and install
+nothing that was not already authorized. A `DECIDED` row or a hand-back such a run cannot ask is held
+for the next full interactive audit (`procedures/audit/step-6b-discharge.md`, Settled here).
 
 **The advisor is an object on the BACKUP call, not a question of its own and not a lane.** It is one of
 the four things managed separately, but it is not one of the four *lanes* — `org-config.template.md`
@@ -71,7 +72,8 @@ With the advisor among them they never could, because the advisor has no effort 
 (analytical Lead, analytical IC, code) and a creative call of two (creative-text, creative-visual) — is
 the only arrangement where the two questions agree about what a lane is.*
 
-**Six questions is the whole surface, and it is a design constraint rather than a current count.**
+**Six questions is the whole setup surface, and it is a design constraint rather than a current
+count.** The asks after setup are only those the list above counts.
 Discoveries, repairs, classifications, and deferrals are handled by the run — not escalated. Two places
 where a question is the obvious move and is refused:
 
@@ -79,7 +81,7 @@ where a question is the obvious move and is refused:
   (`conversion-department.md`), which resolves it on evidence and files a `DEC` for what it cannot.
   A record the user can overturn in one edit beats forty questions they must answer.
 - **Department evidence exceeding the cap** resolves toward the evidence and reports the conflict
-  loudly (`procedures/audit.md` § Step 2). `transfer` restructures later if the user disagrees.
+  loudly (`procedures/audit/step-2-design.md` § Step 2). `transfer` restructures later if the user disagrees.
 
 The only sanctioned addition is **charter-first** (asked inline here, not by a command —
 *there is no `procedures/charter.md` and this line cited one until 2026-09-10*): a bare directory has no
@@ -173,10 +175,15 @@ Root:                 <the resolved project root — an ABSOLUTE path>
 Subject:              <what the run will read, when the REQUEST narrows it>
 ```
 
+**The run id is `audit-<UTC stamp>`**, the stamp read once from `date -u +%Y%m%dT%H%M%SZ`, and the
+run directory is `.claude/workforce/work/<run-id>/`. Step 5-STAMP's `wf-stamp --restamp --authority`
+accepts only an `audit-*` directory there as an audit's authority, and `wf-upstream` finds the newest
+run by that prefix.
+
 **Write the run id to `.claude/workforce/.current-run` in the same step, every run** — one line,
 overwriting what is there. It is the pointer `sweep` and the shipped stamps read. Written only at the
 first conversion, it was left naming an older run by every re-audit that converted nothing
-(DEF-Q-24 (c), `procedures/audit.md` § Step 6).
+(DEF-Q-24 (c), `procedures/audit/step-6-execute.md` § Step 6).
 
 **Then print it to the user before the first write.** A run that resolves a root the user did not
 intend has spent their whole session before they can see it, and the resolved root is one line.
@@ -262,7 +269,7 @@ interactive run — refuse without it, because the budget questions cannot rende
 
 ## Every writing gate declares its `--review` behavior
 
-`--review` writes nothing **anywhere** (`procedures/audit.md` § `--review`). Steps 1b and 3b carry that
+`--review` writes nothing **anywhere** (`procedures/audit/modes.md` § `--review`). Steps 1b and 3b carry that
 carve-out explicitly, and a pass that found them fixed both — **in `audit.md`, while the writing gates
 live here**, so Step 0.2 and Step 0.6 kept writing under a mode whose whole promise is that it does not.
 Step 0.6 wrote agent fixtures into the user's `.claude/agents/` until 2026-09-15, which was the worst
@@ -301,15 +308,21 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
 
 **What the run does with the verdict:**
 
-1. **A `deny` or `ask` row is the user's intent — reported, never cleared.** Name it, note that the run
-   will pause or be blocked there, and let the run decide; a rule the user wrote is evidence, not an
-   obstacle to route around.
+1. **A `deny` or `ask` row is the user's intent — reported, never cleared.** Name it, skip that tree's write and
+   continue: the user's rule stands. Report it inline at the step and in the closing report's
+   Execution Summary. The `verify` finding it causes is QUEUED as `blocked by the user's own rule
+   <rule>`, never repaired and never DECIDED. A rule the user wrote is evidence, not an obstacle to
+   route around.
 2. **A classifier-exposed or missing-grant row is DISCHARGED, not deferred.** Emit the single
    `! wf-settings-apply …` command the scout returned and **ask the human to run it inline** — one
    command, in their own shell, which the classifier does not gate. Where several rows share one refused
-   act they collapse to ONE command. Then **re-read to confirm the block cleared and proceed.** The run
-   does not stop here and it does not hand the command to the closing report — it is surfaced and run at
-   setup, which is the whole point of running first. **The machine-level `--automode` grant is NOT
+   act they collapse to ONE command. Then **re-read to confirm the block cleared and proceed.** Asking ends the
+   turn: emit the command, ask the human to run it, and re-read when the human replies. The run
+   does not stop here, meaning the audit is not abandoned, and it does not hand the command to the
+   closing report — it is surfaced and run at
+   setup, which is the whole point of running first. **Every later step that
+   hands back a refused write follows this item.** A headless run emits no command and holds the
+   write as it holds a `DECIDED` row (`procedures/audit/step-6b-discharge.md`, Settled here). **The machine-level `--automode` grant is NOT
    re-offered here every run** — it is written once by the installer (§ recurrence is addressed at
    INSTALL); Step 0.05 surfaces it again only as a residual, when auto mode is measured active and a
    write is still refused, which is the signature of a host that treats self-modification as a hard block.
@@ -320,7 +333,7 @@ identically under `--review` — it reports the blockers and the remedies it *wo
 and changes nothing. This is the gate whose `--review` behavior is safest to state, because there is no
 write to withhold.
 
-**This gate is registered in `procedures/audit.md`'s setup-gate list, or it never runs** — the coupling
+**This gate is registered in `procedures/audit/step-0-setup-gates.md`'s setup-gate list, or it never runs** — the coupling
 § Every writing gate declares its `--review` behavior states in the other direction. Step 0.7 was absent
 from that list for a full commit and no run ever executed it; this gate does not repeat that.
 
@@ -534,7 +547,7 @@ refreshed copy cannot drift.** This gate never reports `/org` absent-and-skipped
 materializes it or fails.
 
 **This gate fires in every mode — greenfield, charter-first, and brownfield alike**
-(`procedures/audit.md` § Step 1a). Creation and re-audit run the one materialization path, not two
+(`procedures/audit/step-1-survey.md` § Step 1a). Creation and re-audit run the one materialization path, not two
 (`SKILL.md` Core Principle 7c); a companion rule added here reaches both.
 
 Absent → materialized and reported. **The gate never uninstalls** — removal is always a separate,
@@ -827,7 +840,7 @@ reconstructs wrongly. Regression fixtures: `effortbudget-drift-regression`, `eff
 **The pre-check cannot come from the Step 2 panel**, which has not run yet — this gate fires in setup
 and Step 2 designs the org later. Seed it from `org-config.md` where a prior run recorded it; on a
 first run it is simply empty. An earlier form of this line claimed the panel's output as its source,
-and the ordering made that false (`procedures/audit.md` § Step 2).
+and the ordering made that false (`procedures/audit/step-2-design.md` § Step 2).
 
 ### Which departments are in which lane is NOT a question
 
@@ -877,7 +890,7 @@ ceiling, the § below that says this gate does not ask, and the user directive i
 succession is not optional. None of the three was checkable, so all three were violated at once by a
 question that reads perfectly reasonable in isolation.*
 
-**The budgets print a receipt** (`procedures/audit.md` Step 6). Assertions alone have failed to hold
+**The budgets print a receipt** (`procedures/audit/step-6-execute.md` Step 6). Assertions alone have failed to hold
 this gate twice in claude-enforcer; a skipped question and an answered one must never look the same.
 
 ## Step 0.5 — VCS preflight
@@ -1327,7 +1340,7 @@ reported as built with the one write a human must still run named, and the run c
 about this refusal aborts the audit.
 
 **The classifier is not purely an obstacle, and this response is written to match that.** At
-`procedures/audit.md` § the dispatch brief, an authoring agent that outlived its own T5
+`procedures/audit/step-5-author.md` § the dispatch brief, an authoring agent that outlived its own T5
 registration tried to `rm` a file it could not account for, and that same classifier's refusal is
 the only reason nothing was lost. One refusal blocks a write and one refused a deletion; both are
 the layer above this project saying no, and neither is a thing to defeat.

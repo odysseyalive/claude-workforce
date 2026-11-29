@@ -1,0 +1,186 @@
+# audit — Step 5-STAMP: restamp what Step 5 amended
+
+Part of `/workforce audit`. The step order, who runs each step, and how a unit is handed to a Lead are in `procedures/audit.md`; the other step files sit beside this one in `procedures/audit/`.
+
+## Contract
+- **Runs it:** the main session.
+- **Reads:** every registered handbook, symlinked ones counted first, `.directives.sha`, the stamp
+  ledger, and `.claude/workforce/work/<run-id>` as the authority.
+- **Writes:** contract stamps (`wf-stamp --execute`, then `--restamp --authority`), and
+  `.directives.sha` rows, mirrors and directive pins (`--directives --execute`, then `--restamp`).
+- **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, and each PASS
+  recorded with `wf-stamp --released`, and each DEF amendment such a verdict opened released by
+  its own re-probe or HELD (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
+- **Runs beside it:** Step 1's early dispatches.
+- **Asks the user:** nothing.
+- **Owes the release gate:** nothing. Its stamps and pins are records of text the run already
+  changed (`staging.md` § Phase B). `INV-STAMP mismatch` above zero at the end of the audit blocks
+  the sweep.
+- **Settled here:**
+  - **Each command's expected exit** (`wf-stamp`'s exit logic):
+    1. `--execute` is a classifying pass. It exits 1 on any `MISMATCH` or `STAMP-REMOVED`, because
+       it writes neither without `--restamp`, and on any `UNRELEASED` handbook. That exit is read,
+       never gating.
+    2. `--execute --restamp --authority <run-dir>` must exit 0. An audit run directory covers every
+       handbook, but `wf-stamp` skips each `UNRELEASED` handbook that is not DEGRADED, prints it
+       `~ held <name>`, and leaves its MISMATCH in place: an audit's authority never stamps text no
+       probe passed. An exit 1 whose only cause is excused
+       `UNRELEASED` rows (below) is reported, and the step goes on.
+    3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
+       moved, or on a stale pin, and the read is never gating.
+    4. `--directives --execute --restamp` must exit 0, except for `conflicted` and `missing` rows,
+       the refusals the rows allow. Each is reported by name, and the step goes on.
+  - **BLOCKING applies to the state the four commands leave.** The step's last check is
+    `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
+    `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
+    and a DEGRADED one's `UNRELEASED`, each named. A symlink lost or retargeted
+    stops the run at any of the four commands, and so does a ledger write that failed. Any other
+    nonzero cause after the restamps stops the run too.
+  - **Excused `UNRELEASED` handbooks are two classes, each reported by name.** The first is DEGRADED:
+    marked `not probed (spawning unavailable)` (`SKILL.md` Off-the-Street Release Gate rule 3b). The
+    second is HELD: a handbook whose probe-wave DEF needs the human key. A HELD handbook is charted
+    `UNRELEASED`, and its question goes to Step 6b's one prompt. Its amendment, re-probe and restamp
+    run in Step 6b's fixpoint, the restamp under its `AMD`'s authority. A headless run keeps it held (`step-6b-discharge.md`, Settled here).
+
+---
+
+## Step 5-STAMP — restamp what Step 5 amended, before Step 6 begins
+
+**BLOCKING, and it runs once for the whole of Step 5** — not per handbook, because 5c, 5d, 5e and 5h each
+amend, and any one of them alone leaves the org in this state. Its stamps and pins record text the
+run already changed, so they open no probe of their own (`staging.md` § Phase B, one probe per
+change set).
+
+```bash
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute            # stamp the unstamped
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute --restamp --authority .claude/workforce/work/<run-id>  # clear what THIS run moved
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute            # cover new sacred blocks
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute --restamp  # and what THIS run moved
+```
+
+**PRECONDITION — count the symlinks first, and never bulk-edit `.claude/agents/*.md` in place.**
+This step touches every registered handbook at once, and a registration may be a symlink into a
+skill directory rather than a regular file. **`wf-stamp` now performs the census itself** — it
+enumerates the symlinked handbooks before its first write, re-reads them after, prints
+
+```
+INV-SYMLINK  <n> symlinked handbook(s) before · <n> after · lost <n> · retargeted <n>
+```
+
+and **exits non-zero on a loss or a retarget**, so the run stops without anyone comparing anything.
+Read the line; if it reports a loss, restore from the pre-run backup.
+
+*Until 2026-09-08 this block prescribed two `wf-census` greps and a human reading the delta, which is
+how the `odyssey-alive` incident below was caught — by somebody looking. A remedy that depends on a
+person noticing is a detector with no fix (`SKILL.md` § Directives), and the counts alone could not
+see a link that still existed but had been retargeted. The greps remain valid for a hand-run sweep
+this step does not own.*
+
+**Do NOT reach for `sed -i` here, or for any other rewrite-and-rename tool.** GNU `sed -i` writes a
+temp file and renames it over the target, so it replaces a symlink with a regular file *even when
+the pattern matched nothing* — `find -exec`, `perl -i` and their relatives all do. `wf-stamp` writes
+through the target and is the reason this step has a producer at all; a hand-rolled loop beside it
+is the thing that goes wrong. *Measured 2026-09-08 on `odyssey-alive`: a `sed -i` restamp across
+`.claude/agents/*.md` converted three symlinked adopted agents into frozen regular copies. None of
+them carried a `hired:` stamp, so nothing substituted and the edit was a no-op — and all three links
+died anyway. It was caught only because `wf-census`'s `aliases` count went 3 → 0 and somebody looked
+at the delta. the T5 symlink refusal in `SKILL.md` carries the matching rule.* Full record:
+`DEF-2026-09-08-bulk-sed-destroys-agent-symlinks`.
+
+**The `--directives` pair is the same step for the OTHER sidecar, and it is here for the same reason.**
+`.directives.sha` is what `wf-protect-directives` compares every edit against; a block with no row is
+reported `UNPROTECTED` on every edit forever, and a row whose digest this run moved makes the hook cry
+drift about a change the run authorized. Both are silent until somebody edits a sacred block and reads
+a hook message they have no way to act on.
+
+*Added 2026-09-07, the same day the producer was built. `wf-stamp --directives` shipped with `verify`
+naming it and NOTHING calling it — the producer/consumer defect this project records more than any
+other, reproduced inside the patch that closed the previous instance of it. Caught by the user asking
+how a fix reaches another machine: a mechanism only a human types reaches exactly the machines somebody
+typed it on (`SKILL.md` § Directives, 2026-09-07, three paths or it does not propagate).*
+
+Each `--directives` run prints **`INV-SIDECAR`**, **`INV-MIRROR`** and **`INV-DIRPINS`**
+(`references/invariants.md` rows 48, 46 and 47), in that order. Report all three from both runs with
+every count, zeroes included: the first run's shows what was written, appended and re-pinned, the
+`--restamp` run's shows the state the step leaves. `INV-SIDECAR` counts sacred blocks against
+`.directives.sha` rows, re-read from disk after the write; measured on one unstamped block, before and
+after `--execute`:
+
+```
+INV-SIDECAR  1 block(s) in scope · covered 0 · unprotected 1 · drift 0 · missing 0 · orphan 0 · malformed 0 · unreadable 0 · position-keyed 0
+INV-SIDECAR  1 block(s) in scope · covered 1 · unprotected 0 · drift 0 · missing 0 · orphan 0 · malformed 0 · unreadable 0 · position-keyed 0
+```
+
+**Any count but `covered` above zero on the `--restamp` run is `NOT UPHELD`.**
+*`INV-SIDECAR` printed as `INV-DIRECTIVES` until 2026-11-13, which is row 2's token for spans extracted
+before a deletion, a different count.*
+
+`INV-MIRROR` and `INV-DIRPINS`, measured on one unmirrored skill:
+
+```
+INV-MIRROR  1 mirror(s) with a live source · 2 source block(s) · mirrored 1 · unmirrored 0 · appended 1 · conflicted 0 · failed 0
+INV-DIRPINS  1 pin(s) in 1 handbook(s) · current 0 · stale 0 · repinned 1 · missing 0 · failed 0
+INV-MIRROR  1 mirror(s) with a live source · 2 source block(s) · mirrored 2 · unmirrored 0 · appended 0 · conflicted 0 · failed 0
+INV-DIRPINS  1 pin(s) in 1 handbook(s) · current 1 · stale 0 · repinned 0 · missing 0 · failed 0
+```
+
+**`unmirrored`, `stale` or `failed` above zero on the `--restamp` run is `NOT UPHELD`.** `conflicted`
+and `missing` are the refusals the rows allow: each names its mirror or its handbook and file, nothing
+is written for it, and `wf-stamp` exits 1 until a person reconciles it.
+
+**`contract-stamp` is not `workforce-version:`, and step 3 above only ever set the second one.** The
+contract stamp is a sha over the normalized `## Procedure` + `## Verification` sections. It is what
+`org index`, `verify` and `review` compare a recomputation against to raise `CONTRACT-DRIFT`, and it
+is the eval baseline. Step 5 rewrites contract sections by design, so every handbook it touches ends
+the run carrying a stamp that describes bytes which are gone.
+
+**`--restamp` is authorized HERE and almost nowhere else.** `procedures/checksums.md` § On mismatch is
+right that a `MISMATCH` is normally flagged and never repaired: a legitimate amendment and an
+unauthorized edit are indistinguishable from the hash, and re-stamping erases the only evidence. What
+makes this the exception is that **the run performing the amendment is the authorization**. It knows
+which handbooks it just amended, it took a verified backup before its first write, and it re-probed
+each one in Step 5's probe wave, which ran before this step. Outside an audit the answer stays `/workforce review <employee>`.
+
+*Added 2026-09-05. `wf-stamp` was named in exactly one shipped file, `procedures/hire.md:248`, so
+**no audit had ever restamped anything** — in a procedure whose Step 5 exists to amend handbooks.
+MEASURED on `odyssey-alive` the day after its 2026-09-04 audit amended all 19 of them:
+`ok 0 · mismatch 13 · unstamped 2`. Contract-drift detection was off for the entire org, and every
+surface that reads the stamp — `org index`, `verify`, `review` — was comparing against a hash of bytes
+that no longer existed. The chart even carried a detail cell reading "(PENDING recompute ... next
+`org index` restamps)", pointing at a step that did not exist. This is the producer/consumer defect
+this project records more than any other: six readers of `contract-stamp`, and until now one writer,
+reachable only from `hire`.*
+
+The run prints **`INV-STAMP`** (`references/invariants.md` row 32), all counts, always. The script
+already emits this line, so the work here is wiring it into the report rather than composing one:
+
+```
+INV-STAMP  22 handbook(s) · stamped 2 · ok 15 · unstamped 0 · mismatch 0 · n/a 3 · no-sections 1 · adopted 3
+```
+
+**`mismatch` above zero at the end of an audit is `NOT UPHELD` and blocks the sweep.** A stamp the run
+could not resolve means a handbook moved for a reason the run cannot account for, and a sweep that
+deletes on that footing is deleting against a tree nobody read.
+
+**`n/a`, `no-sections` and `adopted` never block, and only the middle one is worth reading twice.**
+`n/a` counts the delegating tiers — a CEO and a Lead carry a charter with no `## Procedure`
+(`handbook-templates.md` § Lead: a coordinator's job is judgment), so there is no procedure contract
+and nothing to hash. That is the design, and no hash pair is invented to give them one. `adopted`
+counts agents workforce never authored, which were never placed under this contract. `no-sections`
+now means one thing only: **an IC handbook missing a section it is required to carry** — read it as a
+handbook to fix, and `wf-conform` owns the verdict.
+
+*Until 2026-09-13 there was no `n/a`, and every Lead landed in `no-sections`. A healthy org read
+`no-sections 3` — three alarms for three correct charters, printed beside counters whose other values
+are all failures — and the one count that should have prompted a repair could not be seen against
+them.*
+
+The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts, always:
+
+```
+INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 (2 DEGRADED) · 0 declined
+```
+
+A declined refresh names the shipped rule that refused it — the uncited-refusal shape every other
+invariant forbids. `refresh-due 0` on a stamped, current org is the expected steady state and is
+printed, not skipped.
