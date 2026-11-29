@@ -69,6 +69,32 @@ receipt asserts against, and Step 0.6's record check decides whether Step 4b spa
 
 **Nothing below writes anything until those gates have run.**
 
+## Handing steps to a Lead — the order carries its slice of this file
+
+**A Lead dispatched to run steps of this audit reads those steps and nothing else of this file or of
+`audit-setup.md`.** This file is over 200 KB, and a Lead that reads all of it before acting spends
+that on every dispatch. The order names each step by its heading and gives the line range, computed
+from this file when the order is written. The range is never pasted as a summary and never kept
+anywhere, because a stored copy drifts the moment the file changes. This prints one heading's range,
+from the heading down to the line before the next heading at its level or above, with fenced code
+skipped:
+
+```bash
+awk -v h='## Step 5c ' '/^[ \t]*```/{f=!f; next} f{next}
+  !s && index($0, h) == 1 {s = NR; match($0, /^#+/); l = RLENGTH; next}
+  s && /^#+ / {match($0, /^#+/); if (RLENGTH <= l) {e = NR - 1; exit}}
+  END {if (s) print s "-" (e ? e : NR); else exit 1}' "$WF/references/procedures/audit.md"
+```
+
+End the heading text with a space, so that `## Step 5 ` does not match `## Step 5c`. Exit 1 means no
+heading matched, and the order is not sent until it does. The order carries these lines on top of the
+REQUEST block and the fields the Lead's handbook requires:
+
+> Run audit <step names> for run `<run-id>`, root `<root>`. Read `<absolute path to audit.md>` lines
+> <range> and no other part of that file. The setup gates already ran; their outcome lines are quoted
+> below, so do not read `audit-setup.md`. Where your lines cite another section of a file by name,
+> read only that section, found with the same command.
+
 ---
 
 ## Step 1 — Survey the project
