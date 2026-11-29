@@ -1622,7 +1622,7 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
 
 ### Step 5-STAMP — restamp what Step 5 amended, before Step 6 begins
 
-**BLOCKING, and it runs once for the whole of Step 5** — not per handbook, because 5c, 5d and 5e each
+**BLOCKING, and it runs once for the whole of Step 5** — not per handbook, because 5c, 5d, 5e and 5h each
 amend, and any one of them alone leaves the org in this state. Its stamps and pins record text the
 run already changed, so they open no probe of their own (`staging.md` § Phase B, one probe per
 change set).
@@ -1933,6 +1933,98 @@ A declined heal names the shipped rule that refused it. `mismatched 0` on a cohe
 expected steady state and is printed rather than skipped — an absent row and a zero row must not look
 the same.
 
+## Step 5h — Heal an org built under the pre-simplification shape
+
+**Fires on every `audit` against a project whose ORG-RECORD `workforce-version:` predates the
+simplification release.** Absent is not exempt — it is the pre-stamp state and is heal-due by
+definition, exactly as Step 5d rules it. The version read is the one the survey saw, before Step
+5d item 3 restamps it, because after that restamp every governed handbook reads the installed
+release. It runs after Step 5g and before Step 6. Step 5-STAMP covers its handbook edits, and each
+handbook it edits is re-probed (the Off-the-Street Release Gate (`SKILL.md`) rule 6), in waves
+(`staging.md` § Phase B).
+
+The simplification removed roughly forty shipped files: the speech guards and their reference, four
+always-on hooks, the pin guard, handoff, the two budget producers, eight rarely-run commands, the two
+personnel hooks, and the five canary fixtures. **A project that installed before that release does not
+look broken.** Its handbooks parse, its org chart resolves, its checks pass. What it holds is a
+settings file registering hooks whose scripts are gone, an output style pointing at a deleted file, and
+agent registrations for fixtures that no longer ship. Nothing already in this procedure would ever
+report it, which is the exact condition the user's 2026-09-07 directive names: *"a machine that
+installed BEFORE the mechanism existed must be healed by the next use of workforce, even if it needs
+ran through an audit again."*
+
+**The installer's prune is not this step and does not cover it.** `install` now removes what the
+manifest no longer lists (`install` § prune_scope), but its rule 2 is deliberately narrow: outside the
+skill directory it removes only what a previous run of that same installer recorded writing. A
+registration inside a settings file is not a file it wrote, and a project that is updated by any other
+path — a copied tree, a checkout, a sync — never runs it at all. **Three paths or it does not
+propagate** (`references/enforcement.md`): the installer prunes, THIS step heals, and `verify` reports
+what neither reached.
+
+1. **Unwire the registrations whose scripts no longer ship.** Read every hook command in the project's
+   settings, resolve each to a path, and where the target does not exist on disk, remove that
+   registration through `wf-settings-apply` and record it in `.settings-owned.json` as the sidecar
+   requires. **Resolve, never match by name** — a dead registration is identified by its target being
+   absent, which is a fact about the disk, not by a list of names this file would have to keep in step
+   with every future release.
+2. **Dedupe registrations that differ only by config-directory spelling.** MEASURED 2026-09-09 on this
+   repository: `.claude/settings.local.json` held **15 registrations for 9 scripts**, six of them
+   written twice — once against `~/.claude/skills/workforce/bin/` and once against
+   `~/.claude-brooke/skills/workforce/bin/`. The harness dedupes on the literal command string, so two
+   spellings of one script are two hooks and **both execute**; `wf-standing-request` was observably
+   injecting its block twice into every prompt. `_norm_command` (`wf-settings-apply`) already
+   normalizes these spellings on the CHECK path, which is why no duplicate was ever WRITTEN — and
+   nothing ever pruned a superseded spelling already on disk, so detection sat beside the defect it
+   detected. Collapse each normalized-equal group to the spelling whose target exists; where both
+   exist, keep the one under the config directory this run is installed to.
+3. **Clear an output style whose file is gone.** A selected `outputStyle` naming a file that no longer
+   exists is inert, not neutral — it reads as configured behaviour to anyone inspecting the settings,
+   and it is what a user who asked for a style to be removed will check first. This step clears the
+   PROJECT's selection. The USER-SCOPE one is cleared by the installer's `wf-settings-apply
+   --wire-defaults` pass (`hooks.md` § Healing), only when it names a style workforce retired and no
+   file for it remains, and recorded in `.settings-owned.json` § `output_style_cleared`.
+4. **Unregister shipped fixtures that no longer ship.** The five canaries are registered in
+   `.claude/agents/`, so their names and descriptions enter the agent menu of **every session in the
+   project** whether or not a measurement is running. Remove a registration whose definition is no
+   longer in the manifest. Preserve any agent the census attributes to the user
+   (`references/org-chart-format.md`) — an unregistration here is scoped to fixtures this distribution
+   shipped and recorded, never to an adopted agent that merely resembles one.
+5. **Amend handbooks citing a removed reference.** A `## Sources` entry or a procedure line naming
+   `plain-output.md`, `handoff.md`, `delegation-budget.md`, or a deleted procedure is a dangling
+   citation, and Step 5d's rule governs the edit: contract sections only, role-specific judgment is
+   never rewritten. Where the cited rule survived into another file, repoint. Where it did not, remove
+   the citation rather than leaving a reader chasing a path that resolves to nothing.
+6. **Stamp.** Set `workforce-version:` to the installed version so the heal does not re-run, and report
+   every removal by name in the Execution Summary. **Silent healing is the failure mode this step
+   exists to fix** — a user who asked for something removed and is told nothing has no way to
+   distinguish a heal that ran from one that did not.
+
+**This step deletes and rewires without asking**, on the same authority as every other write in
+`audit`: the user's 2026-08-05 directive, and the verified backup the Atomic-or-Absent gate makes a
+precondition of the run. What it may never touch is the org's **records** under
+`.claude/workforce/` — the chart, `org-config.md`, `personnel/`, `directives/`, the journal, the
+`staging/<name>/SKILL.md.orig` undo — which `update.md` step 5 promises is byte-identical across an
+update and which no heal has any reason to enter.
+
+***This sentence used to read `.claude/workforce/**`, whole, and that is why nothing has ever reaped a
+run directory.*** Records and scratch live in the same tree and the prohibition swept both in.
+`work/<run-id>/` is written by this procedure, per run, and is scratch by construction. MEASURED
+2026-09-10 on `apps-odyssey-alive`: **236 run directories, 298 MB, 846 markdown files, the oldest from
+August**, with nothing in any procedure authorized to look at them — and they were the source of that
+org's only hard `verify` failure, because the sacred-block scan read a finished run's report as live
+doctrine. **Report the count and the total size in the Execution Summary, always** — a number nobody
+prints is how 236 of these accumulated unnoticed.
+
+**Reaping one is a DELETION and it goes through the only step that deletes.** Never `rm` here. A run
+directory can hold quoted sacred spans — the measured case had them in a report — so a target is staged
+through Step 6-S with its **T2 extraction blocking**, exactly as any other removal target, and Step 6c
+unlinks it. **Retain the report.** What is stageable is a run directory whose `report.md` has been
+copied to the org's own records and which no surviving record still points at; anything a record cites
+stays, and a run this audit did not itself finish is never a target. Where that leaves a project with
+hundreds of directories and no policy to thin them, say so with the numbers and let the user set the
+retention — that is a genuine either/or about their own history, resolved this run by applying their
+answer, never parked as an optional refinement.
+
 ## Step 6 — Execute
 
 Order: **conversions (each reduced at T7b) → **staging the removal set (Step 6-S)** → handbooks → the canary re-attempt (Step 6a) → data skills → charter and
@@ -2054,94 +2146,6 @@ counted it** — so a run reducing zero looked exactly like a run reducing every
 
 **Under `--review`: print the cut per skill and the manifest token counts, apply nothing.**
 
-## Step 5h — Heal an org built under the pre-simplification shape
-
-**Fires on every `audit` against a project whose ORG-RECORD `workforce-version:` predates the
-simplification release.** Absent is not exempt — it is the pre-stamp state and is heal-due by
-definition, exactly as Step 5d rules it.
-
-The simplification removed roughly forty shipped files: the speech guards and their reference, four
-always-on hooks, the pin guard, handoff, the two budget producers, eight rarely-run commands, the two
-personnel hooks, and the five canary fixtures. **A project that installed before that release does not
-look broken.** Its handbooks parse, its org chart resolves, its checks pass. What it holds is a
-settings file registering hooks whose scripts are gone, an output style pointing at a deleted file, and
-agent registrations for fixtures that no longer ship. Nothing already in this procedure would ever
-report it, which is the exact condition the user's 2026-09-07 directive names: *"a machine that
-installed BEFORE the mechanism existed must be healed by the next use of workforce, even if it needs
-ran through an audit again."*
-
-**The installer's prune is not this step and does not cover it.** `install` now removes what the
-manifest no longer lists (`install` § prune_scope), but its rule 2 is deliberately narrow: outside the
-skill directory it removes only what a previous run of that same installer recorded writing. A
-registration inside a settings file is not a file it wrote, and a project that is updated by any other
-path — a copied tree, a checkout, a sync — never runs it at all. **Three paths or it does not
-propagate** (`references/enforcement.md`): the installer prunes, THIS step heals, and `verify` reports
-what neither reached.
-
-1. **Unwire the registrations whose scripts no longer ship.** Read every hook command in the project's
-   settings, resolve each to a path, and where the target does not exist on disk, remove that
-   registration through `wf-settings-apply` and record it in `.settings-owned.json` as the sidecar
-   requires. **Resolve, never match by name** — a dead registration is identified by its target being
-   absent, which is a fact about the disk, not by a list of names this file would have to keep in step
-   with every future release.
-2. **Dedupe registrations that differ only by config-directory spelling.** MEASURED 2026-09-09 on this
-   repository: `.claude/settings.local.json` held **15 registrations for 9 scripts**, six of them
-   written twice — once against `~/.claude/skills/workforce/bin/` and once against
-   `~/.claude-brooke/skills/workforce/bin/`. The harness dedupes on the literal command string, so two
-   spellings of one script are two hooks and **both execute**; `wf-standing-request` was observably
-   injecting its block twice into every prompt. `_norm_command` (`wf-settings-apply`) already
-   normalizes these spellings on the CHECK path, which is why no duplicate was ever WRITTEN — and
-   nothing ever pruned a superseded spelling already on disk, so detection sat beside the defect it
-   detected. Collapse each normalized-equal group to the spelling whose target exists; where both
-   exist, keep the one under the config directory this run is installed to.
-3. **Clear an output style whose file is gone.** A selected `outputStyle` naming a file that no longer
-   exists is inert, not neutral — it reads as configured behaviour to anyone inspecting the settings,
-   and it is what a user who asked for a style to be removed will check first. This step clears the
-   PROJECT's selection. The USER-SCOPE one is cleared by the installer's `wf-settings-apply
-   --wire-defaults` pass (`hooks.md` § Healing), only when it names a style workforce retired and no
-   file for it remains, and recorded in `.settings-owned.json` § `output_style_cleared`.
-4. **Unregister shipped fixtures that no longer ship.** The five canaries are registered in
-   `.claude/agents/`, so their names and descriptions enter the agent menu of **every session in the
-   project** whether or not a measurement is running. Remove a registration whose definition is no
-   longer in the manifest. Preserve any agent the census attributes to the user
-   (`references/org-chart-format.md`) — an unregistration here is scoped to fixtures this distribution
-   shipped and recorded, never to an adopted agent that merely resembles one.
-5. **Amend handbooks citing a removed reference.** A `## Sources` entry or a procedure line naming
-   `plain-output.md`, `handoff.md`, `delegation-budget.md`, or a deleted procedure is a dangling
-   citation, and Step 5d's rule governs the edit: contract sections only, role-specific judgment is
-   never rewritten. Where the cited rule survived into another file, repoint. Where it did not, remove
-   the citation rather than leaving a reader chasing a path that resolves to nothing.
-6. **Stamp.** Set `workforce-version:` to the installed version so the heal does not re-run, and report
-   every removal by name in the Execution Summary. **Silent healing is the failure mode this step
-   exists to fix** — a user who asked for something removed and is told nothing has no way to
-   distinguish a heal that ran from one that did not.
-
-**This step deletes and rewires without asking**, on the same authority as every other write in
-`audit`: the user's 2026-08-05 directive, and the verified backup the Atomic-or-Absent gate makes a
-precondition of the run. What it may never touch is the org's **records** under
-`.claude/workforce/` — the chart, `org-config.md`, `personnel/`, `directives/`, the journal, the
-`staging/<name>/SKILL.md.orig` undo — which `update.md` step 5 promises is byte-identical across an
-update and which no heal has any reason to enter.
-
-***This sentence used to read `.claude/workforce/**`, whole, and that is why nothing has ever reaped a
-run directory.*** Records and scratch live in the same tree and the prohibition swept both in.
-`work/<run-id>/` is written by this procedure, per run, and is scratch by construction. MEASURED
-2026-09-10 on `apps-odyssey-alive`: **236 run directories, 298 MB, 846 markdown files, the oldest from
-August**, with nothing in any procedure authorized to look at them — and they were the source of that
-org's only hard `verify` failure, because the sacred-block scan read a finished run's report as live
-doctrine. **Report the count and the total size in the Execution Summary, always** — a number nobody
-prints is how 236 of these accumulated unnoticed.
-
-**Reaping one is a DELETION and it goes through the only step that deletes.** Never `rm` here. A run
-directory can hold quoted sacred spans — the measured case had them in a report — so a target is staged
-through Step 6-S with its **T2 extraction blocking**, exactly as any other removal target, and Step 6c
-unlinks it. **Retain the report.** What is stageable is a run directory whose `report.md` has been
-copied to the org's own records and which no surviving record still points at; anything a record cites
-stays, and a run this audit did not itself finish is never a target. Where that leaves a project with
-hundreds of directories and no policy to thin them, say so with the numbers and let the user set the
-retention — that is a genuine either/or about their own history, resolved this run by applying their
-answer, never parked as an optional refinement.
-
 ### Step 6-S — Stage the removal set (the step the sweep was reading and nobody was writing)
 
 **Every target the dispositions decided to remove WHOLE is staged here, in this run, unasked.** That is
@@ -2183,7 +2187,7 @@ was right to refuse an unstaged deletion, and no file owned the space between th
 **Under `--review`: print the targets, the rule that put each one there, and the tree each would stage.
 Copy nothing, journal nothing.**
 
-**The canary re-attempt sits third for a reason**: it may restamp every handbook's `Tier ceiling:` line,
+**The canary re-attempt sits before `org index` for a reason**: it may restamp every handbook's `Tier ceiling:` line,
 and that must land *before* `org index`, `org embed`, `wf-claude-md`, and `checksums` read or hash them.
 A restamp after `checksums` would leave the sidecar describing bytes that no longer exist.
 
@@ -2196,7 +2200,7 @@ every edit, forever**, and the only signal was a `verify` finding telling the us
 hand. That is the "nothing ships dormant" failure (`enforcement.md`) applied to the sidecar rather than
 the hook.
 
-**`wf-claude-md` runs beside it, and for the same reason.** CLAUDE.md is injected into every subagent
+**`wf-claude-md` sits one step before it in the order, for the same reason.** CLAUDE.md is injected into every subagent
 with no opt-out (fact 6), so a line duplicated between it and a handbook is paid on every spawn while
 the handbook copy is paid once. `wf-claude-md` writes the generated region and removes only lines
 proven verbatim in a handbook or extracted directive; `DERIVABLE` content is reported and never
@@ -2514,7 +2518,10 @@ entry to `.github/dependabot.yml` each time the user removed it. A retirement no
 record of an intention.
 
 **What runs here now is the removal, through the heal this audit already runs** —
-`wf-settings-apply --root <project> --heal`, display first and `--execute` on consent:
+`wf-settings-apply --root <project> --heal`, as its own call. It shows the plan first, then runs
+`--execute` under the run's own consent: running `/workforce audit` is the consent, and nothing is
+asked. It is not a confirmation of Step 6-H. Step 6-H's `--wire-defaults` removes retired hook rows
+from the settings file it wires, and only `--heal` runs the git half (`heal_git_hooks`):
 
 ```bash
 wf-settings-apply --root <project> --heal            # DISPLAY: names what it would unwire
@@ -2556,12 +2563,13 @@ authoring wave has given room to clear.
 | Result | What this step does |
 |---|---|
 | `PASS` | **the `--execute` form has recorded `platform-local.md` already; restamp every handbook's `Tier ceiling:` line in place, and queue NOTHING.** The run is no longer degraded |
-| `UNAVAILABLE` again | stay DEGRADED, keep the marks, and queue the rows at Step 7 — **now with every attempt recorded, not one** |
-| `FAIL` | the ceiling is measurably broken. Report it against every registered handbook and queue the remediation |
+| `UNAVAILABLE` again | stay DEGRADED, keep the marks, and queue the rows at Step 6b, which writes `deferred.md` — **now with every attempt recorded, not one** |
+| `FAIL` | the ceiling is measurably broken. Report it against every registered handbook and queue the remediation at Step 6b |
 
-**The restamp IS `/workforce amend`, executed here rather than asked for.** `amend`'s own procedure is
-the authority on how the line is rewritten; this step calls it, and the closing report counts the
-handbooks it touched. **A run that can clear its own marks and instead asks the user to clear them has
+**The restamp is this run's own write, executed here rather than asked for.** It rewrites one
+`Tier ceiling:` record line in place and changes no instruction in the handbook, so it is not an
+amendment. It owes no second key, no re-probe and no doctrine audit, and the main session performs
+it. The closing report counts the handbooks it touched. **A run that can clear its own marks and instead asks the user to clear them has
 deferred a run** (`conversion-taxonomy.md` § What succession does not do).
 
 **Print every attempt, always** — a single-attempt line and a multi-attempt line must never read the same:
