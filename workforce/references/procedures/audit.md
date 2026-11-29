@@ -1587,11 +1587,20 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    `handbook-version:` with `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --versions --execute`
    — the producer for both fields, never a hand edit. Print its `INV-VERSION` line
    (`references/invariants.md` row 49) with every count, zeroes included; `failed` above zero is `NOT
-   UPHELD`, and each `newer` or `adopted` handbook is named on its own line, left unwritten. Treat the edit as the amendment it is: the release gate re-opens
-   (the Off-the-Street Release Gate (`SKILL.md`) rule 6) and the handbook is re-probed, or marked
-   `not probed (spawning unavailable)` DEGRADED exactly as a fresh registration would be. Every
-   handbook this step amended is re-probed in full, and the re-probes go out together in waves
-   (`staging.md` § Phase B), never one after another.
+   UPHELD`, and each `newer` or `adopted` handbook is named on its own line, left unwritten.
+   **Every handbook this item wrote is re-probed, and so is every handbook items 1 through 2e
+   edited.** The version stamp declares the handbook current with this release's contract, which
+   only a probe can show, so it re-opens the release gate as an amendment does (the Off-the-Street
+   Release Gate (`SKILL.md`) rule 6). One probe covers this item, Step 5c and Step 5h together
+   (`staging.md` § Phase B, one probe per change set). A handbook that cannot be
+   probed is marked `not probed (spawning unavailable)` DEGRADED, exactly as a fresh registration
+   would be. The list is every `+ versioned` line `--versions --execute` printed, plus each handbook
+   items 1 through 2e edited that it printed as `= current`. **`wf-stamp`'s `unreleased` count is
+   not this list and never stands in for it.** `--versions` records its write in the stamp ledger
+   as `versioned`, and `unreleased` counts only amendments recorded with `--amended <AMD record>`
+   (`procedures/amend.md` Step 5) that no `--released` has closed. It therefore reads 0 after this
+   item whether or not a single re-probe ran. The re-probes are full, and they go out together in
+   waves (`staging.md` § Phase B), never one after another.
 4. **The between-audit detector is `wf-conform`'s advisory rows** (echo-back, version stamp) — this
    step is their fix, run where the fix is authorized. An advisory row is "reported, not blocking" so
    that pre-contract handbooks do not drown a `verify`; it is NEVER a license for an audit to report
@@ -1600,7 +1609,9 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
 ### Step 5-STAMP — restamp what Step 5 amended, before Step 6 begins
 
 **BLOCKING, and it runs once for the whole of Step 5** — not per handbook, because 5c, 5d and 5e each
-amend, and any one of them alone leaves the org in this state.
+amend, and any one of them alone leaves the org in this state. Its stamps and pins record text the
+run already changed, so they open no probe of their own (`staging.md` § Phase B, one probe per
+change set).
 
 ```bash
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute            # stamp the unstamped
