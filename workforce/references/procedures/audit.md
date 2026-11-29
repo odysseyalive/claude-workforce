@@ -93,7 +93,9 @@ REQUEST block and the fields the Lead's handbook requires:
 > Run audit <step names> for run `<run-id>`, root `<root>`. Read `<absolute path to audit.md>` lines
 > <range> and no other part of that file. The setup gates already ran; their outcome lines are quoted
 > below, so do not read `audit-setup.md`. Where your lines cite another section of a file by name,
-> read only that section, found with the same command.
+> read only that section, found with the same command. Write your work to
+> `<run-dir>/<your name>/OUTPUT.md`; never `report.md`, which the orchestrating session writes at
+> Step 7.
 
 ---
 
