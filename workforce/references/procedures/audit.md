@@ -113,7 +113,14 @@ REQUEST block and the fields the Lead's handbook requires:
 > below, so do not read `audit-setup.md`. Where your lines cite another section of a file by name,
 > read only that section, found with the same command. Write your work to
 > `<run-dir>/<your name>/OUTPUT.md`; never `report.md`, which the orchestrating session writes at
-> Step 7.
+> Step 7. A question these lines settle is not one for the user: apply the answer they give.
+
+**A question a Lead hands back is answered from this file before it reaches the user.** Before the
+main session asks the user anything a Lead's report raises, it finds the step that settles it. A
+default this procedure states, such as Step 5c's research on a seed, stale or absent dossier, is
+applied and the unit re-dispatched, never asked. The question budget is a ceiling (`audit-setup.md`
+§ The question budget). Only a question no step settles reaches the user, and it goes as a
+`DECIDED` row in Step 6b's one consolidated prompt (`procedures/discharge.md` § Classification).
 
 ---
 
@@ -236,6 +243,11 @@ it, and runs beside Steps 1a through 5.** The main session dispatches each item 
 that writes only its own file, each with its `.spawn` edge (`procedures/org.md` rung 1a), in waves under the concurrent cap (`platform.md` fact 8), which every
 other wave in flight shares:
 
+- **On a re-audit, the Step 5c research.** It needs each existing employee's role slug and that
+  role's dossier at `.claude/workforce/recruiting/<role-slug>.md`, and both exist before the run.
+  Dispatch one pass per role slug whose dossier is seed, stale or absent (`recruiter.md` § Cache and
+  freshness), under Step 5c's rules. A role that Step 2 adds or renames is researched when Step 2
+  settles it.
 - **The re-measurement of each `deferred.md` row carried in from an earlier run whose reproduction
   reads only the installed release and a scratch copy it makes itself** (§ Step 6b).
 
@@ -1243,7 +1255,9 @@ says the same). Diff the handbook's `## Verification` against the dossier's `## 
 gate against`. A gap is **DOCUMENT-attributed** (`SKILL.md` § Sacred-Directive Enforcement Gates,
 Failure-Attribution): the handbook did not name a failure mode the standard gates against, so the cure is
 to **amend the handbook in the same run and re-probe** it — not to flag it, not to defer it.
-**The research fans out in waves, the way the probes do** (`staging.md` § Phase B). A research pass
+**The research fans out in waves, the way the probes do** (`staging.md` § Phase B). On a re-audit
+it was dispatched at Step 1 (§ Step 1, Work that needs nothing a later step produces), and this item
+reads the dossiers it wrote. A research pass
 reads the web, the handbook and the project, and writes one file: its role's dossier at
 `.claude/workforce/recruiting/<role-slug>.md` (`recruiter.md` § The dossier). Run one pass per role
 slug, not per employee, so two employees sharing a role never write the same dossier. The re-probes
