@@ -157,6 +157,12 @@ It returns the amendment's class per `references/invariants.md` — **structural
 **procedural** (a counted line in a run report), or **advisory** (nothing, said so explicitly) — plus
 the location of the mechanism, or `UNENFORCED: <the claim>`.
 
+**Dispatch it in the same message as Step 6's re-probe, never after it.** Neither reads the other's
+output. The auditor reads the amended span and searches the project's checks; the probe executes the
+handbook's `## Probe` task in its own scratch; each writes only its own report. A re-probe that
+returns `FAIL:` or `AMBIGUOUS:` opens a new amendment, and that amendment gets its own auditor pass
+beside its own re-probe.
+
 **`UNENFORCED:` does not block the amendment.** It opens a `DEF` naming the unenforced claim, because an
 amendment held hostage to its own enforcement is how a defect stays open while the text stays wrong. But
 **an amendment that closes with no class recorded is incomplete**, and `review` reports it.
