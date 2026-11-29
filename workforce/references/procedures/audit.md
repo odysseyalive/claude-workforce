@@ -20,6 +20,24 @@ backup call, not a lane and not a call of its own, and so is the user's time zon
 (`audit-setup.md` § Step 0.2, applied there by `wf-timezone`). Everything else is resolved by agent panels. Failures
 land as ✗ in the Execution Summary with the step they failed at, never as "run this command yourself."
 
+**The main session runs this procedure, Steps 0 through 7, and never hands the run to an agent.** It
+asks the setup questions, which reach the user only from the main session. It spawns the panels and
+the probe and research waves at depth 1, where Step 0.9 measured that spawning works, and Step 5c's
+research passes are among those plain subagents. It writes `report.md` at Step 7, which the harness
+refuses from a subagent (`platform.md` fact 25).
+
+**It hands a Lead one kind of unit: an amendment to an IC that reports to that Lead, made through
+`procedures/amend.md`.** Four things owe such an amendment: Step 5c's diff of a handbook against its
+dossier, the DEF a Phase B probe verdict opens, a Step 6-K memory rule whose home is an IC's
+handbook, and a Step 6b repair. The Lead runs the re-probe and the doctrine audit that procedure
+owes, and the order is written as § Handing steps to a Lead states. An IC with no Lead on the chart
+is amended by the main session. The main session performs every other write itself, including Step
+5d's shipped deltas, Steps 5e and 5h, and Step 6a's restamp, and dispatches only the plain
+subagents a step names. *Measured 2026-11-29 on odyssey-alive: a run that followed an earlier
+audit's precedent and handed Steps 1–7 to a Lead ran them in three fresh Lead contexts. Those
+re-read 576 KB of procedure and chart between them and peaked at 708K tokens, while the main session
+waited on one agent at a time for 165 of 236 minutes.*
+
 ---
 
 ## Steps 0 through 0.9 — the setup gates
@@ -71,8 +89,8 @@ receipt asserts against, and Step 0.6's record check decides whether Step 4b spa
 
 ## Handing steps to a Lead — the order carries its slice of this file
 
-**A Lead dispatched to run steps of this audit reads those steps and nothing else of this file or of
-`audit-setup.md`.** This file is over 200 KB, and a Lead that reads all of it before acting spends
+**A Lead handed a unit of this audit (the opening of this file says which) reads the steps that unit
+falls under and nothing else of this file or of `audit-setup.md`.** This file is over 200 KB, and a Lead that reads all of it before acting spends
 that on every dispatch. The order names each step by its heading and gives the line range, computed
 from this file when the order is written. The range is never pasted as a summary and never kept
 anywhere, because a stored copy drifts the moment the file changes. This prints one heading's range,
@@ -90,7 +108,7 @@ End the heading text with a space, so that `## Step 5 ` does not match `## Step 
 heading matched, and the order is not sent until it does. The order carries these lines on top of the
 REQUEST block and the fields the Lead's handbook requires:
 
-> Run audit <step names> for run `<run-id>`, root `<root>`. Read `<absolute path to audit.md>` lines
+> Run audit <the unit>, under <step names>, for run `<run-id>`, root `<root>`. Read `<absolute path to audit.md>` lines
 > <range> and no other part of that file. The setup gates already ran; their outcome lines are quoted
 > below, so do not read `audit-setup.md`. Where your lines cite another section of a file by name,
 > read only that section, found with the same command. Write your work to
