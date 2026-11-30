@@ -30,6 +30,10 @@
     wf-stamp --root <dir> --directives --execute --restamp
                                        ALSO rewrite every file's rows to what it holds now,
                                        and re-pin a pin that was already stale
+    ... --directives --execute --restamp --authority <audit run dir | AMD record>
+                                       only the files and pins that authority reaches: an
+                                       AMD the files it names, an audit run what its Step 0.2
+                                       backup shows the run moved (`run_backup`)
     wf-stamp --root <dir> --directives --execute --restamp --file <path> --authority <AMD>
                                        restamp ONLY that file's rows (`--agent <name>` names
                                        `.claude/agents/<name>.md`); the AMD record must name
@@ -415,8 +419,7 @@ def scan_blocks(root, unreadable):
             continue
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         scope.add(rel)
-        found = [hashlib.sha256(normalize(m.group(1)).encode("utf-8")).hexdigest()
-                 for m in BLOCK_RX.finditer(body)]
+        found = block_digests(body)
         if found:
             blocks[rel] = found
     return blocks, scope
@@ -430,13 +433,18 @@ def read_sidecar(path, malformed, legacy=None):
 
     A LEGACY row (`…:directive:<N>`) is read exactly like a canonical one, by its digest,
     and is also appended to `legacy` when the caller passes a list. Nothing here trusts N."""
-    rows = {}
     if not os.path.isfile(path):
-        return rows
+        return {}
     try:
         body = open(path, encoding="utf-8").read()
     except (OSError, UnicodeDecodeError):
-        return rows
+        return {}
+    return parse_sidecar(body, malformed, legacy)
+
+
+def parse_sidecar(body, malformed, legacy=None):
+    """`read_sidecar`'s rows from the sidecar's text, wherever the text came from."""
+    rows = {}
     for line in body.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -574,10 +582,35 @@ def stamp_directives(root, execute, restamp, files=None, authority_arg=None):
         return 2
     if paths:
         restamp = True
+    # A CITED AUTHORITY WITH NO `--file` REACHES ONLY WHAT IT COVERS: an AMD record the files it
+    # names, an audit run the files its backup shows it moved (`run_backup`). Only the bare
+    # gesture, no authority at all, still rewrites every file's rows.
+    backup, where, brows = None, None, {}
+    if restamp and not paths and authority and authority[0] == "audit":
+        backup, where = run_backup(root, authority[1])
+        if backup is None:
+            print(f"  ! REFUSED  {where}. Without the run's backup a block this run moved cannot "
+                  f"be told from drift it found — nothing written", file=sys.stderr)
+            return 2
+        kind, data = backup_bytes(backup, DIRECTIVES_REL.replace(os.sep, "/"))
+        brows = parse_sidecar(data.decode("utf-8", "replace"), []) if kind == "present" else {}
+        print(f"  backup: {where}, the content before this run's first write")
+
+    def reaches(rel, pinned=None, handbook=None):
+        """(True, "") when this restamp may rewrite `rel`'s rows, or re-pin `handbook`'s pin
+        `pinned` on file `rel`; else (False, why)."""
+        if backup is not None:
+            return (pin_was_current(backup, rel, pinned, where) if pinned
+                    else sidecar_was_clean(backup, brows, rel, where))
+        if authority and not paths:
+            return (authority_covers_path(authority, handbook or rel),
+                    f"{authority[1]} does not name {handbook or rel}")
+        return True, ""
+
     agents = os.path.join(root, ".claude", "agents")
     links_before = symlink_census(agents) if os.path.isdir(agents) else {}
     mirrors, moved, lifted = mirror_pass(root, execute)
-    pins = pins_pass(root, execute, restamp and not paths, moved)
+    pins = pins_pass(root, execute, restamp and not paths, moved, reaches)
 
     path = os.path.join(root, DIRECTIVES_REL)
     unreadable, malformed, legacy = [], [], []
@@ -628,7 +661,17 @@ def stamp_directives(root, execute, restamp, files=None, authority_arg=None):
     # other file's new text is still written (the 1.64.0 customer re-test, 2026-09-17, where
     # one drift row made `--execute` a no-op everywhere). Restamped files take what they hold
     # now. An ORPHAN path is dropped: nothing can ever re-hash it. An unreadable one is kept.
-    blessed = set(scope) if restamp and not paths else set(paths)
+    blessed = set(paths)
+    if restamp and not paths:
+        lost = {rel for rel, _i, _d in st["drift"]} | set(st["gone"])
+        for rel in sorted(scope):
+            ok, why = reaches(rel) if rel in lost else (True, "")
+            if ok:
+                blessed.add(rel)
+            else:
+                print(f"  ~ pre-existing {rel}  DRIFT this run did not move: {why}. Left in place "
+                      f"for the operator: `wf-stamp --directives --execute --restamp --file {rel} "
+                      f"--authority <AMD record naming it>` once the change is confirmed authorized")
     merged = {}
     for rel in set(found) | set(recorded):
         old, cur = recorded.get(rel, set()), set(found.get(rel, []))
@@ -1275,7 +1318,7 @@ def mirror_pass(root, execute):
     return summary, moved, lifted
 
 
-def pins_pass(root, execute, restamp, moved):
+def pins_pass(root, execute, restamp, moved, reaches=None):
     """Compare every governed handbook's `## Directives` pins with the files on disk.
     Returns a summary dict. Prints its own rows.
 
@@ -1314,6 +1357,13 @@ def pins_pass(root, execute, restamp, moved):
                       f"`## Directives` STOP fires on every spawn")
                 continue
             ours = rel in moved and moved[rel][0] == pinned
+            if restamp and not ours and reaches:
+                ok, why = reaches(rel, pinned, _rel(root, path))
+                if not ok:
+                    summary["stale"] += 1
+                    print(f"  ~ pre-existing {name}  {rel}  pinned sha256:{pinned[:12]}… · file "
+                          f"sha256:{cur[:12]}…: {why}. Left in place for the operator")
+                    continue
             if not execute or not (ours or restamp):
                 summary["stale"] += 1
                 print(f"  ✗ STALE PIN    {name}  {rel}  pinned sha256:{pinned[:12]}… · file "
@@ -1606,10 +1656,134 @@ def resolve_authority(root, arg):
         except OSError as exc:
             return None, f"--authority {rel} unreadable ({exc.strerror})", None
     if os.path.dirname(real) == work and base.startswith("audit-") and os.path.isdir(real):
+        if not audit_run_start(rel):
+            return None, (f"--authority {rel} names no start time. An audit run id is "
+                          f"`audit-<UTC stamp>` (audit-setup.md § Step 0.01), and the stamp is "
+                          f"how this run's Step 0.2 backup is found"), None
         return "audit", rel, None
     return None, (f"--authority {arg!r} is neither an AMD-*.md record under "
                   f".claude/workforce/personnel/ nor an audit-* run directory under "
                   f".claude/workforce/work/"), None
+
+
+# AN AUDIT'S AUTHORITY REACHES WHAT THE RUN MOVED, NEVER THE WHOLE TREE (cold read round 4, i2).
+# It covered every handbook and every sacred block, so its restamp blessed drift that was there
+# before the run began, the evidence `checksums.md` § On mismatch says a restamp erases. The run's
+# own records cannot name every file it moved: `wf-companion` records nothing, a 5c/5e/5h edit of
+# a handbook already at the installed release writes no ledger event, and a DEGRADED run closes
+# no probe edge. A list the model composes is the hand-composed record this project refuses, and
+# a file's mtime moves on a checkout, a sync, an editor save or a `cp` with no content changed.
+# CONTENT DECIDES, against the archive Step 0.2 verified before the run's first write
+# (`procedures/backup.md`). A file whose backed-up copy already disagreed with its recorded
+# digest was drifted before the run: it is named and left for the operator. One whose backed-up
+# copy agreed, or that the archive does not hold because the run created it, was moved by this
+# run. With no archive for the run, nothing can tell the two apart, so the restamp is refused.
+BACKUPS_REL = ".claude-backups"
+BACKUP_RX = re.compile(r"^claude-workforce-pre-(\d{8}T\d{6}Z)\.zip$")
+
+
+def audit_run_start(rel):
+    """The epoch the audit run `rel` names began, or None when its id encodes no time."""
+    start, _date = _load_sibling("wf-org-chart")._run_start(os.path.basename(rel))
+    return start or None
+
+
+def run_backup(root, run_rel):
+    """(an open zipfile.ZipFile, project-relative path) for the audit run's Step 0.2 archive,
+    or (None, the reason there is none).
+
+    The archive is `.claude-backups/pre-audit-<run-id>.zip` when one names the run, else the
+    earliest `claude-workforce-pre-<UTC stamp>.zip` stamped at or after the run began: Step 0.2
+    takes it after the run id is read and before the first write, and a later one holds the
+    run's own writes. Only the name's stamp is read, never a file time."""
+    import zipfile
+    run = os.path.basename(run_rel)
+    start = audit_run_start(run_rel)
+    bdir = os.path.join(root, BACKUPS_REL)
+    path = os.path.join(bdir, f"pre-audit-{run}.zip")
+    if not os.path.isfile(path):
+        found = []
+        for cand in glob.glob(os.path.join(bdir, "claude-workforce-pre-*.zip")):
+            m = BACKUP_RX.match(os.path.basename(cand))
+            t = _load_sibling("wf-org-chart")._run_start(m.group(1))[0] if m else 0
+            if m and t >= start:
+                found.append((t, cand))
+        if not found:
+            return None, (f"no Step 0.2 archive for {run}: neither {BACKUPS_REL}/pre-audit-{run}.zip "
+                          f"nor a {BACKUPS_REL}/claude-workforce-pre-<UTC stamp>.zip stamped at or "
+                          f"after the run began")
+        path = min(found)[1]
+    try:
+        return zipfile.ZipFile(path), _rel(root, path)
+    except (OSError, zipfile.BadZipFile) as exc:
+        return None, f"{_rel(root, path)} is not a readable zip archive ({exc})"
+
+
+def backup_bytes(zf, rel):
+    """("absent" | "present" | "unresolved", bytes or None) for project-relative `rel` in the
+    archive. A symlink stored as a link (`zip -y`, backup.md Step 2) is followed inside the
+    archive; one that leaves it, or a loop, is `unresolved` and proves nothing."""
+    import posixpath
+    names = {n[2:] if n.startswith("./") else n: n for n in zf.namelist()}
+    if rel not in names:
+        return "absent", None
+    for _hop in range(8):
+        if rel not in names:
+            return "unresolved", None
+        info = zf.getinfo(names[rel])
+        data = zf.read(info)
+        if (info.external_attr >> 16) & 0o170000 != 0o120000:
+            return "present", data
+        rel = posixpath.normpath(posixpath.join(posixpath.dirname(rel),
+                                                data.decode("utf-8", "replace")))
+    return "unresolved", None
+
+
+def block_digests(body):
+    """The sacred blocks' digests in document order, as `scan_blocks` takes them."""
+    return [hashlib.sha256(normalize(m.group(1)).encode("utf-8")).hexdigest()
+            for m in BLOCK_RX.finditer(body)]
+
+
+def contract_was_clean(zf, rel, state, root):
+    """(True, "") when the backed-up handbook agreed with its recorded stamp, or the run
+    created it, so this run moved it; (False, why) when it was already drifted before."""
+    kind, data = backup_bytes(zf, rel)
+    if kind == "absent":
+        return True, ""
+    if kind == "unresolved":
+        return False, "its backed-up copy is a link the archive cannot resolve"
+    bstate = classify(data.decode("utf-8", "replace"), root)[0]
+    if state == "STAMP-REMOVED" and bstate not in ("OK", "PRE-FOLD"):
+        return False, f"its backed-up copy already read {bstate}"
+    if state == "MISMATCH" and bstate == "MISMATCH":
+        return False, "its backed-up copy already disagreed with its recorded stamp"
+    return True, ""
+
+
+def sidecar_was_clean(zf, brows, rel, where):
+    """(True, "") when the backed-up `rel` still held every block the backed-up sidecar
+    recorded for it, or the sidecar recorded none; else (False, why)."""
+    if rel not in brows:
+        return True, ""
+    kind, data = backup_bytes(zf, rel)
+    if kind != "present":
+        return False, (f"{where} records rows for it and holds "
+                       f"{'no copy of it' if kind == 'absent' else 'a link it cannot resolve'}")
+    gone = brows[rel] - set(block_digests(data.decode("utf-8", "replace")))
+    if gone:
+        return False, (f"its copy in {where} had already lost {len(gone)} stamped block(s) its "
+                       f"recorded rows name")
+    return True, ""
+
+
+def pin_was_current(zf, rel, pinned, where):
+    """(True, "") when the backed-up directive file `rel` hashed to `pinned`, or the run
+    created it; else (False, why)."""
+    kind, data = backup_bytes(zf, rel)
+    if kind == "absent" or (kind == "present" and hashlib.sha256(data).hexdigest() == pinned):
+        return True, ""
+    return False, f"the pin was already stale in {where}"
 
 
 def authority_covers(authority, name):
@@ -1644,11 +1818,20 @@ def stamp_contracts(root, args):
               f".claude/workforce/staging/agents/)", file=sys.stderr)
         return 2
     ledger, bad = ledger_read(root)
-    verdicts, outputs = {}, {}
+    verdicts, outputs, backup, where = {}, {}, None, None
+    if authority and authority[0] == "audit":
+        backup, where = run_backup(root, authority[1])
+        if backup is None:
+            print(f"wf-stamp: --restamp REFUSED, nothing written: {where}. Without the run's "
+                  f"backup a stamp this run moved cannot be told from drift it found, so no "
+                  f"MISMATCH is restamped under its authority", file=sys.stderr)
+            return 2
 
     print(f"wf-stamp — {root}")
     if authority:
         print(f"  authority: {authority[1]} ({authority[0]})")
+    if backup:
+        print(f"  backup: {where}, the content before this run's first write")
     if bad:
         print(f"  ! {LEDGER_REL}: {bad} unreadable line(s), not taken as evidence of anything")
     if authority and authority[0] == "audit":
@@ -1704,12 +1887,16 @@ def stamp_contracts(root, args):
 
         if state in ("MISMATCH", "STAMP-REMOVED"):
             why, gate = None, None
+            moved = (contract_was_clean(backup, _rel(root, path), state, root) if backup
+                     else (True, ""))
             if not args.restamp:
                 why = "flag"
             elif not authority_covers(authority, name):
                 why = "authority"
             elif authority[0] == "amd" and release_state(ledger, _rel(root, path)):
                 why = "unreleased"
+            elif not moved[0]:
+                why = "pre-existing"
             elif (authority[0] == "audit" and release_state(ledger, _rel(root, path))
                     and not is_degraded(root, name, body)):
                 # AN AUDIT'S AUTHORITY IS NOT A RELEASE. It covers every handbook, so before
@@ -1730,6 +1917,12 @@ def stamp_contracts(root, args):
                           f"recorded in this run — its probe edge closed `returned PASS`, or its "
                           f"EMP Release Record naming `work/{os.path.basename(authority[1])}/` — "
                           f"lets this command stamp it.")
+                    continue
+                if why == "pre-existing":
+                    print(f"  ~ pre-existing {name}  {state} this run did not move: {moved[1]} in "
+                          f"{where}. Left in place for the operator: `review {name}`, and where an "
+                          f"authorized amendment moved it, `wf-stamp --execute --restamp "
+                          f"--authority <AMD record> --agent {name}`.")
                     continue
                 if why == "held":
                     rec = release_state(ledger, _rel(root, path))

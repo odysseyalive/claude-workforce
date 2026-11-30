@@ -5,9 +5,11 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 ## Contract
 - **Runs it:** the main session.
 - **Reads:** every registered handbook, symlinked ones counted first, `.directives.sha`, the stamp
-  ledger, and `.claude/workforce/work/<run-id>` as the authority.
+  ledger, `.claude/workforce/work/<run-id>` as the authority, and the run's Step 0.2 archive under
+  `.claude-backups/` (Settled here).
 - **Writes:** contract stamps (`wf-stamp --execute`, then `--restamp --authority`), and
-  `.directives.sha` rows, mirrors and directive pins (`--directives --execute`, then `--restamp`).
+  `.directives.sha` rows, mirrors and directive pins (`--directives --execute`, then `--restamp
+  --authority`).
 - **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, its edge closed
   `closed: <UTC> returned <VERDICT>`, and each PASS recorded where Settled here says, and each DEF
   amendment such a verdict opened released by its own re-probe or HELD (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
@@ -21,7 +23,10 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     1. `--execute` is a classifying pass. It exits 1 on any `MISMATCH` or `STAMP-REMOVED`, because
        it writes neither without `--restamp`, and on any `UNRELEASED` handbook. That exit is read,
        never gating.
-    2. `--execute --restamp --authority <run-dir>` must exit 0. An audit's authority never stamps
+    2. `--execute --restamp --authority <run-dir>` must exit 0. It reaches only what this run
+       moved: a MISMATCH handbook whose copy in the run's backup already disagreed with its stamp
+       is printed `~ pre-existing <name>` and left in place (Settled here). With no backup for the
+       run it exits 2 and writes nothing. An audit's authority never stamps
        text no probe passed, so `wf-stamp` reads this run's verdicts with `wf-org-chart`'s parser,
        over the run directory alone: each closed `.spawn` edge, each `probe-verdicts` table, a
        `--released` citing a report under the run, and an EMP Release Record line naming
@@ -36,12 +41,18 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        An exit 1 whose only causes are excused rows (below) is reported, and the step goes on.
     3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
        moved, or on a stale pin, and the read is never gating.
-    4. `--directives --execute --restamp` must exit 0, except for `conflicted` and `missing` rows,
-       the refusals the rows allow. Each is reported by name, and the step goes on.
+    4. `--directives --execute --restamp --authority <run-dir>` must exit 0, except for
+       `conflicted` and `missing` rows, the refusals the rows allow, and `~ pre-existing` rows: a
+       file whose copy in the run's backup had already lost a block its recorded rows name, or a
+       pin already stale in the backup. Each is reported by name, its row or pin is left as it
+       was, and the step goes on. With no backup for the run it exits 2 and writes nothing.
   - **BLOCKING applies to the state the four commands leave.** The step's last check is
     `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
     `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
-    an `UNAVAILABLE` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named. A `~ held` row
+    an `UNAVAILABLE` one's MISMATCH, a `pre-existing` one's MISMATCH, and a DEGRADED one's
+    `UNRELEASED`, each named. A run whose backup was declined has nothing to scope with, so
+    commands 2 and 4 exit 2. Every MISMATCH and DRIFT then stays, is named, and goes to the
+    operator, and the step goes on. A `~ held` row
     from command 2 that is none of these means the wait above did not clear, and it stops the run.
     A symlink lost or retargeted
     stops the run at any of the four commands, and so does a ledger write that failed. Any other
@@ -65,6 +76,25 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     ``- Cold-executor probe: PASS — `work/<run-id>/probe-<name>[-<n>]/OUTPUT.md`, <date>``
     (`personnel-templates.md` § EMP). `wf-stamp` reads that line as this run's PASS only when it
     names `work/<run-id>/`.
+  - **What this run moved is decided by content, against the run's Step 0.2 backup.** The
+    archive is `.claude-backups/pre-audit-<run-id>.zip` if one exists. Otherwise it is the earliest
+    `.claude-backups/claude-workforce-pre-<UTC stamp>.zip` stamped at or after the run id's own
+    stamp (`procedures/backup.md`, `audit-setup.md` § Step 0.2). Only the name's stamp is read.
+    For each file the archive shows one of three things:
+    - The backed-up copy already disagreed with its recorded digest: the handbook's own stamp, or
+      the backed-up `.directives.sha` row, or the pin. The drift predates the run, so it is
+      reported `pre-existing` and left for the operator.
+    - The backed-up copy agreed and the file now differs, so this run moved it, and it is
+      restamped.
+    - The archive does not hold the file, so this run created it.
+
+    Each alternative was weaker. The run's records cannot name every file it moved: `wf-companion`
+    records nothing, a 5c, 5e or 5h edit of a handbook already at the installed release writes no
+    ledger event, and a DEGRADED run closes no probe edge. A list the session types is a
+    hand-composed record. A file's mtime moves on a checkout, a sync, an editor save and a `cp`
+    with no content changed. The bare `--directives --execute --restamp`, with no `--authority`,
+    still rewrites every file's rows. It is the operator's whole-tree gesture and this step
+    never runs it.
 
 ---
 
@@ -79,7 +109,7 @@ change set).
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute            # stamp the unstamped
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute --restamp --authority .claude/workforce/work/<run-id>  # clear what THIS run moved
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute            # cover new sacred blocks
-"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute --restamp  # and what THIS run moved
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute --restamp --authority .claude/workforce/work/<run-id>  # and what THIS run moved
 ```
 
 **PRECONDITION — count the symlinks first, and never bulk-edit `.claude/agents/*.md` in place.**
