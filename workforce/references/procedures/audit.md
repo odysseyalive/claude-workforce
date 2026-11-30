@@ -76,7 +76,7 @@ It still waits for an outstanding unit that writes its file.
 named as `staging.md` § Phase B states, and every other edge `<caller>-to-<callee>.spawn`.
 **Every main-session edge has the caller `audit`.** A plain subagent with no employee name takes a
 per-item callee label, so no two edges of one run share a name: `research-<role-slug>`,
-`discharge-<row-id>`, `repair-<row-id>`, and `probe-<name>[-<n>]` (`procedures/org.md` rung 1a). A
+`discharge-<row-id>`, `repair-<row-id>`, and `probe-<name>[_<n>]` (`procedures/org.md` rung 1a). A
 Lead writes the edge for each spawn it makes inside its unit, its re-probe and doctrine auditor included (`procedures/org.md` rung 1a).
 **Every re-dispatch takes `+a`, then `+b`**, on its edge and its output path, a plain subagent's as
 well as a Lead unit's: `audit-to-discharge-<row-id>+a.spawn` writes `<run-dir>/discharge-<row-id>+a/OUTPUT.md`.
@@ -90,7 +90,7 @@ A probe is the exception: probing a handbook again is a new probe with the next 
 |---|---|
 | Step 5c's first part (`amend.md` Steps 1–5) for an IC | `5c1-<ic>` |
 | Step 5c's second part (Steps 6–7) for that IC | `5c2-<ic>` |
-| a DEF unit | `def-<ic>`, then `def-<ic>-2` for a second DEF on that IC in the run |
+| a DEF unit | `def-<ic>`, then `def-<ic>_2` for a second DEF on that IC in the run |
 | a Step 6-K memory rule | `6k-<row-id>` |
 | a Step 6b repair | `repair-<row-id>` |
 | a Step 5c amendment re-dispatched in Step 6b after a question no step settled, as one unit (`amend.md` Steps 1–7) | `5c-<ic>+a` |
@@ -100,12 +100,17 @@ The unit's edge is `<caller>-to-<lead>.<unit-label>.spawn`, and the Lead writes 
 `<run-dir>/<lead>/<unit-label>/OUTPUT.md`. Each spawn the Lead makes inside the unit carries the
 same label, `<lead>-to-<callee>.<unit-label>.spawn`, its doctrine auditor's included, whose callee
 is `wf-doctrine-auditor` (`procedures/amend.md` § The second reader); a probe takes
-`-<n>` instead (`staging.md` § Phase B). When the main session amends an IC with no Lead, the spawns
-it makes for that amendment carry the same labels. A 6-K row's `<row-id>` is the first 8 hex
+`_<n>` instead (`staging.md` § Phase B). A counter is always `_<n>`, because no employee name holds
+`_` (`personas.md` § Name rules). **Each spawn the Lead makes inside the unit also writes under
+that unit**, at `<run-dir>/<lead>/<unit-label>/<callee>/OUTPUT.md`, the doctrine auditor's
+included, so two Leads' auditors never share a path. A probe keeps its run-level
+`probe-<name>[_<n>]/` directory, because `wf-stamp` reads it there. When the main session amends an
+IC with no Lead, the spawns it makes for that amendment carry the same labels and write under
+`<run-dir>/<unit-label>/<callee>/OUTPUT.md`. A 6-K row's `<row-id>` is the first 8 hex
 characters of the sha1 of `wf-memory`'s own key for the row: the memory file's absolute path, the
 ledger's `source`, as `wf-memory --scan` lists it, or the rule's text for a row from recalled
 memory with no file. No character mapping is applied to it. A label holds only letters, digits,
-`-` and `+`; any other character of another row id becomes `-`, so a row id can never name a path
+`-`, `_` and `+`; any other character of another row id becomes `-`, so a row id can never name a path
 outside the run directory. Anything that reads an edge's name accepts both forms, `-to-<callee>.spawn` and
 `-to-<callee>.<unit-label>.spawn`, and takes the caller and callee from the edge's own `caller:`
 and `callee:` fields (`procedures/org.md` rung 1a).
@@ -115,7 +120,7 @@ records never share a name (`personnel-templates.md` § AMD). A unit that return
 no `AMD`, and its re-dispatch writes a fresh one.
 
 A probe
-writes only its own `probe-<name>[-<n>]/` directory (`staging.md` § Phase B says how `<n>` is picked). A probe's edge closes as `staging.md` § Phase B
+writes only its own `probe-<name>[_<n>]/` directory (`staging.md` § Phase B says how `<n>` is picked). A probe's edge closes as `staging.md` § Phase B
 states, and every other edge as `procedures/org.md` clause 6g states.
 
 ## The step order
@@ -246,7 +251,8 @@ fields the Lead's handbook requires:
 > from its heading to the next heading at its level or above. The run directory is
 > `<absolute path to the audit's run directory>`: write under it and never mint a run id of your own.
 > Write your work to `<run-dir>/<your name>/<unit-label>/OUTPUT.md`, and give each spawn you make
-> `<your name>-to-<callee>.<unit-label>.spawn` (a probe takes `-<n>` instead); never `report.md`, which the orchestrating session writes at
+> `<your name>-to-<callee>.<unit-label>.spawn` and the output path `<run-dir>/<your name>/<unit-label>/<callee>/OUTPUT.md`
+> (a probe takes `_<n>` and its run-level `probe-<name>[_<n>]/` instead); never `report.md`, which the orchestrating session writes at
 > Step 7. A question these files settle is not one for the user: apply the answer they give. If
 > your re-probe returns `FAIL:` or `AMBIGUOUS:`, do not amend again: hand back with the verdict.
 > Report a doctrine auditor's `UNENFORCED:` in your `OUTPUT.md`, and write no `DEF`, no `ORG` and
