@@ -8,7 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
-| 1.97.0 | 2026-11-29 | changes | no | (pending — message lands on the next regeneration) |
+| 1.97.0 | 2026-11-29 | handbook, chart, principles, audit, verify, update, changes, scripts, installer, platform | **yes** | Release 1.97.0: the audit procedure is split into one file per step with a contract, wf-stamp never stamps text no probe passed in the run, and a slow audit's waits are named |
 | 1.96.3 | 2026-11-28 | changes, installer | no | Release 1.96.3: bin/sync no longer refuses a runtime copy that only holds an older committed version |
 | 1.96.2 | 2026-11-28 | handbook, audit, changes, hooks, scripts, platform | **yes** | Release 1.96.2: the session-start heal retires playwright-mcp from every handbook's web-fetch grant |
 | 1.96.1 | 2026-11-28 | changes, scripts, installer | no | Release 1.96.1: change records and wf-due say audit only when an org's copied text genuinely needs one |
