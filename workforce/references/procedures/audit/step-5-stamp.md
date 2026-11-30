@@ -11,7 +11,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   `.directives.sha` rows, mirrors and directive pins (`--directives --execute`, then `--restamp
   --authority`).
 - **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, its edge closed
-  `closed: <UTC> returned <VERDICT>`, and each PASS recorded where Settled here says, and each DEF
+  `closed: <UTC> returned <VERDICT>` (which records each PASS, Settled here), and each DEF
   amendment such a verdict opened released by its own re-probe, HELD, or stopped under release-gate
   rule 5 with its ORG record filed (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** Step 1's early dispatches.
@@ -83,13 +83,14 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     then `UNAVAILABLE` for this run and held: it is reported by name and not marked DEGRADED.
     `wf-stamp` holds it whatever mark it carries, because its latest verdict in this run is not
     `PASS`.
-  - **Where a PASS is recorded.** Every probe's edge is closed `closed: <UTC> returned <VERDICT>`.
-    A handbook with an `amended` record is released with `wf-stamp --released <probe report>
-    --agent <name> --execute`. A handbook with no `amended` record, such as a 5d, 5e, 5g or 5h edit
-    or a new hire, has nothing `--released` can close, so its PASS goes in its EMP Release Record:
-    ``- Cold-executor probe: PASS — `work/<run-id>/probe-<name>[-<n>]/OUTPUT.md`, <date>``
-    (`personnel-templates.md` § EMP). `wf-stamp` reads that line as this run's PASS only when it
-    names `work/<run-id>/`.
+  - **Where a PASS is recorded.** In the probe's edge: every probe's edge is closed `closed: <UTC>
+    returned <VERDICT>` (`staging.md` § Phase B), and `wf-stamp` reads that closure as this run's
+    verdict through `wf-org-chart`'s parser. That is the whole record for a handbook with no
+    `amended` record, such as a 5d, 5e, 5g or 5h edit or a new hire; `--released` has nothing to
+    close for it. A handbook with an `amended` record is also released with `wf-stamp --released
+    <probe report> --agent <name> --execute`, which clears its `UNRELEASED`. An EMP Release Record
+    line naming `work/<run-id>/` (`personnel-templates.md` § EMP) is read too, but it is not
+    required.
   - **What this run moved is decided by content, against the run's Step 0.2 backup.** The
     archive is `.claude-backups/pre-audit-<run-id>.zip` if one exists. Otherwise it is the earliest
     `.claude-backups/claude-workforce-pre-<UTC stamp>.zip` stamped at or after the run id's own

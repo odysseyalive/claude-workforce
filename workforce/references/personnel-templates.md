@@ -155,7 +155,7 @@ is the user's words; this is the org's summary of the job. Where they disagree, 
 | background | | canary | |
 
 ## Release Record
-- Cold-executor probe: PASS — `work/<run-id>/probe-<name>/OUTPUT.md`, YYYY-MM-DD
+- Cold-executor probe: PASS — `work/<run-id>/probe-<name>[-<n>]/OUTPUT.md`, YYYY-MM-DD
 - Executor: fresh isolated context, no project history
 - Tier canary at release: PASS — `work/<run-id>/canary.md`
 - **Not verified by probe:** model pin, tool grants, background, maxTurns

@@ -150,10 +150,14 @@ placeholder`, opens no `DEF`, and names `/workforce audit` as the heal. *Added 2
 customer's first Lead probe failed against the placeholder and was filed against the handbook.*
 
 **Record the edge before spawning**, exactly as a dispatch does: write
-`.claude/workforce/work/<run-id>/<caller>-to-probe-<name>.spawn` first, the caller being `audit` for
-the main session or the Lead's name for a probe a Lead runs. A second probe of the same handbook in one
-run takes `-2`, then `-3`, on both its edge and its `probe-<name>-<n>/` directory; the first probe
-is unsuffixed, with the fields and the UTC
+`.claude/workforce/work/<run-id>/<caller>-to-probe-<name>[-<n>].spawn` first, the caller being `audit` for
+the main session or the Lead's name for a probe a Lead runs. Its `callee:` field is `probe-<name>[-<n>]`,
+the edge name's own callee part, which is the form `wf-org-chart` reads a verdict from. The first
+probe of a handbook in a run is unsuffixed; a later one takes `-2`, then `-3`, on its edge, its
+`callee:` and its `probe-<name>-<n>/` directory. **`<n>` counts per handbook per run, across every
+caller**, so two callers never share a path. Before picking `<n>`, the caller lists the run
+directory for `probe-<name>/` and `probe-<name>-<digits>/` and takes the next number; a Lead learns
+of the main session's earlier probes this way. The edge carries the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
 message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned
 <VERDICT>`, the form `wf-org-chart` reads a verdict from. A probe is a spawn, and the
@@ -173,7 +177,7 @@ stamp and the directive pins `wf-stamp` writes, Step 6a's `Tier ceiling:` line, 
 Gate rule 7), and a model change is not an amendment (`procedures/model-map.md` § Model Rewrite).
 
 **The probes of a run are independent cold executors, so they are dispatched in waves, never one
-after another.** Each probe reads its own handbook, writes only its own `probe-<name>/` directory, and needs no
+after another.** Each probe reads its own handbook, writes only its own `probe-<name>[-<n>]/` directory, and needs no
 other probe's verdict; its caller writes its `.spawn` edge just before the spawn. Dispatch every probe the run owes at once, in waves
 no wider than the session's concurrent cap (`platform.md` fact 8), and start the next wave as
 verdicts return. A batch run serially costs the sum of its probes' wall-clock, where a wave costs its
@@ -227,7 +231,7 @@ not a work order, and its originating ask IS the `## Probe` task above. Your han
 block is missing. That rule does not apply here. **The `Constraints:` block above is NOT that
 block and is never optional** — it is the user's own words, forwarded, and the probe is the hop
 that most needs them.
-Write your work product to .claude/workforce/work/<run-id>/probe-<name>/OUTPUT.md
+Write your work product to .claude/workforce/work/<run-id>/probe-<name>[-<n>]/OUTPUT.md
 Then return ONLY: PASS | FAIL:<one line> | AMBIGUOUS:<the question you would have had to ask a human>
 ```
 

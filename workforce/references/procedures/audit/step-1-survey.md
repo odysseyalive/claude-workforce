@@ -157,7 +157,9 @@ other wave in flight shares:
 - **The re-measurement of each `deferred.md` row carried in from an earlier run whose reproduction
   reads only the installed release and a scratch copy it makes itself** (`step-6b-discharge.md`).
 
-The step that consumes a result reads it when the run gets there, and waits there for one still out.
+Each edge closes when its subagent returns (`procedures/org.md` clause 6g), not at the step that
+consumes the result. The step that consumes a result reads it when the run gets there, and waits
+there for one still out.
 Under `--review` none of this is dispatched, because `--review` writes nothing (`modes.md`): Step 6b
 prints `would re-measure` for those rows instead (`step-6b-discharge.md`, Settled here).
 
