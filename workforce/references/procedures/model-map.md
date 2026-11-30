@@ -88,6 +88,11 @@ cell means the employee inherits the session model; a blank lane cell falls to a
 this command reads them and never writes them. Asking per employee would scale questions with headcount,
 which is exactly what the fixed-object budget prevents.
 
+**A lane that resolves to no model is `UNRESOLVED`.** `wf-model-lanes` prints it and exits 1, and
+never writes it as "inherit". Inside `audit` it becomes a `DECIDED` row (`audit/step-6-m-model-pins.md`,
+item 3). The main session writes the answer into that lane's cell in the project's `org-config.md`,
+then runs `wf-model-lanes --execute`, which rewrites the pins the lane reaches.
+
 ## Model Rewrite
 
 **The rewrite is `audit` Step 6-M's, and this command runs the same script.** A changed cell queues one

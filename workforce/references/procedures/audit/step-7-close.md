@@ -14,8 +14,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   (`wf-upstream --execute`); and `platform-local.md` when a `PASS` was measured some other way.
 - **Waits for:** Step 6c.
 - **Runs beside it:** nothing.
-- **Asks the user:** nothing. It names no command for the user to run, except a HELD hand-back's
-  `!` command printed as that row's carrier (Settled here). Under `--review` the closing command is
+- **Asks the user:** nothing. It names no command for the user to run, except an interactive
+  run's HELD hand-back, whose `!` command is printed as that row's carrier (Settled here). Under `--review` the closing command is
   the only one the run tells the user to run (`modes.md`).
 - **Owes the release gate:** nothing. It reports each handbook's release state.
 - **Settled here:**
@@ -24,10 +24,17 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     names a precondition this run cannot change: another repository, a measured host limit, the
     user's own rule, or the user's answer or command. That covers every HELD row, a `DECIDED` row
     and an unrun hand-back alike (`step-6b-discharge.md`, Settled here).
-  - **A HELD row is printed as a residue row with its carrier**: a hand-back's `!` command, or a
-    headless row's "asked at the next full interactive audit's Step 6b" line. This is the
-    precondition-refused exception to the rule below against naming a command for the user to
-    run.
+  - **A HELD row is printed as a residue row with its carrier, picked by run mode.** In an
+    interactive run a hand-back's carrier is its `!` command. In a headless run every held row's
+    carrier is the "asked at the next full interactive audit's Step 6b" line, never a command,
+    because a headless run emits none. This is the precondition-refused exception to the rule
+    below against naming a command for the user to run. Printing a carrier is not an emission:
+    `INV-BUDGET`'s `hand-backs` does not count it.
+  - **A Step 6-F kind held on a refusal no tool may clear**, a fail-closed hook row or a settings
+    file `wf-catalog` cannot parse, is printed as a residue row with the file's path and the exact
+    row or parse error `wf-catalog` printed. It is the one sanctioned residue that is neither a
+    command nor a question, and the homework ban below excepts it by name
+    (`step-6-f-evaluator-retire.md`).
 
 ---
 
@@ -135,7 +142,8 @@ is about to name a command for the user to run → STOP and run it**, unless a p
   Step 0.05; the relocation it unblocks is ordinary file work this run then does (`claude-md.md`
   § Evacuation). The only thing that may remain for the human is the HELD rows' `!` commands, one
   per distinct refused write (`references/audit-setup.md` § Step 0.05, item 2), each **surfaced at
-  the step that first met it**, never deferred to the close.
+  the step that first met it**, never deferred to the close, and a Step 6-F kind held on a refusal
+  no tool may clear, printed with its file and its exact row or parse error (Settled here).
 
 *Added 2026-08-08. A run on `apps-odyssey-alive` closed with a section titled "The one thing you need to
 do" that pasted a `hooks` block, named `/workforce verify` and "a later `/workforce audit`", and

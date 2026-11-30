@@ -199,7 +199,9 @@ index, they work whatever the host's memory setting is, and they carry a schema 
 ## Machine-owned vs. hand-authored regions
 
 Amendments may only rewrite inside `<!-- origin: workforce | modifiable: true -->` regions. Unmarked
-text has the strongest claim to user origin and is **append-only**. Text inside
+text has the strongest claim to user origin and is **append-only**, except that a split's narrowing
+removes an unmarked section the user's ratified shape table names: the ratification is the human
+key (`procedures/split.md` Step 5). Text inside
 `<!-- origin: user | immutable: true -->` is never touched, reworded, or reordered — it is flagged
 and left.
 

@@ -72,7 +72,10 @@ handbook's outstanding probe verdict**, meaning a probe dispatched and not yet r
 is taken on text that changed under it. A probe that is owed and not yet dispatched blocks nothing:
 the edit joins the change set that probe will cover. A record line (`staging.md` § Phase B lists
 them; Step 6-M's `model:` and `effort:` lines are among them) lifts the probe wait and nothing else.
-It still waits for an outstanding unit that writes its file.
+It still waits for an outstanding unit that writes its file. **No probe of a handbook is
+dispatched while a unit that edits it is out**, so no verdict races the unit's own re-probe: the
+main session's `review` of that IC waits for the unit to return, and Step 6b orders the review
+after it.
 
 **The caller writes each spawn's `.spawn` edge, immediately before the spawn.** A probe's edge is
 named as `staging.md` § Phase B states, and every other edge `<caller>-to-<callee>.spawn`.
@@ -95,8 +98,10 @@ A probe is the exception: probing a handbook again is a new probe with the next 
 | a DEF unit | `def-<ic>`, then `def-<ic>_2` for a second DEF on that IC in the run |
 | a Step 6-K memory rule | `6k-<row-id>` |
 | a Step 6b repair | `repair-<row-id>` |
+| a ratified split's receiver amendment or hire (`procedures/split.md` Step 4) | `splitr-<receiver-ic>` |
+| a ratified split's narrowing of the stopped handbook (`procedures/split.md` Step 5) | `splitn-<stopped-ic>` |
 | a Step 5c amendment re-dispatched in Step 6b after a question no step settled, as one unit (`amend.md` Steps 1–7) | `5c-<ic>+a` |
-| a re-dispatch of any of these | the same label with `+a`, then `+b` |
+| a re-dispatch of any of these | the same label with the next suffix, never a stacked one: `+a`, then `+b`, so `5c-<ic>+a` is re-dispatched as `5c-<ic>+b` |
 
 The unit's edge is `<caller>-to-<lead>.<unit-label>.spawn`, and the Lead writes its work to
 `<run-dir>/<lead>/<unit-label>/OUTPUT.md`. Each spawn the Lead makes inside the unit carries the
@@ -258,7 +263,9 @@ fields the Lead's handbook requires:
 > § Handing a unit to a Lead and `<absolute path to references/staging.md>` § Phase B, and no other
 > file of the audit procedure. The setup gates already ran; their outcome lines are quoted below, so do not read
 > `audit-setup.md`. Where your files cite a section of another file by name, read only that section,
-> from its heading to the next heading at its level or above. The run directory is
+> from its heading to the next heading at its level or above. Read the files as markdown: a line
+> inside a code fence is text, so a `## ` line there is no heading and does not end a section.
+> No other probe of this handbook runs while your unit is out. The run directory is
 > `<absolute path to the audit's run directory>`: write under it and never mint a run id of your own.
 > Write your work to `<run-dir>/<your name>/<unit-label>/OUTPUT.md`, and give each spawn you make
 > `<your name>-to-<callee>.<unit-label>.spawn` and the output path `<run-dir>/<your name>/<unit-label>/<callee>/OUTPUT.md`
@@ -270,11 +277,13 @@ fields the Lead's handbook requires:
 > (`personnel-templates.md` § AMD). If this unit writes the handbook, run `amend.md` Step 6 yourself
 > and dispatch your own re-probe with the doctrine auditor beside it. At `amend.md` Step 7, list in
 > your `OUTPUT.md` the `review` to queue and the record to close; the main session writes both.
-> KEYS: KEY 1 `<holder>`, <signed below in this order | yours to sign | the human's>; KEY 2
-> `<holder>`, <signed below in this order | yours to sign | the human's>.
+> KEYS: KEY 1 `<holder>`, <signed below in this order | yours to sign | the human's | signed by
+> the human's DECIDED answer, quoted below>; KEY 2 `<holder>`, <the same choices>.
 
 **The keys line names each key's holder and whether this order signs it.** A key this order signs
-carries its signature line below the KEYS line. The re-probe sentence is in every order whose unit
+carries its signature line below the KEYS line. A key the human signed through Step 6b's `DECIDED`
+answer reads `signed by the human's DECIDED answer, quoted below`, with the answer quoted, and the
+Lead proceeds on it without asking again. The re-probe sentence is in every order whose unit
 writes the handbook: a DEF unit, a Step 6b repair, a Step 6-K unit and a `5c-<ic>+a` re-dispatch.
 Only a `5c1-<ic>` order leaves it out, because that unit's Step 6 is the `5c2-<ic>` unit in Step 5's
 probe wave.
@@ -287,7 +296,7 @@ the original unit's step file and adds *re-dispatched in Step 6b*.
 | Step 5c's diff of a handbook against its dossier, first part (`amend.md` Steps 1–5) or second part (Steps 6–7) | `audit/step-5c-recruit-remediate.md` |
 | the DEF a Phase B probe verdict opens | the file of the slot in which the failing probe ran: `audit/step-5-author.md` for a new handbook, `audit/step-5d-doctrine-refresh.md` for a probe in Step 5's wave that the main session dispatched, `audit/step-5c-recruit-remediate.md` for a Lead's second-part re-probe, `audit/step-6-k-memory.md` for a Step 6-K unit's re-probe, and `audit/step-6b-discharge.md` for a Step 6b repair's re-probe or for the re-probe of any unit re-dispatched in Step 6b, a Step 6-K unit's included. It is one unit, `amend.md` Steps 1–7, and its order says so (above) |
 | a Step 6-K memory rule whose home is an IC's handbook | `audit/step-6-k-memory.md` |
-| a Step 6b repair | `audit/step-6b-discharge.md` |
+| a Step 6b repair, a ratified split's `splitr-` or `splitn-` unit, or the DEF a declined split reopens | `audit/step-6b-discharge.md` |
 
 **The keys.** The `EMP` file's `Handbook author (KEY 1)` line decides (`personnel-templates.md`).
 **Every key not held by the Lead or the human is signed by the main session in the order, before
@@ -319,9 +328,12 @@ re-dispatches nothing that waits on an answer (`audit/step-6b-discharge.md`, Set
 **A failed re-probe.** A Lead whose re-probe FAILS hands back with the verdict and never amends
 again inside the unit. The main session writes the DEF record and dispatches the DEF unit to the
 same Lead: one unit, `amend.md` Steps 1–7. An `AMBIGUOUS:` verdict is a FAIL here, both for the DEF
-and for rule 5's count. Its section is the section its question names, and a question that names
-none counts as the same section as any later FAIL on that handbook in the run. A DEF unit needs no user, so a headless run dispatches it too. **The amendment's own failed
-re-probe is the first FAIL, and the DEF unit's failed re-probe on the same section is the second.**
+and for rule 5's count. Its section is the `## ` heading it names in the form `staging.md` § Phase
+B states, and a verdict that names none matches a FAIL on any section, before or after it. A DEF unit needs no user, so a headless run dispatches it too. **Rule 5 counts amendments:**
+each `AMD` counts once, by its own latest re-probe verdict, over the handbook's amendments since its
+latest closed split-proposal `ORG` record (`applied`, `declined` or `reverted`, with its
+`**Closed:**` time). A `review` probe never counts. **The amendment's own failed re-probe is the
+first FAIL, and the DEF unit's `AMD` failing its re-probe on the same section is the second.**
 After that second FAIL the Off-the-Street Release Gate (`SKILL.md`) rule 5 applies: amending stops,
 no further DEF unit opens, and the handbook is charted `UNRELEASED`. The Lead hands back with the
 verdict, and the main session files the ORG record, with `**Trigger:** split-proposal`, proposing a
@@ -331,8 +343,10 @@ When it files the record, the main session runs `procedures/split.md` Steps 1 an
 the split's shape into it.
 **A rule-5-stopped handbook gets no further DEF unit.** Its Step 6b row is HELD, survivor 4,
 awaiting the user's decision on the split proposal (`procedures/discharge.md` § Classification).
-Ratified, it is applied by `procedures/split.md` in that Step 6b fixpoint. Declined, amending
-resumes at the next audit. Its DEF takes the status `escalated` and cites the ORG record
+Ratified, it is applied by `procedures/split.md` in that Step 6b fixpoint. Declined, its DEF goes
+from `escalated` back to `open`, and the main session dispatches it as a DEF unit in the same Step
+6b fixpoint, `audit/step-6b-discharge.md` as its step file, so amending resumes in this run. While
+the record is `proposed` or `ratified`, the DEF has the status `escalated` and cites the ORG record
 (`personnel-templates.md` § DEF).
 
 **A question a Lead hands back is answered from this procedure before it reaches the user.** Before the

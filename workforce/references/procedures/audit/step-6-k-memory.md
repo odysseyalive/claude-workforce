@@ -24,6 +24,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   re-probe failed, the main session writes the DEF and dispatches the DEF unit to the same Lead
   (`procedures/audit.md` § Handing a unit to a Lead), in a headless run too. A rule-5 stop leaves
   the row unrecorded (the same section, "A failed re-probe").
+  - **A unit's trigger is `audit`**, quoting the memory row's label and its file path, or, for a
+    row from recalled memory with no file, the rule's text. `amend.md` Step 1 accepts that quote as
+    the cited record.
   - **A returned question.** One a step settles is re-dispatched at once and holds this slot like
     any unit. One no step settles becomes a `DECIDED` row, and its answer is applied in Step 6b.
     That row's cell carries the unit label, `6k-<row-id>`. That row is the only kind this slot does
@@ -37,7 +40,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     in this session, this step first looks for an
     ORG record with `**Trigger:** split-proposal`, `**Status:**` `proposed` or `ratified`, and the
     row's handbook on its `**Affects:**` line (`personnel-templates.md` § ORG — structural decision). A row whose handbook has one is not applied: the step reports it by name with that
-    record, and leaves it unrecorded until the record is applied. The step neither dispatches nor
+    record, and leaves it unrecorded until the record is closed: `applied`, `declined` or
+    `reverted`. The step neither dispatches nor
     amends such a row.
 - **Owes the release gate:** each handbook amendment is its own change set and owes its own probe
   through `amend.md` Step 6. The Lead runs it inside its unit; the main session runs it for an IC with

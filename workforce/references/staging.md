@@ -230,7 +230,7 @@ Give the executor the handbook's own `## Probe` task:
 You have never seen this project before. Read <the handbook's path> and follow it exactly.
 Task: <the handbook's ## Probe task, verbatim>
 Inputs the dispatcher supplies (bound here to real values, one line each; `(none)` when the
-## Probe task names none):
+handbook's Probe task names none):
 <`<run-id>` = the run id; `<scratch>` = an absolute run-scoped directory that ALREADY EXISTS;
  and every other input the task says is "supplied by the dispatcher">
 Constraints (from the run order, verbatim — these OUTRANK the handbook you are following):

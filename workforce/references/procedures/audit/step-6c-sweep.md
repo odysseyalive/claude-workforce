@@ -64,7 +64,9 @@ missing — never folded into an empty set, and never swept on the strength of t
 restated here, which is how this line came to say "ten" while the table held twelve). Every row,
 including the zeroes.
 **Any row that computes to `NOT UPHELD` aborts the sweep** — that is the whole reason they are computed
-here rather than at close, where they are merely printed. `INV-VERIFY` (the org verified),
+here rather than at close, where they are merely printed. `INV-STAMP` is the line Step 5-STAMP's
+final check printed, and it is UPHELD when every MISMATCH on it is named under an excused class on
+that step's `LEFT UNSTAMPED` lines (`step-5-stamp.md`). `INV-VERIFY` (the org verified),
 `INV-CENSUS` (residual zero), and `INV-HOOKS` (no dead wiring) are computed at this point and gate here.
 
 **Then four preconditions, all asserted, any failure aborts the sweep and leaves the tree in its
@@ -156,7 +158,7 @@ prevent — and removing the gateway while keeping the files is the quieter vers
   nothing this run:**
 
   ```
-  wf-remainder --root ${CLAUDE_PROJECT_DIR} --swept-refs
+  wf-remainder --root <absolute path> --swept-refs
   ```
 
   The swept set comes from every COMMITTED `T8` sweep row in the conversion journal, not only this run's.

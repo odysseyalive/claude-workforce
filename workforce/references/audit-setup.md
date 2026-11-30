@@ -44,13 +44,19 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
   its answers are applied before the loop's closing re-scan.
 - **The `!` hand-backs.** Step 0.05 hands over one `! wf-settings-apply …` command for each write
   the harness's classifier would refuse. Any later step whose settings write the classifier refuses
-  surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H, Step 6-F and a Step 6b repair. They are counted, not capped: each is a write the harness refuses from the
+  surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H, Step 6-F and a Step 6b repair. A hand-back that surfaces while Step 6b applies the prompt's answers gets
+  its own two-turn exchange in that fixpoint and is a hand-back, not a second prompt
+  (`procedures/audit/step-6b-discharge.md`, Settled here). They are counted, not capped: each is a write the harness refuses from the
   session, and there is no other way to make it (§ Step 0.05).
 
 `INV-BUDGET` prints all of them, for example `rendered 6 of 6 owed · decided prompt 1 (3 rows) ·
-hand-backs 0`, with 7 owed on a bare project. Under `--review` no hand-back is emitted, so the last
-field prints `would hand back N`, counting the remedies the run printed as `would hand you:`
-(§ Step 0.05). A setup question beyond those owed, a second
+hand-backs 0`, with 7 owed on a bare project. `hand-backs N` counts emissions, one per distinct
+refused write; Step 7 printing a held row's command as its carrier is not one. Under `--review` no
+hand-back is emitted, so the last
+field prints `would hand back N`, counting the remedies Step 0.05 printed and each hand-back Step
+6b would emit, all printed as `would hand you:` (§ Step 0.05), and the decided-prompt field prints
+`would ask N rows`. A headless run renders nothing and emits nothing: it prints `rendered 0 of N
+owed · headless: N asks held as rows`, which is UPHELD, because each ask it owed is a held row. A setup question beyond those owed, a second
 `DECIDED` prompt, or any other ask is `UPHELD=false`, and the line names it verbatim. A row that
 needs the user after the prompt was asked is that second prompt: it is asked, and it is named.
 
@@ -336,7 +342,9 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
    setup, which is the whole point of running first. **Every later step that
    hands back a refused write follows this item.** A repair inside Step 6b emits its command at
    Step 6b's ask, never at the repair (`procedures/audit/step-6b-discharge.md`, Settled here). A headless run emits no command and holds the
-   write as it holds a `DECIDED` row (`procedures/audit/step-6b-discharge.md`, Settled here). **The machine-level `--automode` grant is NOT
+   write as it holds a `DECIDED` row (`procedures/audit/step-6b-discharge.md`, Settled here): its
+   carrier is the line asking it at the next full interactive audit, never a command, and its
+   `hand-backs` is 0. **The machine-level `--automode` grant is NOT
    re-offered here every run** — it is written once by the installer (§ recurrence is addressed at
    INSTALL); Step 0.05 surfaces it again only as a residual, when auto mode is measured active and a
    write is still refused, which is the signature of a host that treats self-modification as a hard block.
@@ -886,6 +894,8 @@ asked in** (`references/invariants.md`):
 ```
 INV-BUDGET   rendered 6 of 6 owed · 6 messages · in order · decided prompt 1 (3 rows) · hand-backs 0
 INV-BUDGET   rendered 6 of 6 owed · 2 messages · NOT in order — calls 2-4 shared one message · decided prompt 0 · hand-backs 1   UPHELD=false
+INV-BUDGET   rendered 0 of 6 owed · headless: 3 asks held as rows
+INV-BUDGET   would render 6 of 6 owed · would ask 2 rows · would hand back 1
 ```
 
 **The order half is the run's own report, and it is advisory.** No hook can see sibling calls in one

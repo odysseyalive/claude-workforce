@@ -78,11 +78,19 @@ cites it.
    Step 0.05, item 1).
 4. **HELD, awaiting the user:** a `DECIDED` row asked and not yet answered, a `!` hand-back emitted
    and not yet run (or whose re-read still shows the block), any row a headless or `--quick` run
-   held, and the row of a handbook release-gate rule 5 stopped, awaiting the user's decision on its
-   ORG split proposal (`procedures/audit.md` § Handing a unit to a Lead). Such a run asks nothing, so its rows wait for the next full interactive run. A run emits one
+   held, the split row of a handbook release-gate rule 5 stopped, and a Step 6-F kind held on a
+   refusal no tool may clear. The split row is a `DECIDED` row, ratify or decline the ORG split
+   proposal, HELD while unanswered (`procedures/audit.md` § Handing a unit to a Lead); it alone is
+   enough to render the prompt. A headless or `--quick` run asks nothing, so its rows wait for the
+   next full interactive run. An interactive run emits one
    `!` command per distinct refused write, and a held row cites the command that would clear it
-   (`references/audit-setup.md` § Step 0.05, item 2). Once the user ratifies the split, the
-   stopped handbook's row is not held: it is a repair that `procedures/split.md` owns
+   (`references/audit-setup.md` § Step 0.05, item 2). A headless run emits none, and its held
+   row's carrier is the line asking it at the next full interactive audit, never a command. A
+   Step 6-F kind held on a fail-closed hook row or a settings file `wf-catalog` cannot parse is
+   printed with the file's path and the exact row or parse error, and Step 6b reruns the
+   migration for it every pass (`procedures/audit/step-6-f-evaluator-retire.md`). Once the user
+   answers the split, the row is decided, and applying the answer is a repair: `procedures/split.md`
+   applies a ratification, and a decline reopens the `DEF` as an amendment
    (§ What this command never does).
 
 **HELD is a survivor class, not a fourth outcome.** A held row keeps its outcome and waits for the
@@ -111,7 +119,10 @@ reproduction against the installed release: a script's counted line, a `verify` 
 re-measurement's `OUTPUT.md`. **A row whose question is a preference has no reproduction, so it is
 in hand from the start and is never re-measured**, carried in or not: only the user's answer closes
 it. Any other row carried in from an earlier run never starts in hand, because it
-closes only on a re-measurement against the installed release (`references/deferred.md`). Dispatch is the instrument here rather than inline
+closes only on a re-measurement against the installed release (`references/deferred.md`). The one
+exception is a hand-back a headless run held: its reproduction is the refused write, which only the
+main session can attempt, so an interactive run re-attempts the write in Step 6b and dispatches no
+re-measurement (`procedures/audit/step-6b-discharge.md`, Settled here). Dispatch is the instrument here rather than inline
 work, because a row like *"rewrite the references in 14 skills"* is exactly the shape that exceeds one
 context — and the second user directive (`SKILL.md` § Directives) still governs the other direction:
 **a row whose answer is already in hand is closed with that answer, never with a spawn.**
@@ -138,7 +149,7 @@ that stops a run must be a number that run printed, and here the printed number 
 
 | | Owned by |
 |---|---|
-| delete anything | `sweep` — still the only destructive act, and this command does not shorten its gates |
+| delete anything | `sweep` — still the only destructive act, and this command does not shorten its gates. A retirement is `retire.md`'s, and its one caller inside a run is `procedures/split.md` on a ratified record whose table names it |
 | edit an `<!-- origin: user \| immutable: true -->` span | nobody; those are never edited to tidy up after a run |
 | decide a preference on the user's behalf | the `DECIDED` prompt — a guess written into settings is indistinguishable from a decision |
 | discharge a row another command owns | that command, at its own entry (`deferred.md` § 2). Under `audit`, Step 6b runs that command's procedure in the run (`procedures/audit/step-6b-discharge.md`) |
@@ -164,14 +175,16 @@ block included, and such a row counts nowhere else.
 
 Under `--review`, and when invoked without `--execute`: classify, print every line above, render
 no `DECIDED` prompt (print the rows it would ask), dispatch no re-measurement, write nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
-what was shown. The line then counts what would happen, and each row lands in exactly one bucket:
+what was shown. The line then counts what would happen, and each row lands in exactly one bucket,
+the first of these that fits:
 
-- a row whose question is a preference, a carried `DECIDED` or HELD one included, counts under
-  `would decide`, because it has no reproduction (§ How the work is dispatched);
-- a carried row with a reproduction whose answer is not in hand counts under `would re-measure`;
-- a repair, a hand-back the run would emit included, counts under `would discharge`;
-- `held` counts only carried HELD hand-back rows: a `!` command an earlier run emitted and the
-  user has not run.
+1. a carried row with a reproduction whose answer is not in hand counts under `would re-measure`,
+   before any other bucket;
+2. a row whose question is a preference, a carried `DECIDED` or HELD one included, counts under
+   `would decide`, because it has no reproduction (§ How the work is dispatched);
+3. a repair, a hand-back the run would emit included, counts under `would discharge`;
+4. `held` counts only carried HELD hand-back rows: a `!` command an earlier run emitted and the
+   user has not run.
 
 ```
 INV-CLOSE   6 candidates · would discharge 3 · would re-measure 1 · would decide 1 · 0 queued · held 1 · 0 uncited refusals

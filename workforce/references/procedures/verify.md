@@ -89,7 +89,7 @@ as a finding with its `path:line`.
 
 ## Where the evaluator catalogs resolve from
 
-`wf-catalog --root ${CLAUDE_PROJECT_DIR}` prints, per kind, whether this project reads its catalog from
+`wf-catalog --root <absolute path>` prints, per kind, whether this project reads its catalog from
 its own copy or from the workforce install, the version each carries, and whether a copy is behind the
 install. Print its `INV-CATALOG` line.
 

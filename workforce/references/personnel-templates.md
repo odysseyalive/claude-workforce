@@ -252,10 +252,11 @@ point at the sentence.**
 (`SKILL.md`): two FAILs on one section. The DEF cites the ORG split-proposal record on an
 `**Escalated to:** ORG-<slug>` line under `**Routed to:**`, and no amendment is written for it while
 that record is `proposed` or `ratified`, except the ones `procedures/split.md` makes to apply a
-ratified split. When the user declines the split, the DEF goes back to `open` and amending resumes at
-the next audit (`procedures/audit.md` § Handing a unit to a Lead). When the split is applied, the DEF
-becomes `amended`, citing the narrowing `AMD` and the record; when it is reverted, the DEF goes back
-to `open`.
+ratified split. When the user declines the split, the DEF goes back to `open` and amending resumes
+in the same run: inside an audit, Step 6b dispatches it as a DEF unit in that fixpoint
+(`procedures/audit.md` § Handing a unit to a Lead). When the split is applied, the DEF
+becomes `amended`, citing the narrowing `AMD` and the record. When it is reverted, the same DEF is
+reopened, and the reverted handbook's re-probe verdicts count against it.
 
 ### `Class fix:` is mandatory, and it is the field that stops this repeating
 
@@ -305,7 +306,7 @@ with a check behind it.*
 
 **Status:** proposed | signed | applied | reverted
 **Target:** `.claude/agents/<name>.md` § <n>
-**Trigger:** PERF-… | DEF-… | RFI-… | ablation | audit
+**Trigger:** PERF-… | DEF-… | RFI-… | ablation | audit | ORG-… (a split's narrowing or revert)
 **Blast radius:** LOCAL | DEPARTMENT | ORG-WIDE
 
 ## Dual-Key Sign-Off
@@ -371,6 +372,7 @@ handbook's text — that is an `AMD`.
 # ORG-<slug>
 
 **Status:** proposed | ratified | declined | applied | reverted
+**Closed:** <UTC time the Status became declined, applied or reverted>
 **Trigger:** hire | retire | promote | transfer | reconcile-merge | principle-promotion | split-proposal | audit
 **Blast radius:** LOCAL | DEPARTMENT | ORG-WIDE
 **Affects:** <employee(s) / department(s) named>
@@ -378,7 +380,8 @@ handbook's text — that is an `AMD`.
 ## The Decision
 <One paragraph: the org shape before and after — a role added or removed, a tier
 changed, two roles merged, a principle promoted into a handbook and removed from
-the principles.>
+the principles. For a split-proposal, the shape table `procedures/split.md` Step 2
+writes instead: | Section | Goes to | Why |.>
 
 ## Why
 <The structural rationale. NOT performance: speed, token savings, deduplication,
@@ -392,6 +395,14 @@ and "cleaner" are barred as ORG rationales (`reconcile.md`).>
 
 A merge, a removal, or any `ORG-WIDE` change requires **the human as KEY 2** —
 a conflict is not consent (`reconcile.md`). Unratified → `proposed`, never `applied`.
+Every write that sets `declined`, `applied` or `reverted` also writes `**Closed:**`, read by
+`date -u +%Y-%m-%dT%H:%M:%SZ`. `wf-stamp` restarts release-gate rule 5's count at that time, and a
+closed record without the line does not restart it.
+
+## Application
+<split-proposal only, written by `procedures/split.md` Steps 4 to 6:>
+| Target | Procedure | Record | Released by |
+|---|---|---|---|
 
 ## Chart & Index
 - [ ] `org index` regenerated
