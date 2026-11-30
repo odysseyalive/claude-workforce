@@ -107,6 +107,15 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **`audit-setup.md`'s "Six questions is the whole surface".** That sentence is about the setup
     surface. The list above it, "Every ask an audit can make is counted here", counts this prompt and
     governs.
+  - **A rule-5-stopped handbook's HELD row asks the user to ratify or decline its split**, in this
+    step's one `DECIDED` prompt (`procedures/audit.md` § Handing a unit to a Lead). On **decline**,
+    the main session sets the ORG record's `**Status:**` to `declined`, the DEF goes back from
+    `escalated` to `open`, the row closes as decided, and the handbook's amendments resume at the
+    next audit, because `wf-stamp` no longer classes it `stopped`. On **ratify**, it sets
+    `**Status:**` to `ratified`. No shipped procedure applies an ORG split yet (`hire.md` and
+    `retire.md` file ORG records for their own changes and apply none), so a ratified split stays
+    HELD, the handbook stays `stopped`, and the row names the ratified record as what waits.
+    *Gap recorded 2026-11-30, i2 round 6, R137.*
   - **A Lead unit whose question waits for this prompt.** `org index` has already run without it;
     the unit is finished in this fixpoint (`step-6-execute.md`, Settled here).
 

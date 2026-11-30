@@ -365,7 +365,7 @@ change to the org's *shape*, not to a single handbook's text — that is an `AMD
 ```markdown
 # ORG-<slug>
 
-**Status:** proposed | ratified | applied | reverted
+**Status:** proposed | ratified | declined | applied | reverted
 **Trigger:** hire | retire | promote | transfer | reconcile-merge | principle-promotion | split-proposal | audit
 **Blast radius:** LOCAL | DEPARTMENT | ORG-WIDE
 **Affects:** <employee(s) / department(s) named>
