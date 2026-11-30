@@ -235,6 +235,8 @@ SLACK = 14 * 3600   # a bare date is a local day somewhere between UTC-12 and UT
 VERDICT_FILE_RX = re.compile(r"^probe-verdicts\.(?:tsv|md)$")
 CLOSED_RX = re.compile(r"^closed:\s*(\S+)\s+(?:returned\s+|verdict=)(\S.*?)\s*$", re.M)
 CALLEE_RX = re.compile(r"^(?:callee:\s*(\S+)|\S+\s+\S+\s+->\s+(\S+))\s*$", re.M)
+OPENED_RX = re.compile(r"^opened:\s*(\S+)\s*$", re.M)
+CLOSED_ANY_RX = re.compile(r"^closed:", re.M)
 # A SECOND PROBE OF ONE HANDBOOK IN ONE RUN TAKES `_2`, then `_3` (`staging.md` § Phase B):
 # `audit-to-probe-<name>_2.spawn`. The separator is `_` because an employee name is lowercase
 # letters, digits and hyphens (`personas.md` § Name rules), so `probe-writer_2` is writer's second
@@ -296,7 +298,13 @@ PROBE_EXACT = (re.compile(r"^(?:re-?)?probe-(.+)$"),
                re.compile(r"^(.+)-(?:re-?probe|probe|cold-reader)$"))
 
 
+# A CALLEE THAT IS AN EMPLOYEE IS NEVER A PROBE (i2 round 7, R223). PROBE_EXACT[1] read the
+# employee `ops-1-probe` as a probe of `ops-1`, so an open edge to ops-1-probe held ops-1
+# pending. The legacy suffix forms apply only when the whole callee names nobody, and
+# `wf-stamp`'s probe-directory read goes through this same test.
 def _probe_target(callee, names):
+    if callee in names:
+        return None
     for rx in PROBE_EXACT:
         m = rx.match(callee)
         if not m:
@@ -375,6 +383,17 @@ def collect_verdicts(root, names, ledger, problems, only_run=None):
             if name and when:
                 hi = when[1] if when[0] == when[1] else min(when[1], max(when[0], _mtime(path) or when[1]))
                 out[name].append(_ev(when[0], hi, closed[-1][1], when[2], f"work/{rel}"))
+            elif name and not CLOSED_ANY_RX.search(text):
+                # AN OPEN PROBE EDGE IS THE LATEST VERDICT (i2 round 7, R210). It contributed
+                # nothing, so the chart read an earlier PASS as the release while `wf-stamp`
+                # held the handbook pending. It is the instant it was opened, so a verdict
+                # closed after it still supersedes it, and it is never a PASS.
+                opened = OPENED_RX.search(text)
+                at = _when(opened.group(1)) if opened else None
+                t = at[0] if at and at[0] == at[1] else (_mtime(path) or start)
+                ev = _ev(t, t, PENDING, at[2] if at else date, f"work/{rel}")
+                ev["open"] = True
+                out[name].append(ev)
     for rec in ledger:
         name = os.path.splitext(os.path.basename(rec.get("file", "")))[0]
         when = _when(str(rec.get("at", "")))
@@ -405,6 +424,9 @@ def collect_verdicts(root, names, ledger, problems, only_run=None):
             out[m.group(1)].append(_ev(when[0], when[1], lead.group(1), date,
                                        f"`{os.path.relpath(path, root).replace(os.sep, '/')}`"))
     return out
+
+
+PENDING = "probe pending"
 
 
 def _kind(verdict):
@@ -445,6 +467,10 @@ def release_line(emp, evidence, ledger):
     latest = latest_verdicts(evs)
     kinds = {_kind(e["verdict"]) for e in latest}
     newest = max(latest, key=lambda e: (e["hi"], e["lo"]))
+    still_out = [e for e in latest if e.get("open")]
+    if still_out:
+        return (f"{RELEASE_PREFIX} probe pending — {_clean(still_out[-1]['where'], 120)} has no "
+                f"`closed:` line, so its verdict is not yet read"), "NOT-RELEASED"
     if kinds == {"PASS"}:
         return f"{RELEASE_PREFIX} probe PASS {_at(newest)} · {NOT_VERIFIED}", "PASS"
     if len({e["verdict"] for e in latest}) > 1:

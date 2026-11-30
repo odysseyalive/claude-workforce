@@ -1642,9 +1642,11 @@ def run_probe_records(root, run, names, ledger):
 
 # THE CLASS A HELD HANDBOOK IS LEFT IN, so Step 5-STAMP's last check can tell a hold it excuses
 # from a wait that did not clear (cold read round 5, i2, T5): `held:HELD` its latest verdict in
-# this run is a FAIL or AMBIGUOUS and its amendment waits on the human; `held:UNAVAILABLE` its
-# latest verdicts are all UNAVAILABLE; `held:pending` no verdict yet, a PASS not yet recorded as a
-# release, or anything else this run has not settled.
+# this run is a FAIL or AMBIGUOUS; `held:UNAVAILABLE` its latest verdicts are all UNAVAILABLE;
+# `held:pending` no verdict yet, a PASS not yet recorded as a release, two amendments failed on
+# one section with no live ORG record, or anything else this run has not settled. The verdict is
+# all this script reads. Whether a `held:HELD` handbook waits on the human key is in its DEF,
+# which the main session reads (i2 round 7, R216: `step-5-stamp.md`, Settled here).
 HELD_CLASSES = ("held:HELD", "held:UNAVAILABLE", "held:pending")
 
 
@@ -1662,7 +1664,8 @@ def held_class(evs, probe_open=False):
     return "held:pending"
 
 
-def audit_gate(root, name, body, verdicts, outputs, run, open_edges=None):
+def audit_gate(root, name, body, verdicts, outputs, run, open_edges=None, ledger=None,
+               names=None):
     """None when an audit's authority may stamp this handbook, else (class, reason).
 
     An ORG split proposal still `proposed` or `ratified` makes it `stopped`, in any run (R136).
@@ -1694,27 +1697,21 @@ def audit_gate(root, name, body, verdicts, outputs, run, open_edges=None):
     shown = "its latest verdict in this run is " + "; ".join(
         chart._shown(e) for e in sorted(latest, key=lambda e: -e["hi"])[:3])
     # RULE 5 STOPS THE AMENDING, AND IT IS NEITHER A RELEASE NOR HELD (SKILL.md Off-the-Street
-    # Release Gate rule 5; `procedures/audit.md` § A failed re-probe). The run's last two
-    # verdicts, in order, both FAIL ON THE SAME SECTION (R149): the handbook is charted
-    # UNRELEASED and an ORG record proposing a split carries it from here (above). Without that
-    # record it is only held. A FAIL on another section is a first FAIL on that one.
-    last = sorted(evs, key=lambda e: (e["hi"], e["lo"]))[-2:]
-    if (len(last) == 2 and last[1]["lo"] > last[0]["hi"]
-            and all(FAILED_RX.match(e["verdict"]) for e in last)
-            and same_section(last[0]["verdict"], last[1]["verdict"])):
-        two = ("two consecutive FAILs on one section in this run ("
-               + "; ".join(chart._shown(e) for e in last) + ")")
-        return "held:pending", (f"{two}, and no live ORG record under .claude/workforce/personnel/ "
-                                f"proposes its split, which the release gate's rule 5 owes")
+    # Release Gate rule 5; `procedures/audit.md` § A failed re-probe). With the ORG record that
+    # proposes the split it is `stopped` (above); without one it is only held, and the reason
+    # names the record rule 5 owes.
+    owed = rule5_reason(root, name, ledger, names or {name})
+    if owed:
+        return "held:pending", owed
     return held_class(evs), shown
 
 
-# A VERDICT NAMES ITS SECTION AS `FAIL: <section heading>: <why>` (`staging.md` § Phase B).
-# Rule 5 counted the last two FAILs whatever they named, so a FAIL on step 3 then one on
-# section 7 stopped a handbook the rule leaves open (i2 round 6, R149). A verdict with no
-# parseable section, an AMBIGUOUS question that names none above all, counts as the same
-# section as any FAIL (R125), which keeps the old, stricter reading for an unformed verdict.
-VERDICT_SECTION_RX = re.compile(r"^(?:FAIL|AMBIGUOUS):\s*(.+?):\s+\S")
+# A VERDICT NAMES ITS SECTION AS `FAIL: ## <Heading>: <why>` (`staging.md` § Phase B), and
+# only that form names one: the section is the `## ` heading up to the next `: ` (i2 round 7,
+# R209). Any `: ` used to read as a section, so the question "which input do i read: …" named a
+# section called "which input do i read". A verdict that names none, an AMBIGUOUS question or
+# `step 3 of ## Procedure` among them, matches any section (R125, R219), before or after it.
+VERDICT_SECTION_RX = re.compile(r"^(?:FAIL|AMBIGUOUS):[ \t]*##[ \t]+(.+?):[ \t]+\S")
 
 
 def verdict_section(verdict):
@@ -1759,17 +1756,141 @@ def split_record(root, name):
     return None
 
 
-def audit_hold(root, name, body, rel, ledger, verdicts, outputs, run, open_edges):
+# RULE 5 COUNTS AMENDMENTS, NEVER PROBES (i2 round 7, R202/R224). It counted any two
+# consecutive FAILs in the run, so a review probe that failed beside an amendment's own failed
+# re-probe stopped a handbook only one amendment had failed. Each `amended` ledger event is one
+# AMD, and each AMD counts once, by its re-probe verdict: the one its `## Re-Release Gate` line
+# records, or else the first settled verdict after it and before the next AMD. An AMD is
+# re-probed until a verdict settles, an UNAVAILABLE retried, so a probe after that is no
+# re-probe of it, and a `review` probe never counts. The count covers the amendments since the
+# handbook's latest closed split-proposal ORG record (`applied`, `declined` or `reverted`), so a
+# revert or a decline starts it again. Two consecutive AMDs whose verdicts FAIL on one section
+# are rule 5. Verdicts come from every run, because one rule-5 pair can span two audits.
+ORG_CLOSED_STATUSES = ("applied", "declined", "reverted")
+ORG_CLOSED_RX = re.compile(r"^\*\*Closed:\*\*\s*(\S+)", re.M)
+REPROBE_LINE_RX = re.compile(
+    r"^Cold-executor probe re-run:[ \t]*((?:PASS|FAIL|AMBIGUOUS|UNAVAILABLE)(?![/A-Za-z]).*?)[ \t]*$",
+    re.M)
+_ALL_RUN_VERDICTS = {}
+
+
+def all_run_verdicts(root, names, ledger):
+    """`wf-org-chart.collect_verdicts` over every run, once per invocation."""
+    key = (root, frozenset(names))
+    if key not in _ALL_RUN_VERDICTS:
+        _ALL_RUN_VERDICTS[key] = _load_sibling("wf-org-chart").collect_verdicts(
+            root, set(names), ledger, [])
+    return _ALL_RUN_VERDICTS[key]
+
+
+def split_closed_at(root, name):
+    """(epoch seconds the handbook's latest closed split-proposal ORG record closed, or 0;
+    [closed records that carry no readable `**Closed:** <UTC>` line]). Only that line says
+    when: a file's mtime resets on a checkout or a copy, so a record without the line does not
+    restart the count, and the reason that cites rule 5 names it."""
+    chart = _load_sibling("wf-org-chart")
+    token = re.compile(r"(?<![A-Za-z0-9._-])" + re.escape(name) + r"(?![A-Za-z0-9_-])")
+    latest, undated = 0.0, []
+    for path in sorted(glob.glob(os.path.join(root, ".claude", "workforce", "personnel", "ORG-*.md"))):
+        try:
+            text = open(path, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        affects = ORG_AFFECTS_RX.search(text)
+        status = ORG_STATUS_RX.search(text)
+        if not (ORG_TRIGGER_RX.search(text) and affects and token.search(affects.group(1))
+                and status and status.group(1).lower() in ORG_CLOSED_STATUSES):
+            continue
+        closed = ORG_CLOSED_RX.search(text)
+        when = chart._when(closed.group(1)) if closed else None
+        if when:
+            latest = max(latest, when[1])
+        else:
+            undated.append(_rel(root, path))
+    return latest, undated
+
+
+def amd_verdicts(root, name, ledger, names):
+    """[(AMD authority, verdict evidence or None)] for the handbook's amendments since its
+    latest closed split record, oldest first."""
+    chart = _load_sibling("wf-org-chart")
+    rel = f".claude/agents/{name}.md"
+    since, _undated = split_closed_at(root, name)
+    amds = []
+    for rec in ledger:
+        if rec.get("event") != "amended" or rec.get("file") != rel:
+            continue
+        when = chart._when(str(rec.get("at", "")))
+        if when and when[0] > since:
+            amds.append((when[0], str(rec.get("authority") or "")))
+    amds.sort()
+    if not amds:
+        return []
+    evs = [e for e in (all_run_verdicts(root, names, ledger).get(name) or [])
+           if not e.get("open") and "/EMP-" not in e["where"]
+           and not e["where"].startswith("work/review-")]
+    out = []
+    for i, (t, auth) in enumerate(amds):
+        end = amds[i + 1][0] if i + 1 < len(amds) else float("inf")
+        recorded = None
+        path = os.path.realpath(os.path.join(root, auth))
+        if auth and path.startswith(os.path.realpath(root) + os.sep) and os.path.isfile(path):
+            try:
+                gate = section(open(path, encoding="utf-8").read(), "## Re-Release Gate") or ""
+            except (OSError, UnicodeDecodeError):
+                gate = ""
+            m = REPROBE_LINE_RX.search(gate)
+            if m:
+                verdict = m.group(1).rpartition(" — ")[0] or m.group(1)
+                recorded = {"lo": t, "hi": t, "verdict": verdict.strip(), "date": None,
+                            "where": auth}
+        if recorded is None:
+            window = sorted((e for e in evs if t <= e["lo"] < end),
+                            key=lambda e: (e["lo"], e["hi"]))
+            settled = [e for e in window if chart._kind(e["verdict"]) != "UNAVAILABLE"]
+            recorded = settled[0] if settled else (window[-1] if window else None)
+        out.append((auth, recorded))
+    return out
+
+
+def rule5_reason(root, name, ledger, names):
+    """The reason rule 5 applies, when the handbook's last two amendments both FAILed on one
+    section and no live ORG record proposes its split, or None."""
+    per = amd_verdicts(root, name, ledger or [], names)
+    if len(per) < 2:
+        return None
+    (a1, e1), (a2, e2) = per[-2:]
+    if not (e1 and e2 and FAILED_RX.match(e1["verdict"]) and FAILED_RX.match(e2["verdict"])
+            and same_section(e1["verdict"], e2["verdict"])):
+        return None
+    chart = _load_sibling("wf-org-chart")
+    shown = "; ".join(f"`{a}`: {chart._clean(e['verdict'], 120)}" for a, e in ((a1, e1), (a2, e2)))
+    undated = split_closed_at(root, name)[1]
+    note = (f" ({', '.join(undated)} is closed but carries no `**Closed:** <UTC>` line, so it does "
+            f"not restart the count)" if undated else "")
+    return (f"two consecutive amendments' re-probes FAILed on one section ({shown}), and no ORG "
+            f"record under .claude/workforce/personnel/ that is proposed or ratified proposes its "
+            f"split, which the release gate's rule 5 owes{note}")
+
+
+def audit_hold(root, name, body, rel, ledger, verdicts, outputs, run, open_edges, names=None):
     """None, or (class, reason, unreleased record) for a handbook an audit's authority may not
     stamp. ONE ORDER FOR BOTH COMMANDS (i2 round 6, R146/R148): `stopped` first, so a
     rule-5-stopped handbook with an `amended` record is never held as UNRELEASED; then an
     `amended` record with no release on a handbook not DEGRADED for this run, in command 1's
-    UNSTAMPED path exactly as in command 2's MISMATCH path; then the run's verdicts."""
-    gate = audit_gate(root, name, body, verdicts, outputs, run, open_edges)
+    UNSTAMPED path exactly as in command 2's MISMATCH path; then the run's verdicts.
+
+    THE RULE-5 TEST RUNS BEFORE THE HELD CLASS (i2 round 7, R207). An `amended` record went
+    straight to `held_class`, so two amendments failed on one section with no ORG record read
+    `held:HELD`, a hold Step 5-STAMP excuses, instead of `held:pending`, the wait it does not."""
+    gate = audit_gate(root, name, body, verdicts, outputs, run, open_edges, ledger, names)
     if gate and gate[0] == "stopped":
         return gate[0], gate[1], None
     rec = release_state(ledger, rel)
     if rec and not is_degraded(root, name, body, run):
+        owed = rule5_reason(root, name, ledger, names or {name})
+        if owed:
+            return "held:pending", owed, rec
         return held_class(verdicts.get(name), bool((open_edges or {}).get(name))), None, rec
     return (gate[0], gate[1], None) if gate else None
 
@@ -1997,9 +2118,15 @@ def stamp_contracts(root, args):
         print(f"  backup: {where}, the content before this run's first write")
     if bad:
         print(f"  ! {LEDGER_REL}: {bad} unreadable line(s), not taken as evidence of anything")
+    # THE PROBE MATCHER READS THE PROJECT'S WHOLE NAME SET, whatever `--agent` filters (i2
+    # round 7, R212). With `--agent tool` the set was {tool}, so `probe-tool-r2`, the probe of
+    # the employee `tool-r2`, was read as tool's.
+    names = ({t[0] for t in select_targets(root, None)[0]} | {t[0] for t in targets}
+             | {os.path.basename(p)[:-3] for p in glob.glob(os.path.join(
+                 root, ".claude", "workforce", "staging", "agents", "*.md"))})
     if authority and authority[0] == "audit":
         verdicts, outputs, problems, open_edges = run_probe_records(
-            root, os.path.basename(authority[1]), {t[0] for t in targets}, ledger)
+            root, os.path.basename(authority[1]), names, ledger)
         for problem in problems:
             print(f"  ! {problem}")
     counts = {k: 0 for k in
@@ -2058,7 +2185,11 @@ def stamp_contracts(root, args):
                 why = "authority"
             elif authority[0] == "amd" and release_state(ledger, _rel(root, path)):
                 why = "unreleased"
-            elif not moved[0]:
+            elif not moved[0] and not (authority[0] == "audit" and split_record(root, name)):
+                # A LIVE SPLIT RECORD IS `stopped` BEFORE IT IS `pre-existing` (i2 round 7,
+                # R208). A stopped handbook's MISMATCH was in the next run's backup too, so it
+                # read pre-existing, its UNRELEASED then had no excused class, and the run
+                # stopped before Step 6b could apply the ratified split it carried.
                 why = "pre-existing"
             elif authority[0] == "audit":
                 # AN AUDIT'S AUTHORITY IS NOT A RELEASE. It covers every handbook, so before
@@ -2067,9 +2198,9 @@ def stamp_contracts(root, args):
                 # passed. Only a DEGRADED handbook, which no probe can reach on this host, is
                 # stamped unreleased (SKILL.md Off-the-Street Release Gate rule 3b).
                 hold = audit_hold(root, name, body, _rel(root, path), ledger, verdicts, outputs,
-                                  os.path.basename(authority[1]), open_edges)
+                                  os.path.basename(authority[1]), open_edges, names)
                 if hold and hold[2]:
-                    why, held_as = "held", hold[0]
+                    why, held_as, held_why = "held", hold[0], hold[1]
                 elif hold:
                     gate = hold[:2]
                     why = gate[0]
@@ -2097,7 +2228,9 @@ def stamp_contracts(root, args):
                     excused.setdefault(held_as, []).append(name)
                     rec = release_state(ledger, _rel(root, path))
                     print(f"  ~ held        {name}  UNRELEASED since `{rec.get('authority')}` and "
-                          f"not marked `{DEGRADED_MARK} in run {os.path.basename(authority[1])}`: an audit's authority does not stamp text "
+                          f"not marked `{DEGRADED_MARK} in run {os.path.basename(authority[1])}`"
+                          + (f", and {held_why}" if held_why else "") +
+                          f": an audit's authority does not stamp text "
                           f"no probe has passed. The MISMATCH stays. After the re-probe passes, "
                           f"restamp it under its AMD: `wf-stamp --execute --restamp --authority "
                           f"<AMD record> --agent {name}`.")
@@ -2137,13 +2270,14 @@ def stamp_contracts(root, args):
         if (state in ("UNSTAMPED", "PRE-FOLD") and authority and authority[0] == "audit"
                 and moved_since_backup(backup, _rel(root, path), body)):
             hold = audit_hold(root, name, body, _rel(root, path), ledger, verdicts, outputs,
-                              os.path.basename(authority[1]), open_edges)
+                              os.path.basename(authority[1]), open_edges, names)
             if hold:
                 counts["UNSTAMPED"] += 1
                 refused.append(name)
                 excused.setdefault(hold[0], []).append(name)
-                reason = hold[1] or (f"UNRELEASED since `{hold[2].get('authority')}` with no "
-                                     f"re-probe recorded")
+                reason = (f"UNRELEASED since `{hold[2].get('authority')}` with no re-probe "
+                          f"recorded" + (f", and {hold[1]}" if hold[1] else "")
+                          if hold[2] else hold[1])
                 print(f"  ~ {hold[0].split(':')[0]:11s} {name}  {state}, and {reason}. An audit's "
                       f"authority does not stamp text no probe has passed, so it stays {state}.")
                 continue
@@ -2226,6 +2360,22 @@ def stamp_contracts(root, args):
                   f"{rec.get('at')}; no re-probe recorded since. An amended-but-unprobed "
                   f"handbook may not be delegated to (amend.md Step 6). Record the PASS with "
                   f"`wf-stamp --released <probe report> --agent {name} --execute`.")
+            # EVERY UNRELEASED HANDBOOK GETS A LEFT UNSTAMPED CLASS, WHATEVER ITS STAMP READS
+            # (i2 round 7, R206). One whose stamp was OK left the loop above before any gate, so
+            # a HELD or DEGRADED handbook with a current stamp was in no class and Step
+            # 5-STAMP's last check stopped the run on its UNRELEASED.
+            if authority and authority[0] == "audit" and not any(
+                    name in excused.get(c, []) for c in HELD_CLASSES + ("stopped", "degraded")):
+                try:
+                    body = open(path, encoding="utf-8").read()
+                except OSError:
+                    body = ""
+                run = os.path.basename(authority[1])
+                hold = audit_hold(root, name, body, _rel(root, path), ledger, verdicts, outputs,
+                                  run, open_edges, names)
+                cls = hold[0] if hold else (
+                    "degraded" if is_degraded(root, name, body, run) else "held:pending")
+                excused.setdefault(cls, []).append(name)
 
     total = len(targets)
     print(f"\nINV-STAMP  {total} handbook(s) · stamped {counts['STAMPED']} · ok {counts['OK']} · "
@@ -2482,6 +2632,58 @@ def record_amendment(root, args):
     return 1 if failed else 0
 
 
+# THE REPORT A RELEASE CITES BELONGS TO ONE EDGE (i2 round 7, R221). A probe's `<n>` was
+# claimed by creating its edge, whose name holds the caller, so `audit-to-probe-ops-1_4` and
+# `ops-lead-to-probe-ops-1_4` were both created and shared `probe-ops-1_4/OUTPUT.md`, and
+# either caller could release on the other's report. The caller now claims `<n>` by creating
+# the caller-independent directory `probe-<name>_<n>/` (`staging.md` § Phase B), so a report in
+# a probe directory has exactly one edge naming it as its callee. `--released` checks that edge:
+# one and only one, the probe of the handbook it releases, not closed on anything but PASS, and
+# the caller `--caller` names when it is given.
+def release_owner(root, real, name, caller=None):
+    """None when the cited report may release `name`, else the reason it may not."""
+    probe_dir = os.path.dirname(real)
+    callee = os.path.basename(probe_dir)
+    if not re.match(r"^(?:re-?)?probe-", callee):
+        return None
+    chart = _load_sibling("wf-org-chart")
+    run_dir = os.path.dirname(probe_dir)
+    edges = []
+    for dirpath, dirnames, filenames in os.walk(run_dir, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if not re.match(r"^(?:re-?)?probe-", d))
+        for fn in sorted(filenames):
+            path = os.path.join(dirpath, fn)
+            if not fn.endswith(".spawn") or os.path.islink(path) or not os.path.isfile(path):
+                continue
+            try:
+                text = open(path, encoding="utf-8", errors="replace").read(65536)
+            except OSError:
+                continue
+            hit = chart.CALLEE_RX.search(text)
+            edge_callee = (hit.group(1) or hit.group(2)) if hit else fn[:-6].partition("-to-")[2]
+            if edge_callee.split(".")[0] == callee:
+                who = re.search(r"^caller:\s*(\S+)\s*$", text, re.M)
+                edges.append((_rel(root, path), who.group(1) if who else fn.partition("-to-")[0],
+                              chart.CLOSED_RX.findall(text), edge_callee))
+    where = _rel(root, run_dir)
+    if not edges:
+        return (f"no edge under {where} names {callee} as its callee, so the report is no "
+                f"caller's probe (`staging.md` § Phase B: the edge is written before the spawn)")
+    if len(edges) > 1:
+        return (f"{len(edges)} edges name {callee} as their callee ("
+                + ", ".join(e[0] for e in edges) + "), so the report cannot be told to be one "
+                f"caller's. Each probe claims its own `probe-<name>_<n>/` directory first")
+    rel, who, closed, edge_callee = edges[0]
+    target = chart._probe_target(edge_callee, {t[0] for t in select_targets(root, None)[0]} | {name})
+    if target != name:
+        return f"{rel} is a probe of {target or 'no employee'}, not of {name}"
+    if caller and who != caller:
+        return f"{rel} was written by {who}, not by --caller {caller}"
+    if closed and closed[-1][1] != "PASS":
+        return f"{rel} closed `returned {closed[-1][1]}`, not PASS"
+    return None
+
+
 def record_release(root, args):
     """`--released <probe report> --agent <name>`: the re-probe PASS that ends UNRELEASED."""
     ev = args.released
@@ -2500,6 +2702,11 @@ def record_release(root, args):
         print(f"wf-stamp: --released reaches registered handbooks only; not registered: "
               f"{', '.join(unresolved or args.agent)}", file=sys.stderr)
         return 2
+    for name, _path, _kind in targets:
+        owner = release_owner(real_root, real, name, getattr(args, "caller", None))
+        if owner:
+            print(f"wf-stamp: --released REFUSED, nothing written: {owner}", file=sys.stderr)
+            return 2
     ledger, _bad = ledger_read(root)
     evidence = _rel(real_root, real)
     print(f"wf-stamp --released — {root}  ·  {evidence}")
@@ -2564,6 +2771,9 @@ def main():
                     help="record an amendment under this AMD record; needs --agent")
     ap.add_argument("--released", metavar="REPORT",
                     help="record the re-probe PASS in this report; needs --agent")
+    ap.add_argument("--caller", metavar="NAME",
+                    help="with --released: the caller whose probe edge the report must be "
+                         "(`audit`, or the Lead's name)")
     ap.add_argument("--directives", action="store_true",
                     help="stamp `.directives.sha`, check every mirror and every pin, "
                          "instead of the handbook contract stamps")

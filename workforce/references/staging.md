@@ -160,19 +160,25 @@ lowercase letters, digits and hyphens (`personas.md` § Name rules), so `probe-w
 second probe and never a probe of an employee named `writer-2`. **`<n>` counts per handbook per
 run, across every caller**, so two callers never share a path. Before picking `<n>`, the caller
 counts the run's edges named `*-to-probe-<name>.spawn` and `*-to-probe-<name>_<digits>.spawn` and
-takes the next number. It counts edges, never probe directories: every caller writes its edge
-before it spawns, and a probe that returned without writing its directory still left its edge.
-**The caller claims `<n>` by creating its edge file exclusively**, so two callers counting at once
-never take one number: `( set -C; printf '%s\n' "caller: …" > <edge> )` in a shell, or `O_CREAT |
-O_EXCL` in code. When the create fails because the file exists, the caller takes the next `<n>`
-and tries again. No shipped script writes an edge; every caller that writes one does it this way. A
+takes the next number. The count reads edges, because every caller writes its edge before it
+spawns, and a probe that returned without writing its report still left its edge.
+**The caller claims `<n>` by creating the probe directory `<run-dir>/probe-<name>[_<n>]/` with one
+atomic `mkdir`, before it writes the edge**, so two callers counting at once never take one number.
+The directory's name holds no caller, which is why it is the claim: the edge's name does hold one,
+so `audit-to-probe-ops-1_4` and `ops-lead-to-probe-ops-1_4` could both be created and then share one
+`OUTPUT.md`. Use `mkdir <dir>` in a shell, never `mkdir -p`, or `os.mkdir` in code. When it fails
+because the directory exists, the caller takes the next `<n>` and tries again. `wf-stamp
+--released` refuses a report whose directory more than one edge names, and with `--caller <name>`
+one that another caller's edge names. No shipped script writes an edge. A
 Lead learns of the main session's earlier probes this way. The edge carries the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
 message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned
 <VERDICT>`, the form `wf-org-chart` reads a verdict from. **A FAIL names its section:** `FAIL:
-<section heading>: <why>`, and an AMBIGUOUS verdict whose question is about one section takes the
-same form, `AMBIGUOUS: <section heading>: <question>`. Release-gate rule 5 compares those sections
-(`wf-stamp`); a verdict that names none matches any section. A probe is a spawn, and the
+## <Heading>: <why>`, and an AMBIGUOUS verdict whose question is about one section takes the
+same form, `AMBIGUOUS: ## <Heading>: <question>`. Only that form names a section: the section is
+the `## ` heading up to the next `: `. Anything else names none, a question with a colon in it or
+`step 3 of ## Procedure` included. Release-gate rule 5 compares those sections (`wf-stamp`); a
+verdict that names none matches any section, before or after it. A probe is a spawn, and the
 spawn ledger is what `review` diffs against the chart — a run whose spawns are invisible to it has no
 backstop at all (`enforcement.md`: the chain of command detects, it does not prevent).
 
@@ -244,7 +250,8 @@ block is missing. That rule does not apply here. **The `Constraints:` block abov
 block and is never optional** — it is the user's own words, forwarded, and the probe is the hop
 that most needs them.
 Write your work product to .claude/workforce/work/<run-id>/probe-<name>[_<n>]/OUTPUT.md
-Then return ONLY: PASS | FAIL:<one line> | AMBIGUOUS:<the question you would have had to ask a human>
+Then return ONLY: PASS | FAIL: ## <Heading>: <one line> | AMBIGUOUS: ## <Heading>: <the question you would have had to ask a human>
+(<Heading> is the handbook section it is in, `## ` kept; drop `## <Heading>: ` when it is in no one section.)
 ```
 
 `<the handbook's path>` is where the handbook now lives: a hire's staged path before its T5
