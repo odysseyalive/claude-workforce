@@ -176,11 +176,12 @@ Subject:              <what the run will read, when the REQUEST narrows it>
 ```
 
 **The run id is `audit-<UTC stamp>`**, the stamp read once from `date -u +%Y%m%dT%H%M%SZ`, and the
-run directory is `.claude/workforce/work/<run-id>/`. Step 5-STAMP's `wf-stamp --restamp --authority`
+run directory is `.claude/workforce/work/<run-id>/`, except under `--review`, whose run directory
+is in the session scratchpad (`procedures/audit/modes.md`). Step 5-STAMP's `wf-stamp --restamp --authority`
 accepts only an `audit-*` directory there as an audit's authority, and `wf-upstream` finds the newest
 run by that prefix.
 
-**Write the run id to `.claude/workforce/.current-run` in the same step, every run** — one line,
+**Write the run id to `.claude/workforce/.current-run` in the same step, every run but `--review`** — one line,
 overwriting what is there. It is the pointer `sweep` and the shipped stamps read. Written only at the
 first conversion, it was left naming an older run by every re-audit that converted nothing
 (DEF-Q-24 (c), `procedures/audit/step-6-execute.md` § Step 6).

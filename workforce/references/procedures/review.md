@@ -47,7 +47,9 @@ DISPATCH-MIX  main-session→IC 250 · Lead→IC 1 · Lead share 0.4%
 ```
 
 `EDGE-FIELDS` is the review-side reading of `INV-ASK` (invariants row 25): an edge with no `request:`
-recorded a dispatch cut loose from its ask, and a trail of them is spec loss the org cannot see.
+recorded a dispatch cut loose from its ask, and a trail of them is spec loss the org cannot see. A
+probe edge's `request: none (cold probe)` counts as recorded: a probe's ask is its `## Probe` task
+(`staging.md` § Phase B).
 Edges written before clause 1a existed are counted separately, never as failures — the contract
 post-dates them. `DISPATCH-MIX` measures whether the Lead tier is in the loop at all. Measured
 2026-09-01 on a real org: 1 Lead→IC edge in 252, three weeks after the same pathology was recorded

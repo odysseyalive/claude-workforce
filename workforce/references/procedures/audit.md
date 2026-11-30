@@ -98,11 +98,15 @@ A probe is the exception: probing a handbook again is a new probe with the next 
 
 The unit's edge is `<caller>-to-<lead>.<unit-label>.spawn`, and the Lead writes its work to
 `<run-dir>/<lead>/<unit-label>/OUTPUT.md`. Each spawn the Lead makes inside the unit carries the
-same label, `<lead>-to-<callee>.<unit-label>.spawn`, its doctrine auditor's included; a probe takes
+same label, `<lead>-to-<callee>.<unit-label>.spawn`, its doctrine auditor's included, whose callee
+is `wf-doctrine-auditor` (`procedures/amend.md` § The second reader); a probe takes
 `-<n>` instead (`staging.md` § Phase B). When the main session amends an IC with no Lead, the spawns
-it makes for that amendment carry the same labels. A label holds only letters, digits, `-` and `+`;
-any other character of a row id becomes `-`, so a row id can never name a path outside the run
-directory. Anything that reads an edge's name accepts both forms, `-to-<callee>.spawn` and
+it makes for that amendment carry the same labels. A 6-K row's `<row-id>` is the first 8 hex
+characters of the sha1 of `wf-memory`'s own key for the row: the memory file's absolute path, the
+ledger's `source`, as `wf-memory --scan` lists it, or the rule's text for a row from recalled
+memory with no file. No character mapping is applied to it. A label holds only letters, digits,
+`-` and `+`; any other character of another row id becomes `-`, so a row id can never name a path
+outside the run directory. Anything that reads an edge's name accepts both forms, `-to-<callee>.spawn` and
 `-to-<callee>.<unit-label>.spawn`, and takes the caller and callee from the edge's own `caller:`
 and `callee:` fields (`procedures/org.md` rung 1a).
 

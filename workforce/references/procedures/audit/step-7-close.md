@@ -7,7 +7,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   (`platform.md` fact 25).
 - **Reads:** every Run Invariant, `deferred.md`, this run's `.spawn` edges and telemetry, the
   conversion journal, and `CLAUDE.md`.
-- **Writes:** `<run-dir>/report.md` and the same text to the terminal; in `deferred.md`, only a
+- **Writes:** under `--review`, nothing: the report goes to the terminal only, and `wf-upstream`
+  does not run (`modes.md`). Otherwise `<run-dir>/report.md` and the same text to the terminal; in `deferred.md`, only a
   row first found at this step, because Step 6b wrote every row it classified
   (`step-6b-discharge.md`, Settled here); one file per another-repository row under `<config-root>/workforce/upstream/`
   (`wf-upstream --execute`); and `platform-local.md` when a `PASS` was measured some other way.
