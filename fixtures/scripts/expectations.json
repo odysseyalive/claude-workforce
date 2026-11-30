@@ -21014,5 +21014,120 @@
         ]
       }
     }
+  },
+  "catalog-migrate-skill-dir-no-slash": {
+    "_why": "THE SKILL DIRECTORY IS MATCHED WITH OR WITHOUT ITS SLASH (i2 round 7, R183). The only row runs `cd \"$CLAUDE_PROJECT_DIR\"/.claude/skills/code-evaluator && true`. Only `skills/<sk>/…` matched, so 9f4d9fe1 saw no registration and archived and removed the copy's gate.sh while the row still cd'd into the directory. Fixed, the row names the skill directory itself, fails closed and is HELD, and nothing is removed. Planted defect: the slash made mandatory again.",
+    "script": "wf-catalog",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--migrate",
+      "--execute",
+      "--kind",
+      "code"
+    ],
+    "exit": 1,
+    "want": [
+      "HELD     code",
+      "names the skill directory itself",
+      "REFUSED  code — held on the row(s) above; no command removes them"
+    ],
+    "not": [
+      "REMOVED  ",
+      "ARCHIVED",
+      "Traceback"
+    ]
+  },
+  "catalog-migrate-held-row-no-empty-remedy": {
+    "_why": "A FAIL-CLOSED ROW IS PRINTED HELD, NEVER UNDER THE REMEDY (i2 round 7, R184). This is the tree a second `--unwire-copy` pass leaves: the removable rows are gone and only `ls …/code-evaluator/`, which names the skill directory, remains. `--unwire-copy` holds that row, yet 9f4d9fe1 counted it as a registration the command `wf-settings-apply --unwire-copy code --execute` removes, a remedy that removes 0. Fixed, the row is HELD and no remedy is printed. Planted defect: the fail-closed row counted under the remedy again.",
+    "script": "wf-catalog",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--migrate",
+      "--execute",
+      "--kind",
+      "code"
+    ],
+    "exit": 1,
+    "want": [
+      "HELD     code",
+      "no command removes them"
+    ],
+    "not": [
+      "--unwire-copy code --execute",
+      "REMOVED  ",
+      "Traceback"
+    ]
+  },
+  "catalog-migrate-unparseable-listed-once": {
+    "_why": "AN UNPARSEABLE SETTINGS FILE IS ONE FINDING (i2 round 7, R186). With no `--kind`, every kind carries a row for the one truncated `.claude/settings.json`, so 9f4d9fe1 listed it once per kind and INV-CATMIG counted one hook registration per kind. Fixed, it is listed once and counted once; each kind's own refusal still names it. Planted defect: the listing de-duplication removed.",
+    "script": "wf-catalog",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--migrate"
+    ],
+    "exit": 1,
+    "want": [
+      "· 1 hook registration(s)"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "catalog-migrate-unparseable-names-user-rows": {
+    "_why": "THE PARSE REFUSAL NAMES THE USER-SCOPE ROWS (i2 round 7, R188). The project's `.claude/settings.json` does not parse, and the user's settings carry a row running the copy's gate.sh. The kind is held on the parse error alone; the user-scope row is still unwired meanwhile, so the refusal names the command that removes it. 9f4d9fe1 said only `Repair it first`. Planted defect: the user-scope line dropped.",
+    "script": "wf-catalog",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--migrate",
+      "--execute",
+      "--kind",
+      "code"
+    ],
+    "exit": 1,
+    "want": [
+      "does not parse",
+      "--unwire-copy code --scope user --execute` removes the 1 user-scope row(s)"
+    ],
+    "not": [
+      "REMOVED  ",
+      "Traceback"
+    ]
+  },
+  "sa-unwire-copy-user-scope-project-unparseable": {
+    "_why": "USER-SCOPE ROWS ARE UNWIRED WHILE THE PROJECT FILE DOES NOT PARSE (i2 round 7, R188). The tree of catalog-migrate-unparseable-names-user-rows: `--unwire-copy code --scope user` reads only the user's settings, removes the row running the copy's gate.sh, and records it, whatever the project file holds.",
+    "script": "wf-settings-apply",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--unwire-copy",
+      "code",
+      "--scope",
+      "user",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "1 copy registration(s) removed"
+    ],
+    "not": [
+      "NOT UNWIRED",
+      "Traceback"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "not": [
+          "code-evaluator/hooks/gate.sh"
+        ]
+      }
+    }
   }
 }
