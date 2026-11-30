@@ -161,7 +161,11 @@ second probe and never a probe of an employee named `writer-2`. **`<n>` counts p
 run, across every caller**, so two callers never share a path. Before picking `<n>`, the caller
 counts the run's edges named `*-to-probe-<name>.spawn` and `*-to-probe-<name>_<digits>.spawn` and
 takes the next number. It counts edges, never probe directories: every caller writes its edge
-before it spawns, and a probe that returned without writing its directory still left its edge. A
+before it spawns, and a probe that returned without writing its directory still left its edge.
+**The caller claims `<n>` by creating its edge file exclusively**, so two callers counting at once
+never take one number: `( set -C; printf '%s\n' "caller: …" > <edge> )` in a shell, or `O_CREAT |
+O_EXCL` in code. When the create fails because the file exists, the caller takes the next `<n>`
+and tries again. No shipped script writes an edge; every caller that writes one does it this way. A
 Lead learns of the main session's earlier probes this way. The edge carries the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
 message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned
