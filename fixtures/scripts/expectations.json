@@ -12445,6 +12445,146 @@
       }
     }
   },
+  "stamp-restamp-audit-pre-existing": {
+    "_why": "AN AUDIT'S AUTHORITY REACHES WHAT THE RUN MOVED (cold read round 4, i2). g and h both read MISMATCH and both have a PASS in this run. The run's Step 0.2 backup holds h agreeing with its stamp, so this run moved it, and g already disagreeing, so its drift predates the run. 2b7ce8fc's wf-stamp restamped both. Fixed, h is restamped and g is named `~ pre-existing` and left for the operator, its stale digest kept.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "backup: .claude-backups/claude-workforce-pre-20261129T090100Z.zip",
+      "~ pre-existing g  MISMATCH this run did not move: its backed-up copy already disagreed with its recorded stamp",
+      "+ restamped   h",
+      "mismatch 1"
+    ],
+    "not": [
+      "+ restamped   g",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      },
+      ".claude/agents/h.md": {
+        "not": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-no-backup": {
+    "_why": "No Step 0.2 archive for the run, so nothing can tell a stamp the run moved from drift it found. The audit-authority restamp is refused, exit 2, nothing written, rather than blessing every MISMATCH as 2b7ce8fc's wf-stamp did.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 2,
+    "want": [
+      "--restamp REFUSED, nothing written: no Step 0.2 archive for audit-20261129T090000Z"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "unchanged": true
+      }
+    }
+  },
+  "stampdir-restamp-audit-scoped": {
+    "_why": "The directives half of the same rule. s and t both read DRIFT. The run's backup holds s matching its recorded row and t already off it. 2b7ce8fc's `--directives --execute --restamp` blessed every file. Under an audit's authority, s is restamped, t is named `~ pre-existing`, and t's stale row stays in the sidecar.",
+    "script": "wf-stamp",
+    "args": [
+      "--directives",
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ pre-existing .claude/skills/t/SKILL.md  DRIFT this run did not move",
+      "+ RESTAMP      .claude/skills/s/SKILL.md",
+      "drift 1"
+    ],
+    "not": [
+      "RESTAMP      .claude/skills/t/SKILL.md",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/.directives.sha": {
+        "want": [
+          "ebe1557db44befcc",
+          "7c67acbbfe73344e"
+        ],
+        "not": [
+          "b6fcddc416d290ba"
+        ]
+      }
+    }
+  },
+  "stampdir-restamp-audit-no-backup": {
+    "_why": "The directives half with no Step 0.2 archive for the run: refused, exit 2, nothing written.",
+    "script": "wf-stamp",
+    "args": [
+      "--directives",
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 2,
+    "want": [
+      "REFUSED  no Step 0.2 archive for audit-20261129T090000Z"
+    ],
+    "not": [
+      "RESTAMP",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/.directives.sha": {
+        "unchanged": true
+      }
+    }
+  },
+  "stampdir-stale-pin-audit": {
+    "_why": "A pin already stale in the run's backup is drift the run did not move. 2b7ce8fc's audit-authority `--directives --restamp` re-pinned it. Fixed, it is named `~ pre-existing`, counted stale, and left for the operator.",
+    "script": "wf-stamp",
+    "args": [
+      "--directives",
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ pre-existing g  .claude/workforce/directives/s.md",
+      "the pin was already stale",
+      "stale 1 · repinned 0"
+    ],
+    "not": [
+      "+ repinned",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "5555555555555555"
+        ]
+      }
+    }
+  },
   "stamp-restamp-unreleased": {
     "_why": "The amend.md order made mechanical: Step 7 restamps after Step 6 records the re-probe. An AMD-authorized restamp of a handbook whose amendment has no release is refused, and the stale digest stays.",
     "after": {
