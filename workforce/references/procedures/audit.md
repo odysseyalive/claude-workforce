@@ -273,7 +273,7 @@ fields the Lead's handbook requires:
 > Step 7. A question these files settle is not one for the user: apply the answer they give. If
 > your re-probe returns `FAIL:` or `AMBIGUOUS:`, do not amend again: hand back with the verdict.
 > Report a doctrine auditor's `UNENFORCED:` in your `OUTPUT.md`, and write no `DEF`, no `ORG` and
-> no `personnel/index.md`. Name an `AMD` you write `AMD-YYYY-MM-DD-<slug>-<unit-label>`
+> no `personnel/index.md`. Name an `AMD` you write `AMD-YYYY-MM-DD-<slug>-<unit-label>`, its slug holding the IC's name
 > (`personnel-templates.md` § AMD). If this unit writes the handbook, run `amend.md` Step 6 yourself
 > and dispatch your own re-probe with the doctrine auditor beside it. At `amend.md` Step 7, list in
 > your `OUTPUT.md` the `review` to queue and the record to close; the main session writes both.

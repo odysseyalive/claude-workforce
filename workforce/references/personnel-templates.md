@@ -302,7 +302,8 @@ with a check behind it.*
 
 ```markdown
 # AMD-<slug>               # or AMD-YYYY-MM-DD-<slug> to disambiguate a recurring subject;
-                           # inside an audit unit, AMD-YYYY-MM-DD-<slug>-<unit-label>
+                           # inside an audit unit, AMD-YYYY-MM-DD-<slug>-<unit-label>,
+                           # the slug holding the IC's name (a Lead may write only those)
 
 **Status:** proposed | signed | applied | reverted
 **Target:** `.claude/agents/<name>.md` § <n>
