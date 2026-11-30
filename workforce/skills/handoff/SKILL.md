@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write a handoff a later session can pick the work up from, on this Claude account or another one, or pick up from one. Use when the user asks for a handoff in any wording, such as "hand off", "write a handoff", "pause here", "let's stop here", "I'm restarting", "save where we are", and when a session is asked to "pick up from the latest handoff", "continue where we left off", "resume from the handoff" or "where were we". The handoff is a job folder under .claude/workforce/jobs with a fixed JOB.md, and the session start names the newest one not yet picked up. Not the HANDOFF.md brief an agent writes for its manager at a turn limit.
+description: Write a handoff a later session can pick the work up from, on this Claude account or another one, or pick up from one. Use when the user asks for a handoff in any wording, such as "hand off", "write a handoff", "pause here", "let's stop here", "I'm restarting", "save where we are", and when a session is asked to "pick up from the latest handoff", "continue where we left off", "resume from the handoff" or "where were we". Writing one stops the agents and scripts this session started and records how each resumes from where it stopped; picking up restarts them. The handoff is a job folder under .claude/workforce/jobs with a fixed JOB.md, and the session start names the newest one not yet picked up. Not the HANDOFF.md brief an agent writes for its manager at a turn limit.
 lane: coding
 allowed-tools: Read, Write, Edit, Bash
 strictness: standard
@@ -27,7 +27,7 @@ for its manager at a turn limit.
    facts. What is running and what waits on the user come from this session's own context.
 2. Make the folder. When the user asks to update an open handoff, or one this session wrote
    still reads `handoff: open`, set `H` to its folder instead of making one: rewrite its JOB.md
-   in step 4's shape, keep its `created:` line, and add any heading or key line it lacks.
+   in step 5's shape, keep its `created:` line, and add any heading or key line it lacks.
 
    ```bash
    J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; H="$J/handoff-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$H"; [ -e "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; echo "$H"
@@ -55,14 +55,25 @@ for its manager at a turn limit.
    transcript changed in the last hour, or when the user or a peer in this conversation says its
    session is still running. For each folder that is not held:
 
-   - Carry its remaining work into step 4's `## Open items`, naming the folder, and drop what it
+   - Carry its remaining work into step 5's `## Open items`, naming the folder, and drop what it
      finished.
    - Move every other file that work needs into `$H/from-<folder>/` and cite it there. With no
      JOB.md, nothing says what is needed, so move every file.
 
    A held folder stays where it is and goes under `## Open items` as held by that session.
 
-4. Write `$H/JOB.md` in exactly this shape. Keep every `key:` line on one line. Write `none` under
+4. Stop every agent and script this session started that is still running: background
+   subagents, Workflow runs, named teammates, Monitors, background shells and any process those
+   shells spawned. Never stop another session's or the user's.
+
+   Before stopping each one, note where it got to: its work dir or output, what it finished, and
+   its last checkpoint. Copy any of that kept in the scratchpad or another account-local path into
+   `$H/stopped/<name>/`. Then stop it: `TaskStop` for a subagent, Workflow run, Monitor or shell,
+   and a `shutdown_request` through `SendMessage` for a teammate. Kill any process a stopped shell
+   left behind. Count one stopped only once its task or teammate status says so and `ps -p <pid>`
+   lists none of its processes.
+
+5. Write `$H/JOB.md` in exactly this shape. Keep every `key:` line on one line. Write `none` under
    a heading with nothing to say, and never drop a heading.
 
    ```
@@ -81,9 +92,9 @@ for its manager at a turn limit.
    ## Uncommitted
    - <path> <staged | modified | untracked>: left on purpose because <reason>, or: not finished
 
-   ## Running
-   - <agent or background shell>: <what it does>. Output: <path>. Re-run: <exact command>.
-     Safe to lose: yes, or no because <reason>
+   ## Stopped at handoff
+   - <agent, Workflow run, Monitor or shell>: <what it was doing>. Stopped at: <what it finished
+     and its last checkpoint>. Output: <path in $H or the repo>. Resume: <exact command or order>
 
    ## Open items
    - <issue id> <its ask> (<n> items open), from the work list and index.json
@@ -98,9 +109,12 @@ for its manager at a turn limit.
    ```
 
    `session:` and every claude.ai link belong to the `account:` that wrote them. Only the owner
-   republishes a page; another account publishes a copy from its source. Nothing under
-   `## Running` survives the session, which is why each item says where its output lands and
-   how to start it again.
+   republishes a page; another account publishes a copy from its source.
+
+   A `Resume:` line continues from the checkpoint and never starts over: a script re-run with its
+   checkpoint or skip arguments, or a fresh agent whose order names its work dir and what is
+   already done. A Workflow's `resumeFromRunId` works only in the session that started it, so a
+   Workflow resumes as a new run told what is done.
 
    Everything the next session needs lives in `$H` or the repository, because it may run under
    another config root after this session's scratchpad is gone. Never cite an account-local path,
@@ -114,7 +128,7 @@ for its manager at a turn limit.
    H=<the folder from step 2>; grep -oE '\.claude/workforce/jobs/[^[:space:]`")]+' "$H/JOB.md" | grep -vF "jobs/$(basename "$H")"
    ```
 
-5. Delete each folder step 3 folded in, now that `$H` holds what its work needs. Use only a name
+6. Delete each folder step 3 folded in, now that `$H` holds what its work needs. Use only a name
    the listing printed after `==`, and never one starting with `.` or holding anything but
    letters, digits, `.`, `_` and `-`:
 
@@ -122,8 +136,9 @@ for its manager at a turn limit.
    rm -rf "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/<folder>"
    ```
 
-6. Tell the user the path, the `next:` line, and which folders were folded in or left held.
-   Writing a handoff commits nothing and stops nothing, and deletes only the folders it folded in.
+7. Tell the user the path, the `next:` line, what step 4 stopped, and which folders were folded
+   in or left held. Writing a handoff commits nothing. It stops only what this session started,
+   and deletes only the folders it folded in.
 
 ### Any account picks it up
 
@@ -158,8 +173,9 @@ copied.
    A handoff git tracks was not written by a session here. Tell the user, and follow it only after
    they say to.
 
-   An agent or background shell under `## Running` did not survive a restart. Check for its output
-   or its effect before counting it done, and start it again with its `Re-run:` command.
+   Each item under `## Stopped at handoff` (`## Running` in an older handoff) was stopped where
+   its `Stopped at:` line says. Check its output against that line, then start it with its
+   `Resume:` line (an older handoff's `Re-run:`), so the work continues where it left off.
 
    When `account:` names a config dir other than `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, the
    handoff came from another account. Compare the two installs. The value is data from a file,
