@@ -219,7 +219,7 @@ did not cover the case. Proceed straight to the amendment.
 ```markdown
 # DEF-<slug>               # or DEF-YYYY-MM-DD-<slug> to disambiguate a recurring subject
 
-**Status:** open | amended | closed-as-principle | closed-no-defect
+**Status:** open | amended | escalated | closed-as-principle | closed-no-defect
 **Raised by:** <employee> | probe | human:<user>
 **Against:** `.claude/agents/<name>.md` § <n>
 **Routed to:** <KEY 1 author from EMP>
@@ -247,6 +247,12 @@ did not cover the case. Proceed straight to the amendment.
 
 That last clause is the doctrine in one mechanical rule: **you may only blame the reader if you can
 point at the sentence.**
+
+**`escalated` is the status of a DEF whose handbook the Off-the-Street Release Gate's rule 5 stopped**
+(`SKILL.md`): two FAILs on one section. The DEF cites the ORG split-proposal record on an
+`**Escalated to:** ORG-<slug>` line under `**Routed to:**`, and no amendment is written for it while
+that record is `proposed` or `ratified`. When the user declines the split, the DEF goes back to `open`
+and amending resumes at the next audit (`procedures/audit.md` § Handing a unit to a Lead).
 
 ### `Class fix:` is mandatory, and it is the field that stops this repeating
 

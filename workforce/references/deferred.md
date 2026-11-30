@@ -28,6 +28,9 @@ sessions in a system whose entire premise is that nobody does.
 **`discharged by` is a literal runnable command, never a category.** "Re-check this later" names
 nothing a reader can execute; `review eng-test` does. A row whose `discharged by` cell cannot be run
 verbatim is malformed, and a malformed row is a finding rather than a silent no-op.
+**A survivor-3 row** (a write the user's own `deny` or `ask` rule refuses, `procedures/discharge.md`
+§ Classification) **carries this form of the precondition cell:** `audit, once the user lifts <rule>
+in <settings file>`, naming the rule verbatim and the file that holds it.
 
 **BLOCKING — AND IT MUST REACH THE TREE. A cell may never name a gesture the row's own `Measured`
 evidence already refuses.** Runnable-verbatim is a test of *syntax*; this is the test of *reachability*,
@@ -323,13 +326,21 @@ takes, for the same reason.
 
 ## The run invariant
 
-`INV-DEFERRED` (`references/invariants.md` row 12) — **rows carried in, rows discharged, rows added,
-rows AGED**, printed by `audit` Step 7 whether or not any is nonzero:
+`INV-DEFERRED` (`references/invariants.md` row 12) counts **rows carried in, rows discharged, rows
+decided, rows added, rows AGED**, printed by `audit` Step 7 whether or not any is nonzero:
 
 ```
-INV-DEFERRED    3 carried · 1 discharged · 2 added · 0 aged
+INV-DEFERRED    3 carried · 1 discharged · 1 decided · 2 added · 0 aged
 ```
 
-The four numbers must balance against the queue on disk: `carried − discharged + added` equals the
-open count the header printed. **A run whose arithmetic does not balance has lost a row**, which is
+**`discharged` and `decided` are `INV-CLOSE`'s buckets** (`procedures/discharge.md` § Output), one
+set of definitions: `discharged` is a row closed by the work, and `decided` is a `DECIDED` row whose
+answer was applied this run. A row answered at the prompt counts under `decided` and never under
+`discharged`. Here both count only queue rows, carried in or added. **`added` counts the rows this
+run wrote to `deferred.md`** that were not carried in, a Step 6b checkpoint's included
+(`procedures/audit/step-6b-discharge.md`, Settled here); a row closed before it was ever written is
+no queue row and is counted by `INV-CLOSE` alone.
+
+The numbers must balance against the queue on disk: `carried − discharged − decided + added` equals
+the open count the header printed. **A run whose arithmetic does not balance has lost a row**, which is
 the one failure mode a queue has, and it is reported rather than reconciled silently.

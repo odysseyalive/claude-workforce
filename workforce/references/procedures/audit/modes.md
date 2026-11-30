@@ -10,8 +10,10 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Waits for:** Steps 0 through 0.9, as every run does.
 - **Runs beside it:** what the steps it runs dispatch.
 - **Asks the user:** `--quick` renders no question (`audit-setup.md` § The question budget).
-  `--review` asks what a full run asks at Steps 0 through 0.9, and closes by naming the one command
-  that applies what it showed, which is not a question.
+  `--review` asks what a full run asks at Steps 0 through 0.9, except Step 0.05's remedy: it prints
+  that as `would hand you:` and asks nothing for it (`audit-setup.md` § Step 0.05, Under
+  `--review`). It closes by naming the one command that applies what it showed, which is not a
+  question.
 - **Owes the release gate:** nothing. Neither mode registers or amends a handbook.
 
 ---
@@ -30,7 +32,9 @@ not maintain its own copy of the rules.
 with still leaves them to re-run the whole audit to get it.
 
 **Close a `--review` run by naming the one command that applies exactly what was just shown**, and state
-plainly what would change. `/doctor` reports and then offers "press `f` to have Claude fix reported
+plainly what would change. That command is the same audit invocation without `--review`:
+`/workforce audit --review` closes by naming `/workforce audit`, and `/workforce dev audit --review`
+closes by naming `/workforce dev audit`. `/doctor` reports and then offers "press `f` to have Claude fix reported
 issues" — diagnosis and remedy in one surface, with the gesture separate from the diagnosis so consent
 stays explicit.
 

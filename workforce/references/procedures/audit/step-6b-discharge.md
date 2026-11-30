@@ -9,8 +9,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   writes `deferred.md`. A repair that amends an IC with a Lead goes to that Lead as a unit (`procedures/audit.md` § Handing a unit to a Lead). The main session dispatches or
   performs every other repair.
 - **Reads:** `deferred.md`, `verify`'s findings, each surviving `REPORT` pass finding, the `STALE`
-  `CLAUDE.md` class, the permission deltas, the hook census, each re-measurement's `OUTPUT.md`,
-  including the ones Step 1 dispatched, and the `OUTPUT.md` of every Lead unit that returned this
+  `CLAUDE.md` class, the permission deltas, the hook census, each re-measurement's `OUTPUT.md`
+  (the latest of `discharge-<row-id>/` and its re-dispatches' `discharge-<row-id>+<x>/`), including
+  the ones Step 1 dispatched, and the `OUTPUT.md` of every Lead unit that returned this
   run.
 - **Writes:** `deferred.md`; whatever each repair writes, because a repair is this step's own work
   even when a Lead's unit makes it; and the `wf-memory --record` entry of each Step 6-K row whose
@@ -33,6 +34,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **When a tree-reading row is dispatched.** Here, after `verify`, so it measures the tree Step 6
     left.
   - **In hand wins.** A row, added this run or carried in, whose answer is in hand gets no agent.
+    A preference row is always in hand and is never re-measured (`procedures/discharge.md` § How
+    the work is dispatched).
   - **The closing re-scan** reruns `verify` and recomputes the classes Step 6b computes: the `STALE`
     `CLAUDE.md` class, the permission deltas and the hook census. A pass that wrote nothing since the
     last re-scan takes that one as its closing re-scan, because the tree it would read is unchanged.
@@ -47,14 +50,18 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     `deferred.md` write wait for that.
   - **`deferred.md` is rewritten whole at the end of every pass**, never at the same time as `org
     index`, so a run that dies mid-loop leaves its last completed pass on disk. That includes the
-    QUEUED rows and Step 6a's canary rows. The one write to it before this step is the `DECIDED` row
+    QUEUED rows and Step 6a's canary rows. It is also written once as a checkpoint before the first
+    turn of a two-turn ask ends (below), so every pending row is on disk if the session ends
+    there. The one write to it before this step is the `DECIDED` row
     the main session adds when a Lead unit returns a question no step settles
     (`procedures/audit.md` § Handing a unit to a Lead); this step carries that row.
   - **The asks are held until the loop is otherwise quiescent.** A repair whose only remaining act
     is a `!` command counts as a survivor for that test, and its command is emitted here, at the
-    ask, never at the repair. With a `!` command pending, the ask takes two turns. The first prints
-    the `!` command or commands as text and ends the turn. On the user's reply, the main session
-    re-reads, then renders the `DECIDED` chooser in that turn. With no `!` command pending, the
+    ask, never at the repair. With a `!` command pending, the ask takes two turns. The first writes
+    the `deferred.md` checkpoint, prints the `!` command or commands as text and ends the turn. On
+    the user's reply, the main session re-reads every tree whose `!` command this run emitted and
+    has not yet seen cleared, Step 6-H's HELD row included. A row whose block cleared becomes
+    DISCHARGED. Then it renders the `DECIDED` chooser in that turn. With no `!` command pending, the
     chooser goes out alone. One command covers each distinct refused write, and `hand-backs N`
     counts the commands emitted. A write whose exact command an earlier step already emitted gets
     no second one here: its row cites that command and is held (`audit-setup.md` § Step 0.05,
@@ -63,9 +70,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     every row in survivor 4, a hand-back whose re-read still shows its block included, and that row
     counts nowhere else. Step 7 prints them, and writes only a row first found at Step 7.
   - **Under `--review` nothing is written anywhere** (`modes.md`). No `deferred.md` write and no
-    re-measurement goes out, and Step 1 dispatched none. Rows are classified from what is in hand,
-    the rest print `would re-measure`, `INV-CLOSE` prints its `--review` form
-    (`procedures/discharge.md` § Output), and the only command the run tells the user to run is
+    re-measurement goes out, and Step 1 dispatched none. Each row lands in the one `--review`
+    bucket `procedures/discharge.md` § Output gives it, `INV-CLOSE` prints that form, and the only
+    command the run tells the user to run is
     the audit's own closing one (`modes.md`).
   - **A row another command owns** (`review <employee>`, `model-map --execute`) is DISCHARGED here
     by running that command's procedure in this run. Step 6-M is `model-map`'s rewrite; a `review`
@@ -154,14 +161,16 @@ step can still change, and a finding first computed inside the report is one not
   (`procedures/discharge.md` § How the work is dispatched). Every re-measurement the queue owes goes out at once, in waves under the concurrent
   cap (`platform.md` fact 8), never one row after another inside one agent. A re-measurement re-runs
   the row's reproduction against the installed release and writes only
-  `<run-dir>/discharge-<row-id>/OUTPUT.md`. A row carried in from an earlier run whose reproduction
+  `<run-dir>/discharge-<row-id>/OUTPUT.md`, and 6b reads the latest of that and its re-dispatches'
+  `discharge-<row-id>+<x>/OUTPUT.md`. A row carried in from an earlier run whose reproduction
   reads only the installed release and a scratch copy it makes itself needs nothing this run
   produces, so it was dispatched at Step 1 (`step-1-survey.md` § Work that needs nothing a later step produces). Every other row whose answer is not in hand is dispatched here: one whose reproduction reads the project tree,
   because Steps 2 through 6 change that tree, and every row this run added, whatever its
   reproduction reads.
 - **Each repair is its own unit** (`procedures/discharge.md` § How the work is dispatched). Repairs that write different files go out together, as separate units in one message, and repairs that
-  write the same file go one after another (`procedures/org.md` rung 12g). A repair that amends an
-  IC is handed to that IC's Lead (`procedures/audit.md` § Handing a unit to a Lead).
+  write the same file go one after another, on the main checkout (`procedures/audit.md` § The step
+  order waives rung 12g's worktrees for audit units). A repair that amends an IC is handed to that
+  IC's Lead (`procedures/audit.md` § Handing a unit to a Lead).
 - **The main session alone classifies the rows and writes `deferred.md`, here at Step 6b.** A
   re-measurement that returned earlier waits in its `OUTPUT.md` until then.
 - **Those writes and `org index` run one after the other, never at the same time.** `org index`

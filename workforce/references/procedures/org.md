@@ -291,6 +291,10 @@ someone can read instead of re-derive.
    opened or closed in a batch after the fact: a wave's edges are written just before the message
    that spawns that wave. **An edge may carry a unit label**: `<caller>-to-<callee>.<unit-label>.spawn`,
    when one command hands one callee several units in a run (`procedures/audit.md` § Who runs what).
+   **A plain subagent with no employee name takes a per-item callee label**, beside the unit labels:
+   `probe-<name>[_<n>]`, `discharge-<row-id>`, `repair-<row-id>`, `research-<role-slug>`, and
+   `wf-doctrine-auditor` for the doctrine auditor. Each is authorized when the caller's order or the
+   step it runs names that kind of spawn.
    Anything that reads an edge accepts both forms and takes the caller and callee from the edge's own
    `caller:` and `callee:` fields, falling back to the file name only for an edge without them.
    An edge missing `request:` or `exit-criteria:`

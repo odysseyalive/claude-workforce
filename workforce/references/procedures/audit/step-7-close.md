@@ -64,8 +64,8 @@ restated here, which is how this line came to say "ten" while the table held ele
 elsewhere: `INV-PERMS` goes last, with the permission findings `audit-setup.md` § Permissions places
 there on the user's directive.
 
-**`INV-DEFERRED` is among them** (`references/deferred.md`): rows carried in, discharged, added, and
-AGED, with the arithmetic balanced against the queue on disk. An audit that adds work to a backlog
+**`INV-DEFERRED` is among them** (`references/deferred.md`): rows carried in, discharged, decided,
+added, and AGED, with the arithmetic balanced against the queue on disk. An audit that adds work to a backlog
 already stalled reports the AGED rows in the Execution Summary beside its own findings. It answers a different question from the rest of the report —
 not what this run *did*, but what it *upheld* — and a row that cannot be computed prints `NOT UPHELD`
 with the reason rather than being omitted.
@@ -133,8 +133,9 @@ is about to name a command for the user to run → STOP and run it**, unless a p
   audit` can execute the relocation"* chains three gestures across sessions for work this run owed. **A
   run finishes its own dependent work.** Wiring a hook is `! wf-settings-apply --wire-hook <name>` at
   Step 0.05; the relocation it unblocks is ordinary file work this run then does (`claude-md.md`
-  § Evacuation). The only thing that may remain for the human is the ONE classifier-refused write, as a
-  single `!` command **surfaced at Step 0.05**, not deferred to the close.
+  § Evacuation). The only thing that may remain for the human is the HELD rows' `!` commands, one
+  per distinct refused write (`references/audit-setup.md` § Step 0.05, item 2), each **surfaced at
+  the step that first met it**, never deferred to the close.
 
 *Added 2026-08-08. A run on `apps-odyssey-alive` closed with a section titled "The one thing you need to
 do" that pasted a `hooks` block, named `/workforce verify` and "a later `/workforce audit`", and
@@ -304,7 +305,8 @@ it cannot be reconstructed after the run.
 
 **The same act writes the telemetry row, and on an audit it is ALWAYS ON.** Every spawn appends a
 `spawn` row and every return appends a `return` row to
-`.claude/workforce/telemetry/<run-id>.jsonl`, in the schema `procedures/org.md`
+`.claude/workforce/telemetry/<run-id>.jsonl`, or under `--review` to the scratchpad run directory
+(`modes.md` § `--review` governs where that run's records go), in the schema `procedures/org.md`
 § The receptionist's `log` mode defines — one format, because `dev diagnose` reads them all through
 one set of lenses. `telemetry rows` above is therefore normally **twice** the spawn count, and a
 count below that names which returns never arrived, which is itself the finding.

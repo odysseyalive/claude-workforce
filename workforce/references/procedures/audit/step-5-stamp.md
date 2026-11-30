@@ -62,7 +62,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        file whose copy in the run's backup had already lost a block its recorded rows name, or a
        pin already stale in the backup. Each is reported by name, its row or pin is left as it
        was, and the step goes on. With no backup for the run it exits 2 and writes nothing.
-  - **BLOCKING applies to the state the four commands leave.** The step's last check is
+  - **BLOCKING applies to the state the four commands leave.** `INV-STAMP` and `INV-REFRESH` are
+    printed before the last check acts, and a stop names both lines. The step's last check is
     `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
     `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
     an `UNAVAILABLE` one's MISMATCH and `UNRELEASED`, a `stopped` one's MISMATCH and `UNRELEASED`, a
@@ -91,10 +92,13 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     one prompt. Its amendment, re-probe and restamp
     run in Step 6b's fixpoint, the restamp under its `AMD`'s authority. A headless run keeps it held (`step-6b-discharge.md`, Settled here).
   - **One handbook that cannot be probed, in a run that can spawn, is not DEGRADED.** DEGRADED is
-    the run's state: Step 0.9 measured spawning `UNAVAILABLE`, so no probe went out. When one probe
-    returns `UNAVAILABLE` and others ran, retry it once under the next free counter, which
-    `staging.md` § Phase B picks by counting the run's edges, never a literal suffix. If the retry also returns `UNAVAILABLE`, close both edges with it. The handbook is
-    then `UNAVAILABLE` for this run and held: it is reported by name and not marked DEGRADED.
+    the run's state: Step 0.9 measured spawning `UNAVAILABLE`, so no probe went out. When a probe
+    returns `UNAVAILABLE`, the caller that ran it retries it once: the Lead inside its unit, the main
+    session in its wave. The retry takes the next free counter, which `staging.md` § Phase B picks
+    by counting the run's edges, never a literal suffix. Each edge closes when its own verdict is
+    read (`staging.md` § Phase B), so the first closes `UNAVAILABLE` before the retry goes out. If
+    the retry also returns `UNAVAILABLE`, the handbook is `held:UNAVAILABLE` for this run, whether
+    or not any other probe ran: it is reported by name and not marked DEGRADED.
     `wf-stamp` holds it whatever mark it carries, because its latest verdict in this run is not
     `PASS`.
   - **Where a PASS is recorded.** In the probe's edge: every probe's edge is closed `closed: <UTC>
@@ -259,9 +263,11 @@ are all failures — and the one count that should have prompted a repair could 
 them.*
 
 The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts, always. This step
-owns the line. `amended` counts the handbooks given an amendment this run, `re-probed` the handbooks
-whose re-probe returned any verdict this run, and `held` the handbooks this step's commands left
-`~ held`. A DEGRADED run appends `· DEGRADED`:
+owns the line. `governed` and `refresh-due` are measured at Step 5d item 1, before any restamp.
+`amended` counts the handbooks whose text any Step 5 sub-step changed. `re-probed` counts the
+handbooks with any closed probe verdict this run, `UNAVAILABLE` included. `held` counts the union of
+the handbooks in any `held:*` class on commands 1 and 2's `LEFT UNSTAMPED` lines, each counted once.
+A DEGRADED run appends `· DEGRADED`:
 
 ```
 INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 · held 0 · 0 declined

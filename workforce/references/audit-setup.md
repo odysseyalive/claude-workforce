@@ -44,11 +44,13 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
   its answers are applied before the loop's closing re-scan.
 - **The `!` hand-backs.** Step 0.05 hands over one `! wf-settings-apply …` command for each write
   the harness's classifier would refuse. Any later step whose settings write the classifier refuses
-  surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H and a Step 6b repair. They are counted, not capped: each is a write the harness refuses from the
+  surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H, Step 6-F and a Step 6b repair. They are counted, not capped: each is a write the harness refuses from the
   session, and there is no other way to make it (§ Step 0.05).
 
 `INV-BUDGET` prints all of them, for example `rendered 6 of 6 owed · decided prompt 1 (3 rows) ·
-hand-backs 0`, with 7 owed on a bare project. A setup question beyond those owed, a second
+hand-backs 0`, with 7 owed on a bare project. Under `--review` no hand-back is emitted, so the last
+field prints `would hand back N`, counting the remedies the run printed as `would hand you:`
+(§ Step 0.05). A setup question beyond those owed, a second
 `DECIDED` prompt, or any other ask is `UPHELD=false`, and the line names it verbatim. A row that
 needs the user after the prompt was asked is that second prompt: it is asked, and it is named.
 
@@ -311,8 +313,9 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
 
 1. **A `deny` or `ask` row is the user's intent — reported, never cleared.** Name it, skip that tree's write and
    continue: the user's rule stands. Report it inline at the step and in the closing report's
-   Execution Summary. The `verify` finding it causes is QUEUED as `blocked by the user's own rule
-   <rule>`, never repaired and never DECIDED. A rule the user wrote is evidence, not an obstacle to
+   Execution Summary. The `verify` finding it causes is QUEUED, survivor 3, with the cell
+   `audit, once the user lifts <rule> in <settings file>` (`deferred.md` § Location and shape),
+   never repaired and never DECIDED. A rule the user wrote is evidence, not an obstacle to
    route around.
 2. **A classifier-exposed or missing-grant row is DISCHARGED, not deferred.** Emit the single
    `! wf-settings-apply …` command the scout returned and **ask the human to run it inline** — one
@@ -323,7 +326,8 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
    (`procedures/discharge.md` § Classification, survivor 4). **A tree gets one `!` command per
    distinct refused write per run.** The command is the refused write itself, so two different
    writes on one tree are two commands, and only rows that share one refused act collapse to one.
-   Whichever step first emits a command (Step 0.05, Step 1b, Step 5h, Step 6-H or Step 6b) owns it.
+   Whichever step first emits a command (Step 0.05, Step 1b, Step 5h, Step 6-H, Step 6-F or Step 6b)
+   owns it.
    A later step that meets that same write cites it and never emits it again. A row held on a
    refused write cites the command that would clear it: this step's `--automode` or `--grants`
    remedy wires no hook, so it never stands in for Step 6-H's `--wire-defaults` command. The run
@@ -340,7 +344,7 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
 
 **Under `--review`.** `wf-preflight` and `wf-settings-scout` only READ, so the preflight behaves
 identically under `--review`. It reports the blockers and changes nothing. Each remedy prints
-labelled `would hand you:`, never as a command to run: the closing command is the only one a
+labelled `would hand you:`, never as a command to run, and the run asks nothing for it: the closing command is the only one a
 `--review` run tells the user to run (`procedures/audit/modes.md`). This is the gate whose `--review` behavior is safest to state, because there is no
 write to withhold.
 
@@ -1339,14 +1343,15 @@ own producer — `wf-settings-apply --grants` — and the two writes are handed 
      a paste of JSON they must place by hand. **NEVER emit a copy-paste settings block; the producer
      exists.** A block the user hand-edits is the failure this section was rewritten to end.
 
-   Then name `/workforce verify` as the confirmation once the human has run the remedy. **And this
+   The run's own re-read on the human's reply is the confirmation. **And this
    refused write should already have been surfaced at § Step 0.05 — the settings preflight runs before
    any writing gate for exactly this reason** — so the human runs the one command at setup and the rest
    of the audit proceeds unblocked, rather than meeting the refusal at Step 6 and stopping.
 
 **This is a reported, resumable outcome, not a failed run.** It is reported last with the other
-permission findings, in the block below, as `REFUSED-ABOVE-PERMISSIONS` with the operator command
-beside it — the same shape the `env`-key deferral and a `deny` conflict already take. The org is
+permission findings, in the block below, as `REFUSED-ABOVE-PERMISSIONS` naming the refusal and
+citing its HELD row (`procedures/discharge.md` § Classification, survivor 4). The command is printed
+once, as that row's carrier, and never again in this block. The org is
 reported as built with the one write a human must still run named, and the run continues; nothing
 about this refusal aborts the audit.
 
@@ -1359,8 +1364,8 @@ the layer above this project saying no, and neither is a thing to defeat.
 **The same exposure exists wherever an audit writes agent-constraining state, and the same
 response governs.** The `env`-key removal above writes the same settings file; agent registration
 and the model rewrite write `.claude/agents/**` frontmatter (`procedures/audit.md` Steps 5 and 6).
-A refusal at any of them is reported with its own resumable operator command and never routed
-around — the command differs, the response does not.
+A refusal at any of them is reported with its own resumable `!` command and never routed around,
+and the run's re-read on the human's reply confirms it. The command differs; the response does not.
 
 **No change to `wf-permissions` fixes the REPAIR refusal.** The script does its whole job the instant
 the write is allowed; the refusal is above it, so there is nothing for the program to catch or retry.
