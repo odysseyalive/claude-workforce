@@ -235,13 +235,16 @@ SLACK = 14 * 3600   # a bare date is a local day somewhere between UTC-12 and UT
 VERDICT_FILE_RX = re.compile(r"^probe-verdicts\.(?:tsv|md)$")
 CLOSED_RX = re.compile(r"^closed:\s*(\S+)\s+(?:returned\s+|verdict=)(\S.*?)\s*$", re.M)
 CALLEE_RX = re.compile(r"^(?:callee:\s*(\S+)|\S+\s+\S+\s+->\s+(\S+))\s*$", re.M)
-# A SECOND PROBE OF ONE HANDBOOK IN ONE RUN TAKES `-2`, then `-3` (`staging.md` § Phase B):
-# `audit-to-probe-<name>-2.spawn`. The first form's name group then ends in `-2`, which names no
-# agent, so `_probe_target` also tries the name with that suffix taken off. An agent whose own
-# name ends in a number still matches whole first.
+# A SECOND PROBE OF ONE HANDBOOK IN ONE RUN TAKES `_2`, then `_3` (`staging.md` § Phase B):
+# `audit-to-probe-<name>_2.spawn`. The separator is `_` because an employee name is lowercase
+# letters, digits and hyphens (`personas.md` § Name rules), so `probe-writer_2` is writer's second
+# probe and never a probe of an agent named `writer-2`. The `-2` form this used until i2 round 5
+# was that collision: `probe-writer-2` was read as writer-2's. The name group is tried whole first,
+# so an adopted agent whose name holds `_` mid-word still matches, and only a trailing `_<digits>`
+# is ever taken off as the counter.
 PROBE_FORMS = (re.compile(r"^(?:re-?)?probe-(.+?)(?:-r\d+)?$"),
                re.compile(r"^(.+?)-(?:re-?probe|probe|cold-reader)(?:-r?\d+)?$"))
-PROBE_SUFFIX_RX = re.compile(r"-r?\d+$")
+PROBE_SUFFIX_RX = re.compile(r"_\d+$")
 TS_RX = re.compile(r"^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$")
 EMP_TABLE_RX = re.compile(r"^\|\s*Release Record\s*\|\s*(.+?)\s*\|\s*$", re.M)
 LEAD_VERDICT_RX = re.compile(r"^\**`?(PASS|FAIL|AMBIGUOUS|UNAVAILABLE)\b`?\**")

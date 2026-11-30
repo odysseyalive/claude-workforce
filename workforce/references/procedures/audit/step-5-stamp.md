@@ -31,7 +31,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        text no probe passed, so `wf-stamp` reads this run's verdicts with `wf-org-chart`'s parser,
        over the run directory alone: each closed `.spawn` edge, each `probe-verdicts` table, a
        `--released` citing a report under the run, and an EMP Release Record line naming
-       `work/<run-id>/`. A `probe-<name>[-<n>]/OUTPUT.md` holds no verdict and only shows that a
+       `work/<run-id>/`. A `probe-<name>[_<n>]/OUTPUT.md` holds no verdict and only shows that a
        probe ran. It skips three kinds of MISMATCH handbook, prints each `~ held <name>` with the
        reason, and leaves the MISMATCH in place:
        - an `UNRELEASED` handbook that is not DEGRADED;
@@ -81,8 +81,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     run in Step 6b's fixpoint, the restamp under its `AMD`'s authority. A headless run keeps it held (`step-6b-discharge.md`, Settled here).
   - **One handbook that cannot be probed, in a run that can spawn, is not DEGRADED.** DEGRADED is
     the run's state: Step 0.9 measured spawning `UNAVAILABLE`, so no probe went out. When one probe
-    returns `UNAVAILABLE` and others ran, retry it once, as `probe-<name>-2` (`staging.md`
-    § Phase B). If the retry also returns `UNAVAILABLE`, close both edges with it. The handbook is
+    returns `UNAVAILABLE` and others ran, retry it once under the next free counter, which
+    `staging.md` § Phase B picks by counting the run's edges, never a literal suffix. If the retry also returns `UNAVAILABLE`, close both edges with it. The handbook is
     then `UNAVAILABLE` for this run and held: it is reported by name and not marked DEGRADED.
     `wf-stamp` holds it whatever mark it carries, because its latest verdict in this run is not
     `PASS`.

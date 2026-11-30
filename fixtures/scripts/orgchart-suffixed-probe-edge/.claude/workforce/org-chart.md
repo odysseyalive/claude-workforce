@@ -11,9 +11,9 @@ Deny layer measured this index: NONE — prose-only on this install.
 ## Per-Employee Detail
 
 ### @agent-m-second
-- Role: case m — FAIL on the first probe, PASS on the `-2` re-probe of the same run
+- Role: case m — FAIL on the first probe, PASS on the `_2` re-probe of the same run
 - Release: not probed
 
 ### @agent-n-lead-second
-- Role: case n — a Lead's probe AMBIGUOUS, then its `-2` re-probe PASS
+- Role: case n — a Lead's probe AMBIGUOUS, then its `_2` re-probe PASS
 - Release: not probed

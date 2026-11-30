@@ -12431,7 +12431,7 @@
     "exit": 1,
     "want": [
       "~ held        g  MISMATCH, and its latest verdict in this run is UNAVAILABLE",
-      "audit-to-probe-g-2.spawn"
+      "audit-to-probe-g_2.spawn"
     ],
     "not": [
       "+ restamped",
@@ -20060,7 +20060,7 @@
     }
   },
   "orgchart-suffixed-probe-edge": {
-    "_why": "A SECOND PROBE OF ONE HANDBOOK IN ONE RUN IS SUFFIXED `-2` ON ITS EDGE (staging.md \u00a7 Phase B). m-second's first edge closed FAIL and its `-2` edge PASS later; n-lead-second is the same with a Lead as caller and AMBIGUOUS first. Against HEAD's wf-org-chart the `-2` callee names no agent, so only the first verdicts are read: `PASS 0 \u00b7 NOT-RELEASED 2`. Fixed, the suffix is taken off when the whole name matches nothing, and the later PASS is the release.",
+    "_why": "A SECOND PROBE OF ONE HANDBOOK IN ONE RUN IS SUFFIXED `_2` ON ITS EDGE (staging.md \u00a7 Phase B). m-second's first edge closed FAIL and its `_2` edge PASS later; n-lead-second is the same with a Lead as caller and AMBIGUOUS first. Against HEAD's wf-org-chart the suffixed callee names no agent, so only the first verdicts are read: `PASS 0 \u00b7 NOT-RELEASED 2`. Fixed, the suffix is taken off when the whole name matches nothing, and the later PASS is the release.",
     "script": "wf-org-chart",
     "args": [
       "--date",
@@ -20079,8 +20079,36 @@
     "after": {
       ".claude/workforce/org-chart.md": {
         "want": [
-          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-m-second-2.spawn)",
-          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/platform-lead-to-probe-n-lead-second-2.spawn)"
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-m-second_2.spawn)",
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/platform-lead-to-probe-n-lead-second_2.spawn)"
+        ]
+      }
+    }
+  },
+  "orgchart-probe-counter-underscore": {
+    "_why": "THE PROBE COUNTER'S SEPARATOR IS `_`, WHICH NO EMPLOYEE NAME HOLDS (personas.md \u00a7 Name rules; i2 round 5 R85). writer's first probe closed PASS and its second, `probe-writer_2`, FAIL later in the run; writer-2, an employee whose own name ends in `-2`, PASS on its one probe; my_tool, a name with `_` mid-word that no code forbids, PASS. Fixed: writer is NOT RELEASED on its `_2` FAIL, writer-2 keeps its own PASS, and my_tool matches whole. Planted defect, the `-r?\\d+` counter parse from before: `probe-writer_2` names nobody, so writer charts its first PASS and the run reads PASS 3. Under the old `-<n>` naming, writer's second probe was `probe-writer-2`, which is writer-2's own probe name.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 2 \u00b7 NOT-RELEASED 1 \u00b7 UNRELEASED 0 \u00b7 NOT-PROBED 0 \u00b7 ADOPTED 0",
+      "NOT-RELEASED: writer"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "- Release: NOT RELEASED \u2014 probe FAIL: step 2 names no output path 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-writer_2.spawn)",
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-writer-2.spawn)",
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-my_tool.spawn)"
         ]
       }
     }
