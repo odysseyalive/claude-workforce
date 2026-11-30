@@ -152,7 +152,8 @@ customer's first Lead probe failed against the placeholder and was filed against
 **Record the edge before spawning**, exactly as a dispatch does: write
 `.claude/workforce/work/<run-id>/<caller>-to-probe-<name>[-<n>].spawn` first, the caller being `audit` for
 the main session or the Lead's name for a probe a Lead runs. Its `callee:` field is `probe-<name>[-<n>]`,
-the edge name's own callee part, which is the form `wf-org-chart` reads a verdict from. The first
+the edge name's own callee part, which is the form `wf-org-chart` reads a verdict from. Its
+`request:` field is `none (cold probe)`, because a probe carries no REQUEST block (below). The first
 probe of a handbook in a run is unsuffixed; a later one takes `-2`, then `-3`, on its edge, its
 `callee:` and its `probe-<name>-<n>/` directory. **`<n>` counts per handbook per run, across every
 caller**, so two callers never share a path. Before picking `<n>`, the caller lists the run
@@ -209,7 +210,7 @@ four lines above already stated why that fails. Three shipped definitions were i
 Give the executor the handbook's own `## Probe` task:
 
 ```
-You have never seen this project before. Read <staged handbook path> and follow it exactly.
+You have never seen this project before. Read <the handbook's path> and follow it exactly.
 Task: <the handbook's ## Probe task, verbatim>
 Inputs the dispatcher supplies (bound here to real values, one line each; `(none)` when the
 ## Probe task names none):
@@ -234,6 +235,9 @@ that most needs them.
 Write your work product to .claude/workforce/work/<run-id>/probe-<name>[-<n>]/OUTPUT.md
 Then return ONLY: PASS | FAIL:<one line> | AMBIGUOUS:<the question you would have had to ask a human>
 ```
+
+`<the handbook's path>` is where the handbook now lives: a hire's staged path before its T5
+registration, or `.claude/agents/<name>.md` for an amendment written in place.
 
 **A probe task that names an input the dispatcher supplies is not dispatchable until that line
 binds it.** § A probe task must be RE-RUNNABLE tells an author to point the deliverable at *"a

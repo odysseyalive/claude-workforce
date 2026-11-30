@@ -160,7 +160,9 @@ Update the `EMP` amendment history with both keys and the real latency. Close th
 ## The second reader — did the rule land with its enforcement?
 
 **Before closing, dispatch `wf-doctrine-auditor`** (`workforce/agents/doctrine-auditor/AGENT.md`, read
-in full and passed as its body) against the amended span. It answers one question: **is this a rule with
+in full and passed as its body) against the amended span. It is a prompt template spawned as a
+general subagent: no install registers it under `agents/`, and its callee on the edge is its
+`name:`, `wf-doctrine-auditor`. It answers one question: **is this a rule with
 something making it true, or a rule that merely reads as complete?**
 
 It returns the amendment's class per `references/invariants.md` — **structural** (a `verify` check),
