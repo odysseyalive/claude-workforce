@@ -117,7 +117,7 @@ wrote: `wf-stamp` reports the handbook `UNRELEASED` and exits 1 until its re-pro
 an `AMD`-authorized `--restamp` (Step 7) is refused while it is. When the probe returns PASS, record it:
 
 ```bash
-"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --released <probe OUTPUT.md> --agent <name> --execute
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --released <probe OUTPUT.md> --agent <name> --caller <audit, or your name> --execute
 ```
 
 **If the amendment touched `## Verification`, write its negative input and RUN BOTH COMMANDS

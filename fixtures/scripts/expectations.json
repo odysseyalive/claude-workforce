@@ -12430,7 +12430,7 @@
     ]
   },
   "stamp-released": {
-    "_why": "odyssey-alive BB-U2, the release. `--released` records the probe report against the open amendment, and the ledger then holds the release.",
+    "_why": "odyssey-alive BB-U2, the release. `--released` records the probe report against the open amendment, and the ledger then holds the release. Since i2 round 7 (R221) the report must be one edge's: the run holds `amend-to-probe-g.spawn`, the one edge naming `probe-g`, closed PASS.",
     "after": {
       ".claude/workforce/stamp-ledger.jsonl": {
         "want": [
@@ -12662,7 +12662,7 @@
     }
   },
   "stamp-restamp-audit-two-fails-no-org": {
-    "_why": "The control for stamp-restamp-audit-stopped: the same two FAILs, and the only ORG split record names `g-extra`, not g. Rule 5 owes a record nobody filed, so g is held, not stopped, and the reason says what is owed.",
+    "_why": "The control for stamp-restamp-audit-stopped: the same two FAILs, and the only ORG split record names `g-extra`, not g. Rule 5 owes a record nobody filed, so g is held, not stopped, and the reason says what is owed. Since i2 round 7 (R224) the two FAILs are the re-probes of two `amended` events.",
     "script": "wf-stamp",
     "args": [
       "--execute",
@@ -12672,8 +12672,8 @@
     ],
     "exit": 1,
     "want": [
-      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
-      "no live ORG record under .claude/workforce/personnel/ proposes its split",
+      "two consecutive amendments' re-probes FAILed on one section",
+      "that is proposed or ratified proposes its split",
       "held:pending 1 (g) · stopped 0"
     ],
     "not": [
@@ -12875,7 +12875,7 @@
     ]
   },
   "stamp-restamp-audit-fails-two-sections": {
-    "_why": "RULE 5 COUNTS TWO FAILS ON THE SAME SECTION (i2 round 6, R149). g's probe closed `FAIL: Procedure: …` and its re-probe `FAIL: Verification: …`, the verdict form staging.md § Phase B now defines. Those are first FAILs on two sections, so g is held:HELD for its latest FAIL, not a rule-5 case owing an ORG record. Planted defect: same_section always True, which reads the two as consecutive and holds g as held:pending owing a split.",
+    "_why": "RULE 5 COUNTS TWO FAILS ON THE SAME SECTION (i2 round 6, R149). g's probe closed `FAIL: Procedure: …` and its re-probe `FAIL: Verification: …`, the verdict form staging.md § Phase B now defines. Those are first FAILs on two sections, so g is held:HELD for its latest FAIL, not a rule-5 case owing an ORG record. Planted defect: same_section always True, which reads the two as consecutive and holds g as held:pending owing a split. Since i2 round 7 the verdicts take the section form `FAIL: ## <Heading>: <why>` (R209), the only form that names one, and they re-probe two `amended` events (R224).",
     "script": "wf-stamp",
     "args": [
       "--execute",
@@ -12885,7 +12885,7 @@
     ],
     "exit": 1,
     "want": [
-      "~ held        g  MISMATCH, and its latest verdict in this run is FAIL: Verification",
+      "~ held        g  UNRELEASED since",
       "held:HELD 1 (g) · held:UNAVAILABLE 0 · held:pending 0"
     ],
     "not": [
@@ -12894,7 +12894,7 @@
     ]
   },
   "stamp-restamp-audit-fails-one-section": {
-    "_why": "The control for stamp-restamp-audit-fails-two-sections (i2 round 6, R149): `FAIL: Procedure: …` then `FAIL: `## Procedure`: …` name one section once the heading's markup is dropped, so they are two consecutive FAILs on one section, and with no ORG record g is held:pending, owing the split rule 5 requires.",
+    "_why": "The control for stamp-restamp-audit-fails-two-sections (i2 round 6, R149): `FAIL: Procedure: …` then `FAIL: `## Procedure`: …` name one section once the heading's markup is dropped, so they are two consecutive FAILs on one section, and with no ORG record g is held:pending, owing the split rule 5 requires. Since i2 round 7 (R224) rule 5 counts amendments, so the tree holds the two `amended` events those FAILs re-probed; with an `amended` record unreleased it is held:pending, never held:HELD (R207).",
     "script": "wf-stamp",
     "args": [
       "--execute",
@@ -12904,7 +12904,7 @@
     ],
     "exit": 1,
     "want": [
-      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "two consecutive amendments' re-probes FAILed on one section",
       "held:HELD 0 · held:UNAVAILABLE 0 · held:pending 1 (g)"
     ],
     "not": [
@@ -12931,7 +12931,7 @@
     ]
   },
   "stamp-restamp-audit-org-declined": {
-    "_why": "A DECLINED SPLIT RELEASES THE STOP (i2 round 6, R136/R137). The stopped tree with the ORG record's Status set to `declined`: split_record reads Status and returns only a `proposed` or `ratified` record, so g is not stopped. Its two FAILs in this run then hold it as rule 5 owing a live record. Planted defect: split_record ignoring Status, which reports g `stopped` on a declined record.",
+    "_why": "A CLOSED SPLIT RECORD RESTARTS RULE 5'S COUNT (i2 round 7, R217/R224). The ORG record naming g is `declined`, so g is not stopped (R136), and it closed at 10:45, after both amendments whose re-probes FAILed on one section. Those two belong to the decided record, so no amendment since counts and g is held:HELD on its latest FAIL. Planted defect: the count ignores the `**Closed:**` time and reads rule 5.",
     "script": "wf-stamp",
     "args": [
       "--execute",
@@ -12941,16 +12941,17 @@
     ],
     "exit": 1,
     "want": [
-      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "held:HELD 1 (g) · held:UNAVAILABLE 0 · held:pending 0",
       "stopped 0"
     ],
     "not": [
       "~ stopped",
+      "two consecutive amendments' re-probes FAILed on one section",
       "Traceback"
     ]
   },
   "stamp-restamp-audit-org-applied": {
-    "_why": "AN APPLIED SPLIT RELEASES THE STOP (i2 split procedure). The stopped tree with the ORG record's Status set to `applied`, the Status procedures/split.md Step 6 writes when the split lands: split_record returns only a `proposed` or `ratified` record, so g is not stopped. Its two FAILs in this run, with no later PASS in this tree, then hold it as rule 5 owing a live record. Planted defect: `applied` in ORG_LIVE_STATUSES, which reports g `stopped` on an applied record and keeps every split handbook stopped forever.",
+    "_why": "A CLOSED SPLIT RECORD RESTARTS RULE 5'S COUNT (i2 round 7, R217/R224). The ORG record naming g is `applied`, so g is not stopped (R136), and it closed at 10:45, after both amendments whose re-probes FAILed on one section. Those two belong to the decided record, so no amendment since counts and g is held:HELD on its latest FAIL. Planted defect: the count ignores the `**Closed:**` time and reads rule 5.",
     "script": "wf-stamp",
     "args": [
       "--execute",
@@ -12960,11 +12961,12 @@
     ],
     "exit": 1,
     "want": [
-      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "held:HELD 1 (g) · held:UNAVAILABLE 0 · held:pending 0",
       "stopped 0"
     ],
     "not": [
       "~ stopped",
+      "two consecutive amendments' re-probes FAILed on one section",
       "Traceback"
     ]
   },
@@ -20770,6 +20772,245 @@
         ],
         "once": [
           "No employees yet"
+        ]
+      }
+    }
+  },
+  "stamp-rule5-review-race": {
+    "_why": "A REVIEW PROBE NEVER COUNTS TOWARD RULE 5 (i2 round 7, R224, the reader's race). g's 5d edit wrote no AMD; its wave probe FAILed and a racing `review` probe FAILed on the same section. 9f4d9fe1 counted any two consecutive FAILs in the run and held g as a rule-5 stop owing a split. Rule 5 counts amendments, and g has none, so it is held:HELD on its latest FAIL.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "held:HELD 1 (g) · held:UNAVAILABLE 0 · held:pending 0"
+    ],
+    "not": [
+      "two consecutive",
+      "+ stamped",
+      "Traceback"
+    ]
+  },
+  "stamp-rule5-restarts-after-revert": {
+    "_why": "AFTER A REVERT THE COUNT RESTARTS (i2 round 7, R202/R224). Amendments a and b both FAILed on ## Procedure, the split they stopped g for was reverted at 09:45, and amendment c then FAILed on the same section. Only c counts, so g is held:HELD on its latest FAIL and owes no new split yet. Planted defect: the count ignores the record's `**Closed:**` time and reads b and c as rule 5.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "held:HELD 1 (g) · held:UNAVAILABLE 0 · held:pending 0"
+    ],
+    "not": [
+      "two consecutive amendments' re-probes FAILed on one section",
+      "+ stamped",
+      "Traceback"
+    ]
+  },
+  "stamp-rule5-closed-without-time": {
+    "_why": "A CLOSED RECORD WITH NO `**Closed:**` LINE DOES NOT RESTART THE COUNT (i2 round 7, R224, coordinator ruling). The tree of stamp-rule5-restarts-after-revert, with the reverted record's `**Closed:**` line removed. A file's mtime resets on a checkout or a copy, so nothing says when it closed: b and c count, g is held:pending as a rule-5 stop, and the reason names the undated record. Planted defect: the record's mtime taken as its closing time, which restarts the count.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "two consecutive amendments' re-probes FAILed on one section",
+      ".claude/workforce/personnel/ORG-2026-11-29-g-split.md is closed but carries no `**Closed:** <UTC>` line, so it does not restart the count",
+      "held:pending 1 (g)"
+    ],
+    "not": [
+      "held:HELD 1",
+      "Traceback"
+    ]
+  },
+  "stamp-rule5-question-names-no-section": {
+    "_why": "ONLY `## <Heading>: ` NAMES A SECTION (i2 round 7, R209). Amendment a's re-probe asked `which input do i read: the order or the file`; amendment b's FAILed on `## Procedure`. Any `: ` used to read as a section, so the question named a section called `which input do i read`, the two did not match, and g was held:HELD as a first FAIL. A question that names no section matches any, so this is rule 5. Planted defect: the old section regex.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "two consecutive amendments' re-probes FAILed on one section",
+      "held:pending 1 (g)"
+    ],
+    "not": [
+      "held:HELD 1",
+      "Traceback"
+    ]
+  },
+  "stamp-rule5-step-of-section-names-none": {
+    "_why": "`step 3 of ## Procedure` NAMES NO SECTION (i2 round 7, R209). Only a verdict whose section part opens with `## ` names one. The first verdict names none, so it matches b's `## Verification` FAIL and this is rule 5. Planted defect: the old regex read `step 3 of ## Procedure` as a section unlike `Verification`.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "two consecutive amendments' re-probes FAILed on one section",
+      "held:pending 1 (g)"
+    ],
+    "not": [
+      "held:HELD 1",
+      "Traceback"
+    ]
+  },
+  "stamp-unreleased-stamp-ok-classed": {
+    "_why": "EVERY UNRELEASED HANDBOOK GETS A LEFT UNSTAMPED CLASS, WHATEVER ITS STAMP READS (i2 round 7, R206; the reader's d, d2 and g). Each is amended and unreleased with a current stamp: d's re-probe FAILed, d2 carries this run's DEGRADED mark, and g has no verdict. A stamp that read OK left the loop before any gate, so 9f4d9fe1 printed every class 0 and Step 5-STAMP's last check stopped the run on three UNRELEASED handbooks it should excuse or wait on.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "held:HELD 1 (d)",
+      "held:pending 1 (g)",
+      "degraded 1 (d2)"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "stamp-stopped-before-pre-existing": {
+    "_why": "A LIVE SPLIT RECORD IS `stopped` BEFORE IT IS `pre-existing` (i2 round 7, R208, a two-run case). Yesterday's audit stopped g under rule 5 and filed its split, which the user ratified. Today's run finds g's MISMATCH already in its backup. 9f4d9fe1 printed `~ pre-existing g`, left its UNRELEASED in no class, and Step 5-STAMP stopped the run before Step 6b could apply the split. Fixed, g is `stopped`, citing the record.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ stopped     g",
+      "ORG-2026-11-28-g-split.md proposes its split",
+      "stopped 1 (g)"
+    ],
+    "not": [
+      "~ pre-existing g",
+      "Traceback"
+    ]
+  },
+  "stamp-probe-matcher-full-name-set": {
+    "_why": "THE PROBE MATCHER READS THE WHOLE NAME SET, WHATEVER `--agent` FILTERS (i2 round 7, R212). `--agent tool` gave the matcher {tool}, so `probe-tool-r2`, the probe of the employee tool-r2, was read as tool's later FAIL and tool was held. With every employee's name, tool's latest verdict is its own PASS and it is stamped.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z",
+      "--agent",
+      "tool"
+    ],
+    "exit": 0,
+    "want": [
+      "+ stamped   tool"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ]
+  },
+  "stamp-employee-callee-is-not-a-probe": {
+    "_why": "A CALLEE THAT IS AN EMPLOYEE IS NEVER A PROBE (i2 round 7, R223). `ops-1-probe` is an employee, dispatched at 09:50 and still out. The legacy `<name>-probe` form read its edge as an open probe of ops-1, so 9f4d9fe1 held ops-1 pending after its PASS. Fixed, ops-1 is stamped.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z",
+      "--agent",
+      "ops-1"
+    ],
+    "exit": 0,
+    "want": [
+      "+ stamped   ops-1"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ]
+  },
+  "stamp-released-shared-probe-dir": {
+    "_why": "A RELEASE CITES ONE CALLER'S PROBE (i2 round 7, R221). `audit-to-probe-ops-1_4` and `ops-lead-to-probe-ops-1_4` were both created, because the edge's name holds its caller, and they share `probe-ops-1_4/OUTPUT.md`. 9f4d9fe1 released ops-1 on a report it could not tell to be either caller's. Fixed, `--released` refuses and writes nothing.",
+    "script": "wf-stamp",
+    "args": [
+      "--released",
+      ".claude/workforce/work/audit-20261129T090000Z/probe-ops-1_4/OUTPUT.md",
+      "--agent",
+      "ops-1",
+      "--execute"
+    ],
+    "exit": 2,
+    "want": [
+      "--released REFUSED, nothing written: 2 edges name probe-ops-1_4"
+    ],
+    "not": [
+      "+ released",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/stamp-ledger.jsonl": {
+        "not": [
+          "\"event\": \"released\""
+        ]
+      }
+    }
+  },
+  "stamp-released-other-caller": {
+    "_why": "`--caller` NAMES WHOSE EDGE THE REPORT MUST BE (i2 round 7, R221). The one edge naming probe-ops-1_4 was written by ops-lead, and the main session released with `--caller audit`. Refused, nothing written.",
+    "script": "wf-stamp",
+    "args": [
+      "--released",
+      ".claude/workforce/work/audit-20261129T090000Z/probe-ops-1_4/OUTPUT.md",
+      "--agent",
+      "ops-1",
+      "--caller",
+      "audit",
+      "--execute"
+    ],
+    "exit": 2,
+    "want": [
+      "was written by ops-lead, not by --caller audit"
+    ],
+    "not": [
+      "+ released",
+      "Traceback"
+    ]
+  },
+  "orgchart-open-probe-edge-pending": {
+    "_why": "AN OPEN PROBE EDGE IS THE LATEST VERDICT (i2 round 7, R210). m-second passed at 10:00, then a second probe went out at 11:00 and has not returned. An edge with no `closed:` line contributed nothing, so 9f4d9fe1 charted the earlier PASS as the release while wf-stamp held m-second pending. Fixed, the chart says `probe pending` and counts it NOT-RELEASED.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 0 · NOT-RELEASED 1"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "- Release: probe pending — work/audit-20261129T090000Z/audit-to-probe-m-second_2.spawn has no `closed:` line"
         ]
       }
     }

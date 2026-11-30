@@ -34,8 +34,12 @@ was possible.
 3. Write your work product to the output path you were given.
 4. Return exactly one of:
    - `PASS`
-   - `FAIL: <one line — what you could not complete, and where>`
-   - `AMBIGUOUS: <the single question you would have had to ask a human>`
+   - `FAIL: ## <Heading>: <one line — what you could not complete>`
+   - `AMBIGUOUS: ## <Heading>: <the single question you would have had to ask a human>`
+
+   `<Heading>` is the handbook's `## ` section the failure or the question is in, written as it
+   appears there, with the `## ` kept. That form is the only one that names a section. If it is
+   in no one section, drop the `## <Heading>: ` part.
 
 ## Guardrails
 
