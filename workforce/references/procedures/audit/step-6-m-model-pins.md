@@ -8,9 +8,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   and Step 2's rules.
 - **Writes:** the `model:` and `effort:` lines that differ, and `model-lanes.json`.
 - **Waits for:** Step 6-K's slot to finish, as `step-6-k-memory.md` states, and no probe verdict: `model:` and `effort:` are record lines
-  (`staging.md` § Phase B). A pin whose file an outstanding unit writes is written after that unit
-  returns, and the slot is not finished until it is, so Step 6-E waits too (`procedures/audit.md`
-  § Who runs what).
+  (`staging.md` § Phase B). No unit that writes a pinned file is outstanding when this step runs,
+  because Step 6-K's slot finishes only when every unit it dispatched has returned
+  (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. It opens no change set.

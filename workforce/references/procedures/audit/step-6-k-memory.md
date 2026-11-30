@@ -9,30 +9,35 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Reads:** the survey's `wf-memory --scan`, this session's recalled memory, `operating-principles`,
   the handbooks, the skills and the scripts.
 - **Writes:** each rule's home and its `AMD` record where it is an amendment, the `wf-memory
-  --backup` copies, and each `wf-memory --record` entry. A handed-out row is recorded after its unit
-  comes back. Memory entries are never edited.
+  --backup` copies, each `wf-memory --record` entry, and the `DEF` and `ORG` records the main
+  session files for this step's units: a `DEF` for a failed re-probe or a returned question, an
+  `ORG` for a rule-5 stop. The slot holds until they are filed. A handed-out row is recorded after
+  its unit comes back. Memory entries are never edited.
 - **Waits for:** charter and principles, `handbooks`, and data skills, because a rule's home may be
   any of them; and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** the Lead units it hands out.
 - **Asks the user:** nothing. Step 0's consent stands for the skill's step-4 yes.
 - **Settled here:** the main session takes the skill's `wf-memory --backup` of every file a row
   will change, before it dispatches any unit. Keys follow `procedures/audit.md` § Handing a unit to
-  a Lead. A handed-out row is recorded with `wf-memory --record` once its unit has come back with the
-  amendment released. A unit that comes back with a question leaves its row unrecorded. The row is
-  recorded when the answer is applied in Step 6b's fixpoint. In a headless run it stays unrecorded,
-  so the next scan lists it again. When the unit comes back with its re-probe failed and a DEF open,
-  the main session dispatches the DEF unit to the same Lead (`procedures/audit.md` § Handing a unit to
-  a Lead). The row is recorded when that DEF unit releases the amendment, in a headless run too. After the
-  second consecutive FAIL on one section the row is left unrecorded (`procedures/audit.md` § Handing a
-  unit to a Lead, "A failed re-probe").
+  a Lead. A row is recorded with `wf-memory --record` only when its amendment is released, by
+  whichever unit releases it, a Step 6b re-dispatch included. When the unit comes back with its
+  re-probe failed, the main session writes the DEF and dispatches the DEF unit to the same Lead
+  (`procedures/audit.md` § Handing a unit to a Lead), in a headless run too. A rule-5 stop leaves
+  the row unrecorded (the same section, "A failed re-probe").
+  - **A returned question.** One a step settles is re-dispatched at once and holds this slot like
+    any unit. One no step settles becomes a `DECIDED` row, and its answer is applied in Step 6b.
+    That row is the only kind this slot does not wait for. In a headless run the OPEN `DECIDED` row
+    in `deferred.md` is the one carrier of the question: the next audit's Step 6-K skips a row that
+    has one and reports it by name with that row.
   - **The slot is finished** only when every unit it dispatched has come back and every row is
-    recorded or left by rule. That is this slot's own work, so Step 6-M, `checksums` and `verify`
-    wait for it (`procedures/audit.md` § Who runs what). A row whose unit came back with a question
-    is left by rule here: its answer is applied in Step 6b, so it does not hold this slot.
-  - **A rule-5 stop carries into later audits.** Before it hands out a row, this step looks for an
+    recorded, stopped under rule 5, or waiting on a `DECIDED` row. That is this slot's own work, so
+    Step 6-M, `checksums` and `verify` wait for it (`procedures/audit.md` § Who runs what).
+  - **A rule-5 stop carries into later audits.** For every row, whether it is handed out or amended
+    in this session, this step first looks for an
     ORG record with `**Trigger:** split-proposal`, `**Status:**` `proposed` or `ratified`, and the
-    row's handbook on its `**Affects:**` line (`personnel-templates.md` § ORG — structural decision). A row whose handbook has one is not dispatched: the step reports it by name with that
-    record, and leaves it unrecorded until the record is applied.
+    row's handbook on its `**Affects:**` line (`personnel-templates.md` § ORG — structural decision). A row whose handbook has one is not applied: the step reports it by name with that
+    record, and leaves it unrecorded until the record is applied. The step neither dispatches nor
+    amends such a row.
 - **Owes the release gate:** each handbook amendment is its own change set and owes its own probe
   through `amend.md` Step 6. The Lead runs it inside its unit; the main session runs it for an IC with
   no Lead and for a Lead's or CEO's own handbook.

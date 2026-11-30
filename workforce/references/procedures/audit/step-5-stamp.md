@@ -56,7 +56,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **BLOCKING applies to the state the four commands leave.** The step's last check is
     `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
     `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
-    an `UNAVAILABLE` one's MISMATCH, a `stopped` one's MISMATCH and `UNRELEASED`, a
+    an `UNAVAILABLE` one's MISMATCH and `UNRELEASED`, a `stopped` one's MISMATCH and `UNRELEASED`, a
     `pre-existing` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named from command 2's
     `LEFT UNSTAMPED` line. A run whose backup was declined has nothing to scope with, so
     commands 2 and 4 exit 2. Every MISMATCH and DRIFT then stays, is named, and goes to the
@@ -67,14 +67,17 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     nonzero cause after the restamps stops the run too.
   - **A handbook stopped under rule 5 is excused too, as `stopped`, and is reported by name with
     its ORG record.** After the second consecutive FAIL, amending stops, the handbook is charted
-    `UNRELEASED`, and the main session files an ORG record proposing a split or scope reduction
+    `UNRELEASED`, and the main session files an ORG record with `**Trigger:** split-proposal`,
+    proposing a split or scope reduction
     (`procedures/audit.md` § Handing a unit to a Lead, `SKILL.md` Off-the-Street Release Gate
     rule 5). It is neither released nor HELD, and it waits on nothing in this run. It stays
     unstamped until the ORG record is applied.
-  - **Excused `UNRELEASED` handbooks are two classes, each reported by name.** The first is DEGRADED:
-    marked `not probed (spawning unavailable)` (`SKILL.md` Off-the-Street Release Gate rule 3b). The
-    second is HELD: a handbook whose probe-wave DEF needs the human key. A HELD handbook is charted
-    `UNRELEASED`, and its question goes to Step 6b's one prompt. Its amendment, re-probe and restamp
+  - **Excused `UNRELEASED` handbooks are three classes besides `stopped`, each reported by name.**
+    The first is DEGRADED: marked `not probed (spawning unavailable)` (`SKILL.md` Off-the-Street
+    Release Gate rule 3b). The second is HELD: a handbook whose probe-wave DEF needs the human key.
+    The third is `UNAVAILABLE` (below). A HELD handbook is charted `UNRELEASED` when it has an
+    `amended` record, and by its latest FAIL verdict otherwise, and its question goes to Step 6b's
+    one prompt. Its amendment, re-probe and restamp
     run in Step 6b's fixpoint, the restamp under its `AMD`'s authority. A headless run keeps it held (`step-6b-discharge.md`, Settled here).
   - **One handbook that cannot be probed, in a run that can spawn, is not DEGRADED.** DEGRADED is
     the run's state: Step 0.9 measured spawning `UNAVAILABLE`, so no probe went out. When one probe
@@ -244,10 +247,14 @@ handbook to fix, and `wf-conform` owns the verdict.
 are all failures — and the one count that should have prompted a repair could not be seen against
 them.*
 
-The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts, always:
+The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts, always. This step
+owns the line. `amended` counts the handbooks given an amendment this run, `re-probed` the handbooks
+whose re-probe returned any verdict this run, and `held` the handbooks this step's commands left
+`~ held`. A DEGRADED run appends `· DEGRADED`:
 
 ```
-INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 · 0 declined
+INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 · held 0 · 0 declined
+INV-REFRESH  governed 9 · refresh-due 9 · amended 4 · re-probed 0 · held 0 · 0 declined · DEGRADED
 ```
 
 A declined refresh names the shipped rule that refused it — the uncited-refusal shape every other

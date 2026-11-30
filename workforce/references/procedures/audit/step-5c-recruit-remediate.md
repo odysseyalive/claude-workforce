@@ -5,6 +5,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 ## Contract
 - **Runs it:** the main session. An amendment to an IC that reports to a Lead goes to that Lead as
   a unit (`procedures/audit.md` § Handing a unit to a Lead). A missing role is hired through `hire.md`.
+  Under DEGRADED, a unit or authoring pass this step owes is a survivor-2 row, never done inline
+  (`procedures/audit.md` § Who runs what).
 - **Reads:** each role's dossier at `.claude/workforce/recruiting/<role-slug>.md`, written by the
   pass Step 1 dispatched or by one dispatched now for a role Step 2 added; each existing handbook;
   `recruiter.md`; `org-design.md`.
@@ -25,9 +27,13 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   own wave. For any other handbook the main session runs both parts. The main session does not
   write a handbook at Steps 5d, 5e, 5g or 5h while a first part on it is still out
   (`procedures/audit.md` § Who runs what). The keys, and a case where `amend.md` Step 4 requires the human, are
-  settled in `procedures/audit.md` § Handing a unit to a Lead. A Lead whose first part comes back with
-  a question wrote nothing, so that handbook is no longer Lead-amended this run: the main session
-  probes its 5d, 5e, 5g and 5h edits in its own part of the wave.
+  settled in `procedures/audit.md` § Handing a unit to a Lead. A first part that comes back with a
+  question a step settles is re-dispatched at once as `5c1-<ic>+a`, and the IC stays Lead-amended:
+  the main session does not probe it. A first part that comes back with a question no step settles
+  wrote nothing, so that handbook is no longer Lead-amended this run: the main session probes its
+  5d, 5e, 5g and 5h edits in its own part of the wave. When that question is answered in Step 6b,
+  the amendment is re-dispatched as one unit, `amend.md` Steps 1 to 7, labelled `5c-<ic>+a`. The
+  two-part split exists only inside Step 5.
   - **The two-part split exists only for Step 5c's amendments.** A DEF opened by any re-probe,
     one in Step 5's wave included, runs as one unit: `amend.md` Steps 1 through 7. Who writes the DEF
     and who runs it is `procedures/audit.md` § Handing a unit to a Lead, "A failed re-probe".

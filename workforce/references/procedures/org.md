@@ -275,8 +275,9 @@ someone can read instead of re-derive.
 
 1. **Announce, record, and act in the same message.** The reply that says `→ Dispatching to
    @agent-<name> (T<n>, <dept>) — <why this is the lowest competent node>` must also write the edge
-   file `.claude/workforce/work/<run-id>/<caller>-to-<callee>.spawn` **and then** make the `Agent`
-   call. For rung 2 or 2f it must run the command or give the answer. **Announcing without doing it is
+   file `.claude/workforce/work/<run-id>/<caller>-to-<callee>.spawn` (or, for one of several units
+   a command hands one callee in a run, `<caller>-to-<callee>.<unit-label>.spawn`, rung 1a) **and
+   then** make the `Agent` call. For rung 2 or 2f it must run the command or give the answer. **Announcing without doing it is
    the whole reason this rung is first**, and an edge nobody recorded is a dispatch `review` can never
    see — the org chart's only backstop is comparing what ran against what was allowed.
 
@@ -289,7 +290,11 @@ someone can read instead of re-derive.
    immediately before this edge's `Agent` call, and `closed:` when that agent's report has been
    read, on every edge, a plain subagent's included. Never a local offset, never a time carried over from an earlier write, and never edges
    opened or closed in a batch after the fact: a wave's edges are written just before the message
-   that spawns that wave. An edge missing `request:` or `exit-criteria:`
+   that spawns that wave. **An edge may carry a unit label**: `<caller>-to-<callee>.<unit-label>.spawn`,
+   when one command hands one callee several units in a run (`procedures/audit.md` § Who runs what).
+   Anything that reads an edge accepts both forms and takes the caller and callee from the edge's own
+   `caller:` and `callee:` fields, falling back to the file name only for an edge without them.
+   An edge missing `request:` or `exit-criteria:`
    records a dispatch cut loose from its ask — which is the defect these fields exist to make
    visible, because a `review` cannot detect spec loss in an edge that never recorded the spec.
    Measured 2026-09-01 on a real org before this clause existed: 252 recorded edges, mean 3.5 lines,
@@ -421,7 +426,10 @@ someone can read instead of re-derive.
 
    6b. **You MINT the run-id fresh per invocation, and it is command-prefixed**: `<command>-<ISO8601>Z`
    (e.g. `agenda-20260827T182800Z`). It is minted at the moment the command is invoked — never
-   inherited from an earlier run, never carried over from another command. **You never write into, or
+   inherited from an earlier run, never carried over from another command. A Lead running a unit
+   of an audit is the one exception: it writes under the audit's run directory, given as a full
+   path in its order, and mints no run id of its own (`procedures/audit.md` § Handing a unit to a
+   Lead). **You never write into, or
    hand a callee, a run dir whose prefix names a DIFFERENT command than the one now executing.**
    Inheriting or reusing another command's existing run dir — an `/agenda` run writing under an
    `audit-*` dir — is the defect, not a shortcut: it commingles one command's evidence into another's

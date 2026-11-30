@@ -96,7 +96,8 @@ than an instruction to be careful.
 **Then author — BY DISPATCH, never inline.** One subagent authors one handbook and returns it, through
 `handbook.md`, under the transaction order in `hire.md` § Transaction Order. Greenfield authors the whole
 roster as a batch (`hire.md` § Initial roster); brownfield authors conversions and new hires together.
-Every handbook is cold-read before its task completes; a probe failure is fixed in the same run, never
+Under DEGRADED a handbook that cannot be dispatched for authoring is a survivor-2 row citing Step
+0.9, never authored inline (`procedures/audit.md` § Who runs what). Every handbook is cold-read before its task completes; a probe failure is fixed in the same run, never
 deferred. The probes are dispatched in waves, as `staging.md` § Phase B states for every probe of a run.
 
 **During the authoring wave, a dispatched author's liveness is confirmed by the returned
