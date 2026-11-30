@@ -12327,6 +12327,7 @@
     ],
     "exit": 1,
     "want": [
+      "held:HELD 1 (g)",
       "~ held        g  MISMATCH, and its latest verdict in this run is FAIL: step 1 names no file to read",
       "work/audit-20261129T090000Z/audit-to-probe-g.spawn",
       "mismatch 1"
@@ -12405,6 +12406,7 @@
     ],
     "exit": 1,
     "want": [
+      "held:pending 1 (g)",
       "~ held        g  MISMATCH, and no PASS is recorded for it in this run"
     ],
     "not": [
@@ -12430,6 +12432,7 @@
     ],
     "exit": 1,
     "want": [
+      "held:UNAVAILABLE 1 (g)",
       "~ held        g  MISMATCH, and its latest verdict in this run is UNAVAILABLE",
       "audit-to-probe-g_2.spawn"
     ],
@@ -12458,7 +12461,7 @@
     "want": [
       "~ stopped     g  MISMATCH, and two consecutive FAILs in this run",
       ".claude/workforce/personnel/ORG-2026-11-29-g-split.md proposes the split",
-      "LEFT UNSTAMPED under .claude/workforce/work/audit-20261129T090000Z: held 0 · stopped 1 (g) · pre-existing 0"
+      "LEFT UNSTAMPED under .claude/workforce/work/audit-20261129T090000Z: held:HELD 0 · held:UNAVAILABLE 0 · held:pending 0 · stopped 1 (g) · pre-existing 0"
     ],
     "not": [
       "+ restamped",
@@ -12485,7 +12488,7 @@
     "want": [
       "~ held        g  MISMATCH, and two consecutive FAILs in this run",
       "no ORG record under .claude/workforce/personnel/ proposes its split",
-      "held 1 (g) · stopped 0"
+      "held:pending 1 (g) · stopped 0"
     ],
     "not": [
       "~ stopped",
@@ -12525,6 +12528,108 @@
         ]
       }
     }
+  },
+  "stamp-restamp-audit-degraded-stale": {
+    "_why": "THE DEGRADED MARK COUNTS ONLY FOR THE RUN IT NAMES (i2 round 5, R104). The stamp-restamp-audit-degraded handbook, with its EMP mark naming an earlier run, audit-20261101T090000Z. That run could not spawn; this one could, so the mark proves nothing about it and the unreleased handbook is held, as held:pending. HEAD and the planted defect (is_degraded ignoring the run) print `+ restamped   g`.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  UNRELEASED since",
+      "held:pending 1 (g)"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-execute-audit-unstamped-moved-fail": {
+    "_why": "COMMAND 1 UNDER AN AUDIT'S AUTHORITY GATES A FIRST STAMP (i2 round 5, R105, T2). g is UNSTAMPED, differs from its copy in the run's Step 0.2 backup, and its probe in this run closed FAIL. Plain --execute stamped it, so text no probe passed became the eval baseline; HEAD and the planted defect (the gate removed) print `+ stamped   g`. Fixed, it is held as held:HELD and stays UNSTAMPED.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  UNSTAMPED, and its latest verdict in this run is FAIL",
+      "held:HELD 1 (g)"
+    ],
+    "not": [
+      "+ stamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "contract-stamp: (pending)"
+        ]
+      }
+    }
+  },
+  "stamp-execute-audit-unstamped-moved-pass": {
+    "_why": "The control for stamp-execute-audit-unstamped-moved-fail: the same moved UNSTAMPED handbook, its probe closed PASS in this run, so command 1 stamps it.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 0,
+    "want": [
+      "+ stamped   g"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ]
+  },
+  "stamp-execute-audit-unstamped-unmoved": {
+    "_why": "The second control: an UNSTAMPED handbook the run's backup holds byte for byte was not moved by this run and has no probe in it. Command 1 stamps it as plain --execute always did; the gate reaches only what the run moved.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 0,
+    "want": [
+      "+ stamped   g"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ]
+  },
+  "stamp-execute-authority-amd-refused": {
+    "_why": "--authority without --restamp takes only an audit run directory, the gate of Step 5-STAMP's command 1; an AMD record there is refused with nothing written.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/personnel/AMD-2026-10-22-g-guardrail.md"
+    ],
+    "exit": 2,
+    "want": [
+      "--authority without --restamp takes only an audit run directory"
+    ],
+    "not": [
+      "+ stamped",
+      "Traceback"
+    ]
   },
   "stamp-restamp-audit-no-backup": {
     "_why": "No Step 0.2 archive for the run, so nothing can tell a stamp the run moved from drift it found. The audit-authority restamp is refused, exit 2, nothing written, rather than blessing every MISMATCH as 2b7ce8fc's wf-stamp did.",

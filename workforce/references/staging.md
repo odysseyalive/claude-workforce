@@ -370,7 +370,9 @@ count exists so the two runs cannot look alike.*
 
 **What DEGRADED costs here, stated every time:**
 
-- Every handbook registered this run carries `Release Record: not probed (spawning unavailable)` —
+- Every handbook registered or changed this run carries `Release Record: not probed (spawning
+  unavailable) in run <run-id>`, naming this run, because `wf-stamp` honours only a mark that names
+  the run whose authority is stamping —
   never `probe PASS`, and never a blank that reads like one.
 - The closing report names the state and the **remedy**, which is real: the probe is blocked by an
   instruction whose own condition is *unless the user asks*, so **an explicit line in the project's

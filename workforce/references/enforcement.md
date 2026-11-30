@@ -80,7 +80,7 @@ Three rules, and they are the whole of it:
    degraded on 2026-08-04 without attempting anything. Performed by the spawn capability preflight in
    `references/audit-setup.md` and by `procedures/verify.md`; a rule stated here with no step
    performing it is the defect this section is about.
-2. **Degrade loudly, per artifact.** `Release Record: not probed (spawning unavailable)` on every
+2. **Degrade loudly, per artifact.** `Release Record: not probed (spawning unavailable) in run <run-id>` on every
    handbook, in the chart, and in the `EMP` file. **A blank field reads as a pass.**
 3. **Apply the remedy, do not merely name it.** These constraints are typically conditioned
    on *unless the user asks* — so an explicit line in the project's `CLAUDE.md` requesting cold-reader
