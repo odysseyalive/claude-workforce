@@ -309,6 +309,7 @@ invisible until then only because every earlier probe had failed before reaching
 
 `FAIL:` → `DEF`, amend, re-probe. Two consecutive fails on the same section means the handbook is
 structurally unclear rather than locally wrong: escalate to an `ORG` record proposing a split.
+`procedures/split.md` writes its shape and applies it once the user ratifies it.
 
 **Proves:** comprehensibility cold; grounding paths resolve; the output contract is achievable; STOP
 conditions are reachable.

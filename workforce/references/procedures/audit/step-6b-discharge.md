@@ -27,7 +27,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   § Classification), and its answers are applied before the loop's closing re-scan (`audit-setup.md`
   § The question budget).
 - **Owes the release gate:** each repair to a handbook is an amendment through `amend.md`, its own
-  change set with its own probe. A hire goes through `hire.md` and a retirement through `retire.md`.
+  change set with its own probe. A hire goes through `hire.md`, a retirement through `retire.md`,
+  and a ratified split through `split.md`, which uses those two and `amend.md`.
 - **Settled here:**
   - **Which rows get an agent, and what it does:** `procedures/discharge.md` § How the work is
     dispatched. The agent re-measures only, and each repair is a separate unit.
@@ -108,14 +109,17 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     surface. The list above it, "Every ask an audit can make is counted here", counts this prompt and
     governs.
   - **A rule-5-stopped handbook's HELD row asks the user to ratify or decline its split**, in this
-    step's one `DECIDED` prompt (`procedures/audit.md` § Handing a unit to a Lead). On **decline**,
-    the main session sets the ORG record's `**Status:**` to `declined`, the DEF goes back from
-    `escalated` to `open`, the row closes as decided, and the handbook's amendments resume at the
-    next audit, because `wf-stamp` no longer classes it `stopped`. On **ratify**, it sets
-    `**Status:**` to `ratified`. No shipped procedure applies an ORG split yet (`hire.md` and
-    `retire.md` file ORG records for their own changes and apply none), so a ratified split stays
-    HELD, the handbook stays `stopped`, and the row names the ratified record as what waits.
-    *Gap recorded 2026-11-30, i2 round 6, R137.*
+    step's one `DECIDED` prompt (`procedures/audit.md` § Handing a unit to a Lead). The chooser's
+    options carry the shape table `procedures/split.md` Step 2 wrote into the ORG record. On
+    **decline**, the main session sets the ORG record's `**Status:**` to `declined`, the DEF goes
+    back from `escalated` to `open`, the row closes as decided, and the handbook's amendments resume
+    at the next audit, because `wf-stamp` no longer classes it `stopped`. On **ratify**, it sets
+    `**Status:**` to `ratified`, and the row becomes a repair whose discharger is
+    `procedures/split.md` Steps 4 to 6, run in this fixpoint like any procedure another command
+    owns. It closes DISCHARGED when the record reads `applied`. A ratified record carried in from an
+    earlier run is the same repair, in any run, headless included, because nothing in it waits on
+    the user. A receiver still HELD or `UNAVAILABLE` at the run's end keeps the row HELD, naming
+    the receiver (`procedures/split.md` Step 4).
   - **A Lead unit whose question waits for this prompt.** `org index` has already run without it;
     the unit is finished in this fixpoint (`step-6-execute.md`, Settled here).
 

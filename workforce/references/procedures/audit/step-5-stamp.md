@@ -93,7 +93,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     (`procedures/audit.md` § Handing a unit to a Lead, `SKILL.md` Off-the-Street Release Gate
     rule 5). It is neither released nor HELD, and it waits on nothing in this run. `stopped` is
     decided before the `UNRELEASED` hold, so an `amended` record never turns it into `held:HELD`.
-    It stays `stopped` in every later run while the record is `proposed` or `ratified`.
+    It stays `stopped` in every later run while the record is `proposed` or `ratified`, until the
+    user declines it or `procedures/split.md` sets it `applied` or `reverted`. A split ratified in
+    an earlier run is still `stopped` here, because Step 6b applies it later in this run.
   - **Excused `UNRELEASED` handbooks are three classes besides `stopped`, each reported by name.**
     The first is DEGRADED: marked `not probed (spawning unavailable) in run <run-id>` for this
     run (`SKILL.md` Off-the-Street

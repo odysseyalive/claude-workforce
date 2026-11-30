@@ -251,8 +251,11 @@ point at the sentence.**
 **`escalated` is the status of a DEF whose handbook the Off-the-Street Release Gate's rule 5 stopped**
 (`SKILL.md`): two FAILs on one section. The DEF cites the ORG split-proposal record on an
 `**Escalated to:** ORG-<slug>` line under `**Routed to:**`, and no amendment is written for it while
-that record is `proposed` or `ratified`. When the user declines the split, the DEF goes back to `open`
-and amending resumes at the next audit (`procedures/audit.md` § Handing a unit to a Lead).
+that record is `proposed` or `ratified`, except the ones `procedures/split.md` makes to apply a
+ratified split. When the user declines the split, the DEF goes back to `open` and amending resumes at
+the next audit (`procedures/audit.md` § Handing a unit to a Lead). When the split is applied, the DEF
+becomes `amended`, citing the narrowing `AMD` and the record; when it is reverted, the DEF goes back
+to `open`.
 
 ### `Class fix:` is mandatory, and it is the field that stops this repeating
 
@@ -359,8 +362,10 @@ otherwise a bloat pump, and that is the one honest counterweight available (`org
 
 The producer for the nine consumers that file one — `hire`, `retire`, `promote`, `transfer`,
 `reconcile` (a merge), `defect`/`principles` (a principle promoted into a handbook on its third
-firing), and `handbook`/`staging` (a split proposed after two consecutive section fails). Each is a
-change to the org's *shape*, not to a single handbook's text — that is an `AMD`.
+firing), and `handbook`/`staging` (a split proposed after two consecutive section fails). `split`
+files none: it writes the shape into that split-proposal record and closes it `applied` or
+`reverted` (`procedures/split.md`). Each is a change to the org's *shape*, not to a single
+handbook's text — that is an `AMD`.
 
 ```markdown
 # ORG-<slug>

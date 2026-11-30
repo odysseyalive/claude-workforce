@@ -327,10 +327,13 @@ no further DEF unit opens, and the handbook is charted `UNRELEASED`. The Lead ha
 verdict, and the main session files the ORG record, with `**Trigger:** split-proposal`, proposing a
 split or scope reduction once the unit has returned. The Lead never files it. A DEF unit whose re-probe fails on a different section
 is a first FAIL on that section, and opens one DEF unit for it.
-**A rule-5-stopped handbook is never repaired.** Its Step 6b row is HELD, survivor 4, awaiting the
-user's decision on the split proposal (`procedures/discharge.md` § Classification), and carries
-over until the ORG record is ratified or declined. Its DEF takes the status `escalated` and cites
-the ORG record (`personnel-templates.md` § DEF).
+When it files the record, the main session runs `procedures/split.md` Steps 1 and 2, which write
+the split's shape into it.
+**A rule-5-stopped handbook gets no further DEF unit.** Its Step 6b row is HELD, survivor 4,
+awaiting the user's decision on the split proposal (`procedures/discharge.md` § Classification).
+Ratified, it is applied by `procedures/split.md` in that Step 6b fixpoint. Declined, amending
+resumes at the next audit. Its DEF takes the status `escalated` and cites the ORG record
+(`personnel-templates.md` § DEF).
 
 **A question a Lead hands back is answered from this procedure before it reaches the user.** Before the
 main session asks the user anything a Lead's report raises, it finds the step that settles it. A
