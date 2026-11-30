@@ -2486,6 +2486,8 @@ def do_unwire_copy(root, kinds, execute):
         try:
             with _Lock(os.path.realpath(os.path.join(root, ".claude"))):
                 data, text, err = _load_strict(spath)
+                if err or not isinstance(data, dict):
+                    raise ValueError(f"{rel} stopped parsing under the lock: {err}")
                 _atomic_write(os.path.realpath(spath), _strip_rows(text, root, doomed), text)
                 back, _t, _e = _load_strict(spath)
                 if any(doomed(h) for _e2, _m, h in _command_rows(back or {})):
