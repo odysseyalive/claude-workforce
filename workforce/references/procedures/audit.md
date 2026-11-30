@@ -71,7 +71,7 @@ named as `staging.md` § Phase B states, and every other edge `<caller>-to-<call
 per-item callee label, so no two edges of one run share a name: `research-<role-slug>`,
 `discharge-<row-id>`, `repair-<row-id>`, and `probe-<name>[-<n>]` (`procedures/org.md` rung 1a). A
 Lead writes the edge for each spawn it makes inside its unit, its re-probe and doctrine auditor included (`procedures/org.md` rung 1a). A probe
-writes only its own `probe-<name>/` directory (`probe-<name>-<n>/` for a later probe of it). A probe's edge closes as `staging.md` § Phase B
+writes only its own `probe-<name>[-<n>]/` directory (`staging.md` § Phase B says how `<n>` is picked). A probe's edge closes as `staging.md` § Phase B
 states, and every other edge as `procedures/org.md` clause 6g states.
 
 ## The step order
