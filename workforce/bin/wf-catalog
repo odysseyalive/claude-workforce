@@ -2305,6 +2305,25 @@ def _install_spelled(cmd, start):
     return any(before.endswith(r) for r in roots)
 
 
+# WHAT THE REFUSAL IS KEYED ON (moved here from `registration_removes`, which `migrate`
+# stopped calling in i2 round 7, R184, when it began reading the class itself).
+# THE REFUSAL IS KEYED ON WHAT GOES, NOT ON WHERE A PATH POINTS. It was keyed on the kind: any
+# registration whose command contained `skills/<evaluator>/` refused the whole retirement.
+# MEASURED 2026-09-11 on apps-odyssey-alive (DEF-Q-13 a): `code-evaluator`'s three enforce
+# hooks were all in the STAYS set — `hooks/` files the install does not ship are kept — and
+# the retirement was refused anyway, so the audit moved the hooks out by hand to get a
+# migration the refusal existed to protect. A registration whose file stays is not broken by
+# the retirement, and refusing on it only parks the kind.
+#
+# UNPARSEABLE FAILS CLOSED. A registration naming the skill directory itself, or a path this
+# cannot read out of the command, is treated as naming something removed: the refusal is the
+# safe direction and the report shows the command, so it is never silent.
+#
+# A PATH IS COMPARED NORMALISED. `hooks/../references/x.md` and `./references/x.md` name a
+# removed file and compared unequal to it, so the retirement went ahead and left a hook
+# pointing at a deleted file (review of the 1.63.0 fix batch, finding 6). `posixpath.normpath`
+# folds both; a path still holding `..` after that leaves the skill directory, and one holding
+# `$` has a variable this cannot expand, so both are treated as removed.
 def registration_removal(hook, verdict):
     """How this registration meets the retirement of `verdict`: "removes" when it runs a file
     the retirement removes, "fail-closed" when it names the skill directory itself or a path
@@ -2346,29 +2365,6 @@ def refusal_rows(root, kinds):
         h["removal"] = registration_removal(h, verdicts[h["kind"]])
     return verdicts, hooks
 
-
-def registration_removes(hook, verdict):
-    """Does this settings registration name a file the retirement of `verdict` would remove?
-
-    THE REFUSAL IS KEYED ON WHAT GOES, NOT ON WHERE A PATH POINTS. It was keyed on the kind: any
-    registration whose command contained `skills/<evaluator>/` refused the whole retirement.
-    MEASURED 2026-09-11 on apps-odyssey-alive (DEF-Q-13 a): `code-evaluator`'s three enforce
-    hooks were all in the STAYS set — `hooks/` files the install does not ship are kept — and
-    the retirement was refused anyway, so the audit moved the hooks out by hand to get a
-    migration the refusal existed to protect. A registration whose file stays is not broken by
-    the retirement, and refusing on it only parks the kind.
-
-    UNPARSEABLE FAILS CLOSED. A registration naming the skill directory itself, or a path this
-    cannot read out of the command, is treated as naming something removed: the refusal is the
-    safe direction and the report shows the command, so it is never silent.
-
-    A PATH IS COMPARED NORMALISED. `hooks/../references/x.md` and `./references/x.md` name a
-    removed file and compared unequal to it, so the retirement went ahead and left a hook
-    pointing at a deleted file (review of the 1.63.0 fix batch, finding 6). `posixpath.normpath`
-    folds both; a path still holding `..` after that leaves the skill directory, and one holding
-    `$` has a variable this cannot expand, so both are treated as removed.
-    """
-    return registration_removal(hook, verdict) is not None
 
 
 # The file a code-eval commit gate compares the tree against. `wf-code-eval.MARKER` owns the name
