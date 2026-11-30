@@ -8,9 +8,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   ledger, and `.claude/workforce/work/<run-id>` as the authority.
 - **Writes:** contract stamps (`wf-stamp --execute`, then `--restamp --authority`), and
   `.directives.sha` rows, mirrors and directive pins (`--directives --execute`, then `--restamp`).
-- **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, and each PASS
-  recorded with `wf-stamp --released`, and each DEF amendment such a verdict opened released by
-  its own re-probe or HELD (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
+- **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, its edge closed
+  `closed: <UTC> returned <VERDICT>`, and each PASS recorded where Settled here says, and each DEF
+  amendment such a verdict opened released by its own re-probe or HELD (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. Its stamps and pins are records of text the run already
@@ -21,11 +21,19 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     1. `--execute` is a classifying pass. It exits 1 on any `MISMATCH` or `STAMP-REMOVED`, because
        it writes neither without `--restamp`, and on any `UNRELEASED` handbook. That exit is read,
        never gating.
-    2. `--execute --restamp --authority <run-dir>` must exit 0. An audit run directory covers every
-       handbook, but `wf-stamp` skips each `UNRELEASED` handbook that is not DEGRADED, prints it
-       `~ held <name>`, and leaves its MISMATCH in place: an audit's authority never stamps text no
-       probe passed. An exit 1 whose only cause is excused
-       `UNRELEASED` rows (below) is reported, and the step goes on.
+    2. `--execute --restamp --authority <run-dir>` must exit 0. An audit's authority never stamps
+       text no probe passed, so `wf-stamp` reads this run's verdicts with `wf-org-chart`'s parser,
+       over the run directory alone: each closed `.spawn` edge, each `probe-verdicts` table, a
+       `--released` citing a report under the run, and an EMP Release Record line naming
+       `work/<run-id>/`. A `probe-<name>[-<n>]/OUTPUT.md` holds no verdict and only shows that a
+       probe ran. It skips three kinds of MISMATCH handbook, prints each `~ held <name>` with the
+       reason, and leaves the MISMATCH in place:
+       - an `UNRELEASED` handbook that is not DEGRADED;
+       - a handbook whose latest verdict in this run is not exactly `PASS`;
+       - a handbook with no verdict in this run, unless it is DEGRADED and no probe of it ran in
+         this run.
+
+       An exit 1 whose only causes are excused rows (below) is reported, and the step goes on.
     3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
        moved, or on a stale pin, and the read is never gating.
     4. `--directives --execute --restamp` must exit 0, except for `conflicted` and `missing` rows,
@@ -33,7 +41,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **BLOCKING applies to the state the four commands leave.** The step's last check is
     `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
     `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
-    and a DEGRADED one's `UNRELEASED`, each named. A symlink lost or retargeted
+    an `UNAVAILABLE` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named. A `~ held` row
+    from command 2 that is none of these means the wait above did not clear, and it stops the run.
+    A symlink lost or retargeted
     stops the run at any of the four commands, and so does a ledger write that failed. Any other
     nonzero cause after the restamps stops the run too.
   - **Excused `UNRELEASED` handbooks are two classes, each reported by name.** The first is DEGRADED:
@@ -41,6 +51,20 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     second is HELD: a handbook whose probe-wave DEF needs the human key. A HELD handbook is charted
     `UNRELEASED`, and its question goes to Step 6b's one prompt. Its amendment, re-probe and restamp
     run in Step 6b's fixpoint, the restamp under its `AMD`'s authority. A headless run keeps it held (`step-6b-discharge.md`, Settled here).
+  - **One handbook that cannot be probed, in a run that can spawn, is not DEGRADED.** DEGRADED is
+    the run's state: Step 0.9 measured spawning `UNAVAILABLE`, so no probe went out. When one probe
+    returns `UNAVAILABLE` and others ran, retry it once, as `probe-<name>-2` (`staging.md`
+    § Phase B). If the retry also returns `UNAVAILABLE`, close both edges with it. The handbook is
+    then `UNAVAILABLE` for this run and held: it is reported by name and not marked DEGRADED.
+    `wf-stamp` holds it whatever mark it carries, because its latest verdict in this run is not
+    `PASS`.
+  - **Where a PASS is recorded.** Every probe's edge is closed `closed: <UTC> returned <VERDICT>`.
+    A handbook with an `amended` record is released with `wf-stamp --released <probe report>
+    --agent <name> --execute`. A handbook with no `amended` record, such as a 5d, 5e, 5g or 5h edit
+    or a new hire, has nothing `--released` can close, so its PASS goes in its EMP Release Record:
+    ``- Cold-executor probe: PASS — `work/<run-id>/probe-<name>[-<n>]/OUTPUT.md`, <date>``
+    (`personnel-templates.md` § EMP). `wf-stamp` reads that line as this run's PASS only when it
+    names `work/<run-id>/`.
 
 ---
 

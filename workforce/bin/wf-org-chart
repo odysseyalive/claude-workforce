@@ -315,11 +315,16 @@ def _ev(lo, hi, verdict, date, where):
     return {"lo": lo, "hi": max(lo, hi), "verdict": verdict, "date": date, "where": where}
 
 
-def collect_verdicts(root, names, ledger, problems):
-    """`{name: [evidence]}` from every record above, for the agents in `names`."""
+def collect_verdicts(root, names, ledger, problems, only_run=None):
+    """`{name: [evidence]}` from every record above, for the agents in `names`.
+
+    `only_run`, a run id, keeps that one run's records and no others: the tables and edges
+    under its own directory, a `released` event whose probe report sits under it, and an EMP
+    Release Record line naming `work/<run-id>/`. `wf-stamp`'s audit restamp reads it so."""
     out = {n: [] for n in names}
     work = os.path.join(root, WORK_REL)
-    for dirpath, dirnames, filenames in os.walk(work, followlinks=False):
+    for dirpath, dirnames, filenames in os.walk(os.path.join(work, only_run) if only_run else work,
+                                                followlinks=False):
         dirnames.sort()
         run_id = os.path.relpath(dirpath, work).split(os.sep)[0]
         for fn in sorted(filenames):
@@ -355,6 +360,9 @@ def collect_verdicts(root, names, ledger, problems):
     for rec in ledger:
         name = os.path.splitext(os.path.basename(rec.get("file", "")))[0]
         when = _when(str(rec.get("at", "")))
+        if only_run and not str(rec.get("authority") or "").startswith(
+                f"{WORK_REL.replace(os.sep, '/')}/{only_run}/"):
+            continue
         if rec.get("event") == "released" and name in out and when:
             out[name].append(_ev(when[0], when[1], "PASS", when[2],
                                  f"`wf-stamp --released` {rec.get('authority')}"))
@@ -367,6 +375,8 @@ def collect_verdicts(root, names, ledger, problems):
         lead = LEAD_VERDICT_RX.match(line.group(1)) if line else None
         if not lead or PLACEHOLDER_RX.search(line.group(1)):
             continue          # the template's own `PASS — … YYYY-MM-DD` is never a verdict
+        if only_run and f"work/{only_run}/" not in line.group(1):
+            continue
         dates = ISO_DATE_RX.findall(line.group(1))
         run = RUN_DATE_RX.search(line.group(1))
         date = (dates[-1] if dates else
@@ -396,6 +406,12 @@ def _shown(e):
     return f"{v} {_at(e)}"
 
 
+def latest_verdicts(evs):
+    """The verdicts nothing supersedes: one supersedes another only when its time starts
+    after the other's ends. `wf-stamp`'s audit restamp reads the same set."""
+    return [e for e in evs if not any(o["lo"] > e["hi"] for o in evs)]
+
+
 def release_line(emp, evidence, ledger):
     """`(line, state)` where state is PASS | NOT-RELEASED | NOT-PROBED | UNRELEASED | ADOPTED."""
     if emp["fields"] is None:
@@ -408,7 +424,7 @@ def release_line(emp, evidence, ledger):
     evs = evidence.get(emp["name"]) or []
     if not evs:
         return RELEASE_PREFIX + " not probed — no verdict on disk", "NOT-PROBED"
-    latest = [e for e in evs if not any(o["lo"] > e["hi"] for o in evs)]
+    latest = latest_verdicts(evs)
     kinds = {_kind(e["verdict"]) for e in latest}
     newest = max(latest, key=lambda e: (e["hi"], e["lo"]))
     if kinds == {"PASS"}:

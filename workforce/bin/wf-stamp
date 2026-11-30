@@ -1531,6 +1531,54 @@ def release_state(ledger, rel):
     return amended
 
 
+# AN AUDIT'S AUTHORITY NEVER STAMPS TEXT NO PROBE PASSED, and an `amended` record is not the
+# only way a handbook's text moves in an audit. A 5d/5e/5g/5h edit records `versioned` at most,
+# and a new hire records nothing, so `release_state` sees no gap and a failed probe of either
+# was stamped (cold read round 4, i2, 2026-11-29). The run's own probe records decide instead,
+# read by `wf-org-chart.collect_verdicts` over that one run: the closed `.spawn` edges, its
+# `probe-verdicts` tables, a `--released` citing a report under it, and an EMP Release Record
+# line naming `work/<run-id>/`, the one place a PASS lands for a handbook with no `amended`
+# record (`procedures/audit/step-5-stamp.md`, Settled here). A probe's OUTPUT.md carries no
+# verdict, since the probe returns its verdict to the caller and the caller closes the edge,
+# so it is read only as proof that a probe of the handbook ran in this run.
+def run_probe_records(root, run, names, ledger):
+    """({name: [verdict evidence]}, {name: [probe OUTPUT.md]}, [problem]) for one audit run."""
+    chart = _load_sibling("wf-org-chart")
+    problems = []
+    verdicts = chart.collect_verdicts(root, names, ledger, problems, only_run=run)
+    outputs = {}
+    top = os.path.join(root, ".claude", "workforce", "work", run)
+    for dirpath, dirnames, filenames in os.walk(top, followlinks=False):
+        dirnames.sort()
+        name = chart._probe_target(os.path.basename(dirpath), names)
+        if name and "OUTPUT.md" in filenames:
+            outputs.setdefault(name, []).append(_rel(root, os.path.join(dirpath, "OUTPUT.md")))
+    return verdicts, outputs, problems
+
+
+def audit_gate(root, name, body, verdicts, outputs):
+    """None when an audit's authority may stamp this handbook, else (class, reason).
+
+    Its latest verdicts in this run must all be exactly PASS. With no verdict in this run,
+    only a DEGRADED handbook is stamped, and only when no probe of it ran in this run: one
+    handbook that could not be probed in a run that could spawn is UNAVAILABLE and held,
+    whatever mark it carries (`step-5-stamp.md`, Settled here)."""
+    chart = _load_sibling("wf-org-chart")
+    evs = verdicts.get(name) or []
+    if not evs:
+        ran = outputs.get(name) or []
+        if is_degraded(root, name, body) and not ran:
+            return None
+        return "held", ("no PASS is recorded for it in this run" +
+                        (f": {ran[-1]} exists and no closed edge or Release Record carries "
+                         f"its verdict" if ran else ""))
+    latest = chart.latest_verdicts(evs)
+    if {chart._kind(e["verdict"]) for e in latest} == {"PASS"}:
+        return None
+    return "held", "its latest verdict in this run is " + "; ".join(
+        chart._shown(e) for e in sorted(latest, key=lambda e: -e["hi"])[:3])
+
+
 def resolve_authority(root, arg):
     """(kind, project-relative path, text) or (None, the reason it was refused, None).
 
@@ -1596,12 +1644,18 @@ def stamp_contracts(root, args):
               f".claude/workforce/staging/agents/)", file=sys.stderr)
         return 2
     ledger, bad = ledger_read(root)
+    verdicts, outputs = {}, {}
 
     print(f"wf-stamp — {root}")
     if authority:
         print(f"  authority: {authority[1]} ({authority[0]})")
     if bad:
         print(f"  ! {LEDGER_REL}: {bad} unreadable line(s), not taken as evidence of anything")
+    if authority and authority[0] == "audit":
+        verdicts, outputs, problems = run_probe_records(
+            root, os.path.basename(authority[1]), {t[0] for t in targets}, ledger)
+        for problem in problems:
+            print(f"  ! {problem}")
     counts = {k: 0 for k in
               ("OK", "MISMATCH", "UNSTAMPED", "N/A", "NO-SECTIONS", "NO-RECORD",
                "STAMPED", "UNREADABLE", "STAMP-REMOVED", "UNRELEASED")}
@@ -1649,7 +1703,7 @@ def stamp_contracts(root, args):
                 state = "STAMP-REMOVED"
 
         if state in ("MISMATCH", "STAMP-REMOVED"):
-            why = None
+            why, gate = None, None
             if not args.restamp:
                 why = "flag"
             elif not authority_covers(authority, name):
@@ -1664,9 +1718,19 @@ def stamp_contracts(root, args):
                 # Only a DEGRADED handbook, which no probe can reach on this host, is
                 # stamped unreleased (SKILL.md Off-the-Street Release Gate rule 3b).
                 why = "held"
+            elif authority[0] == "audit":
+                gate = audit_gate(root, name, body, verdicts, outputs)
+                why = gate[0] if gate else None
             if why:
                 counts[state] += 1
                 refused.append(name)
+                if gate:
+                    print(f"  ~ {gate[0]:11s} {name}  {state}, and {gate[1]}. An audit's authority "
+                          f"does not stamp text no probe has passed, so the {state} stays. A PASS "
+                          f"recorded in this run — its probe edge closed `returned PASS`, or its "
+                          f"EMP Release Record naming `work/{os.path.basename(authority[1])}/` — "
+                          f"lets this command stamp it.")
+                    continue
                 if why == "held":
                     rec = release_state(ledger, _rel(root, path))
                     print(f"  ~ held        {name}  UNRELEASED since `{rec.get('authority')}` and "
