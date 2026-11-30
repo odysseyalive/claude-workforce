@@ -12445,6 +12445,54 @@
       }
     }
   },
+  "stamp-restamp-audit-stopped": {
+    "_why": "RULE 5 IS NEITHER A RELEASE NOR HELD (cold read round 4, i2). g's probe and its re-probe in this run both closed FAIL, in order, and ORG-2026-11-29-g-split.md proposes its split, so amending stopped under the release gate's rule 5. 2b7ce8fc's wf-stamp restamped the failed text; the fix-2 tree held it as an ordinary FAIL, a class Step 5-STAMP's wait never clears. Fixed, it is the named, excused class `stopped`, the ORG record cited, the MISMATCH kept.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ stopped     g  MISMATCH, and two consecutive FAILs in this run",
+      ".claude/workforce/personnel/ORG-2026-11-29-g-split.md proposes the split",
+      "LEFT UNSTAMPED under .claude/workforce/work/audit-20261129T090000Z: held 0 · stopped 1 (g) · pre-existing 0"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-two-fails-no-org": {
+    "_why": "The control for stamp-restamp-audit-stopped: the same two FAILs, and the only ORG split record names `g-extra`, not g. Rule 5 owes a record nobody filed, so g is held, not stopped, and the reason says what is owed.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and two consecutive FAILs in this run",
+      "no ORG record under .claude/workforce/personnel/ proposes its split",
+      "held 1 (g) · stopped 0"
+    ],
+    "not": [
+      "~ stopped",
+      "+ restamped",
+      "Traceback"
+    ]
+  },
   "stamp-restamp-audit-pre-existing": {
     "_why": "AN AUDIT'S AUTHORITY REACHES WHAT THE RUN MOVED (cold read round 4, i2). g and h both read MISMATCH and both have a PASS in this run. The run's Step 0.2 backup holds h agreeing with its stamp, so this run moved it, and g already disagreeing, so its drift predates the run. 2b7ce8fc's wf-stamp restamped both. Fixed, h is restamped and g is named `~ pre-existing` and left for the operator, its stale digest kept.",
     "script": "wf-stamp",
