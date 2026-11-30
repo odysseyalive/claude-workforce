@@ -27,7 +27,12 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   unit to a Lead, "A failed re-probe").
   - **The slot is finished** only when every unit it dispatched has come back and every row is
     recorded or left by rule. That is this slot's own work, so Step 6-M, `checksums` and `verify`
-    wait for it (`procedures/audit.md` § Who runs what).
+    wait for it (`procedures/audit.md` § Who runs what). A row whose unit came back with a question
+    is left by rule here: its answer is applied in Step 6b, so it does not hold this slot.
+  - **A rule-5 stop carries into later audits.** Before it hands out a row, this step looks for an
+    ORG record with `**Trigger:** split-proposal`, `**Status:**` `proposed` or `ratified`, and the
+    row's handbook on its `**Affects:**` line (`personnel-templates.md` § ORG — structural decision). A row whose handbook has one is not dispatched: the step reports it by name with that
+    record, and leaves it unrecorded until the record is applied.
 - **Owes the release gate:** each handbook amendment is its own change set and owes its own probe
   through `amend.md` Step 6. The Lead runs it inside its unit; the main session runs it for an IC with
   no Lead and for a Lead's or CEO's own handbook.

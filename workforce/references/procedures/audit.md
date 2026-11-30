@@ -218,10 +218,13 @@ re-dispatches nothing that waits on an answer (`audit/step-6b-discharge.md`, Set
 
 **A failed re-probe.** A Lead whose re-probe FAILS hands back with the verdict. The main session
 writes the DEF record and dispatches the DEF unit to the same Lead: one unit, `amend.md` Steps 1–7.
-A DEF unit needs no user, so a headless run dispatches it too. A DEF unit whose own re-probe fails
-opens a further DEF unit to the same Lead. After the second consecutive FAIL on the same section,
-the Off-the-Street Release Gate (`SKILL.md`) rule 5 applies: amending stops, the handbook is charted
-`UNRELEASED`, and an ORG record proposing a split or scope reduction is filed.
+A DEF unit needs no user, so a headless run dispatches it too. **The amendment's own failed
+re-probe is the first FAIL, and the DEF unit's failed re-probe on the same section is the second.**
+After that second FAIL the Off-the-Street Release Gate (`SKILL.md`) rule 5 applies: amending stops,
+no further DEF unit opens, and the handbook is charted `UNRELEASED`. The Lead hands back with the
+verdict, and the main session files the ORG record proposing a split or scope reduction once the
+unit has returned. The Lead never files it. A DEF unit whose re-probe fails on a different section
+is a first FAIL on that section, and opens one DEF unit for it.
 
 **A question a Lead hands back is answered from this procedure before it reaches the user.** Before the
 main session asks the user anything a Lead's report raises, it finds the step that settles it. A
