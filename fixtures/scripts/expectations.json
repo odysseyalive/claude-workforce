@@ -12949,6 +12949,25 @@
       "Traceback"
     ]
   },
+  "stamp-restamp-audit-org-applied": {
+    "_why": "AN APPLIED SPLIT RELEASES THE STOP (i2 split procedure). The stopped tree with the ORG record's Status set to `applied`, the Status procedures/split.md Step 6 writes when the split lands: split_record returns only a `proposed` or `ratified` record, so g is not stopped. Its two FAILs in this run, with no later PASS in this tree, then hold it as rule 5 owing a live record. Planted defect: `applied` in ORG_LIVE_STATUSES, which reports g `stopped` on an applied record and keeps every split handbook stopped forever.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "stopped 0"
+    ],
+    "not": [
+      "~ stopped",
+      "Traceback"
+    ]
+  },
   "stamp-restamp-audit-degraded-class": {
     "_why": "LEFT UNSTAMPED NAMES THE DEGRADED CLASS (i2 round 6, R152). The stamp-restamp-audit-degraded tree: g carries this run's DEGRADED mark and no verdict, so the restamp writes it. Step 5-STAMP's final check excuses a DEGRADED handbook's UNRELEASED, and before this the LEFT UNSTAMPED line had no class to name it from. Planted defect: the `degraded` class dropped from the line.",
     "script": "wf-stamp",

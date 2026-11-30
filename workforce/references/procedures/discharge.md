@@ -81,7 +81,9 @@ cites it.
    held, and the row of a handbook release-gate rule 5 stopped, awaiting the user's decision on its
    ORG split proposal (`procedures/audit.md` § Handing a unit to a Lead). Such a run asks nothing, so its rows wait for the next full interactive run. A run emits one
    `!` command per distinct refused write, and a held row cites the command that would clear it
-   (`references/audit-setup.md` § Step 0.05, item 2).
+   (`references/audit-setup.md` § Step 0.05, item 2). Once the user ratifies the split, the
+   stopped handbook's row is not held: it is a repair that `procedures/split.md` owns
+   (§ What this command never does).
 
 **HELD is a survivor class, not a fourth outcome.** A held row keeps its outcome and waits for the
 user's answer or command. `INV-CLOSE` counts it under `held` only, never under `discharged`,
