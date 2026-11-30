@@ -9,11 +9,13 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** the lifted spans in `CATALOG-ANCHOR.md`, the byte copy under
   `.claude/workforce/retired/<skill>-<stamp>/`, the removal of each copy's corpus files, and the
   removal of each dangling `.claude/agents/<name>.md` registration once the install registers that
-  name.
+  name, and, through `wf-settings-apply --unwire-copy`, each project hook row that runs a file of
+  a retiring copy the install also ships.
 - **Waits for:** Step 6-H, because it refuses to retire a file a hook registration still names. It
   runs before `checksums`.
 - **Runs beside it:** Step 1's early dispatches still out.
-- **Asks the user:** nothing.
+- **Asks the user:** one `!` command when the classifier refuses the `--unwire-copy` write,
+  counted as a hand-back (`audit-setup.md` § Step 0.05, item 2).
 - **Owes the release gate:** nothing. It edits no handbook's text.
 
 ---
@@ -62,12 +64,25 @@ refuses a retirement that would remove a file a registration names, exiting 1 so
 refusal from a clean migration. A registration whose file stays refuses nothing. A project-only file a
 live reader cites stays in place, printed with its readers, and a code-eval commit gate is listed as
 stamped by the shipped `wf-code-eval --stamp`, or refuses `code` as an ORPHANED GATE when no shipped
-stamper is reachable (`evaluators.md` § Migration). That is an ORDERING requirement, not an exception: `hooks` unregisters in the
-same audit and this step then completes. **Duplicated registrations are their own finding** —
+stamper is reachable (`evaluators.md` § Migration). That is an ORDERING requirement, not an exception.
+Step 6-H wires and heals workforce rows only, and nothing it runs touches a row into a copy. So on a
+refusal this step unregisters the rows itself and runs the retirement again:
+
+```
+wf-settings-apply --root <absolute path> --unwire-copy <kind> --execute
+wf-catalog --root ${CLAUDE_PROJECT_DIR} --migrate --execute
+```
+
+`--unwire-copy` removes only a project row that runs a file of the copy which the user install
+also ships, the file `wf-catalog` would remove, and records each in `.settings-owned.json`. A row
+running a file the install does not ship stays with that file. If the classifier refuses the
+write, emit that command as a `!` hand-back in Step 0.05's form. **Duplicated registrations are their own finding** —
 `odyssey-alive` carried `chain-image-eval.sh` twice on `PostToolUse` before this step existed, which is
 the double activation this migration exists to end rather than to create.
 
 **Report `INV-CATMIG`, then re-run `wf-catalog` and report `INV-CATALOG`** (`references/invariants.md`
 rows 43 and 44). The run is not finished
 until every kind reads `install`. A kind still reading `project` after this step is a defect in the
-step, not a state to report.
+step, not a state to report, except one held behind a refused `--unwire-copy` write: that is a
+HELD row citing the command, and Step 6b holds it (`procedures/discharge.md` § Classification,
+survivor 4).
