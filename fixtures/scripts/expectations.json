@@ -13039,6 +13039,19 @@
           "Traceback"
       ]
   },
+  "conform-write-list-label-ends-to-callee": {
+    "_why": "AN EDGE'S `callee:` FIELD DECIDES WHOSE ORDER IT IS (i2 round 5, R93). `audit-to-ledger.repair-to-books.spawn` carries `callee: ledger`; its unit label happens to end in `-to-books`. The file name alone matched books's `-to-books(.<label>)?.spawn` pattern, so books was advised on an order sent to ledger (the planted defect: `1 with a work order that did`). Read from the field, books gets no work-order advisory.",
+    "script": "wf-conform",
+    "exit": 1,
+    "want": [
+      "books: ## Procedure orders a write outside its own Guardrails write list (`.claude/skills/ynab/scripts/ynab_pull.py`)",
+      "write lists: 1 handbook(s) name one \u00b7 1 ordering a write outside it \u00b7 0 with a work order that did"
+    ],
+    "not": [
+      "work order clause(s) require a write",
+      "Traceback"
+    ]
+  },
   "conform-write-list-labelled-edge-other-callee": {
       "_why": "The control for conform-write-list-labelled-edge: the same order on an edge to another employee whose unit label is `books`, `audit-to-ledger.books.spawn`. The label follows the callee, so this edge is ledger's, never books's, and books gets no work-order advisory.",
       "script": "wf-conform",
