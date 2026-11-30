@@ -38,7 +38,7 @@ are exempt: only *new* content pays this, because only new content is paid for o
 | Region | May be |
 |---|---|
 | `<!-- origin: workforce \| modifiable: true -->` | rewritten |
-| unmarked hand-authored | **appended to only**; requires a human KEY 1 |
+| unmarked hand-authored | **appended to only**; requires the human's key (Step 4) |
 | `<!-- origin: user \| immutable: true -->` | **REFUSED.** Never reworded, reordered, summarized, or moved |
 | **any other `origin:` value** — a marker some *other* tool owns | **REFUSED, and reported.** Machine-owned, but not ours |
 
@@ -66,7 +66,8 @@ carries `<!-- origin: playwright-mcp suite_scaffold | modifiable: true -->`; bot
 | KEY 2 | the department manager |
 
 **Both required. The same holder may not hold both.** Unsigned → not applied. `amend` refuses to
-write the handbook until both signature lines exist in the `AMD` record.
+write the handbook until both signature lines exist in the `AMD` record. In a case that needs the
+human, the human signs exactly one key: KEY 1 when the human is the `EMP` author, KEY 2 otherwise.
 
 ### The five-minute target and the dual key genuinely conflict
 
@@ -101,9 +102,10 @@ not the surrounding paragraph, and not the section's structure.
 
 ## Step 6 — Re-release
 
-**An amended handbook is an unreleased handbook until it re-passes its probe.** Inside `audit` Step
-5, this step runs in Step 5's probe wave, once that change set has closed
-(`procedures/audit/step-5c-recruit-remediate.md`). Re-run Phase B; record
+**An amended handbook is an unreleased handbook until it re-passes its probe.** Inside `audit`, only
+Step 5c's two-part split runs this step in Step 5's probe wave, once that change set has closed
+(`procedures/audit/step-5c-recruit-remediate.md`). An audit DEF unit runs Steps 1 to 7 as one unit,
+and its Lead dispatches its own re-probe here. Re-run Phase B; record
 the result in the `AMD` § Re-Release Gate and in the employee's `EMP` file.
 
 **An amended-but-unprobed handbook may not be delegated to.** The mark is the ledger line Step 5
@@ -169,9 +171,13 @@ the location of the mechanism, or `UNENFORCED: <the claim>`.
 output. The auditor reads the amended span and searches the project's checks; the probe executes the
 handbook's `## Probe` task in its own scratch; each writes only its own report. A re-probe that
 returns `FAIL:` or `AMBIGUOUS:` opens a new amendment, and that amendment gets its own auditor pass
-beside its own re-probe.
+beside its own re-probe. That holds outside an audit run. Inside one, the Lead never amends again in
+its unit: it hands back, and the main session writes the `DEF` and dispatches the DEF unit
+(`procedures/audit.md` § Handing a unit to a Lead, "A failed re-probe").
 
-**`UNENFORCED:` does not block the amendment.** It opens a `DEF` naming the unenforced claim, because an
+**`UNENFORCED:` does not block the amendment.** It opens a `DEF` naming the unenforced claim. Inside
+an audit the Lead reports it in its `OUTPUT.md`, and the main session writes that `DEF` after the
+unit returns, where it becomes a Step 6b row. It never blocks, because an
 amendment held hostage to its own enforcement is how a defect stays open while the text stays wrong. But
 **an amendment that closes with no class recorded is incomplete**, and `review` reports it.
 

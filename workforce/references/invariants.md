@@ -121,7 +121,7 @@ reference-wiring, and printed as `INV-SOURCES`/`INV-SEAM`.)*
 | 24 | the dispatch run-id was minted fresh and command-prefixed, every spawn edge recorded, and no write landed in a foreign command's run dir | `INV-RUNID` | references/procedures/org.md |
 | 25 | every spawn edge recorded the REQUEST block and exit criteria, and every returned OUTPUT.md was read back against the REQUEST before the run reported | `INV-ASK` | references/procedures/org.md |
 | 26 | every existing employee's bar was re-researched and remediated, **every researched failure mode carried into the handbook whether or not it could be mechanized**, and every warranted-and-checkable missing role staffed, in-run | `INV-REMEDIATE` | references/procedures/audit.md |
-| 27 | every governed handbook is stamped at the installed version, or was refreshed to it and re-gated this run, or names the rule that declined | `INV-REFRESH` | references/procedures/audit.md |
+| 27 | every governed handbook is stamped at the installed version, or was refreshed to it and re-gated this run, or names the rule that declined | `INV-REFRESH` | references/procedures/audit/step-5-stamp.md |
 | 28 | every producing handbook carries a `## Sources` naming real path/glob or `Skill(...)` roots, not empty categories, or names the rule that made it `(none)` | `INV-SOURCES` | references/procedures/audit.md |
 | 29 | every declared deletable content slot is owned by a gate/sign-off seam, or names the rule that left it unowned | `INV-SEAM` | references/procedures/audit.md |
 | 30 | every judgment role has an eval set of recorded principal verdicts, or names the rule that refused it | `INV-EVALS` | references/procedures/audit.md |

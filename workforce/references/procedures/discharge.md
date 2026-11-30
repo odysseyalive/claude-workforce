@@ -61,7 +61,9 @@ queue rebuilding itself one level down, which is the exact failure this command 
 "A **user decision**" is no longer a queueable category. It is `DECIDED`, asked once and acted on in the same
 run, because a decision parked in a file is a decision nobody makes. The prompt is asked inside the
 loop, once nothing is open but survivors and `DECIDED` rows. A hand-back waiting on the user's
-command is a survivor, so it never holds the prompt back. Under `audit`, what it
+command is a survivor, and so is a repair whose only remaining act is that command, so neither holds
+the prompt back. Under `audit`, the command is emitted at Step 6b's ask
+(`procedures/audit/step-6b-discharge.md`, Settled here). Under `audit`, what it
 counts against and what else is counted beside it is `references/audit-setup.md` § The question
 budget.
 *Changed 2026-08-04: it was one of three legitimate categories in `deferred.md`, and rows 5 and 6 above
@@ -76,18 +78,22 @@ cites it.
    Step 0.05, item 1).
 4. **HELD, awaiting the user:** a `DECIDED` row asked and not yet answered, a `!` hand-back emitted
    and not yet run (or whose re-read still shows the block), and any row a headless or `--quick` run
-   held. Such a run asks nothing, so its rows wait for the next full interactive run.
+   held. Such a run asks nothing, so its rows wait for the next full interactive run. A run emits one
+   `!` command per distinct refused write, and a held row cites the command that would clear it
+   (`references/audit-setup.md` § Step 0.05, item 2).
 
 **HELD is a survivor class, not a fourth outcome.** A held row keeps its outcome and waits for the
-user's answer or command. `INV-CLOSE` counts it under `held`, never under `decided` or `queued`
-(§ Output).
+user's answer or command. `INV-CLOSE` counts it under `held` only, never under `discharged`,
+`decided` or `queued`: the buckets are disjoint and sum to `candidates` (§ Output).
 
 **BLOCKING — a refusal cites a shipped rule at `path:line`, verbatim.** IF a row is not DISCHARGED and
 the reason does not resolve to a line in this distribution → STOP and discharge it. The refusals
 measured above read *"a behavior change beyond what an audit may make unasked"* and *"`audit` reports a
 host's own hooks and never rewires them."* The first is in no shipped file; the second is real but is a
 rule about `audit`, and **this command is not `audit`.** A reason that sounds like a rule and cites
-nothing is the failure mode, and it is invisible without this check.
+nothing is the failure mode, and it is invisible without this check. A QUEUED row in survivor 3
+cites the user's own `deny` or `ask` rule in their settings file, and that citation counts as
+resolved: the user's rule is the evidence (`references/audit-setup.md` § Step 0.05, item 1).
 
 ---
 
@@ -110,7 +116,9 @@ hired minutes earlier and therefore not yet resolvable as an `Agent(type)` — a
 the work being impossible. **Its handbook was on disk the whole time.** So a row naming an employee this
 run hired is dispatched to a **generic agent with that employee's handbook as its brief**, and the
 report says so. The employee owns the work; the handbook is what carries the ownership, and the
-handbook resolves immediately.
+handbook resolves immediately. **Under `audit`, every re-measurement goes this way**, as the plain
+subagent `discharge-<row-id>` briefed with the named employee's handbook, even when the employee
+has a Lead. A Lead receives amendments only (`procedures/audit.md` § Who runs what).
 
 **Print the budget before dispatching** — cap, spent, headroom, cost — per `INV-BATCH`
 (`references/invariants.md` row 14). The queue that prompted this command was drained by hand at a
@@ -144,13 +152,17 @@ INV-CLOSE   6 candidates · 4 discharged · 2 decided · 0 queued · 0 held · 0
 
 **`0 uncited refusals` is the number that matters**, and it prints at zero for the same reason every
 other invariant does: a missing line is silence, and silence reads as nothing having been refused.
-`held` counts survivor 4 (§ Classification), a hand-back whose re-read still shows the block among
-them.
+`held` counts every row in survivor 4 (§ Classification), a hand-back whose re-read still shows its
+block included, and such a row counts nowhere else.
 
 Under `--review`, and when invoked without `--execute`: classify, print every line above, render
-no `DECIDED` prompt (print the rows it would hold), dispatch no re-measurement, write nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
-what was shown. The line then counts what would happen:
+no `DECIDED` prompt (print the rows it would ask), dispatch no re-measurement, write nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
+what was shown. The line then counts what would happen. A `DECIDED` row the run would ask counts
+under `would decide`, a hand-back it would emit counts under `would discharge`, and `held` counts
+only rows already HELD in `deferred.md` from an earlier run:
 
 ```
 INV-CLOSE   6 candidates · would discharge 3 · would re-measure 1 · would decide 1 · 0 queued · held 1 · 0 uncited refusals
-``` Under `audit --review`, the audit's own closing command is named instead (`procedures/audit/modes.md`).
+```
+
+Under `audit --review`, the audit's own closing command is named instead (`procedures/audit/modes.md`).

@@ -13,13 +13,20 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   (`wf-upstream --execute`); and `platform-local.md` when a `PASS` was measured some other way.
 - **Waits for:** Step 6c.
 - **Runs beside it:** nothing.
-- **Asks the user:** nothing. It names no command for the user to run, except the one that closes a
-  `--review` run (`modes.md`).
+- **Asks the user:** nothing. It names no command for the user to run, except a HELD hand-back's
+  `!` command printed as that row's carrier (Settled here). Under `--review` the closing command is
+  the only one the run tells the user to run (`modes.md`).
 - **Owes the release gate:** nothing. It reports each handbook's release state.
-- **Settled here:** a HELD row (`procedures/discharge.md` § Classification, survivor 4) is not
-  refused by the BLOCKING "names this same command in a later session" test below. That covers every
-  HELD row, a `DECIDED` row and an unrun hand-back alike. Such a row waits on the user, not on work
-  this run could do, and it cites its rule (`step-6b-discharge.md`, Settled here).
+- **Settled here:**
+  - **The later-session exemption.** No survivor of `procedures/discharge.md` § Classification,
+    1 to 4, is refused by the BLOCKING "names this same command in a later session" test below. Each
+    names a precondition this run cannot change: another repository, a measured host limit, the
+    user's own rule, or the user's answer or command. That covers every HELD row, a `DECIDED` row
+    and an unrun hand-back alike (`step-6b-discharge.md`, Settled here).
+  - **A HELD row is printed as a residue row with its carrier**: a hand-back's `!` command, or a
+    headless row's "asked at the next full interactive audit's Step 6b" line. This is the
+    precondition-refused exception to the rule below against naming a command for the user to
+    run.
 
 ---
 
@@ -86,7 +93,7 @@ past every gate in prose.
 | Outcome | When |
 |---|---|
 | **DISCHARGED** | the default. The run does the work now |
-| **DECIDED** | it turns on a preference no evidence in the project can settle — put in the **one consolidated prompt**, then **applied in this run**. Never printed as a question the user must come back to |
+| **DECIDED** | it turns on a preference no evidence in the project can settle — put in the **one consolidated prompt**, then **applied in this run**. Never printed as a question the user must come back to, except a HELD row, printed with its carrier (Settled here) |
 | **QUEUED** | **only** survivors 1 to 3 of `procedures/discharge.md` § Classification. A settings/frontmatter write the self-modification classifier refused is NOT a host limit (`deferred.md`): it is a hand-back row, HELD until the user runs its command (survivor 4) and closed as `step-6b-discharge.md` states, never queued |
 
 **A proposal about THIS project's own org shape can NEVER be QUEUED.** It is not another repository and
@@ -109,8 +116,8 @@ violation on top of it.*
 **AND IT NEED NOT BE A SECTION.** *"The sweep is now unblocked but I did not run it — it's a separate
 gesture and you asked for X"* is a closing sentence, phrased as a status note, naming a command for the
 user to type. It carries no heading for the rule above to catch and it is the same act. **IF this report
-is about to name a command for the user to run → STOP and run it**, unless a precondition refused, a
-row is `NOT UPHELD`, or this is `--review`. The ask scopes what a run STARTS, never what it finishes
+is about to name a command for the user to run → STOP and run it**, unless a precondition refused
+(a HELD row's carrier is that case, Settled here), a row is `NOT UPHELD`, or this is `--review`. The ask scopes what a run STARTS, never what it finishes
 (`references/invariants.md` § When they are computed). Where the named command is `/workforce sweep`,
 `INV-SWEPT` is the number that makes the difference visible instead of readable.
 

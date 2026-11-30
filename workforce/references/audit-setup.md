@@ -320,12 +320,17 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
    turn: emit the command, ask the human to run it, and re-read when the human replies. **The run
    proceeds whatever the re-read shows.** A block still in place surfaces at Step 6b as a HELD row
    (`procedures/discharge.md` § Classification, survivor 4). **A tree gets one `!` command per
-   run.** Whichever step first emits it (Step 0.05, Step 6-H or a Step 6b repair) owns it; a later
-   step that meets the same refused write never emits it again, and cites the one emitted. The run
+   distinct refused write per run.** The command is the refused write itself, so two different
+   writes on one tree are two commands, and only rows that share one refused act collapse to one.
+   Whichever step first emits a command (Step 0.05, Step 1b, Step 5h, Step 6-H or Step 6b) owns it.
+   A later step that meets that same write cites it and never emits it again. A row held on a
+   refused write cites the command that would clear it: this step's `--automode` or `--grants`
+   remedy wires no hook, so it never stands in for Step 6-H's `--wire-defaults` command. The run
    does not stop here, meaning the audit is not abandoned, and it does not hand the command to the
    closing report — it is surfaced and run at
    setup, which is the whole point of running first. **Every later step that
-   hands back a refused write follows this item.** A headless run emits no command and holds the
+   hands back a refused write follows this item.** A repair inside Step 6b emits its command at
+   Step 6b's ask, never at the repair (`procedures/audit/step-6b-discharge.md`, Settled here). A headless run emits no command and holds the
    write as it holds a `DECIDED` row (`procedures/audit/step-6b-discharge.md`, Settled here). **The machine-level `--automode` grant is NOT
    re-offered here every run** — it is written once by the installer (§ recurrence is addressed at
    INSTALL); Step 0.05 surfaces it again only as a residual, when auto mode is measured active and a
@@ -333,8 +338,9 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
 3. **`0 blockers` is a measurement, printed.** A clean tree says so; silence would read as unchecked.
 
 **Under `--review`.** `wf-preflight` and `wf-settings-scout` only READ, so the preflight behaves
-identically under `--review` — it reports the blockers and the remedies it *would* have the human run,
-and changes nothing. This is the gate whose `--review` behavior is safest to state, because there is no
+identically under `--review`. It reports the blockers and changes nothing. Each remedy prints
+labelled `would hand you:`, never as a command to run: the closing command is the only one a
+`--review` run tells the user to run (`procedures/audit/modes.md`). This is the gate whose `--review` behavior is safest to state, because there is no
 write to withhold.
 
 **This gate is registered in `procedures/audit/step-0-setup-gates.md`'s setup-gate list, or it never runs** — the coupling

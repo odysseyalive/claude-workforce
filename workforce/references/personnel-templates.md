@@ -291,7 +291,8 @@ with a check behind it.*
 ## AMD — dual key
 
 ```markdown
-# AMD-<slug>               # or AMD-YYYY-MM-DD-<slug> to disambiguate a recurring subject
+# AMD-<slug>               # or AMD-YYYY-MM-DD-<slug> to disambiguate a recurring subject;
+                           # inside an audit unit, AMD-YYYY-MM-DD-<slug>-<unit-label>
 
 **Status:** proposed | signed | applied | reverted
 **Target:** `.claude/agents/<name>.md` § <n>
@@ -312,7 +313,7 @@ Both REQUIRED. The same holder cannot hold both. Unsigned → not applied.
 
 ## Region Ownership
 - [ ] `origin: workforce | modifiable: true`  — may be rewritten
-- [ ] unmarked hand-authored                  — append-only, human KEY 1 required
+- [ ] unmarked hand-authored                  — append-only, the human's key required (`amend.md` Step 4)
 - [ ] `origin: user | immutable: true`        — **REFUSE. Never amended.**
 
 ## Re-Release Gate (MANDATORY after any amendment)
@@ -329,8 +330,9 @@ than pretending:
 - **LOCAL blast radius, inside a `modifiable: true` region** → the department Lead agent holds KEY 2
   and signs within the run. A real minutes-scale loop.
 - **Hand-authored text, any STOP condition, any `tools:`/`permissions` line, or blast radius ≥
-  DEPARTMENT** → **KEY 1 is the human**, the target is formally suspended, and the record states
-  `latency: pending-human-key`. Never a fabricated number.
+  DEPARTMENT** → **the human signs exactly one key**: KEY 1 when the human is the `EMP` author, KEY 2
+  otherwise, never both (`procedures/amend.md` Step 4). The target is formally suspended, and the
+  record states `latency: pending-human-key`. Never a fabricated number.
 
 ---
 
