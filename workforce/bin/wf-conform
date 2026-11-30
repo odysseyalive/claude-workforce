@@ -4071,10 +4071,14 @@ HISTORY_RX = re.compile(r"\b(?:removed|deleted|renamed|retired|formerly|was|were
 # WHAT FOLLOWS THE OBJECT IS NOT ANOTHER OBJECT. "Write the report to the path in
 # `## Reporting`, in the shape of `references/output-format.md`" names a template it
 # writes nothing to — measured on odyssey-alive's `content-evaluator`.
+# A PARENTHETICAL CITATION ENDS THE OBJECT TOO (i2 round 7, R220). "Write the `AMD`
+# (personnel-templates.md § AMD)" cites a template it writes nothing to; on a project-local
+# install that name resolves to the installed reference, so correct DEF and 6-K orders were
+# advised as writes outside the Lead's list.
 REFERENCE_CUT_RX = re.compile(
     r"\b(?:in the (?:shape|format|form) of|shaped like|per|according to|from|using|"
-    r"following|against|like|via|by|as|the same way|mirroring|matching|read|consult|see)\b",
-    re.I)
+    r"following|against|like|via|by|as|the same way|mirroring|matching|read|consult|see)\b"
+    r"|\(", re.I)
 # A LIST THAT POINTS ELSEWHERE IS NOT READ. "NEVER edit files outside the paths above"
 # names its list by position, and a list read without it reports every path above as
 # forbidden — measured on a peer checkout's `runtime-lead`.
@@ -4234,6 +4238,30 @@ def _managed_ics(root, lead, body):
     return out
 
 
+PERSONNEL_REL = ".claude/workforce/personnel"
+
+
+def _narrow_lead_list(lead, allow):
+    """THE LEAD'S PERSONNEL AND WORK CARVE-OUTS ARE ITS OWN (i2 round 7, R225). The template
+    names "that IC's `AMD-*` and `EMP-*` records under `.claude/workforce/personnel/`", and the
+    directory token covered every record there, so an order to update a `DEF`, an `ORG` or
+    `personnel/index.md`, all the main session's, raised nothing. The records are bound to the
+    IC: an `AMD` whose name holds it and its `EMP` file. And a list that names the Lead's audit
+    edges (`<run-dir>/<lead>-to-*.spawn`) narrows the work directory to its own unit and
+    reporting directory, those edges, and its ICs' probe directories."""
+    out = set(allow)
+    if PERSONNEL_REL in out and {"AMD-*", "EMP-*"} & out:
+        out -= {PERSONNEL_REL, "AMD-*", "EMP-*"}
+        out |= {f"{PERSONNEL_REL}/AMD-*<ic>*", f"{PERSONNEL_REL}/EMP-<ic>.md",
+                f"{PERSONNEL_REL}/EMP-*-<ic>.md"}
+    if any(a.endswith("-to-*.spawn") for a in out):
+        out = {a for a in out if a != REPORTING_DIR and not a.startswith("<run-dir>")}
+        work = REPORTING_DIR + "/*"
+        out |= {f"{work}/{lead}/*", f"{work}/{lead}-to-*.spawn",
+                f"{work}/probe-<ic>/*", f"{work}/probe-<ic>_*/*"}
+    return out
+
+
 def _bind_ic_slots(root, lead, body, allow):
     """THE AMEND-PATH CARVE-OUT IS BOUND TO THE LEAD'S OWN ICs. `handbook-templates.md` § Lead
     lets a Lead write `.claude/agents/<ic>.md` and the other amend-path files for an IC it
@@ -4267,7 +4295,7 @@ def check_write_list(root, n, body, res, tally, index):
     allow, said = write_allow_list(body)
     if not allow:
         return
-    allow = _bind_ic_slots(root, n, body, allow)
+    allow = _bind_ic_slots(root, n, body, _narrow_lead_list(n, allow))
     tally["lists"] += 1
     found = []
     for label in ("## Procedure", "## Reporting"):
