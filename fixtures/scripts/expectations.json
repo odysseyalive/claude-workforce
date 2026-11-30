@@ -20990,6 +20990,52 @@
       "Traceback"
     ]
   },
+  "stamp-released-report-at-project-root": {
+    "_why": "A RELEASE CITES A REPORT IN ITS OWN RUN (i2 round 7, security review). The probe report sits at `<root>/probe-g/OUTPUT.md`. The edge search started at the probe directory's parent, so a07f4b51 walked the whole project, took `amend-to-probe-g.spawn` from the amend run as the report's edge and released g. Fixed, a report not under `.claude/workforce/work/<run-id>/` is refused and nothing is written. Planted defect: the search rooted at the probe directory's parent with no refusal, which prints `+ released g`.",
+    "script": "wf-stamp",
+    "args": [
+      "--released",
+      "probe-g/OUTPUT.md",
+      "--agent",
+      "g",
+      "--execute"
+    ],
+    "exit": 2,
+    "want": [
+      "--released REFUSED: 'probe-g/OUTPUT.md' is not under .claude/workforce/work/<run-id>/"
+    ],
+    "not": [
+      "+ released",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/stamp-ledger.jsonl": {
+        "not": [
+          "\"event\": \"released\""
+        ]
+      }
+    }
+  },
+  "stamp-rule5-reprobe-line-long-whitespace": {
+    "_why": "THE RE-PROBE LINE IS READ IN LINEAR TIME (i2 round 7, security review). AMD a's `Cold-executor probe re-run:` line ends in 100,000 spaces and a non-breaking space. a07f4b51's `.*?` before `[ \\t]*$` retried the run of spaces at every character and took 72 seconds on that line. Fixed, the case finishes in well under a second and reads the same verdicts as before: both AMD lines FAIL on ## Procedure, so g is held:pending under rule 5. Planted defect: the old regex, which `timeout 10` kills with exit 124 and this row's 10-second bound fails.",
+    "script": "wf-stamp",
+    "timeout": 10,
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "`.claude/workforce/personnel/AMD-2026-11-29-g-a.md`: FAIL: ## Procedure: the AMD line says step 1 reads no input;",
+      "`.claude/workforce/personnel/AMD-2026-11-29-g-b.md`: FAIL: ## Procedure: the AMD line says step 1 still reads no input)",
+      "held:HELD 0 · held:UNAVAILABLE 0 · held:pending 1 (g)"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
   "orgchart-open-probe-edge-pending": {
     "_why": "AN OPEN PROBE EDGE IS THE LATEST VERDICT (i2 round 7, R210). m-second passed at 10:00, then a second probe went out at 11:00 and has not returned. An edge with no `closed:` line contributed nothing, so 9f4d9fe1 charted the earlier PASS as the release while wf-stamp held m-second pending. Fixed, the chart says `probe pending` and counts it NOT-RELEASED.",
     "script": "wf-org-chart",
