@@ -319,8 +319,8 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    Release Gate (`SKILL.md`) rule 6). The list is every handbook Steps 5c, 5d, 5e, 5g or 5h edited, one probe each
    (`staging.md` § Phase B, one probe per change set), and it goes out once Step 5h has run, before
    Step 5-STAMP. A handbook that cannot be
-   probed is marked `not probed (spawning unavailable)` DEGRADED, exactly as a fresh registration
-   would be. Every `+ versioned` line
+   probed is handled by the rule "One handbook that cannot be probed" (`step-5-stamp.md`, Settled
+   here). Every `+ versioned` line
    `--versions --execute` printed is on it, and so is each handbook those steps edited that it
    printed as `= current`. **`wf-stamp`'s `unreleased` count is
    not this list and never stands in for it.** `--versions` records its write in the stamp ledger
