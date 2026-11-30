@@ -21,9 +21,14 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   the sweep.
 - **Settled here:**
   - **Each command's expected exit** (`wf-stamp`'s exit logic):
-    1. `--execute` is a classifying pass. It exits 1 on any `MISMATCH` or `STAMP-REMOVED`, because
-       it writes neither without `--restamp`, and on any `UNRELEASED` handbook. That exit is read,
-       never gating.
+    1. `--execute --authority <run-dir>` writes first stamps. It exits 1 on any `MISMATCH` or
+       `STAMP-REMOVED`, because it writes neither without `--restamp`, on any `UNRELEASED`
+       handbook, and on any handbook it holds. That exit is read, never gating. The authority
+       gates an `UNSTAMPED` or `PRE-FOLD` handbook this run moved, judged by content against the
+       run's backup, exactly as command 2 gates a MISMATCH: it is stamped only when its latest
+       verdict in this run is `PASS`, and otherwise printed `~ held <name>` and left unstamped.
+       One the backup holds byte for byte was not this run's to gate and is stamped. With no
+       backup every such handbook is gated.
     2. `--execute --restamp --authority <run-dir>` must exit 0. It reaches only what this run
        moved: a MISMATCH handbook whose copy in the run's backup already disagreed with its stamp
        is printed `~ pre-existing <name>` and left in place (Settled here). With no backup for the
@@ -42,9 +47,13 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        A handbook whose last two verdicts in this run are FAIL or AMBIGUOUS, in order, and that an
        ORG record with `**Trigger:** split-proposal` names on its `**Affects:**` line, is printed
        `~ stopped <name>` with that record instead. With no such record it stays `~ held`, and
-       the reason names the record rule 5 owes. The run ends with
-       `LEFT UNSTAMPED under <run-dir>: held <n> (<names>) · stopped <n> (<names>) ·
-       pre-existing <n> (<names>)`. An exit 1 whose only causes are excused rows (below) is
+       the reason names the record rule 5 owes. Commands 1 and 2 each end with
+       `LEFT UNSTAMPED under <run-dir>: held:HELD <n> (<names>) · held:UNAVAILABLE <n> (<names>) ·
+       held:pending <n> (<names>) · stopped <n> (<names>) · pre-existing <n> (<names>)`.
+       `held:HELD` is a handbook whose latest verdict in this run is a FAIL or AMBIGUOUS,
+       `held:UNAVAILABLE` one whose latest verdicts are all `UNAVAILABLE`, and `held:pending`
+       anything else held: no verdict yet, a PASS not yet recorded as a release, or two FAILs with
+       no ORG record filed. An exit 1 whose only causes are excused rows (below) is
        reported, and the step goes on.
     3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
        moved, or on a stale pin, and the read is never gating.
@@ -57,11 +66,12 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
     `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
     an `UNAVAILABLE` one's MISMATCH and `UNRELEASED`, a `stopped` one's MISMATCH and `UNRELEASED`, a
-    `pre-existing` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named from command 2's
-    `LEFT UNSTAMPED` line. A run whose backup was declined has nothing to scope with, so
+    `pre-existing` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named from commands 1
+    and 2's `LEFT UNSTAMPED` lines: a HELD handbook under `held:HELD`, an `UNAVAILABLE` one under
+    `held:UNAVAILABLE`. A run whose backup was declined has nothing to scope with, so
     commands 2 and 4 exit 2. Every MISMATCH and DRIFT then stays, is named, and goes to the
-    operator, and the step goes on. A `~ held` row
-    from command 2 that is none of these means the wait above did not clear, and it stops the run.
+    operator, and the step goes on. A handbook under `held:pending`, or a `held:HELD` one the
+    run does not hold for the human key, means the wait above did not clear, and it stops the run.
     A symlink lost or retargeted
     stops the run at any of the four commands, and so does a ledger write that failed. Any other
     nonzero cause after the restamps stops the run too.
@@ -73,7 +83,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     rule 5). It is neither released nor HELD, and it waits on nothing in this run. It stays
     unstamped until the ORG record is applied.
   - **Excused `UNRELEASED` handbooks are three classes besides `stopped`, each reported by name.**
-    The first is DEGRADED: marked `not probed (spawning unavailable)` (`SKILL.md` Off-the-Street
+    The first is DEGRADED: marked `not probed (spawning unavailable) in run <run-id>` for this
+    run (`SKILL.md` Off-the-Street
     Release Gate rule 3b). The second is HELD: a handbook whose probe-wave DEF needs the human key.
     The third is `UNAVAILABLE` (below). A HELD handbook is charted `UNRELEASED` when it has an
     `amended` record, and by its latest FAIL verdict otherwise, and its question goes to Step 6b's
@@ -124,7 +135,7 @@ run already changed, so they open no probe of their own (`staging.md` § Phase B
 change set).
 
 ```bash
-"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute            # stamp the unstamped
+"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute --authority .claude/workforce/work/<run-id>  # stamp the unstamped that a probe passed
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute --restamp --authority .claude/workforce/work/<run-id>  # clear what THIS run moved
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute            # cover new sacred blocks
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute --restamp --authority .claude/workforce/work/<run-id>  # and what THIS run moved

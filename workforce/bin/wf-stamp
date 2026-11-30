@@ -1551,17 +1551,26 @@ def prior_stamp_evidence(root, path, ledger):
 
 # The DEGRADED mark the Off-the-Street Release Gate (SKILL.md rule 3b) writes on a handbook no
 # probe could reach. It is the one UNRELEASED state an audit's authority may still stamp.
+# THE MARK NAMES ITS RUN: `not probed (spawning unavailable) in run <run-id>`. A mark from an
+# earlier run proved only that THAT run could not spawn; honoured here, it let a later run that
+# could spawn stamp text no probe of its own had passed (cold read round 5, i2, T6). So only a
+# mark naming the run whose authority is stamping counts, and a bare mark counts for no run.
 DEGRADED_MARK = "not probed (spawning unavailable)"
 
 
-def is_degraded(root, name, body):
-    """True when the handbook or its EMP file's Release Record carries the DEGRADED mark."""
-    if DEGRADED_MARK in body:
+def degraded_mark_rx(run):
+    return re.compile(re.escape(DEGRADED_MARK) + r" in run " + re.escape(run) + r"(?![A-Za-z0-9_-])")
+
+
+def is_degraded(root, name, body, run):
+    """True when the handbook or its EMP file's Release Record carries the DEGRADED mark for `run`."""
+    rx = degraded_mark_rx(run)
+    if rx.search(body):
         return True
     pattern = os.path.join(root, ".claude", "workforce", "personnel", f"EMP-*-{glob.escape(name)}.md")
     for emp in glob.glob(pattern):
         try:
-            if DEGRADED_MARK in open(emp, encoding="utf-8").read():
+            if rx.search(open(emp, encoding="utf-8").read()):
                 return True
         except OSError:
             continue
@@ -1606,7 +1615,26 @@ def run_probe_records(root, run, names, ledger):
     return verdicts, outputs, problems
 
 
-def audit_gate(root, name, body, verdicts, outputs):
+# THE CLASS A HELD HANDBOOK IS LEFT IN, so Step 5-STAMP's last check can tell a hold it excuses
+# from a wait that did not clear (cold read round 5, i2, T5): `held:HELD` its latest verdict in
+# this run is a FAIL or AMBIGUOUS and its amendment waits on the human; `held:UNAVAILABLE` its
+# latest verdicts are all UNAVAILABLE; `held:pending` no verdict yet, a PASS not yet recorded as a
+# release, or anything else this run has not settled.
+HELD_CLASSES = ("held:HELD", "held:UNAVAILABLE", "held:pending")
+
+
+def held_class(evs):
+    """The `held:*` class the run's verdicts for one handbook put it in."""
+    chart = _load_sibling("wf-org-chart")
+    latest = chart.latest_verdicts(evs) if evs else []
+    if latest and {chart._kind(e["verdict"]) for e in latest} == {"UNAVAILABLE"}:
+        return "held:UNAVAILABLE"
+    if any(FAILED_RX.match(e["verdict"]) for e in latest):
+        return "held:HELD"
+    return "held:pending"
+
+
+def audit_gate(root, name, body, verdicts, outputs, run):
     """None when an audit's authority may stamp this handbook, else (class, reason).
 
     Its latest verdicts in this run must all be exactly PASS. With no verdict in this run,
@@ -1617,9 +1645,9 @@ def audit_gate(root, name, body, verdicts, outputs):
     evs = verdicts.get(name) or []
     if not evs:
         ran = outputs.get(name) or []
-        if is_degraded(root, name, body) and not ran:
+        if is_degraded(root, name, body, run) and not ran:
             return None
-        return "held", ("no PASS is recorded for it in this run" +
+        return "held:pending", ("no PASS is recorded for it in this run" +
                         (f": {ran[-1]} exists and no closed edge or Release Record carries "
                          f"its verdict" if ran else ""))
     latest = chart.latest_verdicts(evs)
@@ -1639,9 +1667,9 @@ def audit_gate(root, name, body, verdicts, outputs):
         if org:
             return "stopped", (f"{two}, so amending stopped under the release gate's rule 5 and "
                                f"{org} proposes the split")
-        return "held", (f"{two}, and no ORG record under .claude/workforce/personnel/ proposes "
-                        f"its split, which the release gate's rule 5 owes")
-    return "held", shown
+        return "held:pending", (f"{two}, and no ORG record under .claude/workforce/personnel/ "
+                                f"proposes its split, which the release gate's rule 5 owes")
+    return held_class(evs), shown
 
 
 FAILED_RX = re.compile(r"^(?:FAIL|AMBIGUOUS)\b")
@@ -1796,6 +1824,15 @@ def contract_was_clean(zf, rel, state, root):
     return True, ""
 
 
+def moved_since_backup(zf, rel, body):
+    """True when this run moved `rel`: the archive lacks it, holds a link it cannot resolve, or
+    holds other bytes. With no archive at all nothing proves it unmoved, so True."""
+    if zf is None:
+        return True
+    kind, data = backup_bytes(zf, rel)
+    return kind != "present" or data != body.encode("utf-8")
+
+
 def sidecar_was_clean(zf, brows, rel, where):
     """(True, "") when the backed-up `rel` still held every block the backed-up sidecar
     recorded for it, or the sidecar recorded none; else (False, why)."""
@@ -1840,10 +1877,15 @@ def stamp_contracts(root, args):
         print(f"wf-stamp: no .claude/agents under {root}", file=sys.stderr)
         return 2
     authority = None
-    if args.restamp:
+    if args.restamp or args.authority:
         kind, why, text = resolve_authority(root, args.authority)
         if kind is None:
             print(f"wf-stamp: --restamp REFUSED, nothing written: {why}", file=sys.stderr)
+            return 2
+        if not args.restamp and kind != "audit":
+            print(f"wf-stamp: --authority without --restamp takes only an audit run directory, "
+                  f"which gates the first stamps (procedures/audit/step-5-stamp.md, command 1); "
+                  f"{why} is an AMD record. Nothing written", file=sys.stderr)
             return 2
         authority = (kind, why, text)
     targets, unresolved = select_targets(root, args.agent)
@@ -1856,7 +1898,11 @@ def stamp_contracts(root, args):
     verdicts, outputs, backup, where, excused = {}, {}, None, None, {}
     if authority and authority[0] == "audit":
         backup, where = run_backup(root, authority[1])
-        if backup is None:
+        if backup is None and not args.restamp:
+            # COMMAND 1 WITH NO BACKUP CANNOT TELL WHAT THE RUN MOVED, so every UNSTAMPED or
+            # PRE-FOLD handbook goes through the gate: the safe direction is a stamp withheld.
+            print(f"  ! {where}. Every UNSTAMPED or PRE-FOLD handbook is gated as moved by this run")
+        elif backup is None:
             print(f"wf-stamp: --restamp REFUSED, nothing written: {where}. Without the run's "
                   f"backup a stamp this run moved cannot be told from drift it found, so no "
                   f"MISMATCH is restamped under its authority", file=sys.stderr)
@@ -1933,7 +1979,7 @@ def stamp_contracts(root, args):
             elif not moved[0]:
                 why = "pre-existing"
             elif (authority[0] == "audit" and release_state(ledger, _rel(root, path))
-                    and not is_degraded(root, name, body)):
+                    and not is_degraded(root, name, body, os.path.basename(authority[1]))):
                 # AN AUDIT'S AUTHORITY IS NOT A RELEASE. It covers every handbook, so before
                 # this branch it stamped over an amendment whose re-probe FAILED or had not
                 # run, and the stamp then read as the eval baseline of text no probe passed.
@@ -1941,7 +1987,8 @@ def stamp_contracts(root, args):
                 # stamped unreleased (SKILL.md Off-the-Street Release Gate rule 3b).
                 why = "held"
             elif authority[0] == "audit":
-                gate = audit_gate(root, name, body, verdicts, outputs)
+                gate = audit_gate(root, name, body, verdicts, outputs,
+                                  os.path.basename(authority[1]))
                 why = gate[0] if gate else None
             if why:
                 counts[state] += 1
@@ -1953,7 +2000,7 @@ def stamp_contracts(root, args):
                             f" A PASS recorded in this run — its probe edge closed `returned PASS`, "
                             f"or its EMP Release Record naming "
                             f"`work/{os.path.basename(authority[1])}/` — lets this command stamp it.")
-                    print(f"  ~ {gate[0]:11s} {name}  {state}, and {gate[1]}. An audit's authority "
+                    print(f"  ~ {gate[0].split(':')[0]:11s} {name}  {state}, and {gate[1]}. An audit's authority "
                           f"does not stamp text no probe has passed, so the {state} stays.{tail}")
                     continue
                 if why == "pre-existing":
@@ -1964,10 +2011,10 @@ def stamp_contracts(root, args):
                           f"--authority <AMD record> --agent {name}`.")
                     continue
                 if why == "held":
-                    excused.setdefault(why, []).append(name)
+                    excused.setdefault(held_class(verdicts.get(name)), []).append(name)
                     rec = release_state(ledger, _rel(root, path))
                     print(f"  ~ held        {name}  UNRELEASED since `{rec.get('authority')}` and "
-                          f"not marked `{DEGRADED_MARK}`: an audit's authority does not stamp text "
+                          f"not marked `{DEGRADED_MARK} in run {os.path.basename(authority[1])}`: an audit's authority does not stamp text "
                           f"no probe has passed. The MISMATCH stays. After the re-probe passes, "
                           f"restamp it under its AMD: `wf-stamp --execute --restamp --authority "
                           f"<AMD record> --agent {name}`.")
@@ -1996,6 +2043,23 @@ def stamp_contracts(root, args):
                           f"re-probe is not recorded, so the amendment is not finished. Record the "
                           f"PASS with `--released <probe report> --agent {name}` first (amend.md "
                           f"Step 6). Not written.")
+                continue
+
+        # COMMAND 1 UNDER AN AUDIT'S AUTHORITY GATES A FIRST STAMP THE SAME WAY (cold read round
+        # 5, i2, T2). Plain `--execute` stamped every UNSTAMPED and PRE-FOLD handbook, so a new
+        # hire or a 5d/5e/5h edit whose probe FAILED or never returned had its text stamped as
+        # the eval baseline before `--restamp` ever looked at it. A handbook the run moved, by
+        # content against the Step 0.2 backup, is stamped only when `audit_gate` clears it; one
+        # the backup holds unchanged was not this run's to gate and is stamped as before.
+        if (state in ("UNSTAMPED", "PRE-FOLD") and authority and authority[0] == "audit"
+                and moved_since_backup(backup, _rel(root, path), body)):
+            gate = audit_gate(root, name, body, verdicts, outputs, os.path.basename(authority[1]))
+            if gate:
+                counts["UNSTAMPED"] += 1
+                refused.append(name)
+                excused.setdefault(gate[0], []).append(name)
+                print(f"  ~ {gate[0].split(':')[0]:11s} {name}  {state}, and {gate[1]}. An audit's "
+                      f"authority does not stamp text no probe has passed, so it stays {state}.")
                 continue
 
         verb, future = {"MISMATCH": ("restamped", "restamp"),
@@ -2077,13 +2141,14 @@ def stamp_contracts(root, args):
           f"n/a {counts['N/A']} · no-sections {counts['NO-SECTIONS']} · "
           f"adopted {counts['NO-RECORD']} · unreadable {counts['UNREADABLE']} · "
           f"stamp-removed {counts['STAMP-REMOVED']} · unreleased {counts['UNRELEASED']}")
-    if backup:
+    if authority and authority[0] == "audit":
         # THE NAMES STEP 5-STAMP'S LAST CHECK EXCUSES, each class with its members, so the
         # check compares names rather than counting rows by eye.
         print(f"LEFT UNSTAMPED under {authority[1]}: " + " · ".join(
             f"{cls} {len(excused.get(cls, []))}"
             + (f" ({', '.join(excused[cls])})" if excused.get(cls) else "")
-            for cls in ("held", "stopped", "pre-existing")))
+            for cls in HELD_CLASSES + ("stopped", "pre-existing")))
+    if backup:
         backup.close()
 
     # THE HINT NAMES THE FLAG THAT WOULD ACTUALLY DO IT. `--execute` alone never
