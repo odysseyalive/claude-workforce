@@ -1,0 +1,2 @@
+# catalog
+- rule one

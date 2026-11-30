@@ -2408,83 +2408,120 @@ def heal(root, execute, quiet=False, progress=None):
     return out
 
 
-# ───────────────────────── a retired evaluator copy's hook rows (i2 round 5, R68)
+# ───────────────────────── a retired evaluator copy's hook rows (i2 round 5, R68; round 6)
 #
 # NOTHING UNREGISTERED A LIVE ROW THAT POINTS INTO A PROJECT'S OWN EVALUATOR COPY. `wf-catalog
 # --migrate` refuses to retire a copy while a registration names a file it would remove, and it
 # does not edit settings; `heal` removes only workforce rows whose retired script is missing.
-# So audit Step 6-F waited for an unregistration no code performed, and the kind stayed
-# `project` forever. `--unwire-copy <kind>` is that unregistration, here, where every other
-# settings removal is made: a PROJECT-scope row whose command runs a file under
-# `.claude/skills/<kind>/` that the user install's `<kind>` also ships, the same file
-# `wf-catalog` calls removable. A file the install does not ship stays with its copy, and so
-# does its row. Each removal is cut surgically, re-read, and recorded in
-# `.settings-owned.json` § hooks_removed, exactly as `heal` records its own.
-def _copy_path_rx(root, kind):
-    """A project-relative `.claude/skills/<kind>/<path>` in a command: after
-    `${CLAUDE_PROJECT_DIR}/`, `$CLAUDE_PROJECT_DIR/`, the absolute root, or at a word start."""
-    lead = (r"(?:(?:\$\{CLAUDE_PROJECT_DIR\}|\$CLAUDE_PROJECT_DIR|" + re.escape(root)
-            + r")/|(?<![\w/.~}$-]))")
-    return re.compile(lead + r"\.claude/skills/" + re.escape(kind) + r"/([^\s\"'`;|&)<>]+)")
+# `--unwire-copy <kind>` is that unregistration, here, where every other settings removal is
+# made. It takes the CATALOG KIND (`code`, `text`, `security`, `ui`), the word wf-catalog's
+# refusal prints, and removes EXACTLY the rows that refusal names, judged by wf-catalog's own
+# classifier (`refusal_rows`), never by a second reading of the command.
+# MEASURED i2 round 6: the refusal printed `--unwire-copy code` while this matched the skill
+# directory name, so the printed command removed 0 rows; a `design-eval` copy never matched a
+# `ui-design` install; and a row running an unshipped `references/` file was refused by
+# wf-catalog and never removable here, a deadlock. A row the classifier can only fail closed on
+# (the skill directory itself, a `$`, a `..`) is never removed: it is printed HELD, verbatim,
+# and the exit is 1. `--scope user` does the same for the user-scope rows wf-catalog also reads.
+# Each removal is cut surgically, re-read, and recorded in `.settings-owned.json` §
+# hooks_removed, exactly as `heal` records its own.
+_CATALOG = []
 
 
-def copy_row_target(h, root, kind):
-    """The copy-relative path a project row runs inside `.claude/skills/<kind>/`, when the
-    user install's `<kind>` ships that same file and the copy holds it; else None."""
-    if not isinstance(h, dict) or h.get("type", "command") != "command" or "args" in h:
-        return None
-    rx = _copy_path_rx(root, kind)
-    m = rx.search(str(h.get("command") or ""))
-    if not m:
-        return None
-    rel = posixpath.normpath(m.group(1))
-    if rel.startswith("..") or "$" in rel or os.path.isabs(rel):
-        return None
-    copy = os.path.join(root, ".claude", "skills", kind, rel)
-    shipped = os.path.join(config_root(), "skills", kind, rel)
-    if os.path.isfile(copy) and os.path.isfile(shipped):
-        return rel
+def _catalog():
+    """wf-catalog, loaded once and only by `--unwire-copy`: its kind table and classifier are
+    the one source this mode reads."""
+    if not _CATALOG:
+        _CATALOG.append(_sibling("wf-catalog"))
+    return _CATALOG[0]
+
+
+def unwire_kind(word):
+    """The catalog kind `word` names, or None. A kind is taken as itself, and an evaluator's
+    skill directory name (`code-evaluator`, `design-eval`) as the kind whose row lists it."""
+    cats = _catalog().CATALOGS
+    if word in cats:
+        return word
+    return next((k for k, meta in cats.items() if word in meta["skills"]), None)
+
+
+def _user_refusal(p):
+    """Why a user-scope settings file may not be written here, or None."""
+    try:
+        links = os.stat(os.path.realpath(p)).st_nlink
+    except OSError:
+        links = 1
+    if links > 1:
+        return f"it has {links} hard links, and the other names are not this file"
     return None
 
 
-def do_unwire_copy(root, kinds, execute):
-    """Remove the project rows that run a file of a retiring evaluator copy (above)."""
-    owned_path = os.path.join(root, OWNED_REL)
-    refused = _project_refusal(root, owned_path) if os.path.isdir(os.path.join(root, ".claude")) else None
-    doomed = lambda h: any(copy_row_target(h, root, k) for k in kinds)
-    found, rc = 0, 0
-    for n in PROJECT_SETTINGS:
-        spath = os.path.join(root, ".claude", n)
-        if not os.path.lexists(spath):
+def do_unwire_copy(root, kinds, execute, scope="project"):
+    """Remove the rows wf-catalog's refusal names for `kinds` in `scope`'s settings files."""
+    cat = _catalog()
+    _verdicts, hooks = cat.refusal_rows(root, kinds)
+    if scope == "user":
+        files = [os.path.join(config_root(), n) for n in ("settings.json", "settings.local.json")]
+        owned_path, _o = load_owned(root, "user")
+        lock_dir = os.path.realpath(config_root())
+        refused = _record_refusal(owned_path, os.path.join(lock_dir, "workforce"))
+        file_refusal = _user_refusal
+    else:
+        files = [os.path.join(root, ".claude", n) for n in PROJECT_SETTINGS]
+        owned_path = os.path.join(root, OWNED_REL)
+        lock_dir = os.path.realpath(os.path.join(root, ".claude"))
+        refused = (_project_refusal(root, owned_path)
+                   if os.path.isdir(os.path.join(root, ".claude")) else None)
+        file_refusal = lambda p: _file_refusal(root, p)
+    seen, ordered = set(), []
+    for f in files:
+        if os.path.realpath(f) not in seen:
+            seen.add(os.path.realpath(f))
+            ordered.append(f)
+    found, removed, held, rc = 0, 0, 0, 0
+    for spath in ordered:
+        mine = [h for h in hooks if h["removal"]
+                and os.path.realpath(h["file"]) == os.path.realpath(spath)]
+        rel = os.path.relpath(spath, root) if scope != "user" else spath
+        for h in mine:
+            if h["removal"] == "fail-closed":
+                rc, held = 1, held + 1
+                print(f"  HELD  {h['kind']}  {rel}  {h['event']}  {h['command']}  — names the "
+                      f"skill directory itself, a `$` or a `..`, which wf-catalog fails closed "
+                      f"on; unregister this row by hand")
+        doomed_cmds = {(h["event"], h["command"]) for h in mine if h["removal"] == "removes"}
+        if not doomed_cmds and not os.path.lexists(spath):
             continue
-        data, text, err = _load_strict(spath)
-        rel = os.path.relpath(spath, root)
+        data, text, err = _load_strict(spath) if os.path.lexists(spath) else ({}, "", None)
         if err or not isinstance(data, dict):
-            print(f"  . {rel}: {err or 'not a JSON object'} — not read, not written")
+            # AN UNREADABLE FILE IS A FAILURE, NOT A SKIP (i2 round 6, R139): wf-catalog
+            # skips it too, so a row inside it may be exactly the one still refusing.
+            rc = 1
+            print(f"  NOT UNWIRED — {rel}: {err or 'not a JSON object'}; not read, not written")
             continue
         recs = []
         for ev, mt, h in _command_rows(data):
-            for k in kinds:
-                t = copy_row_target(h, root, k)
-                if t:
-                    recs.append({"event": ev, "matcher": mt, "command": h.get("command"),
-                                 "settings": rel, "hook": dict(h), "script": f"{k}/{t}",
-                                 "reason": f"runs .claude/skills/{k}/{t} in a retiring evaluator "
-                                           f"copy; the install ships that file"})
-                    break
+            if isinstance(h, dict) and (ev, h.get("command")) in doomed_cmds:
+                kind = next(x["kind"] for x in mine if x["command"] == h.get("command"))
+                recs.append({"event": ev, "matcher": mt, "command": h.get("command"),
+                             "settings": rel, "hook": dict(h), "script": h.get("command"),
+                             "reason": f"runs a file of the retiring {kind} evaluator copy "
+                                       f"that wf-catalog --migrate would remove"})
         found += len(recs)
         for r in recs:
             print(f"  {'-' if execute and not refused else '~'} {r['event']}  "
-                  f"{r['matcher'] or '(no matcher)'}  {r['script']}  {r['reason']}")
-        why = refused or _file_refusal(root, spath)
+                  f"{r['matcher'] or '(no matcher)'}  {r['command']}  {r['reason']}")
         if not recs or not execute:
             continue
+        why = refused or file_refusal(spath)
         if why:
             rc = 1
             print(f"  REFUSED  {rel}: {why}; {len(recs)} row(s) left in it")
             continue
+        doomed = lambda h: isinstance(h, dict) and any(
+            h.get("command") == c for _e, c in doomed_cmds)
         try:
-            with _Lock(os.path.realpath(os.path.join(root, ".claude"))):
+            with _Lock(lock_dir):
                 data, text, err = _load_strict(spath)
                 if err or not isinstance(data, dict):
                     raise ValueError(f"{rel} stopped parsing under the lock: {err}")
@@ -2493,11 +2530,13 @@ def do_unwire_copy(root, kinds, execute):
                 if any(doomed(h) for _e2, _m, h in _command_rows(back or {})):
                     raise RuntimeError(f"re-read of {spath} still holds a copy row")
                 _record(owned_path, recs, root)
+            removed += len(recs)
         except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
             rc = 1
             print(f"  NOT UNWIRED — {rel}: {exc.__class__.__name__}: {exc}")
-    print(f"  {found} copy registration(s) {'removed' if execute and not rc else 'to remove'} "
-          f"for {', '.join(kinds)}")
+    done = f"{removed} copy registration(s) removed" if execute else \
+        f"{found} copy registration(s) to remove"
+    print(f"  {done} · {held} held for {', '.join(kinds)} ({scope} scope)")
     return rc
 
 
@@ -3629,8 +3668,9 @@ def main(argv=None):
     ap.add_argument("--unwire-defaults", action="store_true",
                     help="reverse exactly what --wire-defaults wrote, per the record")
     ap.add_argument("--unwire-copy", action="append", metavar="KIND",
-                    help="remove project rows that run a file of the retiring evaluator copy "
-                         "KIND which the user install also ships (audit Step 6-F)")
+                    help="remove the settings rows wf-catalog --migrate refuses on for the "
+                         "catalog KIND (code|text|security|ui) (audit Step 6-F); --scope user "
+                         "for the user-scope rows")
     ap.add_argument("--heal", action="store_true",
                     help="remove project rows whose workforce script was retired (see heal())")
     ap.add_argument("--installer-rule", action="store_true",
@@ -3650,9 +3690,9 @@ def main(argv=None):
               "--unwire-copy.",
               file=sys.stderr)
         return 2
-    if args.scope == "user" and (args.grants or args.wire_hook or args.heal or args.unwire_copy):
+    if args.scope == "user" and (args.grants or args.wire_hook or args.heal):
         print("wf-settings-apply: --scope user applies to --wire-defaults, "
-              "--unwire-defaults and --installer-rule only. --heal never writes a "
+              "--unwire-defaults, --unwire-copy and --installer-rule only. --heal never writes a "
               "user-scope file; the one user-scope value a release moves, a superseded "
               "advisorModel, moves through --wire-defaults.",
               file=sys.stderr)
@@ -3661,7 +3701,7 @@ def main(argv=None):
     # --automode writes only the user file and needs no --root, and neither does any
     # user-scope write. Every other mode does.
     root = ""
-    if not args.automode and args.scope != "user":
+    if not args.automode and (args.scope != "user" or args.unwire_copy):
         # ${CLAUDE_PROJECT_DIR} is unset in the Bash tool, so a shipped `--root
         # "${CLAUDE_PROJECT_DIR}"` expands to `--root ""`; abspath("") is the CWD, a
         # tree nobody named. This script WRITES, so refuse rather than retarget.
@@ -3685,12 +3725,13 @@ def main(argv=None):
     if args.heal:
         return do_heal(root, args.execute)
     if args.unwire_copy:
-        bad = [k for k in args.unwire_copy if not re.fullmatch(r"[a-z][a-z0-9-]*", k)]
-        if bad:
-            print(f"wf-settings-apply: --unwire-copy takes an evaluator name: {bad[0]!r}",
-                  file=sys.stderr)
+        kinds = [unwire_kind(k) for k in args.unwire_copy]
+        if None in kinds:
+            bad = args.unwire_copy[kinds.index(None)]
+            print(f"wf-settings-apply: --unwire-copy takes a catalog kind "
+                  f"({'|'.join(sorted(_catalog().CATALOGS))}): {bad!r}", file=sys.stderr)
             return 2
-        return do_unwire_copy(root, args.unwire_copy, args.execute)
+        return do_unwire_copy(root, sorted(set(kinds)), args.execute, args.scope)
     if args.installer_rule:
         return do_installer_rule(root, args.scope, args.execute)
     return do_automode(args.execute)
