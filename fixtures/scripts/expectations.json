@@ -5527,6 +5527,43 @@
       "ARCHIVED"
     ]
   },
+  "sa-unwire-evaluator-copy": {
+    "_why": "AUDIT STEP 6-F WAITED FOR AN UNREGISTRATION NO CODE MADE (i2 round 5, R68). wf-catalog refuses to retire a project evaluator copy while a settings row runs a file it would remove, and it never edits settings; the heal removes only retired workforce rows. `--unwire-copy code-evaluator` removes the project row that runs `.claude/skills/code-evaluator/hooks/gate.sh`, a file the user install (cfg/, as CLAUDE_CONFIG_DIR) also ships, and records it in hooks_removed. The row running `mine.sh`, which the install does not ship, stays with the copy, and so does every other byte. Planted defect: copy_row_target returning None, so nothing is removed and the copy stays refused.",
+    "script": "wf-settings-apply",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--unwire-copy",
+      "code-evaluator",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "- PreToolUse  Bash  code-evaluator/hooks/gate.sh",
+      "1 copy registration(s) removed for code-evaluator"
+    ],
+    "not": [
+      "mine.sh",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/settings.json": {
+        "want": [
+          "hooks/mine.sh",
+          "\"permissions\": {\"allow\": [\"Bash(ls)\"]}"
+        ],
+        "not": [
+          "hooks/gate.sh"
+        ]
+      },
+      ".claude/workforce/.settings-owned.json": {
+        "want": [
+          "code-evaluator/hooks/gate.sh"
+        ]
+      }
+    }
+  },
   "sa-hook-user-scope-already-wired": {
     "_why": "EVERY DEFAULT HOOK OFFERED A SECOND TIME ON TOP OF ITSELF. The presence check read ONE file -- `settings_for_scope(root, scope)` -- so it asked `is it wired in the file I am about to write` rather than `is it wired`. Registrations concatenate across scopes exactly as grants do (platform.md fact 17, the argument `union_allow` already makes), and at `root == $HOME` the user `settings.json` and the project `settings.local.json` are siblings in ONE directory: the user-scope hook is visibly live and the project-scope offer lands a second copy that double-fires it. Measured against HEAD's wf-settings-apply on this identical tree: 9 of 9 `would register`, 8 of them already running. This tree resolves project scope to settings.local.json by giving it a workforce key and no hooks, so the two scopes are two real files and not one. THE AGENT HOOK IS THE CONTROL: `wf-widen-agent` is genuinely absent here and MUST still be offered, or the fix would be a blanket suppression that reports every tree already wired. `would register` appearing exactly once is what separates the two.",
     "script": "wf-settings-apply",

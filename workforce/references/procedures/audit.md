@@ -178,10 +178,10 @@ wait they state: `org index`'s. These are the arrows that are dependencies, with
   the slots sit where they do).
 - **Step 6-E comes before `checksums` and `verify`.** It writes regions into catalog files that hold
   immutable spans, and `verify` checks its result (`audit/step-6-e-evaluator-seed.md`).
-- **Step 6-H comes before Step 6-F.** Step 6-F refuses to retire a file a hook registration still
-  names, and completes once `hooks` has unregistered it in the same audit
-  (`audit/step-6-f-evaluator-retire.md`). Step 6-H's call removes what a retired release left
-  registered (`audit/step-6-h-hooks.md`).
+- **Step 6-H comes before Step 6-F.** Step 6-H's call removes what a retired release left
+  registered (`audit/step-6-h-hooks.md`), so Step 6-F reads the hook registrations as they will
+  stay. A row that runs a file of a retiring evaluator copy is Step 6-F's own to unregister,
+  through `wf-settings-apply --unwire-copy` (`audit/step-6-f-evaluator-retire.md`).
 - **Step 6-F comes before `checksums`**, because it lifts immutable spans into `CATALOG-ANCHOR.md`
   (`audit/step-6-f-evaluator-retire.md`).
 - **`verify` → discharge → the sweep**, for the reason given under **Discharge sits between `verify`

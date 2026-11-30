@@ -83,6 +83,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -2496,7 +2497,8 @@ def migrate(root, args):
             if n_reg:
                 print("\n  REFUSED  %s — %d settings hook registration(s) name a file this "
                       "retirement would remove. Unregister them first; this script does not "
-                      "edit settings." % (v["kind"], n_reg))
+                      "edit settings. `wf-settings-apply --root %s --unwire-copy %s --execute` "
+                      "removes the project rows." % (v["kind"], n_reg, shlex.quote(root), v["kind"]))
             else:
                 print("\n  REFUSED  %s — ORPHANED GATE: %s is the only writer of %s and no "
                       "shipped stamper is reachable. Run `workforce update` first."
