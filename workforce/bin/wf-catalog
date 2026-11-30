@@ -2175,7 +2175,17 @@ def hook_registrations(root):
         try:
             with open(path, encoding="utf-8") as fh:
                 data = json.load(fh)
-        except (OSError, ValueError):
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as exc:
+            # A FILE THAT DOES NOT PARSE MAY HOLD A ROW INTO THE COPY, SO IT FAILS CLOSED
+            # (i2 round 6, R166). Skipping it let a retirement remove a file a registration
+            # inside it still ran, and `wf-settings-apply --unwire-copy` already reports the
+            # same file NOT UNWIRED. One row per kind, so every kind's refusal names it.
+            for kind in CATALOGS:
+                out.append({"file": path, "event": "(unreadable)", "kind": kind,
+                            "command": "%s does not parse: %s" % (path, exc),
+                            "targets": [], "unreadable": str(exc)})
             continue
         hooks = data.get("hooks") if isinstance(data, dict) else None
         if not isinstance(hooks, dict):
@@ -2201,6 +2211,8 @@ def hook_registrations(root):
                                         "command": cmd, "targets": targets})
     dupes = {}
     for r in out:
+        if r.get("unreadable"):
+            continue
         dupes.setdefault((r["file"], r["event"], r["command"]), []).append(r)
     for group in dupes.values():
         if len(group) > 1:
@@ -2300,6 +2312,8 @@ def registration_removal(hook, verdict):
     """
     if verdict.get("verdict") != "retire" or not verdict.get("removable"):
         return None
+    if hook.get("unreadable"):
+        return "fail-closed"
     name = os.path.basename(verdict["path"])
     removable = set(r.replace(os.sep, "/") for r in verdict["removable"])
     found = None
@@ -2489,7 +2503,8 @@ def migrate(root, args):
         print("\n  hook registrations pointing into a project copy:")
         for h in hooks:
             dup = "  ** REGISTERED %d TIMES **" % h["duplicate"] if h.get("duplicate") else ""
-            what = ("names a file this retirement REMOVES" if h.get("removes")
+            what = ("unreadable, so it may name a removed file: REFUSED" if h.get("unreadable")
+                    else "names a file this retirement REMOVES" if h.get("removes")
                     else "its file stays")
             print("    %-13s %s%s  · %s" % (h["event"], h["command"], dup, what))
 
@@ -2539,6 +2554,13 @@ def migrate(root, args):
                          for n in ("settings.json", "settings.local.json")}
                 n_user = sum(1 for h in hooks if h["kind"] == v["kind"] and h["removes"]
                              and os.path.realpath(h["file"]) in users)
+                bad = sorted({h["file"] for h in hooks if h["kind"] == v["kind"]
+                              and h.get("unreadable")})
+                if bad:
+                    print("\n  REFUSED  %s — %s does not parse, so a registration in it may name "
+                          "a file this retirement would remove. Repair it first; this script "
+                          "does not edit settings." % (v["kind"], ", ".join(bad)))
+                    continue
                 print("\n  REFUSED  %s — %d settings hook registration(s) name a file this "
                       "retirement would remove. Unregister them first; this script does not "
                       "edit settings. `wf-settings-apply --root %s --unwire-copy %s --execute` "
