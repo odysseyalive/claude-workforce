@@ -245,9 +245,9 @@ project's own org shape can never be `QUEUED` (`procedures/audit/step-7-close.md
 
 **Row 12 additionally asserts the queue ended EMPTY but for cited survivors, and row 17 that the
 drain ran to FIXPOINT.** Counting a backlog correctly was never the same as being allowed to keep
-one. A run closes with `INV-DEFERRED` balanced AND with zero rows about its own work carried forward
-— the only OPEN rows are a fix in another repo or a measured host limit with its attempt count, each
-cited in its cell. A `carried N` or `decided-keep N` for the project's own refinements is `NOT
+one. A run closes with `INV-DEFERRED` balanced AND with zero rows about its own work carried forward.
+The only OPEN rows are the survivors `procedures/discharge.md` § Classification lists, each cited
+in its cell. A `carried N` or `decided-keep N` for the project's own refinements is `NOT
 UPHELD`, repaired by draining the queue to fixpoint in this run — resolve, re-scan, resolve what the
 last pass surfaced, until nothing OPEN remains but the cited survivors — never by reporting the
 arithmetic of a queue nobody was allowed to hold.

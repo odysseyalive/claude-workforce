@@ -20,14 +20,17 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   multi-step homework (`step-7-close.md`, the second bullet under "TWO SHAPES OF HAND-BACK").
   - **The command** is the refused write itself: `! wf-settings-apply --root <absolute path>
     --wire-defaults --execute`, one per target. A target is one tree's settings file, so each command carries
-    that tree's one `--root`, and refused acts on the same tree collapse into its one command. How the
+    that tree's one `--root`, and refused acts on the same tree collapse into its one command. A
+    tree whose command Step 0.05 already emitted gets none here; this step cites that one
+    (`audit-setup.md` § Step 0.05, item 2). How the
     command is handed over, and what a headless run does instead, is `audit-setup.md` § Step 0.05,
     item 2. Only a classifier refusal gets a command. A user's `deny` or `ask` rule skips that tree and is
     reported, as the same section's item 1 states. It is never `--wire-hook
     <name>`, which wires one opt-in hook this step never wires.
   - **If the re-read shows the block still in place,** the step neither retries nor asks again. The
     unwired hook is a `verify` finding (`procedures/verify.md` § Hook wiring), so it becomes a Step
-    6b row. How that row is held and closed is `step-6b-discharge.md`, Settled here.
+    6b row, HELD and citing this step's command, which Step 6b never emits again. How that row is
+    held and closed is `step-6b-discharge.md`, Settled here.
   - **The output style.** This step selects none. Under `--review` it prints the hooks it would wire
     and any style an older release selected that its heal would clear.
 

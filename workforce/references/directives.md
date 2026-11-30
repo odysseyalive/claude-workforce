@@ -206,8 +206,8 @@ outcomes this forbids for a project's own work. It collapses two dispositions: *
 "kept as a standing optional refinement"** (a genuine either/or preference is still resolved this run by
 applying the answer, not by parking the row), and **a proposal about the project's own work is never
 QUEUED** — that was already true for org shape and is now true for every refinement the run can perform.
-The one row that legitimately survives is one whose resolution lies in **another repository** or past a
-**measured host limit**, and it is reported with that citation, never as "you chose to keep the stable
+The rows that legitimately survive are the survivors `references/procedures/discharge.md`
+§ Classification lists, each reported with its citation, never as "you chose to keep the stable
 state." Mechanics at `references/procedures/audit/step-7-close.md` § Step 7, `references/deferred.md`, and
 and `references/procedures/discharge.md`. *Corrected 2026-09-10: this also cited
 a `diagnose.md` procedure "which drains to the same fixpoint against workforce's own three
