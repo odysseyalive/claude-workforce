@@ -32,6 +32,12 @@
 # Host-generated snapshots and restore kits. Never committed.
 .claude-backups/
 
+# Except the Step 0.2 archive a script fixture carries at its own root, which is what the
+# `stamp*-audit-*` fixtures test `wf-stamp` against (c2dda360). `*` stops at a slash, so only
+# `fixtures/scripts/<name>/.claude-backups/` is re-included: the repo root's, a deeper one, and
+# one under any other fixture directory stay ignored.
+!fixtures/scripts/*/.claude-backups/
+
 # OS and editor noise
 .DS_Store
 Thumbs.db
