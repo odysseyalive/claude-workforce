@@ -4171,6 +4171,9 @@ def _resolve(root, tok, index):
             if p == tok or p.endswith("/" + tok)]
 
 
+EDGE_CALLEE_RX = re.compile(r"^callee:\s*(\S+)\s*$", re.M)
+
+
 def _order_lines(text):
     """`task:` and `exit-criteria:` of a `.spawn` edge — the two fields that say what to do."""
     out, cur = [], None
@@ -4274,16 +4277,28 @@ def check_write_list(root, n, body, res, tally, index):
 
     edges = []
     work = os.path.join(root, ".claude", "workforce", "work")
-    # An audit unit's edge carries a unit label after the callee,
-    # `<caller>-to-<n>.<unit-label>.spawn` (`procedures/audit.md` § Who runs what).
-    named = re.compile(rf"-to-{re.escape(n)}(?:\.[A-Za-z0-9][A-Za-z0-9+-]*)?\.spawn$")
+    # THE EDGE'S OWN `callee:` FIELD SAYS WHOSE ORDER IT IS (`procedures/org.md` rung 1a). The
+    # file name is read only for an edge written without that field. An audit unit's edge
+    # carries a unit label after the callee, `<caller>-to-<n>.<unit-label>.spawn`, and a label
+    # may itself end in `-to-<name>`: `audit-to-ledger.repair-to-books.spawn` is ledger's
+    # edge, which the name alone read as books's (cold read round 5, i2, S2).
+    named = re.compile(rf"-to-{re.escape(n)}(?:\.[A-Za-z0-9][A-Za-z0-9_+-]*)?\.spawn$")
     if os.path.isdir(work):
         for run in sorted(os.listdir(work)):
             rdir = os.path.join(work, run)
             if not os.path.isdir(rdir):
                 continue
-            edges += [os.path.join(rdir, f) for f in sorted(os.listdir(rdir))
-                      if named.search(f)]
+            for f in sorted(os.listdir(rdir)):
+                if not f.endswith(".spawn"):
+                    continue
+                e = os.path.join(rdir, f)
+                try:
+                    with open(e, encoding="utf-8") as fh:
+                        callee = EDGE_CALLEE_RX.search(fh.read(65536))
+                except (OSError, UnicodeDecodeError):
+                    callee = None
+                if callee.group(1) == n if callee else named.search(f):
+                    edges.append(e)
     outside = []
     for e in edges:
         try:
