@@ -4274,13 +4274,16 @@ def check_write_list(root, n, body, res, tally, index):
 
     edges = []
     work = os.path.join(root, ".claude", "workforce", "work")
+    # An audit unit's edge carries a unit label after the callee,
+    # `<caller>-to-<n>.<unit-label>.spawn` (`procedures/audit.md` § Who runs what).
+    named = re.compile(rf"-to-{re.escape(n)}(?:\.[A-Za-z0-9][A-Za-z0-9+-]*)?\.spawn$")
     if os.path.isdir(work):
         for run in sorted(os.listdir(work)):
             rdir = os.path.join(work, run)
             if not os.path.isdir(rdir):
                 continue
             edges += [os.path.join(rdir, f) for f in sorted(os.listdir(rdir))
-                      if f.endswith(f"-to-{n}.spawn")]
+                      if named.search(f)]
     outside = []
     for e in edges:
         try:

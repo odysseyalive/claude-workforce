@@ -415,6 +415,9 @@ someone can read instead of re-derive.
    orders may share a descriptive stem for grouping (`agenda-01`, `agenda-02`), but the directory
    segment naming the work must be unique per order. A **second order to the same employee** under one
    run-id is the exact collision this prevents, and the one case where reusing a stem is most tempting.
+   A command that must hand one employee several orders inside its own run, as `audit` does, gives
+   each order a unit label in its edge and output names instead (`procedures/audit.md` § Who runs
+   what).
 
    6b. **You MINT the run-id fresh per invocation, and it is command-prefixed**: `<command>-<ISO8601>Z`
    (e.g. `agenda-20260827T182800Z`). It is minted at the moment the command is invoked — never

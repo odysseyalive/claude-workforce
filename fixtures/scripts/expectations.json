@@ -12921,6 +12921,32 @@
           "Traceback"
       ]
   },
+  "conform-write-list-labelled-edge": {
+      "_why": "An audit unit's edge carries a unit label after the callee, `audit-to-books.repair-7.spawn` (procedures/audit.md § Who runs what). The order it records says `build scripts/ynab_pull.py`, outside the write list, so it is ADVISED exactly as the unlabelled edge in conform-write-list-order is. A matcher that reads only `-to-books.spawn` misses the edge and drops that line and the `1 with a work order that did` count.",
+      "script": "wf-conform",
+      "exit": 1,
+      "want": [
+          "books: 1 work order clause(s) require a write outside its Guardrails write list (`.claude/skills/ynab/scripts/ynab_pull.py`)",
+          "write lists: 1 handbook(s) name one · 1 ordering a write outside it · 1 with a work order that did"
+      ],
+      "not": [
+          "workflows.md`)",
+          "Traceback"
+      ]
+  },
+  "conform-write-list-labelled-edge-other-callee": {
+      "_why": "The control for conform-write-list-labelled-edge: the same order on an edge to another employee whose unit label is `books`, `audit-to-ledger.books.spawn`. The label follows the callee, so this edge is ledger's, never books's, and books gets no work-order advisory.",
+      "script": "wf-conform",
+      "exit": 1,
+      "want": [
+          "books: ## Procedure orders a write outside its own Guardrails write list (`.claude/skills/ynab/scripts/ynab_pull.py`)",
+          "write lists: 1 handbook(s) name one · 1 ordering a write outside it · 0 with a work order that did"
+      ],
+      "not": [
+          "work order clause(s) require a write",
+          "Traceback"
+      ]
+  },
   "conform-grounding-write-list": {
       "_why": "odyssey-alive BB-U3/U4/U5: the handbook's write list was widened to `.claude/skills/ynab/scripts/*` while the grounding still restates `scripts/*.py`, still says `scripts/ynab-env.sh` and `.sh` are left out, and still names `fund_month.py`, which does not exist. Each disagreement FAILS. `ynab_pull.py` and `reconcile_pulse.py` exist and are not reported; `old_pull.py` is named as removed history; the zoho catalog glob shares no directory with the write list.",
       "script": "wf-conform",

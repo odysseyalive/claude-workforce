@@ -70,7 +70,31 @@ named as `staging.md` § Phase B states, and every other edge `<caller>-to-<call
 **Every main-session edge has the caller `audit`.** A plain subagent with no employee name takes a
 per-item callee label, so no two edges of one run share a name: `research-<role-slug>`,
 `discharge-<row-id>`, `repair-<row-id>`, and `probe-<name>[-<n>]` (`procedures/org.md` rung 1a). A
-Lead writes the edge for each spawn it makes inside its unit, its re-probe and doctrine auditor included (`procedures/org.md` rung 1a). A probe
+Lead writes the edge for each spawn it makes inside its unit, its re-probe and doctrine auditor included (`procedures/org.md` rung 1a).
+
+**Every unit handed to a Lead carries a unit label**, because one run hands one Lead many units and
+`procedures/org.md` clause 6a's collision would otherwise overwrite the first with the second:
+
+| The unit | Its label |
+|---|---|
+| Step 5c's first part (`amend.md` Steps 1–5) for an IC | `5c1-<ic>` |
+| Step 5c's second part (Steps 6–7) for that IC | `5c2-<ic>` |
+| a DEF unit | `def-<ic>`, then `def-<ic>-2` for a second DEF on that IC in the run |
+| a Step 6-K memory rule | `6k-<row-id>` |
+| a Step 6b repair | `repair-<row-id>` |
+| a re-dispatch of any of these | the same label with `+a`, then `+b` |
+
+The unit's edge is `<caller>-to-<lead>.<unit-label>.spawn`, and the Lead writes its work to
+`<run-dir>/<lead>/<unit-label>/OUTPUT.md`. Each spawn the Lead makes inside the unit carries the
+same label, `<lead>-to-<callee>.<unit-label>.spawn`, its doctrine auditor's included; a probe takes
+`-<n>` instead (`staging.md` § Phase B). When the main session amends an IC with no Lead, the spawns
+it makes for that amendment carry the same labels. A label holds only letters, digits, `-` and `+`;
+any other character of a row id becomes `-`, so a row id can never name a path outside the run
+directory. Anything that reads an edge's name accepts both forms, `-to-<callee>.spawn` and
+`-to-<callee>.<unit-label>.spawn`, and takes the caller and callee from the edge's own `caller:`
+and `callee:` fields (`procedures/org.md` rung 1a).
+
+A probe
 writes only its own `probe-<name>[-<n>]/` directory (`staging.md` § Phase B says how `<n>` is picked). A probe's edge closes as `staging.md` § Phase B
 states, and every other edge as `procedures/org.md` clause 6g states.
 
@@ -143,7 +167,9 @@ the moment its arrows allow.** The main session is one context, so the steps it 
 one after another. Time is saved in what it hands to agents: a unit handed to a Lead (§ Handing a
 unit to a Lead), and a Step 6b row's re-measurement or repair. Dispatch each one as soon as every
 arrow into it is satisfied.
-Dispatch units that write different files together, and units that write the same file one after
+Each unit handed to a Lead carries its unit label (§ Who runs what), so units to one Lead never
+share an edge or an `OUTPUT.md`, whether they run together or one after another. Dispatch units
+that write different files together, and units that write the same file one after
 another (`procedures/org.md` rung 12g), in waves under the concurrent cap (`platform.md` fact 8).
 Keep working on the slot's other writes while they run. The slot is finished when they have
 returned (§ Who runs what). Step 1's early dispatch alone is read at a later step, the one that
@@ -193,12 +219,13 @@ names that file by its absolute path. It never pastes the file or a summary of i
 drifts the moment the file changes. The order carries these lines on top of the REQUEST block and the
 fields the Lead's handbook requires:
 
-> Run audit <the unit>, under <step name>, for run `<run-id>`, root `<root>`. Read `<absolute path to
+> Run audit <the unit>, unit label `<unit-label>`, under <step name>, for run `<run-id>`, root `<root>`. Read `<absolute path to
 > the step file>` and `<absolute path to procedures/amend.md>`, and no other file of the audit
 > procedure. The setup gates already ran; their outcome lines are quoted below, so do not read
 > `audit-setup.md`. Where your files cite a section of another file by name, read only that section,
 > from its heading to the next heading at its level or above. Write your work to
-> `<run-dir>/<your name>/OUTPUT.md`; never `report.md`, which the orchestrating session writes at
+> `<run-dir>/<your name>/<unit-label>/OUTPUT.md`, and give each spawn you make
+> `<your name>-to-<callee>.<unit-label>.spawn` (a probe takes `-<n>` instead); never `report.md`, which the orchestrating session writes at
 > Step 7. A question these files settle is not one for the user: apply the answer they give.
 
 | The unit | The step file the order names |

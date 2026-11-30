@@ -29,6 +29,9 @@ below is being compared against a different handbook.
 often contradicts the first, and only a cold reader notices. `AMBIGUOUS:` opens a `DEF`.
 
 **4. Spawn-edge audit.** Diff the edges observed in `.claude/workforce/work/**` against the org chart.
+Read each edge's caller and callee from its `caller:` and `callee:` fields. An edge named from its
+file is `<caller>-to-<callee>.spawn` or, for an audit unit, `<caller>-to-<callee>.<unit-label>.spawn`
+(`procedures/audit.md` § Who runs what); drop the label before matching the callee.
 An unauthorized edge is a `PERF` against the **caller's** handbook — its Chain of Command section
 failed to constrain. Never against the callee, which merely answered when called.
 
