@@ -2192,9 +2192,10 @@ def hook_registrations(root):
                     if not isinstance(cmd, str):
                         continue
                     for kind, meta in CATALOGS.items():
-                        targets = [(sk, rel) for sk in meta["skills"]
-                                   for rel in re.findall(
-                                       r"skills/%s/([^\s\"'`;|&)<>]*)" % re.escape(sk), cmd)]
+                        targets = [(sk, m.group(1)) for sk in meta["skills"]
+                                   for m in re.finditer(
+                                       r"skills/%s/([^\s\"'`;|&)<>]*)" % re.escape(sk), cmd)
+                                   if not _install_spelled(cmd, m.start())]
                         if targets:
                             out.append({"file": path, "event": event, "kind": kind,
                                         "command": cmd, "targets": targets})
@@ -2273,6 +2274,60 @@ def report(root, args):
     return 1 if unresolved_n else 0
 
 
+# THE INSTALL'S OWN PATH IS NOT THE COPY. A row that runs `~/.claude/skills/code-evaluator/
+# hooks/x.sh` runs the shipped file, which a retirement of the project's copy never touches, so
+# reading it as a copy target refused a retirement for nothing and, once `wf-settings-apply
+# --unwire-copy` removed exactly the rows this refusal names (i2 round 6, R134), would have
+# unwired the user's own install row. The spellings are the ones a settings file can hold.
+def _install_spelled(cmd, start):
+    """Is the `skills/<sk>/` occurrence at `start` in `cmd` a path into the personal install?"""
+    before = cmd[:start]
+    roots = ["~/.claude/", "$HOME/.claude/", "${HOME}/.claude/", "$CLAUDE_CONFIG_DIR/",
+             "${CLAUDE_CONFIG_DIR}/", config_root().rstrip("/") + "/",
+             os.path.join(os.path.expanduser("~"), ".claude") + "/"]
+    return any(before.endswith(r) for r in roots)
+
+
+def registration_removal(hook, verdict):
+    """How this registration meets the retirement of `verdict`: "removes" when it runs a file
+    the retirement removes, "fail-closed" when it names the skill directory itself or a path
+    this cannot read (a `$` or a `..` left after normalising), else None.
+
+    The ONE classifier for both halves of Step 6-F: `migrate` refuses on any non-None answer,
+    and `wf-settings-apply --unwire-copy` removes exactly the "removes" rows and holds the
+    "fail-closed" ones (i2 round 6, R134/R135), so the refusal and the unregistration can
+    never disagree about a row.
+    """
+    if verdict.get("verdict") != "retire" or not verdict.get("removable"):
+        return None
+    name = os.path.basename(verdict["path"])
+    removable = set(r.replace(os.sep, "/") for r in verdict["removable"])
+    found = None
+    for sk, rel in hook.get("targets", []):
+        if sk != name:
+            continue
+        rel = rel.strip("/")
+        if rel:
+            rel = posixpath.normpath(rel)
+            if rel == ".":
+                rel = ""
+        if not rel or "$" in rel or ".." in rel.split("/"):
+            found = "fail-closed"
+        elif (rel in removable or any(r.startswith(rel + "/") for r in removable)) and not found:
+            found = "removes"
+    return found
+
+
+def refusal_rows(root, kinds):
+    """(verdicts by kind, hook registrations of `kinds` each carrying `removal`). The rows a
+    `--migrate` refusal names are exactly those whose `removal` is not None."""
+    verdicts = {k: classify(root, k) for k in kinds}
+    hooks = [h for h in hook_registrations(root) if h.get("kind") in verdicts]
+    for h in hooks:
+        h["removal"] = registration_removal(h, verdicts[h["kind"]])
+    return verdicts, hooks
+
+
 def registration_removes(hook, verdict):
     """Does this settings registration name a file the retirement of `verdict` would remove?
 
@@ -2294,22 +2349,7 @@ def registration_removes(hook, verdict):
     folds both; a path still holding `..` after that leaves the skill directory, and one holding
     `$` has a variable this cannot expand, so both are treated as removed.
     """
-    if verdict.get("verdict") != "retire" or not verdict.get("removable"):
-        return False
-    name = os.path.basename(verdict["path"])
-    removable = set(r.replace(os.sep, "/") for r in verdict["removable"])
-    for sk, rel in hook.get("targets", []):
-        if sk != name:
-            continue
-        rel = rel.strip("/")
-        if rel:
-            rel = posixpath.normpath(rel)
-            if rel == ".":
-                rel = ""
-        if (not rel or "$" in rel or ".." in rel.split("/")
-                or rel in removable or any(r.startswith(rel + "/") for r in removable)):
-            return True
-    return False
+    return registration_removal(hook, verdict) is not None
 
 
 # The file a code-eval commit gate compares the tree against. `wf-code-eval.MARKER` owns the name
@@ -2495,10 +2535,17 @@ def migrate(root, args):
         if v["kind"] in blocked:
             n_reg = sum(1 for h in hooks if h["kind"] == v["kind"] and h["removes"])
             if n_reg:
+                users = {os.path.realpath(os.path.join(config_root(), n))
+                         for n in ("settings.json", "settings.local.json")}
+                n_user = sum(1 for h in hooks if h["kind"] == v["kind"] and h["removes"]
+                             and os.path.realpath(h["file"]) in users)
                 print("\n  REFUSED  %s — %d settings hook registration(s) name a file this "
                       "retirement would remove. Unregister them first; this script does not "
                       "edit settings. `wf-settings-apply --root %s --unwire-copy %s --execute` "
-                      "removes the project rows." % (v["kind"], n_reg, shlex.quote(root), v["kind"]))
+                      "removes the project rows%s." % (
+                          v["kind"], n_reg, shlex.quote(root), v["kind"],
+                          (", and the same with `--scope user` the %d user-scope row(s)" % n_user)
+                          if n_user else ""))
             else:
                 print("\n  REFUSED  %s — ORPHANED GATE: %s is the only writer of %s and no "
                       "shipped stamper is reachable. Run `workforce update` first."

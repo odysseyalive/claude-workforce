@@ -5528,20 +5528,20 @@
     ]
   },
   "sa-unwire-evaluator-copy": {
-    "_why": "AUDIT STEP 6-F WAITED FOR AN UNREGISTRATION NO CODE MADE (i2 round 5, R68). wf-catalog refuses to retire a project evaluator copy while a settings row runs a file it would remove, and it never edits settings; the heal removes only retired workforce rows. `--unwire-copy code-evaluator` removes the project row that runs `.claude/skills/code-evaluator/hooks/gate.sh`, a file the user install (cfg/, as CLAUDE_CONFIG_DIR) also ships, and records it in hooks_removed. The row running `mine.sh`, which the install does not ship, stays with the copy, and so does every other byte. Planted defect: copy_row_target returning None, so nothing is removed and the copy stays refused.",
+    "_why": "AUDIT STEP 6-F WAITED FOR AN UNREGISTRATION NO CODE MADE (i2 round 5, R68). wf-catalog refuses to retire a project evaluator copy while a settings row runs a file it would remove, and it never edits settings; the heal removes only retired workforce rows. `--unwire-copy code`, the kind wf-catalog's refusal prints (i2 round 6, R133), removes the project row that runs `.claude/skills/code-evaluator/hooks/gate.sh`, the file wf-catalog's own classifier says the retirement removes (the user install, cfg/ as CLAUDE_CONFIG_DIR, ships it), and records it in hooks_removed. The row running `mine.sh`, which wf-catalog keeps because the install does not ship it, stays with the copy, and so does every other byte. Planted defect: the round-5 matcher that read the argument as the skill directory name, so `--unwire-copy code` matched `.claude/skills/code/` and removed 0 rows.",
     "script": "wf-settings-apply",
     "env": {
       "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
     },
     "args": [
       "--unwire-copy",
-      "code-evaluator",
+      "code",
       "--execute"
     ],
     "exit": 0,
     "want": [
-      "- PreToolUse  Bash  code-evaluator/hooks/gate.sh",
-      "1 copy registration(s) removed for code-evaluator"
+      "- PreToolUse  Bash  ${CLAUDE_PROJECT_DIR}/.claude/skills/code-evaluator/hooks/gate.sh",
+      "1 copy registration(s) removed · 0 held for code (project scope)"
     ],
     "not": [
       "mine.sh",
@@ -5563,6 +5563,126 @@
         ]
       }
     }
+  },
+  "sa-unwire-copy-ui-design-eval": {
+    "_why": "THE UI KIND HAS TWO DIRECTORY NAMES (i2 round 6, R133). A project copy at `.claude/skills/design-eval/` against an install at `ui-design/` is one kind, `ui`, in wf-catalog's CATALOGS table, which --unwire-copy now reads rather than a table of its own. The row running the copy's `hooks/check.sh`, which the install ships, is removed. Planted defect: the round-5 matcher, which looked for `.claude/skills/ui/` and for an install of the same directory name, so a design-eval copy never matched a ui-design install and 0 rows were removed.",
+    "script": "wf-settings-apply",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--unwire-copy",
+      "ui",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "- PostToolUse  Write  ${CLAUDE_PROJECT_DIR}/.claude/skills/design-eval/hooks/check.sh",
+      "1 copy registration(s) removed · 0 held for ui (project scope)"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/settings.json": {
+        "not": [
+          "design-eval/hooks/check.sh"
+        ]
+      },
+      ".claude/workforce/.settings-owned.json": {
+        "want": [
+          "design-eval/hooks/check.sh"
+        ]
+      }
+    }
+  },
+  "sa-unwire-copy-unshipped-file": {
+    "_why": "A ROW WF-CATALOG REFUSES ON AND --UNWIRE-COPY COULD NEVER REMOVE WAS A DEADLOCK (i2 round 6, R134). `references/mine.md` is not shipped, yet wf-catalog classifies it `retire` (only hooks/ and scripts/ files the install lacks stay), so a SessionStart row that cats it refused the retirement; the round-5 code removed only rows whose file the install also ships, so audit Step 6-F could never complete. --unwire-copy now removes exactly the rows wf-catalog's classifier names. Planted defect: the shipped-file condition restored, which removes 0 rows here.",
+    "script": "wf-settings-apply",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--unwire-copy",
+      "code",
+      "--execute"
+    ],
+    "exit": 0,
+    "want": [
+      "- SessionStart  (no matcher)  cat ${CLAUDE_PROJECT_DIR}/.claude/skills/code-evaluator/references/mine.md",
+      "1 copy registration(s) removed · 0 held for code (project scope)"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/settings.json": {
+        "not": [
+          "mine.md"
+        ]
+      }
+    }
+  },
+  "sa-unwire-copy-user-scope": {
+    "_why": "WF-CATALOG READS USER SCOPE, SO THE UNREGISTRATION MUST TOO (i2 round 6, R135). With `--scope user`, the user-scope row running the copy's `hooks/gate.sh` is removed and recorded in the personal `.settings-owned.json`. The row naming the skill directory itself is a form wf-catalog fails closed on: it is printed HELD verbatim, left in place, and the exit is 1, so Step 6-F holds the kind. The row running the INSTALL's own `~/.claude/skills/code-evaluator/hooks/gate.sh` is not a copy row at all and is neither refused nor removed. Planted defect: user scope refused as in round 5 (exit 2, nothing removed).",
+    "script": "wf-settings-apply",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--unwire-copy",
+      "code",
+      "--scope",
+      "user",
+      "--execute"
+    ],
+    "exit": 1,
+    "want": [
+      "HELD  code",
+      "ls $CLAUDE_PROJECT_DIR/.claude/skills/code-evaluator/  — names the skill directory itself",
+      "- PreToolUse  Bash  $CLAUDE_PROJECT_DIR/.claude/skills/code-evaluator/hooks/gate.sh",
+      "1 copy registration(s) removed · 1 held for code (user scope)"
+    ],
+    "not": [
+      "Traceback",
+      "~/.claude/skills/code-evaluator/hooks/gate.sh  runs"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "want": [
+          "\"model\": \"opus\"",
+          "ls $CLAUDE_PROJECT_DIR/.claude/skills/code-evaluator/",
+          "~/.claude/skills/code-evaluator/hooks/gate.sh"
+        ],
+        "not": [
+          "\"$CLAUDE_PROJECT_DIR/.claude/skills/code-evaluator/hooks/gate.sh\""
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "want": [
+          "code-evaluator/hooks/gate.sh"
+        ]
+      }
+    }
+  },
+  "sa-unwire-copy-unparseable": {
+    "_why": "AN UNPARSEABLE SETTINGS FILE IS NOT UNWIRED, NEVER SKIPPED (i2 round 6, R139). wf-catalog skips a file it cannot parse, so a copy row inside it is invisible to the refusal; --unwire-copy used to print `not read, not written` and exit 0, so Step 6-F read success. It now prints NOT UNWIRED and exits 1, so the kind becomes a HELD row quoting this line. Planted defect: the round-5 skip (exit 0).",
+    "script": "wf-settings-apply",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--unwire-copy",
+      "code",
+      "--execute"
+    ],
+    "exit": 1,
+    "want": [
+      "NOT UNWIRED — .claude/settings.json:"
+    ],
+    "not": [
+      "Traceback"
+    ]
   },
   "sa-hook-user-scope-already-wired": {
     "_why": "EVERY DEFAULT HOOK OFFERED A SECOND TIME ON TOP OF ITSELF. The presence check read ONE file -- `settings_for_scope(root, scope)` -- so it asked `is it wired in the file I am about to write` rather than `is it wired`. Registrations concatenate across scopes exactly as grants do (platform.md fact 17, the argument `union_allow` already makes), and at `root == $HOME` the user `settings.json` and the project `settings.local.json` are siblings in ONE directory: the user-scope hook is visibly live and the project-scope offer lands a second copy that double-fires it. Measured against HEAD's wf-settings-apply on this identical tree: 9 of 9 `would register`, 8 of them already running. This tree resolves project scope to settings.local.json by giving it a workforce key and no hooks, so the two scopes are two real files and not one. THE AGENT HOOK IS THE CONTROL: `wf-widen-agent` is genuinely absent here and MUST still be offered, or the fix would be a blanket suppression that reports every tree already wired. `would register` appearing exactly once is what separates the two.",

@@ -9,13 +9,15 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** the lifted spans in `CATALOG-ANCHOR.md`, the byte copy under
   `.claude/workforce/retired/<skill>-<stamp>/`, the removal of each copy's corpus files, and the
   removal of each dangling `.claude/agents/<name>.md` registration once the install registers that
-  name, and, through `wf-settings-apply --unwire-copy`, each project hook row that runs a file of
-  a retiring copy the install also ships.
+  name, and, through `wf-settings-apply --unwire-copy`, each hook row, at project or user scope,
+  that wf-catalog's refusal names, with each removal recorded in `.settings-owned.json` (the
+  project's, or the personal one for a user-scope row).
 - **Waits for:** Step 6-H, because it refuses to retire a file a hook registration still names. It
   runs before `checksums`.
 - **Runs beside it:** Step 1's early dispatches still out.
-- **Asks the user:** one `!` command when the classifier refuses the `--unwire-copy` write,
-  counted as a hand-back (`audit-setup.md` § Step 0.05, item 2).
+- **Asks the user:** one `!` command per distinct refused write when the auto-mode classifier
+  refuses an `--unwire-copy` write or `wf-catalog --migrate --execute` itself, counted as a
+  hand-back (`audit-setup.md` § Step 0.05, item 2).
 - **Owes the release gate:** nothing. It edits no handbook's text.
 
 ---
@@ -70,19 +72,36 @@ refusal this step unregisters the rows itself and runs the retirement again:
 
 ```
 wf-settings-apply --root <absolute path> --unwire-copy <kind> --execute
+wf-settings-apply --root <absolute path> --unwire-copy <kind> --scope user --execute   # when the refusal names user-scope rows
 wf-catalog --root ${CLAUDE_PROJECT_DIR} --migrate --execute
 ```
 
-`--unwire-copy` removes only a project row that runs a file of the copy which the user install
-also ships, the file `wf-catalog` would remove, and records each in `.settings-owned.json`. A row
-running a file the install does not ship stays with that file. If the classifier refuses the
-write, emit that command as a `!` hand-back in Step 0.05's form. **Duplicated registrations are their own finding** —
+`<kind>` is the catalog kind the refusal prints: `code`, `text`, `security` or `ui`.
+`--unwire-copy` reads wf-catalog's own kind table and classifier, so it removes exactly the rows
+the refusal names and no other: a row running any file the retirement removes, a `references/`
+file the install does not ship included, and for `ui` a copy under either `ui-design` or
+`design-eval`. A row running a file that stays is not refused and is not touched, and neither is a
+row that runs the install's own file. Each removal is recorded in `.settings-owned.json`.
+
+**What makes a kind a HELD row instead of a retirement**, each citing the line the script printed
+(`procedures/discharge.md` § Classification, survivor 4):
+- a row the classifier fails closed on, one naming the skill directory itself, a `$` or a `..`:
+  `--unwire-copy` prints it `HELD` verbatim, leaves it and exits 1;
+- any other `--unwire-copy` failure, `NOT UNWIRED` (a settings file that does not parse, or a
+  write or re-read that failed) or `REFUSED` (a symlinked or hard-linked file, a personal config
+  root): it exits 1, and the row quotes that line;
+- a `wf-catalog` refusal other than the hook one: `ORPHANED GATE`, `no-install`, or
+  `keep-symlink`.
+
+**If the auto-mode classifier refuses a write**, the `--unwire-copy` write or `wf-catalog --migrate
+--execute` itself, emit that command as a `!` hand-back in Step 0.05's form (`audit-setup.md`
+§ Step 0.05, item 2). On the user's reply, re-read and re-run `wf-catalog --migrate --execute`. **Duplicated registrations are their own finding** —
 `odyssey-alive` carried `chain-image-eval.sh` twice on `PostToolUse` before this step existed, which is
 the double activation this migration exists to end rather than to create.
 
 **Report `INV-CATMIG`, then re-run `wf-catalog` and report `INV-CATALOG`** (`references/invariants.md`
 rows 43 and 44). The run is not finished
 until every kind reads `install`. A kind still reading `project` after this step is a defect in the
-step, not a state to report, except one held behind a refused `--unwire-copy` write: that is a
-HELD row citing the command, and Step 6b holds it (`procedures/discharge.md` § Classification,
+step, not a state to report, except a kind held as listed above: that is a HELD row citing its
+line or its `!` command, and Step 6b holds it (`procedures/discharge.md` § Classification,
 survivor 4).
