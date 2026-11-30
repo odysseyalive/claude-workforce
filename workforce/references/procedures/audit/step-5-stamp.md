@@ -108,7 +108,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     an earlier run is still `stopped` here, because Step 6b applies it later in this run. When 6b
     applies it, the record reads `applied` with its `**Closed:**` time, the narrowed handbook is
     released by its own re-probe and restamped under its `AMD` (`procedures/amend.md` Step 7), and
-    this step does not run again: the closing `verify` reads the result. From then on rule 5 counts
+    this step does not run again. The closing `verify` reads the result. From then on rule 5 counts
     only the amendments after that time.
   - **Excused `UNRELEASED` handbooks are three classes besides `stopped`, each reported by name.**
     The first is DEGRADED: marked `not probed (spawning unavailable) in run <run-id>` for this
