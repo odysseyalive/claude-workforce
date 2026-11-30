@@ -18,7 +18,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   reports both numbers.
 - **Owes the release gate:** item 3 names the probes of Step 5's change set. The list is every
   handbook Steps 5c, 5d, 5e, 5g or 5h edited, one probe each, dispatched in waves once Step 5h has run
-  and before Step 5-STAMP. The main session dispatches each probe except one whose handbook a Lead
+  and before Step 5-STAMP. In a run that can spawn, every carried-in `UNRELEASED` handbook is on it
+  too (item 3). The main session dispatches each probe except one whose handbook a Lead
   amended at Step 5c: that Lead's second unit runs it (`step-5c-recruit-remediate.md`).
 - **Settled here:**
   - Steps 5e and 5g are on item 3's list because a change set is every edit made since the last
@@ -318,7 +319,10 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    only a probe can show, so it re-opens the release gate as an amendment does (the Off-the-Street
    Release Gate (`SKILL.md`) rule 6). The list is every handbook Steps 5c, 5d, 5e, 5g or 5h edited, one probe each
    (`staging.md` § Phase B, one probe per change set), and it goes out once Step 5h has run, before
-   Step 5-STAMP. A handbook that cannot be
+   Step 5-STAMP. **In a run that can spawn, every carried-in `UNRELEASED` handbook is on the list
+   too:** an `amended` record with no release from an earlier run, one an earlier DEGRADED run
+   restamped included. `"$WF/bin/wf-stamp" --root <root>` in report mode lists each as
+   `! UNRELEASED <name>`, and nothing else probes it. A handbook that cannot be
    probed is handled by the rule "One handbook that cannot be probed" (`step-5-stamp.md`, Settled
    here). Every `+ versioned` line
    `--versions --execute` printed is on it, and so is each handbook those steps edited that it

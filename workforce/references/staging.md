@@ -165,7 +165,10 @@ before it spawns, and a probe that returned without writing its directory still 
 Lead learns of the main session's earlier probes this way. The edge carries the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
 message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned
-<VERDICT>`, the form `wf-org-chart` reads a verdict from. A probe is a spawn, and the
+<VERDICT>`, the form `wf-org-chart` reads a verdict from. **A FAIL names its section:** `FAIL:
+<section heading>: <why>`, and an AMBIGUOUS verdict whose question is about one section takes the
+same form, `AMBIGUOUS: <section heading>: <question>`. Release-gate rule 5 compares those sections
+(`wf-stamp`); a verdict that names none matches any section. A probe is a spawn, and the
 spawn ledger is what `review` diffs against the chart — a run whose spawns are invisible to it has no
 backstop at all (`enforcement.md`: the chain of command detects, it does not prevent).
 

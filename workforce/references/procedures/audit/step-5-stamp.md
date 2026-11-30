@@ -25,8 +25,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        `STAMP-REMOVED`, because it writes neither without `--restamp`, on any `UNRELEASED`
        handbook, and on any handbook it holds. That exit is read, never gating. The authority
        gates an `UNSTAMPED` or `PRE-FOLD` handbook this run moved, judged by content against the
-       run's backup, exactly as command 2 gates a MISMATCH: it is stamped only when its latest
-       verdict in this run is `PASS`, and otherwise printed `~ held <name>` and left unstamped.
+       run's backup, exactly as command 2 gates a MISMATCH, in the same order and with the same
+       release check (below): it is stamped only when nothing below holds it, and otherwise
+       printed `~ held <name>` or `~ stopped <name>` and left unstamped.
        One the backup holds byte for byte was not this run's to gate and is stamped. With no
        backup every such handbook is gated.
     2. `--execute --restamp --authority <run-dir>` must exit 0. It reaches only what this run
@@ -37,23 +38,32 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        over the run directory alone: each closed `.spawn` edge, each `probe-verdicts` table, a
        `--released` citing a report under the run, and an EMP Release Record line naming
        `work/<run-id>/`. A `probe-<name>[_<n>]/OUTPUT.md` holds no verdict and only shows that a
-       probe ran. It skips three kinds of MISMATCH handbook, prints each `~ held <name>` with the
-       reason, and leaves the MISMATCH in place:
-       - an `UNRELEASED` handbook that is not DEGRADED;
-       - a handbook whose latest verdict in this run is not exactly `PASS`;
-       - a handbook with no verdict in this run, unless it is DEGRADED and no probe of it ran in
-         this run.
+       probe ran. It checks each MISMATCH handbook in this order, and the first that applies
+       decides:
+       1. an ORG record with `**Trigger:** split-proposal`, `**Status:**` `proposed` or
+          `ratified`, naming it on its `**Affects:**` line, in this run or any earlier one:
+          printed `~ stopped <name>` with that record. `declined`, `applied` and `reverted`
+          release it;
+       2. a probe edge of it with no `closed:` line: `~ held`, `held:pending`, whatever earlier
+          verdicts say, because the open probe is its latest verdict;
+       3. an `UNRELEASED` handbook that is not DEGRADED: `~ held`;
+       4. a handbook whose latest verdict in this run is not exactly `PASS`: `~ held`;
+       5. a handbook with no verdict in this run, unless it is DEGRADED and no probe of it ran in
+          this run: `~ held`.
 
-       A handbook whose last two verdicts in this run are FAIL or AMBIGUOUS, in order, and that an
-       ORG record with `**Trigger:** split-proposal` names on its `**Affects:**` line, is printed
-       `~ stopped <name>` with that record instead. With no such record it stays `~ held`, and
-       the reason names the record rule 5 owes. Commands 1 and 2 each end with
+       Rule 5 counts two FAILs **on the same section** (`staging.md` § Phase B states the verdict
+       form `FAIL: <section heading>: <why>`). When its last two verdicts in this run are FAIL or
+       AMBIGUOUS on one section, in order, and no live ORG record exists, it is `~ held`, and the
+       reason names the record rule 5 owes. A verdict that names no section, an AMBIGUOUS
+       question naming none included, matches any section. Commands 1 and 2 each end with
        `LEFT UNSTAMPED under <run-dir>: held:HELD <n> (<names>) · held:UNAVAILABLE <n> (<names>) ·
-       held:pending <n> (<names>) · stopped <n> (<names>) · pre-existing <n> (<names>)`.
+       held:pending <n> (<names>) · stopped <n> (<names>) · pre-existing <n> (<names>) ·
+       degraded <n> (<names>)`.
        `held:HELD` is a handbook whose latest verdict in this run is a FAIL or AMBIGUOUS,
        `held:UNAVAILABLE` one whose latest verdicts are all `UNAVAILABLE`, and `held:pending`
-       anything else held: no verdict yet, a PASS not yet recorded as a release, or two FAILs with
-       no ORG record filed. An exit 1 whose only causes are excused rows (below) is
+       anything else held: a probe still out, no verdict yet, a PASS not yet recorded as a
+       release, or two FAILs on one section with no ORG record filed. `degraded` names each
+       handbook the command stamped under this run's DEGRADED mark with no verdict in the run. An exit 1 whose only causes are excused rows (below) is
        reported, and the step goes on.
     3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
        moved, or on a stale pin, and the read is never gating.
@@ -69,7 +79,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     an `UNAVAILABLE` one's MISMATCH and `UNRELEASED`, a `stopped` one's MISMATCH and `UNRELEASED`, a
     `pre-existing` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named from commands 1
     and 2's `LEFT UNSTAMPED` lines: a HELD handbook under `held:HELD`, an `UNAVAILABLE` one under
-    `held:UNAVAILABLE`. A run whose backup was declined has nothing to scope with, so
+    `held:UNAVAILABLE`, a DEGRADED one under `degraded`. A run whose backup was declined has nothing to scope with, so
     commands 2 and 4 exit 2. Every MISMATCH and DRIFT then stays, is named, and goes to the
     operator, and the step goes on. A handbook under `held:pending`, or a `held:HELD` one the
     run does not hold for the human key, means the wait above did not clear, and it stops the run.
@@ -81,8 +91,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     `UNRELEASED`, and the main session files an ORG record with `**Trigger:** split-proposal`,
     proposing a split or scope reduction
     (`procedures/audit.md` § Handing a unit to a Lead, `SKILL.md` Off-the-Street Release Gate
-    rule 5). It is neither released nor HELD, and it waits on nothing in this run. It stays
-    unstamped until the ORG record is applied.
+    rule 5). It is neither released nor HELD, and it waits on nothing in this run. `stopped` is
+    decided before the `UNRELEASED` hold, so an `amended` record never turns it into `held:HELD`.
+    It stays `stopped` in every later run while the record is `proposed` or `ratified`.
   - **Excused `UNRELEASED` handbooks are three classes besides `stopped`, each reported by name.**
     The first is DEGRADED: marked `not probed (spawning unavailable) in run <run-id>` for this
     run (`SKILL.md` Off-the-Street
