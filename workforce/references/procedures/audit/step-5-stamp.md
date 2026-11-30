@@ -246,7 +246,7 @@ them.*
 The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts, always:
 
 ```
-INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 (2 DEGRADED) · 0 declined
+INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 · 0 declined
 ```
 
 A declined refresh names the shipped rule that refused it — the uncited-refusal shape every other
