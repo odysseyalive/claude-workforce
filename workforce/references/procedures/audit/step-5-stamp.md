@@ -67,7 +67,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     nonzero cause after the restamps stops the run too.
   - **A handbook stopped under rule 5 is excused too, as `stopped`, and is reported by name with
     its ORG record.** After the second consecutive FAIL, amending stops, the handbook is charted
-    `UNRELEASED`, and an ORG record proposing a split or scope reduction is filed
+    `UNRELEASED`, and the main session files an ORG record proposing a split or scope reduction
     (`procedures/audit.md` § Handing a unit to a Lead, `SKILL.md` Off-the-Street Release Gate
     rule 5). It is neither released nor HELD, and it waits on nothing in this run. It stays
     unstamped until the ORG record is applied.
