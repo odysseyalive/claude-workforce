@@ -86,7 +86,8 @@ row that runs the install's own file. Each removal is recorded in `.settings-own
 **What makes a kind a HELD row instead of a retirement**, each citing the line the script printed
 (`procedures/discharge.md` § Classification, survivor 4):
 - a row the classifier fails closed on, one naming the skill directory itself, a `$` or a `..`:
-  `--unwire-copy` prints it `HELD` verbatim, leaves it and exits 1;
+  `--unwire-copy` prints it `HELD` verbatim, leaves it and exits 1, and `wf-catalog` prints it
+  `HELD` apart from its remedy line, with or without a trailing slash on the directory;
 - any other `--unwire-copy` failure, `NOT UNWIRED` (a settings file that does not parse, or a
   write or re-read that failed) or `REFUSED` (a symlinked or hard-linked file, a personal config
   root): it exits 1, and the row quotes that line;

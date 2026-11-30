@@ -2202,9 +2202,14 @@ def hook_registrations(root):
                     if not isinstance(cmd, str):
                         continue
                     for kind, meta in CATALOGS.items():
-                        targets = [(sk, m.group(1)) for sk in meta["skills"]
+                        # THE SKILL DIRECTORY ITSELF, WITH OR WITHOUT ITS SLASH (i2 round 7,
+                        # R183). Only `skills/<sk>/…` matched, so `cd …/design-eval && true`
+                        # was neither refused nor held. A bare `skills/<sk>` ending at a
+                        # delimiter is the directory, which fails closed.
+                        targets = [(sk, m.group(1) or "") for sk in meta["skills"]
                                    for m in re.finditer(
-                                       r"skills/%s/([^\s\"'`;|&)<>]*)" % re.escape(sk), cmd)
+                                       r"skills/%s(?:/([^\s\"'`;|&)<>]*))?(?=[\s\"'`;|&)<>]|$)"
+                                       % re.escape(sk), cmd)
                                    if not _install_spelled(cmd, m.start())]
                         if targets:
                             out.append({"file": path, "event": event, "kind": kind,
@@ -2429,8 +2434,19 @@ def migrate(root, args):
     hooks = [h for h in hook_registrations(root) if h.get("kind") in set(kinds)]
     by_kind = {v["kind"]: v for v in verdicts}
     for h in hooks:
-        h["removes"] = registration_removes(h, by_kind.get(h["kind"], {}))
+        h["removal"] = registration_removal(h, by_kind.get(h["kind"], {}))
+        h["removes"] = h["removal"] is not None
     blocked = {h["kind"] for h in hooks if h["removes"]}
+    # AN UNPARSEABLE FILE IS ONE FINDING, NOT ONE PER KIND (i2 round 7, R186). Each kind keeps
+    # its own row, because each kind's refusal names the file, but the listing and INV-CATMIG
+    # count the file once.
+    shown, seen_bad = [], set()
+    for h in hooks:
+        if h.get("unreadable"):
+            if h["file"] in seen_bad:
+                continue
+            seen_bad.add(h["file"])
+        shown.append(h)
     stamper = code_eval_stamper(root)
     gates = code_eval_gates(root, stamper)
     orphan = orphaned_stamp(root, by_kind.get("code", {}), stamper)
@@ -2499,11 +2515,13 @@ def migrate(root, args):
         if len(rest) > 4:
             print("               STAYS      … and %d more" % (len(rest) - 4))
 
-    if hooks:
+    if shown:
         print("\n  hook registrations pointing into a project copy:")
-        for h in hooks:
+        for h in shown:
             dup = "  ** REGISTERED %d TIMES **" % h["duplicate"] if h.get("duplicate") else ""
             what = ("unreadable, so it may name a removed file: REFUSED" if h.get("unreadable")
+                    else "names the skill directory itself, a `$` or a `..`: HELD, "
+                         "unregister it by hand" if h.get("removal") == "fail-closed"
                     else "names a file this retirement REMOVES" if h.get("removes")
                     else "its file stays")
             print("    %-13s %s%s  · %s" % (h["event"], h["command"], dup, what))
@@ -2520,8 +2538,8 @@ def migrate(root, args):
 
     print("\nINV-CATMIG   %d file(s) removable · %d stay · %d cited · %d hook registration(s)%s"
           " · %d code-eval gate(s)%s"
-          % (n_removable, n_kept, sum(len(v.get("cited") or {}) for v in verdicts), len(hooks),
-             " · %d duplicated" % sum(1 for h in hooks if h.get("duplicate")) if hooks else "",
+          % (n_removable, n_kept, sum(len(v.get("cited") or {}) for v in verdicts), len(shown),
+             " · %d duplicated" % sum(1 for h in shown if h.get("duplicate")) if shown else "",
              len(gates or []),
              "".join((" · %d kind(s) REFUSED on hooks" % n_hook_refused if n_hook_refused else "",
                       " · code REFUSED on an orphaned gate" if orphan else ""))))
@@ -2552,22 +2570,43 @@ def migrate(root, args):
             if n_reg:
                 users = {os.path.realpath(os.path.join(config_root(), n))
                          for n in ("settings.json", "settings.local.json")}
-                n_user = sum(1 for h in hooks if h["kind"] == v["kind"] and h["removes"]
-                             and os.path.realpath(h["file"]) in users)
+                # A FAIL-CLOSED ROW IS HELD, NEVER UNDER THE REMEDY LINE (i2 round 7, R184).
+                # `--unwire-copy` holds such a row, so counting it under the command that
+                # "removes" the rows sent a second pass to a command that removed 0.
+                mine = [h for h in hooks if h["kind"] == v["kind"] and h["removes"]
+                        and not h.get("unreadable")]
+                gone = [h for h in mine if h["removal"] == "removes"]
+                n_proj = sum(1 for h in gone if os.path.realpath(h["file"]) not in users)
+                n_user = sum(1 for h in gone if os.path.realpath(h["file"]) in users)
+                user_line = (" `wf-settings-apply --root %s --unwire-copy %s --scope user "
+                             "--execute` removes the %d user-scope row(s), which that file does "
+                             "not hold." % (shlex.quote(root), v["kind"], n_user)) if n_user else ""
                 bad = sorted({h["file"] for h in hooks if h["kind"] == v["kind"]
                               and h.get("unreadable")})
                 if bad:
+                    # THE KIND IS HELD ON THE PARSE ERROR ALONE (i2 round 7, R188): the
+                    # user-scope rows are still unwired meanwhile, so the refusal names them.
                     print("\n  REFUSED  %s — %s does not parse, so a registration in it may name "
                           "a file this retirement would remove. Repair it first; this script "
-                          "does not edit settings." % (v["kind"], ", ".join(bad)))
+                          "does not edit settings.%s" % (v["kind"], ", ".join(bad), user_line))
                     continue
-                print("\n  REFUSED  %s — %d settings hook registration(s) name a file this "
-                      "retirement would remove. Unregister them first; this script does not "
-                      "edit settings. `wf-settings-apply --root %s --unwire-copy %s --execute` "
-                      "removes the project rows%s." % (
-                          v["kind"], n_reg, shlex.quote(root), v["kind"],
-                          (", and the same with `--scope user` the %d user-scope row(s)" % n_user)
-                          if n_user else ""))
+                for h in mine:
+                    if h["removal"] == "fail-closed":
+                        print("\n  HELD     %s — %s  %s  %s names the skill directory itself, "
+                              "a `$` or a `..`; `--unwire-copy` holds it, so unregister it by "
+                              "hand" % (v["kind"], h["file"], h["event"], h["command"]))
+                if gone:
+                    print("\n  REFUSED  %s — %d settings hook registration(s) name a file this "
+                          "retirement would remove. Unregister them first; this script does not "
+                          "edit settings.%s%s" % (
+                              v["kind"], len(gone),
+                              (" `wf-settings-apply --root %s --unwire-copy %s --execute` "
+                               "removes the %d project row(s)." % (shlex.quote(root), v["kind"],
+                                                                    n_proj)) if n_proj else "",
+                              user_line))
+                else:
+                    print("\n  REFUSED  %s — held on the row(s) above; no command removes them"
+                          % v["kind"])
             else:
                 print("\n  REFUSED  %s — ORPHANED GATE: %s is the only writer of %s and no "
                       "shipped stamper is reachable. Run `workforce update` first."
