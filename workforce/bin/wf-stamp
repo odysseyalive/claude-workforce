@@ -1567,8 +1567,14 @@ def is_degraded(root, name, body, run):
     rx = degraded_mark_rx(run)
     if rx.search(body):
         return True
-    pattern = os.path.join(root, ".claude", "workforce", "personnel", f"EMP-*-{glob.escape(name)}.md")
-    for emp in glob.glob(pattern):
+    # THE EMP FILE'S NAME SEGMENT MATCHES EXACTLY (i2 round 6, R150): `EMP-*-tool.md` also
+    # globbed `EMP-…-my-tool.md`, so `my-tool`'s mark excused `tool`.
+    emp_rx = _load_sibling("wf-org-chart").EMP_RX
+    pattern = os.path.join(root, ".claude", "workforce", "personnel", "EMP-*.md")
+    for emp in sorted(glob.glob(pattern)):
+        m = emp_rx.match(os.path.basename(emp))
+        if not m or m.group(1) != name:
+            continue
         try:
             if rx.search(open(emp, encoding="utf-8").read()):
                 return True

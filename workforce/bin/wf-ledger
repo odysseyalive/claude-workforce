@@ -107,13 +107,16 @@ BODIES = {
 }
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-_ID_RE = re.compile(r"^(INC|DEC|PAT|FLW|EMP|PERF|DEF|AMD|RFI|ORG)-([A-Za-z0-9._-]+)$")
+# `+` IS AN ID CHARACTER (i2 round 6, R123): an audit re-dispatch names its AMD with the unit
+# label, `AMD-…-6k-<h>+a` (`procedures/audit.md` § Who runs what), and without it the record was
+# invisible to `index` and `check`. `+` never names a path outside the store.
+_ID_RE = re.compile(r"^(INC|DEC|PAT|FLW|EMP|PERF|DEF|AMD|RFI|ORG)-([A-Za-z0-9._+-]+)$")
 # Field lines are LINE-ANCHORED. `**Status:**` inside a fenced example in a body is
 # documentation about the format, not the record's own field, and a substring test
 # would read it as one.
 _FIELD_RE = {f: re.compile(r"^\*\*%s:\*\*[ \t]*(.*)$" % f, re.M) for f in FIELDS}
 _INDEX_ROW_RE = re.compile(
-    r"^- `(?P<id>[A-Za-z]+-[A-Za-z0-9._-]+)` — (?P<type>[A-Z]+)"
+    r"^- `(?P<id>[A-Za-z]+-[A-Za-z0-9._+-]+)` — (?P<type>[A-Z]+)"
     r"(?: — (?P<status>[a-z]+) — subjects: (?P<subjects>.*?))?"
     r"(?: — anchors: (?P<anchors>.*?))?"
     # THE ORG FAMILY'S SUMMARY TAIL. `index` carries those rows through verbatim
@@ -124,12 +127,12 @@ _INDEX_ROW_RE = re.compile(
     r"(?P<summary> — .*?)?$", re.M)
 # Any row at all, whatever follows the ID. Deliberately looser than the row grammar
 # above, because carrying a row forward must not depend on being able to parse it.
-_ANY_ROW_RE = re.compile(r"^- `(?P<id>[A-Za-z]+-[A-Za-z0-9._-]+)` — .*$", re.M)
+_ANY_ROW_RE = re.compile(r"^- `(?P<id>[A-Za-z]+-[A-Za-z0-9._+-]+)` — .*$", re.M)
 # A LINK TO A RECORD FILE — the shape a Records Owner keeps by hand, `- [ID](ID.md) — …`
 # under section headings. The TARGET names the record, never the link text, and a
 # relative prefix (`./`, `defects/`) is allowed. A record named only in narrative prose is
 # NOT indexed by this: a sentence that mentions an ID is not a row a reader can find it by.
-_LINK_RE = re.compile(r"\]\(<?(?:\./)?(?:[\w.-]+/)*(?P<id>[A-Za-z]+-[A-Za-z0-9._-]+)\.md>?"
+_LINK_RE = re.compile(r"\]\(<?(?:\./)?(?:[\w.-]+/)*(?P<id>[A-Za-z]+-[A-Za-z0-9._+-]+)\.md>?"
                       r"(?:#[^)\s]*)?\)")
 # The marker pair `index --execute` writes into an index it did not generate.
 GENERATED_MARK = "Regenerated from the filesystem by `wf-ledger index`"

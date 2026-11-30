@@ -288,7 +288,22 @@ def _mtime(path):
         return None
 
 
+# AN EXACT EMPLOYEE NAME IS TRIED BEFORE ANY SUFFIX IS STRIPPED (i2 round 6, R150). The lazy
+# `(.+?)(?:-r\d+)?` of PROBE_FORMS[0] read `probe-tool-r2` as a probe of `tool` on a chart that
+# also holds `tool-r2`. Each form's whole name part, less only a `_<n>` counter, is tried
+# against the names first; the stripping forms run only when none is an employee.
+PROBE_EXACT = (re.compile(r"^(?:re-?)?probe-(.+)$"),
+               re.compile(r"^(.+)-(?:re-?probe|probe|cold-reader)$"))
+
+
 def _probe_target(callee, names):
+    for rx in PROBE_EXACT:
+        m = rx.match(callee)
+        if not m:
+            continue
+        for cand in (m.group(1), PROBE_SUFFIX_RX.sub("", m.group(1))):
+            if cand in names:
+                return cand
     for rx in PROBE_FORMS:
         m = rx.match(callee)
         if not m:

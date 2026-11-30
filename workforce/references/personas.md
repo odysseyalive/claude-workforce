@@ -30,7 +30,8 @@ The residual gap is real and narrow: a collision introduced by hand-editing `.cl
 audits goes unnoticed until the next `verify`. A host that wants edit-time detection writes its own
 hook.
 
-**Name rules:** lowercase and hyphens only; no colons (reserved for plugin scoping — a file with one
+**Name rules:** lowercase letters, digits and hyphens only (`staging.md` § Phase B and
+`procedures/audit.md` read a name the same way); no colons (reserved for plugin scoping — a file with one
 is not loaded); stable once hired. Renaming an employee is a `transfer`, not an edit — the name is
 referenced by the chart, the `ORG-CHAIN` blocks of its manager and peers, and its personnel file.
 

@@ -12949,6 +12949,70 @@
       "Traceback"
     ]
   },
+  "ledger-amd-plus-id": {
+    "_why": "AN AUDIT RE-DISPATCH'S AMD CARRIES `+` (i2 round 6, R123). `AMD-2026-11-30-guard-6k-1a2b3c4d+a.md` is the name procedures/audit.md gives an AMD written by a re-dispatched 6-K unit. `_ID_RE` excluded `+`, so the record was invisible to `index` and `check`, and the index read clean with it missing. Fixed, check counts it on disk and reports it NOT INDEXED against an index that lacks it. Planted defect: the old `[A-Za-z0-9._-]` id class, which reports 2 records and a clean index.",
+    "script": "wf-ledger",
+    "args": [
+      "check"
+    ],
+    "exit": 2,
+    "want": [
+      "wf-ledger check — 3 record(s) on disk, 1 project record(s)",
+      "NOT INDEXED: AMD-2026-11-30-guard-6k-1a2b3c4d+a is on disk"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "orgchart-probe-exact-name": {
+    "_why": "AN EXACT EMPLOYEE NAME WINS OVER SUFFIX STRIPPING (i2 round 6, R150). `tool` and `tool-r2` are both employees; `probe-tool` closed PASS and `probe-tool-r2` FAIL. PROBE_FORMS[0]'s lazy `(.+?)(?:-r\\d+)?` read `probe-tool-r2` as tool's probe, so tool charted the FAIL and tool-r2 charted unprobed. Fixed, every form tries the whole name first. Planted defect: PROBE_EXACT removed, which charts tool NOT RELEASED.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0",
+      "--execute"
+    ],
+    "exit": 1,
+    "want": [
+      "release     PASS 1 · NOT-RELEASED 1 · UNRELEASED 0 · NOT-PROBED 0",
+      "NOT-RELEASED: tool-r2",
+      "ROLE-UNWRITTEN 2"
+    ],
+    "not": [
+      "NOT-RELEASED: tool,",
+      "NOT-RELEASED: tool\n",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/org-chart.md": {
+        "want": [
+          "- Release: probe PASS 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-tool.spawn)",
+          "- Release: NOT RELEASED — probe FAIL: Procedure: step 2 names no output path 2026-11-29 (work/audit-20261129T090000Z/audit-to-probe-tool-r2.spawn)"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-degraded-other-emp": {
+    "_why": "THE DEGRADED MARK IS READ FROM THE HANDBOOK'S OWN EMP FILE (i2 round 6, R150). The stamp-restamp-audit-degraded tree with the marked EMP file renamed to `EMP-2026-01-01-my-g.md`, another employee's. is_degraded globbed `EMP-*-g.md`, which matches `…-my-g.md`, so g was restamped unreleased on my-g's mark. Fixed, the name segment must equal g, so g is held. Planted defect: the old glob, which restamps g.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g",
+      "degraded 0"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ]
+  },
   "stamp-restamp-audit-no-backup": {
     "_why": "No Step 0.2 archive for the run, so nothing can tell a stamp the run moved from drift it found. The audit-authority restamp is refused, exit 2, nothing written, rather than blessing every MISMATCH as 2b7ce8fc's wf-stamp did.",
     "script": "wf-stamp",
