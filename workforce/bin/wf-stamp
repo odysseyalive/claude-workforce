@@ -1766,10 +1766,16 @@ def split_record(root, name):
 # handbook's latest closed split-proposal ORG record (`applied`, `declined` or `reverted`), so a
 # revert or a decline starts it again. Two consecutive AMDs whose verdicts FAIL on one section
 # are rule 5. Verdicts come from every run, because one rule-5 pair can span two audits.
+# THE RE-PROBE LINE IS READ IN LINEAR TIME (i2 round 7, security review). Its verdict ran
+# `.*?` into `[ \t]*$`, so a run of spaces followed by anything but the line's end, a pasted
+# non-breaking space included, retried the whole run at every character: 100,000 spaces took
+# 72 seconds. The verdict now ends on its last character that is not a space or a tab, found by
+# one backtrack, and it holds exactly what it held before.
 ORG_CLOSED_STATUSES = ("applied", "declined", "reverted")
 ORG_CLOSED_RX = re.compile(r"^\*\*Closed:\*\*\s*(\S+)", re.M)
 REPROBE_LINE_RX = re.compile(
-    r"^Cold-executor probe re-run:[ \t]*((?:PASS|FAIL|AMBIGUOUS|UNAVAILABLE)(?![/A-Za-z]).*?)[ \t]*$",
+    r"^Cold-executor probe re-run:[ \t]*"
+    r"((?:PASS|FAIL|AMBIGUOUS|UNAVAILABLE)(?![/A-Za-z])(?:[^\n]*[^ \t\n])?)[ \t]*$",
     re.M)
 _ALL_RUN_VERDICTS = {}
 
@@ -2640,14 +2646,28 @@ def record_amendment(root, args):
 # a probe directory has exactly one edge naming it as its callee. `--released` checks that edge:
 # one and only one, the probe of the handbook it releases, not closed on anything but PASS, and
 # the caller `--caller` names when it is given.
-def release_owner(root, real, name, caller=None):
+# THE SEARCH STAYS IN THE REPORT'S RUN (i2 round 7, security review). The edges were looked for
+# under the probe directory's parent, so `<root>/probe-g/OUTPUT.md` walked the whole project
+# and took an edge from any run as the report's own. A report must sit under
+# `.claude/workforce/work/<run-id>/`, where `staging.md` § Phase B puts every probe and edge,
+# and only that run directory is searched.
+def release_run_dir(root, real):
+    """`<root>/.claude/workforce/work/<run-id>` holding the report `real`, or None when it is
+    not inside one. Both paths are already resolved."""
+    work = os.path.join(root, ".claude", "workforce", "work")
+    parts = os.path.relpath(real, work).split(os.sep)
+    if len(parts) < 2 or parts[0] in (os.curdir, os.pardir):
+        return None
+    return os.path.join(work, parts[0])
+
+
+def release_owner(root, real, run_dir, name, caller=None):
     """None when the cited report may release `name`, else the reason it may not."""
     probe_dir = os.path.dirname(real)
     callee = os.path.basename(probe_dir)
     if not re.match(r"^(?:re-?)?probe-", callee):
         return None
     chart = _load_sibling("wf-org-chart")
-    run_dir = os.path.dirname(probe_dir)
     edges = []
     for dirpath, dirnames, filenames in os.walk(run_dir, followlinks=False):
         dirnames[:] = sorted(d for d in dirnames if not re.match(r"^(?:re-?)?probe-", d))
@@ -2693,6 +2713,12 @@ def record_release(root, args):
         print(f"wf-stamp: --released REFUSED: {ev!r} is not a file inside {root}. Cite the "
               f"probe report that returned PASS", file=sys.stderr)
         return 2
+    run_dir = release_run_dir(real_root, real)
+    if run_dir is None:
+        print(f"wf-stamp: --released REFUSED: {ev!r} is not under "
+              f".claude/workforce/work/<run-id>/. Cite the probe report in the run directory "
+              f"that wrote its edge", file=sys.stderr)
+        return 2
     if not args.agent:
         print("wf-stamp: --released needs --agent <name>", file=sys.stderr)
         return 2
@@ -2703,7 +2729,7 @@ def record_release(root, args):
               f"{', '.join(unresolved or args.agent)}", file=sys.stderr)
         return 2
     for name, _path, _kind in targets:
-        owner = release_owner(real_root, real, name, getattr(args, "caller", None))
+        owner = release_owner(real_root, real, run_dir, name, getattr(args, "caller", None))
         if owner:
             print(f"wf-stamp: --released REFUSED, nothing written: {owner}", file=sys.stderr)
             return 2
@@ -2770,7 +2796,8 @@ def main():
     ap.add_argument("--amended", metavar="AMD",
                     help="record an amendment under this AMD record; needs --agent")
     ap.add_argument("--released", metavar="REPORT",
-                    help="record the re-probe PASS in this report; needs --agent")
+                    help="record the re-probe PASS in this report, which must sit under "
+                         ".claude/workforce/work/<run-id>/; needs --agent")
     ap.add_argument("--caller", metavar="NAME",
                     help="with --released: the caller whose probe edge the report must be "
                          "(`audit`, or the Lead's name)")

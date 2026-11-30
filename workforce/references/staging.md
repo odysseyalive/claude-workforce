@@ -169,7 +169,8 @@ so `audit-to-probe-ops-1_4` and `ops-lead-to-probe-ops-1_4` could both be create
 `OUTPUT.md`. Use `mkdir <dir>` in a shell, never `mkdir -p`, or `os.mkdir` in code. When it fails
 because the directory exists, the caller takes the next `<n>` and tries again. `wf-stamp
 --released` refuses a report whose directory more than one edge names, and with `--caller <name>`
-one that another caller's edge names. No shipped script writes an edge. A
+one that another caller's edge names. It reads edges only in the report's own run directory, and
+refuses a report that is not under `.claude/workforce/work/<run-id>/`. No shipped script writes an edge. A
 Lead learns of the main session's earlier probes this way. The edge carries the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
 message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned

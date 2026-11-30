@@ -17,6 +17,8 @@ spellings of one assertion, all read). A stdin-driven script (the hook) takes
 variable name to value, where `null` UNSETS the variable in the child. A case about
 file age takes `mtime`: a map of path inside the tree to its age in seconds.
 A case about the working directory takes `cwd`: a path inside the tree to run from.
+A case about speed takes `timeout`: the seconds the script may run, at most the 120 every
+case gets.
 
 **Exit code and output are both checked.** A script that exits correctly while
 reporting the wrong thing is the failure this project keeps finding — a report that
@@ -54,7 +56,7 @@ BIN = os.path.join(ROOT, "workforce", "bin")
 # be invented, but it can no longer be ignored. Measured 2026-09-13.
 NEGATIVE_KEYS = ("not", "must_not", "reject")
 ROW_KEYS = {"script", "exit", "args", "env", "want", "after", "chmod", "concurrent", "mtime",
-            "subst", "hardlink", "git", "before", "cwd",
+            "subst", "hardlink", "git", "before", "cwd", "timeout",
             "stdin_file", "stdin_raw", "_why", *NEGATIVE_KEYS}
 AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_KEYS}
 GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index"}
@@ -207,6 +209,19 @@ def fill_complete_installs(tree):
 CASE_TIMEOUT = 120
 
 
+# A CASE ABOUT SPEED NAMES ITS OWN BOUND (i2 round 7, wf-stamp's re-probe regex). The
+# quadratic regex took 72 seconds on its fixture line, inside the 120 above, so the case
+# passed slow and could not tell the fix from the defect. `timeout` tightens the bound on
+# the script's own run; a value that is not a number of seconds up to CASE_TIMEOUT fails
+# the row rather than being read as the default.
+def case_timeout(spec):
+    """(seconds the row's script run may take, or None; problem string or "")."""
+    t = spec.get("timeout", CASE_TIMEOUT)
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t <= CASE_TIMEOUT:
+        return None, f"timeout {t!r} is not a number of seconds in (0, {CASE_TIMEOUT}]"
+    return t, ""
+
+
 def _git_fixture(tree, g, env):
     """Build the case's git repository inside the COPY. Returns a problem string, or "".
 
@@ -339,8 +354,8 @@ def run_case(name, spec):
             return False, "; ".join(problems)
         try:
             return _run_in(tree, script, spec)
-        except subprocess.TimeoutExpired:
-            return False, (f"did not finish in {CASE_TIMEOUT}s — a case that hangs is a "
+        except subprocess.TimeoutExpired as exc:
+            return False, (f"did not finish in {exc.timeout:g}s — a case that hangs is a "
                            f"case nobody can read the result of")
     finally:
         # A case may make a directory read-only (`chmod`); give every directory its write
@@ -356,6 +371,9 @@ def run_case(name, spec):
 
 def _run_in(tree, script, spec):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=tree)
+    _limit, _bad_limit = case_timeout(spec)
+    if _bad_limit:
+        return False, _bad_limit
 
     # HOME IS PART OF THE FIXTURE TOO, and it leaks further than any other variable.
     # wf-census counts every hook wired for a project, user-scope registrations in
@@ -539,7 +557,7 @@ def _run_in(tree, script, spec):
         if payload is None:
             payload = json.dumps({"tool_input": {"file_path": os.path.join(tree, spec["stdin_file"])}})
         p = subprocess.run([sys.executable, script], input=payload, text=True,
-                           capture_output=True, env=env, cwd=tree, timeout=CASE_TIMEOUT)
+                           capture_output=True, env=env, cwd=tree, timeout=_limit)
     else:
         # `${VERSION}` RESOLVES TO THE INSTALLED RELEASE, so a case about "the current
         # version" is not a literal that goes stale on the next bump. MEASURED
@@ -559,7 +577,7 @@ def _run_in(tree, script, spec):
             if _cwd != os.path.normpath(tree) and not _cwd.startswith(os.path.normpath(tree) + os.sep):
                 return False, f"cwd {spec['cwd']!r} is not inside the tree"
         p = subprocess.run([sys.executable, script, "--root", tree] + _args,
-                           text=True, capture_output=True, env=env, cwd=_cwd, timeout=CASE_TIMEOUT)
+                           text=True, capture_output=True, env=env, cwd=_cwd, timeout=_limit)
 
     shutil.rmtree(_home, ignore_errors=True)
 
