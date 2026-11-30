@@ -12316,6 +12316,135 @@
       }
     }
   },
+  "stamp-restamp-audit-probe-fail": {
+    "_why": "AN AUDIT'S AUTHORITY NEVER STAMPS TEXT NO PROBE PASSED, and an `amended` record is not the only way an audit moves a handbook (cold read round 4, i2). g carries a 5d `versioned` record and no `amended` one, and this run's probe edge closed `returned FAIL`. Against 2b7ce8fc's wf-stamp the audit-run-dir `--restamp` wrote `+ restamped` over the failed text, because only an unreleased amendment was held. Fixed, wf-stamp reads the run's own verdicts through wf-org-chart's parser, prints `~ held` with the FAIL, and the stale digest stays.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and its latest verdict in this run is FAIL: step 1 names no file to read",
+      "work/audit-20261129T090000Z/audit-to-probe-g.spawn",
+      "mismatch 1"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-probe-pass": {
+    "_why": "The control for stamp-restamp-audit-probe-fail: the same tree, and this run's probe edge closed `returned PASS`. An audit's authority stamps it and exits 0.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 0,
+    "want": [
+      "+ restamped   g",
+      "mismatch 0"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "not": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-probe-emp-pass": {
+    "_why": "WHERE A PASS LANDS FOR A HANDBOOK WITH NO `amended` RECORD (step-5-stamp.md, Settled here): its EMP Release Record, naming the probe's OUTPUT.md under this run. No edge is closed here, so the Release Record is the only PASS, and wf-stamp reads it and stamps.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 0,
+    "want": [
+      "+ restamped   g"
+    ],
+    "not": [
+      "~ held",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "not": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-probe-unprobed": {
+    "_why": "A MISMATCH with no PASS in this run is held, and a PASS from an earlier run does not count. g has no ledger record at all (a new hire's shape), and its EMP Release Record names `work/audit-20261001T090000Z/`, a different run. 2b7ce8fc's wf-stamp restamped it. Fixed, it is held, and a copy that reads the Release Record without the run filter restamps it again.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and no PASS is recorded for it in this run"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
+  "stamp-restamp-audit-probe-unavailable": {
+    "_why": "ONE UNPROBEABLE HANDBOOK IN A RUN THAT COULD SPAWN IS NOT DEGRADED (step-5-stamp.md, Settled here). Its probe and the one retry both closed UNAVAILABLE, so it is UNAVAILABLE for that handbook and held, even though its EMP carries the DEGRADED mark. 2b7ce8fc's wf-stamp restamped it.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and its latest verdict in this run is UNAVAILABLE",
+      "audit-to-probe-g-2.spawn"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/agents/g.md": {
+        "want": [
+          "de1e7edde1e7ed"
+        ]
+      }
+    }
+  },
   "stamp-restamp-unreleased": {
     "_why": "The amend.md order made mechanical: Step 7 restamps after Step 6 records the re-probe. An AMD-authorized restamp of a handbook whose amendment has no release is refused, and the stale digest stays.",
     "after": {
