@@ -87,7 +87,8 @@ days is worse than a record admitting it waited.
 
 ## Step 5 — Write the change
 
-Before and after, **verbatim**, in the `AMD`. Then apply to the handbook, and record the amendment:
+Before and after, **verbatim**, in the `AMD`, named as `personnel-templates.md` § AMD states: inside
+an audit unit, `AMD-YYYY-MM-DD-<slug>-<unit-label>`. Then apply to the handbook, and record the amendment:
 
 ```bash
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --amended <AMD record> --agent <name> --execute
@@ -102,10 +103,13 @@ not the surrounding paragraph, and not the section's structure.
 
 ## Step 6 — Re-release
 
-**An amended handbook is an unreleased handbook until it re-passes its probe.** Inside `audit`, only
-Step 5c's two-part split runs this step in Step 5's probe wave, once that change set has closed
-(`procedures/audit/step-5c-recruit-remediate.md`). An audit DEF unit runs Steps 1 to 7 as one unit,
-and its Lead dispatches its own re-probe here. Re-run Phase B; record
+**An amended handbook is an unreleased handbook until it re-passes its probe.** Inside `audit`,
+every Lead unit that writes a handbook runs this step itself and dispatches its own re-probe: a DEF
+unit, a Step 6b repair, a Step 6-K unit and a `5c-<ic>+a` re-dispatch. Only Step 5c's first part,
+`5c1-<ic>`, does not: its Step 6 is the second part, `5c2-<ic>`, run in Step 5's probe wave once
+that change set has closed (`procedures/audit/step-5c-recruit-remediate.md`). Re-run Phase B
+(`references/staging.md` § Phase B, which states the probe brief, how `<n>` is picked and the
+`closed: <UTC> returned <VERDICT>` form); record
 the result in the `AMD` § Re-Release Gate and in the employee's `EMP` file.
 
 **An amended-but-unprobed handbook may not be delegated to.** The mark is the ledger line Step 5
@@ -154,6 +158,10 @@ restamp is refused without it, and is written to the stamp ledger with it.
 Everywhere else a differing stamp is `MISMATCH` and is reported rather than repaired; here the
 amendment IS the authorization, which is why the flag exists and why it is not the default.
 Update the `EMP` amendment history with both keys and the real latency. Close the triggering record.
+**Inside an audit unit, the Lead makes neither queue write nor record close itself.** It lists in
+its `OUTPUT.md` the `review` to queue and the record to close, and the main session makes both
+writes when the unit returns (`procedures/audit.md` § Who runs what: a `DEF` and `deferred.md` are
+the main session's).
 
 ---
 

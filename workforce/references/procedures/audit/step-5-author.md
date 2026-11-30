@@ -18,7 +18,11 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   Off-the-Street Release Gate), and a probe failure is fixed in this run. Its change set closes at
   that registration. A later Step 5c through 5h edit to it opens a new change set, probed in Step
   5's wave like any other (`staging.md` § Phase B), so nothing waits and no edit is probed twice. Where Step 0.9 measured
-  spawning `UNAVAILABLE`, the main session marks every handbook Step 5 registers or changes DEGRADED, and the mark names this run (`staging.md` § `UNAVAILABLE`).
+  spawning `UNAVAILABLE`, no author is dispatched and none works inline: each authoring is a
+  survivor-2 row (`procedures/audit.md` § Who runs what). The main session marks every handbook
+  Step 5 changes DEGRADED, and the mark names this run (`staging.md` § `UNAVAILABLE`); that mark
+  records the probe each one owes. `SKILL.md` rule 3b's "registers" applies to a hire outside an
+  audit.
 - **Settled here:** the caller writes each probe's `.spawn` edge, immediately before the spawn
   (`procedures/audit.md` § Who runs what).
 

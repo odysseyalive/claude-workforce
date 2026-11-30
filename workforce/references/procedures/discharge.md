@@ -77,8 +77,9 @@ cites it.
 3. **A write the user's own `deny` or `ask` rule refuses** (QUEUED, `references/audit-setup.md` §
    Step 0.05, item 1).
 4. **HELD, awaiting the user:** a `DECIDED` row asked and not yet answered, a `!` hand-back emitted
-   and not yet run (or whose re-read still shows the block), and any row a headless or `--quick` run
-   held. Such a run asks nothing, so its rows wait for the next full interactive run. A run emits one
+   and not yet run (or whose re-read still shows the block), any row a headless or `--quick` run
+   held, and the row of a handbook release-gate rule 5 stopped, awaiting the user's decision on its
+   ORG split proposal (`procedures/audit.md` § Handing a unit to a Lead). Such a run asks nothing, so its rows wait for the next full interactive run. A run emits one
    `!` command per distinct refused write, and a held row cites the command that would clear it
    (`references/audit-setup.md` § Step 0.05, item 2).
 
@@ -105,7 +106,9 @@ release and writes only its own `OUTPUT.md`; it repairs nothing. The repair unit
 row's tasklist: the row's `what` cell is the scope, and it returns the files it changed and the check
 it ran. **An answer is "already in hand"** when a measurement this run already took answers the row's
 reproduction against the installed release: a script's counted line, a `verify` finding, or a
-re-measurement's `OUTPUT.md`. A row carried in from an earlier run never starts in hand, because it
+re-measurement's `OUTPUT.md`. **A row whose question is a preference has no reproduction, so it is
+in hand from the start and is never re-measured**, carried in or not: only the user's answer closes
+it. Any other row carried in from an earlier run never starts in hand, because it
 closes only on a re-measurement against the installed release (`references/deferred.md`). Dispatch is the instrument here rather than inline
 work, because a row like *"rewrite the references in 14 skills"* is exactly the shape that exceeds one
 context — and the second user directive (`SKILL.md` § Directives) still governs the other direction:
@@ -118,7 +121,9 @@ run hired is dispatched to a **generic agent with that employee's handbook as it
 report says so. The employee owns the work; the handbook is what carries the ownership, and the
 handbook resolves immediately. **Under `audit`, every re-measurement goes this way**, as the plain
 subagent `discharge-<row-id>` briefed with the named employee's handbook, even when the employee
-has a Lead. A Lead receives amendments only (`procedures/audit.md` § Who runs what).
+has a Lead. A Lead receives amendments only (`procedures/audit.md` § Who runs what). **The order
+overrides the brief's write list and grant:** a handbook-briefed re-measurement writes only its
+order's `OUTPUT.md` path and gets no `Agent` tool, whatever the handbook it carries allows.
 
 **Print the budget before dispatching** — cap, spent, headroom, cost — per `INV-BATCH`
 (`references/invariants.md` row 14). The queue that prompted this command was drained by hand at a
@@ -157,12 +162,18 @@ block included, and such a row counts nowhere else.
 
 Under `--review`, and when invoked without `--execute`: classify, print every line above, render
 no `DECIDED` prompt (print the rows it would ask), dispatch no re-measurement, write nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
-what was shown. The line then counts what would happen. A `DECIDED` row the run would ask counts
-under `would decide`, a hand-back it would emit counts under `would discharge`, and `held` counts
-only rows already HELD in `deferred.md` from an earlier run:
+what was shown. The line then counts what would happen, and each row lands in exactly one bucket:
+
+- a row whose question is a preference, a carried `DECIDED` or HELD one included, counts under
+  `would decide`, because it has no reproduction (§ How the work is dispatched);
+- a carried row with a reproduction whose answer is not in hand counts under `would re-measure`;
+- a repair, a hand-back the run would emit included, counts under `would discharge`;
+- `held` counts only carried HELD hand-back rows: a `!` command an earlier run emitted and the
+  user has not run.
 
 ```
 INV-CLOSE   6 candidates · would discharge 3 · would re-measure 1 · would decide 1 · 0 queued · held 1 · 0 uncited refusals
 ```
 
-Under `audit --review`, the audit's own closing command is named instead (`procedures/audit/modes.md`).
+Under `audit --review`, the audit's own closing command is named instead: the same audit invocation
+without `--review` (`procedures/audit/modes.md`).

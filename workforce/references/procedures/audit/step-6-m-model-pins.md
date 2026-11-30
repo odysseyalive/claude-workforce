@@ -12,7 +12,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   because Step 6-K's slot finishes only when every unit it dispatched has returned
   (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** Step 1's early dispatches still out.
-- **Asks the user:** nothing.
+- **Asks the user:** nothing here. A lane left `UNRESOLVED` becomes a `DECIDED` row in Step 6b's
+  one prompt (item 3).
 - **Owes the release gate:** nothing. It opens no change set.
 - **Settled here:** a `model:` rewrite is not an amendment (`procedures/model-map.md` § Model
   Rewrite: "A model change is not an amendment and does not go through dual key"). A probe honors no
@@ -50,7 +51,10 @@ WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="$
    through a symlink and never over it, re-reading each file. Every change prints as
    `path: old → new (lane, why; source)`. A pin outside the pool is corrected like any other. It exits
    1 while a file is unjudged or its lane selects no model: judge the rest and re-run. An `UNRESOLVED`
-   lane is never written as "inherit".
+   lane is never written as "inherit". **A lane still `UNRESOLVED` once every file is judged becomes a
+   `DECIDED` row** asking the user which model that lane selects, answered in Step 6b's one prompt
+   (`step-6b-discharge.md`). Step 6-M then finishes: its exit 1 for that lane is excused by name, and
+   no other cause of exit 1 is.
 4. **A shipped file is reported `SHIPPED` and never written.** `update` overwrites it, so its pin is held
    to the template's lane pick at release instead.
 5. **A superseded model was already moved before this step** (`audit-setup.md` § Step 0.4, and every

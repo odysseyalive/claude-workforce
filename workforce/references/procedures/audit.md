@@ -45,7 +45,9 @@ is amended by the main session. The main session performs every other write itse
 subagents a step names. **Under DEGRADED** (Step 0.9 measured spawning `UNAVAILABLE`), work a step
 says is dispatched, a handbook's authoring or a Lead unit, is never done inline instead: it becomes
 a `deferred.md` row in survivor 2, a measured host limit, citing Step 0.9's `INV-SPAWN` line
-(`procedures/discharge.md` § Classification). *Measured 2026-11-29 on odyssey-alive: a run that followed an earlier
+(`procedures/discharge.md` § Classification). A probe is not such work: under DEGRADED it is
+recorded by the DEGRADED mark on the handbook (`SKILL.md` Off-the-Street Release Gate rule 3b), never
+as a survivor-2 row. Survivor 2 covers dispatched work other than probes. *Measured 2026-11-29 on odyssey-alive: a run that followed an earlier
 audit's precedent and handed Steps 1–7 to a Lead ran them in three fresh Lead contexts. Those
 re-read 576 KB of procedure and chart between them and peaked at 708K tokens, while the main session
 waited on one agent at a time for 165 of 236 minutes.*
@@ -194,11 +196,17 @@ unit to a Lead), and a Step 6b row's re-measurement or repair. Dispatch each one
 arrow into it is satisfied.
 Each unit handed to a Lead carries its unit label (§ Who runs what), so units to one Lead never
 share an edge or an `OUTPUT.md`, whether they run together or one after another. Dispatch units
-that write different files together, and units that write the same file one after
-another (`procedures/org.md` rung 12g), in waves under the concurrent cap (`platform.md` fact 8).
+that write different files together, in waves under the concurrent cap (`platform.md` fact 8).
+**Audit Lead units run on the main checkout, never in worktrees, and `procedures/org.md` rung 12g's
+worktree rule is waived for them.** Rung 12g guards orders whose writes nobody bounded. An audit
+unit's writes are bounded by § Who runs what: its IC's handbook, that IC's `AMD` and `EMP` records,
+its stamp-ledger lines and its own unit directory. Two units on different ICs therefore share no
+file. Two units on the same IC never run at once: the later one waits for the earlier to return.
 Keep working on the slot's other writes while they run. The slot is finished when they have
-returned (§ Who runs what). Step 1's early dispatch alone is read at a later step, the one that
-consumes it.
+returned (§ Who runs what). **Step 1's early dispatch is the one dispatch no slot holds for.** Its
+edge closes and its `OUTPUT.md` is read at its return (`procedures/org.md` clauses 6d and 6g), and
+Step 6b consumes the result. A return with no artifact is re-dispatched at once as `+a`, and that
+re-dispatch is still Step 1's early dispatch.
 
 ## The step files
 
@@ -239,14 +247,16 @@ consumes it.
 ## Handing a unit to a Lead — the order carries the step's file
 
 **A Lead handed a unit of this audit (§ Who runs what says which) reads the file of the step that owes
-the unit, `procedures/amend.md`, and nothing else of this procedure or of `audit-setup.md`.** The order
+the unit, `procedures/amend.md`, this section and `staging.md` § Phase B, and nothing else of this
+procedure or of `audit-setup.md`.** The order
 names that file by its absolute path. It never pastes the file or a summary of it, because a copy
 drifts the moment the file changes. The order carries these lines on top of the REQUEST block and the
 fields the Lead's handbook requires:
 
 > Run audit <the unit>, unit label `<unit-label>`, under <step name>, for run `<run-id>`, root `<root>`. Read `<absolute path to
-> the step file>` and `<absolute path to procedures/amend.md>`, and no other file of the audit
-> procedure. The setup gates already ran; their outcome lines are quoted below, so do not read
+> the step file>`, `<absolute path to procedures/amend.md>`, `<absolute path to procedures/audit.md>`
+> § Handing a unit to a Lead and `<absolute path to references/staging.md>` § Phase B, and no other
+> file of the audit procedure. The setup gates already ran; their outcome lines are quoted below, so do not read
 > `audit-setup.md`. Where your files cite a section of another file by name, read only that section,
 > from its heading to the next heading at its level or above. The run directory is
 > `<absolute path to the audit's run directory>`: write under it and never mint a run id of your own.
@@ -256,48 +266,71 @@ fields the Lead's handbook requires:
 > Step 7. A question these files settle is not one for the user: apply the answer they give. If
 > your re-probe returns `FAIL:` or `AMBIGUOUS:`, do not amend again: hand back with the verdict.
 > Report a doctrine auditor's `UNENFORCED:` in your `OUTPUT.md`, and write no `DEF`, no `ORG` and
-> no `personnel/index.md`.
+> no `personnel/index.md`. Name an `AMD` you write `AMD-YYYY-MM-DD-<slug>-<unit-label>`
+> (`personnel-templates.md` § AMD). If this unit writes the handbook, run `amend.md` Step 6 yourself
+> and dispatch your own re-probe with the doctrine auditor beside it. At `amend.md` Step 7, list in
+> your `OUTPUT.md` the `review` to queue and the record to close; the main session writes both.
+> KEYS: KEY 1 `<holder>`, <signed below in this order | yours to sign | the human's>; KEY 2
+> `<holder>`, <signed below in this order | yours to sign | the human's>.
 
-A DEF unit's order adds: *This is one unit: run `amend.md` Steps 1 to 7, and dispatch your own
-re-probe at Step 6 with the doctrine auditor beside it.* A unit re-dispatched inside Step 6b names
+**The keys line names each key's holder and whether this order signs it.** A key this order signs
+carries its signature line below the KEYS line. The re-probe sentence is in every order whose unit
+writes the handbook: a DEF unit, a Step 6b repair, a Step 6-K unit and a `5c-<ic>+a` re-dispatch.
+Only a `5c1-<ic>` order leaves it out, because that unit's Step 6 is the `5c2-<ic>` unit in Step 5's
+probe wave.
+
+A DEF unit's order adds: *This is one unit: run `amend.md` Steps 1 to 7.* A unit re-dispatched inside Step 6b names
 the original unit's step file and adds *re-dispatched in Step 6b*.
 
 | The unit | The step file the order names |
 |---|---|
 | Step 5c's diff of a handbook against its dossier, first part (`amend.md` Steps 1–5) or second part (Steps 6–7) | `audit/step-5c-recruit-remediate.md` |
-| the DEF a Phase B probe verdict opens | the file of the step whose unit or wave ran that probe: `audit/step-5-author.md` for a new handbook, `audit/step-5d-doctrine-refresh.md` for a probe in Step 5's wave that the main session dispatched, `audit/step-5c-recruit-remediate.md` for a Lead's second-part re-probe, `audit/step-6-k-memory.md` or `audit/step-6b-discharge.md` for theirs. It is one unit, `amend.md` Steps 1–7, and its order says so (above) |
+| the DEF a Phase B probe verdict opens | the file of the slot in which the failing probe ran: `audit/step-5-author.md` for a new handbook, `audit/step-5d-doctrine-refresh.md` for a probe in Step 5's wave that the main session dispatched, `audit/step-5c-recruit-remediate.md` for a Lead's second-part re-probe, `audit/step-6-k-memory.md` for a Step 6-K unit's re-probe, and `audit/step-6b-discharge.md` for a Step 6b repair's re-probe or for the re-probe of any unit re-dispatched in Step 6b, a Step 6-K unit's included. It is one unit, `amend.md` Steps 1–7, and its order says so (above) |
 | a Step 6-K memory rule whose home is an IC's handbook | `audit/step-6-k-memory.md` |
 | a Step 6b repair | `audit/step-6b-discharge.md` |
 
 **The keys.** The `EMP` file's `Handbook author (KEY 1)` line decides (`personnel-templates.md`).
-A workforce author, any `workforce:<command>` value with `workforce:hire` among them, means the main
-session signs KEY 1 in the order and the Lead holds KEY 2 (`procedures/amend.md` Step 4). When the
-author named is the IC's own Lead, the Lead signs KEY 1 and the Lead's own manager signs KEY 2: the
-main session, for a Lead that reports to the CEO. Any other named author signs KEY 1, and a `human:` author makes it
-a human-key case. Where `amend.md` Step 4
-requires the human, the Lead does not write the amendment; it returns the case as a question.
+**Every key not held by the Lead or the human is signed by the main session in the order, before
+dispatch**, and the order's KEYS line says so:
+
+- a workforce author, any `workforce:<command>` value with `workforce:hire` among them: the main
+  session signs KEY 1 and the Lead holds KEY 2 (`procedures/amend.md` Step 4);
+- the IC's own Lead as author: the Lead signs KEY 1, and the main session signs KEY 2 in the order
+  for the Lead's manager, which is the main session itself when the Lead reports to the CEO;
+- any other named agent author: the main session signs KEY 1 on that author's behalf, citing its
+  `EMP` file, and the Lead holds KEY 2;
+- a `human:` author makes it a human-key case.
+
+Where `amend.md` Step 4 requires the human, the Lead does not write the amendment; it returns the
+case as a question.
 
 **A unit that returns a question no step settles has returned.** The main session reads each
 returned unit's `OUTPUT.md`. A question there opens a `DEF` holding it verbatim
 (`SKILL.md` Failure-Attribution Gate rule 6), which the main session files, and at that return the
 main session writes the question to `deferred.md` as a `DECIDED` row citing that `DEF`. Until its
-answer is applied, the handbook is HELD and Step 7 reports it `UNRELEASED`. The chart shows it
-`UNRELEASED` when it has an `amended` record, and by its latest FAIL verdict otherwise. The answer is applied by a new order and a new spawn of the
+answer is applied, the row is HELD. The unit wrote no `AMD`, so the handbook is unchanged: it is
+charted as `wf-stamp` reports it, and Step 7 reports the row HELD, never `UNRELEASED`. The answer is applied by a new order and a new spawn of the
 Lead (`procedures/org.md` clause 6g: re-dispatch is a new order), inside Step 6b's fixpoint. The human's answer signs the
-key `amend.md` Step 4 assigned the human (KEY 2 in its human cases, KEY 1 for a human author), and
-the Lead signs the other in the re-dispatched unit. A headless run renders no prompt, so it
+one key `amend.md` Step 4 assigns the human: KEY 1 for a `human:` author, KEY 2 otherwise. The other
+key is signed as § The keys states: in a human-key case with a workforce author, the main session
+signs KEY 1 in the re-dispatch's order; for a `human:` author, the Lead signs KEY 2 in the unit. A headless run renders no prompt, so it
 re-dispatches nothing that waits on an answer (`audit/step-6b-discharge.md`, Settled here).
 
 **A failed re-probe.** A Lead whose re-probe FAILS hands back with the verdict and never amends
 again inside the unit. The main session writes the DEF record and dispatches the DEF unit to the
 same Lead: one unit, `amend.md` Steps 1–7. An `AMBIGUOUS:` verdict is a FAIL here, both for the DEF
-and for rule 5's count. A DEF unit needs no user, so a headless run dispatches it too. **The amendment's own failed
+and for rule 5's count. Its section is the section its question names, and a question that names
+none counts as the same section as any later FAIL on that handbook in the run. A DEF unit needs no user, so a headless run dispatches it too. **The amendment's own failed
 re-probe is the first FAIL, and the DEF unit's failed re-probe on the same section is the second.**
 After that second FAIL the Off-the-Street Release Gate (`SKILL.md`) rule 5 applies: amending stops,
 no further DEF unit opens, and the handbook is charted `UNRELEASED`. The Lead hands back with the
 verdict, and the main session files the ORG record, with `**Trigger:** split-proposal`, proposing a
 split or scope reduction once the unit has returned. The Lead never files it. A DEF unit whose re-probe fails on a different section
 is a first FAIL on that section, and opens one DEF unit for it.
+**A rule-5-stopped handbook is never repaired.** Its Step 6b row is HELD, survivor 4, awaiting the
+user's decision on the split proposal (`procedures/discharge.md` § Classification), and carries
+over until the ORG record is ratified or declined. Its DEF takes the status `escalated` and cites
+the ORG record (`personnel-templates.md` § DEF).
 
 **A question a Lead hands back is answered from this procedure before it reaches the user.** Before the
 main session asks the user anything a Lead's report raises, it finds the step that settles it. A
