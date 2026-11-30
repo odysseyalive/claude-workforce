@@ -1,11 +1,14 @@
 # retire — remove an employee and every reference to it
 
-**Destructive.** Display by default; `--execute` plus explicit confirmation.
+**Destructive.** Display by default; `--execute` plus explicit confirmation. For a retirement a
+ratified split names, the user's ratification is that confirmation (`procedures/split.md` Step 3).
 
 `/workforce retire <employee> --execute`
 
 **Never auto-fired.** No audit, hire, or amendment retires anyone. Removal is always a separate,
-deliberate act.
+deliberate act. The one caller that retires inside another command is `procedures/split.md`, on a
+ratified record whose shape table names the retirement, because the user ratified that table. A
+split's revert retires a new employee only with its own explicit confirmation.
 
 ---
 

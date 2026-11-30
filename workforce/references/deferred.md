@@ -193,7 +193,9 @@ verdict, and an inherited verdict is a **reading, not a measurement** — the id
 Two writes to one file are not one act: they differ in shape, in key, and in what a classifier sees.
 **Zero attempts → the row is malformed → attempt it.** The attempt is the cheap half; it either
 discharges the row or converts a plausible refusal into a measured one, and both outcomes beat a
-backlog resting on an analogy.
+backlog resting on an analogy. **A hand-back row a headless run held is not a host limit and needs
+no inherited count:** the next interactive run re-attempts its write in Step 6b, and that attempt is
+its reproduction (`procedures/audit/step-6b-discharge.md`, Settled here).
 
 *Added 2026-08-07, from this repository's own queue. `Q-2` — the three shipped hooks are wired in no
 settings scope — was categorised **measured host limit** on `Attempts: 0`, borrowed from `Q-1`'s
@@ -242,7 +244,7 @@ matters is how many chances to discharge it went by.
 | `hire` | a transaction that failed with ✗ | `hire <role>` |
 | `amend` | `latency: pending-human-key` — suspended awaiting a human | `amend <target> --execute` |
 | `review` | a `NEUTRAL` line owed an eval case (the ablation classifier, removed) | `evals <employee>` |
-| `audit` Step 6b | a row **no other command owns** — work the run left undone | `discharge --execute` |
+| `audit` Step 6b | a row **no other command owns** — work the run left undone | `discharge --execute`, except a survivor-3 row, whose cell is the form § Location and shape gives it: `audit, once the user lifts <rule> in <settings file>` |
 
 **Adding a source means adding a row to this table in the same change.** A `queue` instruction with no
 row here points at a queue that will not know what to do with it — which is the state this file was
@@ -336,10 +338,15 @@ INV-DEFERRED    3 carried · 1 discharged · 1 decided · 2 added · 0 aged
 **`discharged` and `decided` are `INV-CLOSE`'s buckets** (`procedures/discharge.md` § Output), one
 set of definitions: `discharged` is a row closed by the work, and `decided` is a `DECIDED` row whose
 answer was applied this run. A row answered at the prompt counts under `decided` and never under
-`discharged`. Here both count only queue rows, carried in or added. **`added` counts the rows this
+`discharged`, a rule-5 split row ratified or declined included: what `procedures/split.md` or the
+reopened `DEF` then does is that answer's application. Here both count only queue rows, carried in or added. **`added` counts the rows this
 run wrote to `deferred.md`** that were not carried in, a Step 6b checkpoint's included
 (`procedures/audit/step-6b-discharge.md`, Settled here); a row closed before it was ever written is
 no queue row and is counted by `INV-CLOSE` alone.
+
+Under `--review` nothing is written, so the line counts what would happen, in
+`procedures/discharge.md` § Output's buckets: `INV-DEFERRED    3 carried · would discharge 1 ·
+would decide 1 · would add 2 · 0 aged`.
 
 The numbers must balance against the queue on disk: `carried − discharged − decided + added` equals
 the open count the header printed. **A run whose arithmetic does not balance has lost a row**, which is

@@ -6,7 +6,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Runs it:** the main session. Each lane judgment is its own.
 - **Reads:** every file that pins a model, `org-config.md`, `.claude/workforce/model-lanes.json`,
   and Step 2's rules.
-- **Writes:** the `model:` and `effort:` lines that differ, and `model-lanes.json`.
+- **Writes:** the `model:` and `effort:` lines that differ, `model-lanes.json`, and, for a lane left
+  `UNRESOLVED`, its `DECIDED` row in `deferred.md` (item 3).
 - **Waits for:** Step 6-K's slot to finish, as `step-6-k-memory.md` states, and no probe verdict: `model:` and `effort:` are record lines
   (`staging.md` § Phase B). No unit that writes a pinned file is outstanding when this step runs,
   because Step 6-K's slot finishes only when every unit it dispatched has returned
@@ -53,7 +54,10 @@ WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="$
    1 while a file is unjudged or its lane selects no model: judge the rest and re-run. An `UNRESOLVED`
    lane is never written as "inherit". **A lane still `UNRESOLVED` once every file is judged becomes a
    `DECIDED` row** asking the user which model that lane selects, answered in Step 6b's one prompt
-   (`step-6b-discharge.md`). Step 6-M then finishes: its exit 1 for that lane is excused by name, and
+   (`step-6b-discharge.md`). The main session writes that row to `deferred.md` here, at Step 6-M,
+   as it does for a Lead's returned question, and Step 6b carries it. The answer is applied by
+   the main session: it writes the chosen model into that lane's cell in `org-config.md`, then runs
+   `wf-model-lanes --execute` (`procedures/model-map.md` § Resolution). Step 6-M then finishes: its exit 1 for that lane is excused by name, and
    no other cause of exit 1 is.
 4. **A shipped file is reported `SHIPPED` and never written.** `update` overwrites it, so its pin is held
    to the template's lane pick at release instead.

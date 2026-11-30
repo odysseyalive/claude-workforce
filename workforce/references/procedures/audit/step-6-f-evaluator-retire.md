@@ -35,8 +35,8 @@ space is the one that's being used ... No exceptions."* This step is the second 
 **It is not optional and it is not offered.** Run it, in this order, and print both lines:
 
 ```
-wf-catalog --root ${CLAUDE_PROJECT_DIR} --migrate
-wf-catalog --root ${CLAUDE_PROJECT_DIR} --migrate --execute
+wf-catalog --root <absolute path> --migrate
+wf-catalog --root <absolute path> --migrate --execute
 ```
 
 Display first so the run can read what it lists, then execute. There is no threshold to clear: a
@@ -73,7 +73,7 @@ refusal this step unregisters the rows itself and runs the retirement again:
 ```
 wf-settings-apply --root <absolute path> --unwire-copy <kind> --execute
 wf-settings-apply --root <absolute path> --unwire-copy <kind> --scope user --execute   # when the refusal names user-scope rows
-wf-catalog --root ${CLAUDE_PROJECT_DIR} --migrate --execute
+wf-catalog --root <absolute path> --migrate --execute
 ```
 
 `<kind>` is the catalog kind the refusal prints: `code`, `text`, `security` or `ui`.
@@ -92,8 +92,13 @@ row that runs the install's own file. Each removal is recorded in `.settings-own
   root): it exits 1, and the row quotes that line;
 - a `wf-catalog` refusal other than a hook row: `ORPHANED GATE`, `no-install`, `keep-symlink`, or
   a settings file it cannot parse. `wf-catalog` fails closed on that file, because a row inside it
-  may run a file the retirement removes, and `--unwire-copy` reports the same file `NOT UNWIRED`;
-  the HELD row asks the user to repair it.
+  may run a file the retirement removes, and `--unwire-copy` reports the same file `NOT UNWIRED`.
+
+A refusal no tool may clear, a fail-closed row or a settings file that does not parse, is survivor
+4 HELD. Step 7 prints it with the file's path and the exact row or parse error, the one residue
+that is not a command (`step-7-close.md`, Settled here). Every Step 6b pass reruns `wf-catalog
+--root <absolute path> --migrate --execute` for each kind held this way, so the row clears once the
+user fixes the file (`step-6b-discharge.md`, Settled here).
 
 **If the auto-mode classifier refuses a write**, the `--unwire-copy` write or `wf-catalog --migrate
 --execute` itself, emit that command as a `!` hand-back in Step 0.05's form (`audit-setup.md`

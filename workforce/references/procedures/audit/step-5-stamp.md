@@ -17,8 +17,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. Its stamps and pins are records of text the run already
-  changed (`staging.md` § Phase B). `INV-STAMP mismatch` above zero at the end of the audit blocks
-  the sweep.
+  changed (`staging.md` § Phase B). A MISMATCH on the final check's `INV-STAMP` that no excused
+  class names blocks the sweep.
 - **Settled here:**
   - **Each command's expected exit** (`wf-stamp`'s exit logic):
     1. `--execute --authority <run-dir>` writes first stamps. It exits 1 on any `MISMATCH` or
@@ -43,7 +43,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        1. an ORG record with `**Trigger:** split-proposal`, `**Status:**` `proposed` or
           `ratified`, naming it on its `**Affects:**` line, in this run or any earlier one:
           printed `~ stopped <name>` with that record. `declined`, `applied` and `reverted`
-          release it;
+          release it. This test comes before the backup's `pre-existing` test, so a stopped
+          handbook whose MISMATCH predates the run is `stopped`, never `pre-existing`;
        2. a probe edge of it with no `closed:` line: `~ held`, `held:pending`, whatever earlier
           verdicts say, because the open probe is its latest verdict;
        3. an `UNRELEASED` handbook that is not DEGRADED: `~ held`;
@@ -51,19 +52,26 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        5. a handbook with no verdict in this run, unless it is DEGRADED and no probe of it ran in
           this run: `~ held`.
 
-       Rule 5 counts two FAILs **on the same section** (`staging.md` § Phase B states the verdict
-       form `FAIL: <section heading>: <why>`). When its last two verdicts in this run are FAIL or
-       AMBIGUOUS on one section, in order, and no live ORG record exists, it is `~ held`, and the
-       reason names the record rule 5 owes. A verdict that names no section, an AMBIGUOUS
-       question naming none included, matches any section. Commands 1 and 2 each end with
+       Rule 5 counts amendments, two FAILs **on the same section**. Each `AMD` of the handbook
+       since its latest closed split record counts once, by its own re-probe verdict: the one its
+       `## Re-Release Gate` line records, or else the first settled verdict after it and before the
+       next `AMD`. A `review` probe never counts, and verdicts from earlier runs do. When the last
+       two `AMD`s' verdicts are FAIL or AMBIGUOUS on one section and no ORG record that is
+       `proposed` or `ratified` names the handbook, it is `~ held`, `held:pending`, before any
+       `held:HELD` reading and whether or not it has an `amended` record. The reason names the
+       record rule 5 owes. Only `FAIL: ## <Heading>: <why>` names a section (`staging.md` § Phase
+       B); a verdict that names none matches any section. A closed record restarts the count at its
+       `**Closed:**` time, and one with no such line does not, which the reason says. Commands 1 and 2 each end with
        `LEFT UNSTAMPED under <run-dir>: held:HELD <n> (<names>) · held:UNAVAILABLE <n> (<names>) ·
        held:pending <n> (<names>) · stopped <n> (<names>) · pre-existing <n> (<names>) ·
        degraded <n> (<names>)`.
-       `held:HELD` is a handbook whose latest verdict in this run is a FAIL or AMBIGUOUS,
-       `held:UNAVAILABLE` one whose latest verdicts are all `UNAVAILABLE`, and `held:pending`
-       anything else held: a probe still out, no verdict yet, a PASS not yet recorded as a
-       release, or two FAILs on one section with no ORG record filed. `degraded` names each
-       handbook the command stamped under this run's DEGRADED mark with no verdict in the run. An exit 1 whose only causes are excused rows (below) is
+       `held:HELD` is a handbook whose latest verdict in this run is a FAIL or AMBIGUOUS, rule 5
+       excluded, `held:UNAVAILABLE` one whose latest verdicts are all `UNAVAILABLE`, and
+       `held:pending` anything else held: a probe still out, no verdict yet, a PASS not yet
+       recorded as a release, or rule 5 with no ORG record filed. `degraded` names each
+       handbook the command stamped under this run's DEGRADED mark with no verdict in the run.
+       Every `UNRELEASED` handbook is in one class whatever its stamp reads: one whose stamp is
+       `OK` is classed after the loop, `held:HELD`, `held:pending` or `degraded` by its state. An exit 1 whose only causes are excused rows (below) is
        reported, and the step goes on.
     3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
        moved, or on a stale pin, and the read is never gating.
@@ -81,8 +89,10 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     and 2's `LEFT UNSTAMPED` lines: a HELD handbook under `held:HELD`, an `UNAVAILABLE` one under
     `held:UNAVAILABLE`, a DEGRADED one under `degraded`. A run whose backup was declined has nothing to scope with, so
     commands 2 and 4 exit 2. Every MISMATCH and DRIFT then stays, is named, and goes to the
-    operator, and the step goes on. A handbook under `held:pending`, or a `held:HELD` one the
-    run does not hold for the human key, means the wait above did not clear, and it stops the run.
+    operator, and the step goes on. `wf-stamp` reads only verdicts, so the main session decides
+    which `held:HELD` handbook waits on the human key: one whose DEF records a returned human-key
+    question. Any other `held:HELD` handbook, and every `held:pending` one, means the wait above did
+    not clear, and it stops the run.
     A symlink lost or retargeted
     stops the run at any of the four commands, and so does a ledger write that failed. Any other
     nonzero cause after the restamps stops the run too.
@@ -95,11 +105,16 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     decided before the `UNRELEASED` hold, so an `amended` record never turns it into `held:HELD`.
     It stays `stopped` in every later run while the record is `proposed` or `ratified`, until the
     user declines it or `procedures/split.md` sets it `applied` or `reverted`. A split ratified in
-    an earlier run is still `stopped` here, because Step 6b applies it later in this run.
+    an earlier run is still `stopped` here, because Step 6b applies it later in this run. When 6b
+    applies it, the record reads `applied` with its `**Closed:**` time, the narrowed handbook is
+    released by its own re-probe and restamped under its `AMD` (`procedures/amend.md` Step 7), and
+    this step does not run again: the closing `verify` reads the result. From then on rule 5 counts
+    only the amendments after that time.
   - **Excused `UNRELEASED` handbooks are three classes besides `stopped`, each reported by name.**
     The first is DEGRADED: marked `not probed (spawning unavailable) in run <run-id>` for this
     run (`SKILL.md` Off-the-Street
-    Release Gate rule 3b). The second is HELD: a handbook whose probe-wave DEF needs the human key.
+    Release Gate rule 3b). The second is HELD: `held:HELD`, a latest verdict of FAIL, excused only
+    when its DEF records a returned human-key question (above).
     The third is `UNAVAILABLE` (below). A HELD handbook is charted `UNRELEASED` when it has an
     `amended` record, and by its latest FAIL verdict otherwise, and its question goes to Step 6b's
     one prompt. Its amendment, re-probe and restamp
@@ -255,10 +270,12 @@ The run prints **`INV-STAMP`** (`references/invariants.md` row 32), all counts, 
 already emits this line, so the work here is wiring it into the report rather than composing one:
 
 ```
-INV-STAMP  22 handbook(s) · stamped 2 · ok 15 · unstamped 0 · mismatch 0 · n/a 3 · no-sections 1 · adopted 3
+INV-STAMP  22 handbook(s) · stamped 2 · ok 15 · unstamped 0 · mismatch 0 · n/a 3 · no-sections 1 · adopted 3 · unreadable 0 · stamp-removed 0 · unreleased 0
 ```
 
-**`mismatch` above zero at the end of an audit is `NOT UPHELD` and blocks the sweep.** A stamp the run
+**The `INV-STAMP` reported is the final check's, and it is UPHELD when every MISMATCH on it is named
+under an excused class** on commands 1 and 2's `LEFT UNSTAMPED` lines: a `held:*` class, `stopped` or
+`pre-existing`. A MISMATCH named under none is `NOT UPHELD` and blocks the sweep. A stamp the run
 could not resolve means a handbook moved for a reason the run cannot account for, and a sweep that
 deletes on that footing is deleting against a tree nobody read.
 
@@ -279,12 +296,12 @@ The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts
 owns the line. `governed` and `refresh-due` are measured at Step 5d item 1, before any restamp.
 `amended` counts the handbooks whose text any Step 5 sub-step changed. `re-probed` counts the
 handbooks with any closed probe verdict this run, `UNAVAILABLE` included. `held` counts the union of
-the handbooks in any `held:*` class on commands 1 and 2's `LEFT UNSTAMPED` lines, each counted once.
-A DEGRADED run appends `· DEGRADED`:
+the handbooks in any `held:*` class on commands 1 and 2's `LEFT UNSTAMPED` lines, each counted once,
+and `stopped` the union of their `stopped` classes. A DEGRADED run appends `· DEGRADED`:
 
 ```
-INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 · held 0 · 0 declined
-INV-REFRESH  governed 9 · refresh-due 9 · amended 4 · re-probed 0 · held 0 · 0 declined · DEGRADED
+INV-REFRESH  governed 9 · refresh-due 9 · amended 9 · re-probed 9 · held 0 · stopped 0 · 0 declined
+INV-REFRESH  governed 9 · refresh-due 9 · amended 4 · re-probed 0 · held 0 · stopped 0 · 0 declined · DEGRADED
 ```
 
 A declined refresh names the shipped rule that refused it — the uncited-refusal shape every other

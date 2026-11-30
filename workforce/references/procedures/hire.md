@@ -97,6 +97,9 @@ department and needs the department cap checked.
 Through `handbook.md`: identity, frontmatter, template, lint, probe. Nothing is registered until the
 cold-read probe passes.
 
+**A split's hire skips the recruiting below.** Its `## Procedure` is the section `procedures/split.md`
+moves, verbatim, so the recruiter's skills step is not run for it.
+
 **`handbook.md` Step 1.5 recruits the role brief first** (`references/recruiter.md`). The role's bar is
 researched — the dossier's failure-modes become its `## Verification` entries and its matched skills its
 `## Procedure` — rather than written from the author's default. On a genuinely dead network the recruiter
@@ -161,6 +164,8 @@ Through the transaction order below.
 ## Step 5 — Record
 
 `EMP-<name>.md`, an `ORG` record for the structural change, then `org index` and `org embed`.
+Inside an audit's Step 6b, `org index` runs once per pass, and this step defers to that pass's
+rerun (`audit/step-6b-discharge.md`, Settled here).
 
 End with the delayed-registration notice (`platform.md` § Fact 3) — a newly hired
 employee is registered and **not yet dispatchable**, becoming so within the session rather than on a

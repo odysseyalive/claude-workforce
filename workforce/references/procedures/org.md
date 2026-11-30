@@ -291,6 +291,9 @@ someone can read instead of re-derive.
    opened or closed in a batch after the fact: a wave's edges are written just before the message
    that spawns that wave. **An edge may carry a unit label**: `<caller>-to-<callee>.<unit-label>.spawn`,
    when one command hands one callee several units in a run (`procedures/audit.md` § Who runs what).
+   **An audit's own edges carry one `rung:` value each:** a unit handed to a Lead carries `rung: 3`,
+   the lowest competent node for its IC's amendment, and a probe edge carries `rung: 1c`, a plain
+   subagent for a one-shot order.
    **A plain subagent with no employee name takes a per-item callee label**, beside the unit labels:
    `probe-<name>[_<n>]`, `discharge-<row-id>`, `repair-<row-id>`, `research-<role-slug>`, and
    `wf-doctrine-auditor` for the doctrine auditor. Each is authorized when the caller's order or the

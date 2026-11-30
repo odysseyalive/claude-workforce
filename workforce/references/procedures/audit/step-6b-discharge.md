@@ -37,6 +37,11 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **In hand wins.** A row, added this run or carried in, whose answer is in hand gets no agent.
     A preference row is always in hand and is never re-measured (`procedures/discharge.md` § How
     the work is dispatched).
+  - **A hand-back a headless run held is re-attempted here, never re-measured.** Its reproduction
+    is the refused write itself, which only the main session can make, so an interactive run that
+    inherits the row makes the write in this step and dispatches no re-measurement subagent. If it
+    is refused again, this run emits the command at the ask and owns it as its first emitter
+    (`audit-setup.md` § Step 0.05, item 2).
   - **The closing re-scan** reruns `verify` and recomputes the classes Step 6b computes: the `STALE`
     `CLAUDE.md` class, the permission deltas and the hook census. A pass that wrote nothing since the
     last re-scan takes that one as its closing re-scan, because the tree it would read is unchanged.
@@ -53,18 +58,26 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     index`, so a run that dies mid-loop leaves its last completed pass on disk. That includes the
     QUEUED rows and Step 6a's canary rows. It is also written once as a checkpoint before the first
     turn of a two-turn ask ends (below), so every pending row is on disk if the session ends
-    there. The one write to it before this step is the `DECIDED` row
-    the main session adds when a Lead unit returns a question no step settles
-    (`procedures/audit.md` § Handing a unit to a Lead); this step carries that row.
+    there. Two writes to it come before this step, each a `DECIDED` row the main session adds: one
+    when a Lead unit returns a question no step settles (`procedures/audit.md` § Handing a unit to
+    a Lead), and one for a lane Step 6-M leaves `UNRESOLVED` (`step-6-m-model-pins.md`, item 3).
+    This step carries both.
   - **The asks are held until the loop is otherwise quiescent.** A repair whose only remaining act
     is a `!` command counts as a survivor for that test, and its command is emitted here, at the
-    ask, never at the repair. With a `!` command pending, the ask takes two turns. The first writes
+    ask, never at the repair. A `!` command is pending only if this pass will emit it. With one
+    pending, the ask takes two turns. The first writes
     the `deferred.md` checkpoint, prints the `!` command or commands as text and ends the turn. On
     the user's reply, the main session re-reads every tree whose `!` command this run emitted and
     has not yet seen cleared, Step 6-H's HELD row included. A row whose block cleared becomes
-    DISCHARGED. Then it renders the `DECIDED` chooser in that turn. With no `!` command pending, the
-    chooser goes out alone. One command covers each distinct refused write, and `hand-backs N`
-    counts the commands emitted. A write whose exact command an earlier step already emitted gets
+    DISCHARGED. Then it renders the `DECIDED` chooser in that turn. With none pending, the main
+    session re-reads the trees whose commands an earlier step emitted and renders the chooser in
+    the same turn. One command covers each distinct refused write, and `hand-backs N`
+    counts emissions only: Step 7 printing a held row's command as its carrier is not one.
+  - **A `!` hand-back that surfaces while the answers are applied**, such as a split hire whose
+    settings write the classifier refuses (`procedures/split.md` Step 4), gets one more two-turn
+    exchange in this fixpoint: write the checkpoint, emit the command, end the turn, and re-read on
+    the reply. It counts as a hand-back, one per distinct refused write, and it is not a second
+    `DECIDED` prompt. A write whose exact command an earlier step already emitted gets
     no second one here: its row cites that command and is held (`audit-setup.md` § Step 0.05,
     item 2).
   - **`INV-CLOSE` counts held rows apart** (`procedures/discharge.md` § Output). `held` counts
@@ -74,11 +87,19 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     re-measurement goes out, and Step 1 dispatched none. Each row lands in the one `--review`
     bucket `procedures/discharge.md` § Output gives it, `INV-CLOSE` prints that form, and the only
     command the run tells the user to run is
-    the audit's own closing one (`modes.md`).
+    the audit's own closing one (`modes.md`). Each hand-back this step would emit is printed
+    `would hand you: <command>`, and `INV-BUDGET`'s `would hand back N` counts them with Step
+    0.05's (`audit-setup.md` § The question budget).
   - **A row another command owns** (`review <employee>`, `model-map --execute`) is DISCHARGED here
     by running that command's procedure in this run. Step 6-M is `model-map`'s rewrite; a `review`
     row runs `procedures/review.md` for that employee. That procedure's own gates hold
-    (`procedures/discharge.md` § What this command never does).
+    (`procedures/discharge.md` § What this command never does). A `review` row of an IC is
+    ordered after every unit that edits that IC's handbook has returned, because no probe of a
+    handbook goes out while a unit editing it is out (`procedures/audit.md` § Who runs what).
+  - **A Step 6-F kind held on a refusal no tool may clear**, a fail-closed hook row or a settings
+    file `wf-catalog` cannot parse, is HELD (`procedures/discharge.md` § Classification, survivor
+    4). Every pass reruns `wf-catalog --root <absolute path> --migrate --execute` for each kind held
+    this way, so the row clears in the pass after the user fixes the file.
   - **A `DECIDED` row that surfaces after the prompt was asked** is asked as a second prompt and
     named, and `INV-BUDGET` reads `UPHELD=false`: it is a measured failure of the one-prompt rule,
     not an exception (`audit-setup.md` § The question budget).
@@ -93,8 +114,11 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     before each closing `verify` that follows a pass which wrote what the item above lists. When
     the first closing `verify` adds no row, that is once in total. A pass after a `verify` that added
     rows, and that writes again, owes the rerun again before the next `verify`. It never runs after
-    each single write.
-  - **A headless run, or an interactive `--quick` run.** It renders no prompt and emits no `!` command (`audit-setup.md` § The question budget: "Suppressed
+    each single write. `procedures/split.md` Step 6's `ORG` and `DEF` writes, which land after the
+    pass's `org index`, owe it once more before the closing `verify`, and the pass holds for it.
+    A hire inside this step runs no `org index` of its own: `hire.md` Step 5 defers to the pass's
+    rerun.
+  - **A headless run, or an interactive `--quick` run.** It renders no prompt and emits no `!` command, so its `hand-backs` is 0 (`audit-setup.md` § The question budget: "Suppressed
     entirely in headless, non-interactive, and `--quick` runs"). Each `DECIDED` row stays OPEN in
     `deferred.md`, and its cell names the precondition: asked at the next full interactive audit's
     Step 6b. Nothing is applied for it and no answer is guessed (`procedures/discharge.md` § What this
@@ -108,18 +132,23 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **`audit-setup.md`'s "Six questions is the whole surface".** That sentence is about the setup
     surface. The list above it, "Every ask an audit can make is counted here", counts this prompt and
     governs.
-  - **A rule-5-stopped handbook's HELD row asks the user to ratify or decline its split**, in this
-    step's one `DECIDED` prompt (`procedures/audit.md` § Handing a unit to a Lead). The chooser's
-    options carry the shape table `procedures/split.md` Step 2 wrote into the ORG record. On
-    **decline**, the main session sets the ORG record's `**Status:**` to `declined`, the DEF goes
-    back from `escalated` to `open`, the row closes as decided, and the handbook's amendments resume
-    at the next audit, because `wf-stamp` no longer classes it `stopped`. On **ratify**, it sets
-    `**Status:**` to `ratified`, and the row becomes a repair whose discharger is
-    `procedures/split.md` Steps 4 to 6, run in this fixpoint like any procedure another command
-    owns. It closes DISCHARGED when the record reads `applied`. A ratified record carried in from an
-    earlier run is the same repair, in any run, headless included, because nothing in it waits on
-    the user. A receiver still HELD or `UNAVAILABLE` at the run's end keeps the row HELD, naming
-    the receiver (`procedures/split.md` Step 4).
+  - **A rule-5-stopped handbook's split row is a `DECIDED` row: ratify or decline the split**, in
+    this step's one `DECIDED` prompt (`procedures/audit.md` § Handing a unit to a Lead). While it
+    is unanswered it is HELD, and it alone is enough to render the prompt. The chooser's options
+    carry the shape table `procedures/split.md` Step 2 wrote into the ORG record, and name each
+    retirement the table makes, so choosing ratify is `retire.md`'s explicit confirmation for them.
+    Either answer counts the row `decided` (`references/deferred.md` § The invariant), and what
+    follows is that answer applied in this fixpoint. On **decline**, the main session sets the
+    ORG record's `**Status:**` to `declined` and writes its `**Closed:**` time, the DEF goes back
+    from `escalated` to `open`, and the main session dispatches it as a DEF unit in this same
+    fixpoint, this file as the unit's step file (`procedures/audit.md` § Handing a unit to a Lead).
+    Amending resumes in this run, because `wf-stamp` no longer classes the handbook `stopped`. On
+    **ratify**, it sets `**Status:**` to `ratified`, and `procedures/split.md` Steps 4 to 6 apply
+    it in this fixpoint like any procedure another command owns, until the record reads `applied`.
+    A ratified record carried in from an earlier run has nothing left to ask: it is a repair, in
+    any run, headless included, and closes DISCHARGED when the record reads `applied`. A receiver
+    still HELD or `UNAVAILABLE` at the run's end keeps the row HELD, naming the receiver
+    (`procedures/split.md` Step 4).
   - **A Lead unit whose question waits for this prompt.** `org index` has already run without it;
     the unit is finished in this fixpoint (`step-6-execute.md`, Settled here).
 

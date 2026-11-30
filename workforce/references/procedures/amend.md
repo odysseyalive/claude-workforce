@@ -18,14 +18,17 @@ never leaves the two silently disagreeing.
 
 ## Step 1 — Establish the trigger
 
-Every amendment cites one: a `PERF`, a `DEF`, an `RFI`, an ablation result, or an audit finding.
+Every amendment cites one: a `PERF`, a `DEF`, an `RFI`, an ablation result, an audit finding, or an
+`ORG` record for a split's narrowing or its revert (`procedures/split.md`).
 **An amendment with no trigger is not an amendment; it is an edit** — and edits to a released
 handbook without a recorded cause are how orgs drift.
 
 **The cited record must exist and be readable at the path cited.** Resolve it before writing anything;
 a citation that resolves to nothing is indistinguishable from no citation, and it is worse, because it
 reads as evidence. IF the record cannot be resolved → STOP and report the unresolved ID rather than
-proceeding on the citation's presence.
+proceeding on the citation's presence. An audit Step 6-K trigger is `audit` and quotes the memory
+row's label and its file path, or for a row from recalled memory, the rule's text
+(`audit/step-6-k-memory.md`); that quote is the record, and it resolves when the file holds the row.
 
 **An amendment that ADDS a section answers one more question, in the record:** *what would this have
 prevented?* Name the failure, from the trigger. An addition that cannot name one is the anti-bloat
@@ -38,7 +41,7 @@ are exempt: only *new* content pays this, because only new content is paid for o
 | Region | May be |
 |---|---|
 | `<!-- origin: workforce \| modifiable: true -->` | rewritten |
-| unmarked hand-authored | **appended to only**; requires the human's key (Step 4) |
+| unmarked hand-authored | **appended to only**; requires the human's key (Step 4). One exception: a split's narrowing removes a section the user's ratified shape table names, and the ratification is the human key (`procedures/split.md` Step 5) |
 | `<!-- origin: user \| immutable: true -->` | **REFUSED.** Never reworded, reordered, summarized, or moved |
 | **any other `origin:` value** — a marker some *other* tool owns | **REFUSED, and reported.** Machine-owned, but not ours |
 

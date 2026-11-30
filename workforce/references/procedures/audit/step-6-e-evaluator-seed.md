@@ -24,7 +24,7 @@ its own additions sat unseeded from 2026-08-06 to 2026-08-25 while its anchor re
 A detector without its fix is a flag (SKILL.md § Directives), and the fix is a step that always runs.
 
 ```
-wf-seed --root ${CLAUDE_PROJECT_DIR} --execute
+wf-seed --root <absolute path> --execute
 ```
 
 `wf-seed` appends each shipped additions slot VERBATIM as one `WF-ADDITIONS:<tag>` machine-owned region
@@ -48,8 +48,8 @@ Then refresh the house rules — the producer, not by hand (`step-4-chain-of-com
 installed evaluator") — and print `INV-HOUSERULES` in the same block:
 
 ```
-wf-catalog --root ${CLAUDE_PROJECT_DIR} --house-rules
-wf-catalog --root ${CLAUDE_PROJECT_DIR} --house-rules --execute
+wf-catalog --root <absolute path> --house-rules
+wf-catalog --root <absolute path> --house-rules --execute
 ```
 
 The additions carry the catalog CONTENTS; the house-rules refresh
