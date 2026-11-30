@@ -57,7 +57,7 @@ same.
 | `/workforce hire [role]` | high | Add an employee; HR owns hire-vs-extend |
 | `/workforce handbook [employee]` | high | Author or refresh one handbook |
 | `/workforce retire <employee>` | **destructive** | Remove an employee and every reference to it |
-| `/workforce split <ORG record>` | high | Apply a split the user ratified, after two probe FAILs on one section stopped a handbook |
+| `/workforce split <ORG record> [--revert]` | high | Apply a split the user ratified, after two amendments failed on one section stopped a handbook; `--revert` undoes an applied one |
 
 ```
 /workforce hire --execute

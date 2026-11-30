@@ -1,6 +1,11 @@
 # split — apply a split proposal the user ratified
 
-High-risk; display by default. `/workforce split <ORG record> [--execute]`
+High-risk; display by default.
+
+```
+/workforce split <ORG record> [--execute]            apply a proposed or ratified split
+/workforce split <ORG record> --revert [--execute]   undo an applied split (§ Reverting)
+```
 
 Release-gate rule 5 (`SKILL.md` Off-the-Street Release Gate) stops amending a handbook after two
 amendments fail on one section, and the main session files an `ORG` record with `**Trigger:**
@@ -13,7 +18,8 @@ through `hire.md`, a changed handbook through `amend.md`, and a handbook left wi
 `retire.md`, each with its own gates.
 
 Without `--execute` it runs Steps 1 and 2, prints the shape and the order of Steps 4 and 5, and
-writes nothing.
+writes nothing. With `--revert` and no `--execute`, it prints what § Reverting would undo, each
+amendment back to its before text and each hire it would retire, and writes nothing.
 
 **Run outside an audit**, it mints its own run id, `split-<UTC>` (`procedures/org.md` rung 6b), and
 writes its edges and probe directories under `.claude/workforce/work/split-<UTC>/` with the caller
@@ -31,8 +37,11 @@ restart it.
 ## Step 1. Read the record and its evidence
 
 Resolve the record under `.claude/workforce/personnel/`. Refuse, naming the reason, when its
-`**Trigger:**` is not `split-proposal`, when its `**Affects:**` line names no registered handbook,
-or when its `**Status:**` is `declined`, `applied` or `reverted`. The handbook that line must name
+`**Trigger:**` is not `split-proposal`, or when its `**Affects:**` line names no registered
+handbook. Without `--revert`, refuse when its `**Status:**` is `declined`, `applied` or `reverted`.
+With `--revert`, refuse unless its `**Status:**` is `applied`: a `proposed` or `ratified` record
+has nothing applied to undo, and a `declined` or `reverted` one is closed. A `--revert` reads
+Step 1's evidence and the record's `## Application` table, then goes to § Reverting. The handbook that line must name
 is the stopped one; a new employee the split hires is added to the line only at Step 6.
 
 Then read, for the handbook it names:
@@ -73,7 +82,7 @@ stays as it is, because that is no split, so a failing section that holds such a
 for the restructure below, not for a table.
 
 **Nothing is left** when the rows move every job out of the handbook. For a tier-3 handbook that
-is when no `## Procedure` item stays: a tier-3 handbook with no `## Procedure` cannot pass
+is when no `## Procedure` item stays, because a tier-3 handbook with no `## Procedure` cannot pass
 `wf-conform` or read `OK` in `wf-stamp`, so it is never narrowed to that. The table then ends with a
 row retiring it. Set `**Blast radius:**` to the widest the rows reach.
 
@@ -92,14 +101,14 @@ asks it, and a headless run asks nothing and holds the row (`audit/step-6b-disch
 
 - **Ratify.** Set `**Status:** ratified` and sign KEY 2 in the record's Ratification table as
   `human:<user>` with the date. The ratification is the human key for every amendment and
-  retirement Steps 4 and 5 make, because the table it ratified names each one: it is `retire.md`'s
+  retirement Steps 4 and 5 make, because the table it ratified names each one, so it is `retire.md`'s
   explicit confirmation for each retirement it names, and the human key for an unmarked section the
   narrowing removes (`amend.md` Step 2). Their `AMD` records cite this record for it, and no second
   prompt goes out. It signs no key for a new employee: each hire is signed under `hire.md`'s own
   keys.
 - **Decline.** Set `**Status:** declined` and `**Closed:**`. Each `DEF` citing this record goes
   from `escalated` back to `open`, and amending resumes at once, because `wf-stamp` no longer
-  classes the handbook `stopped`: inside an audit the main session dispatches the reopened `DEF` as
+  classes the handbook `stopped`. Inside an audit the main session dispatches the reopened `DEF` as
   a DEF unit in the same Step 6b fixpoint (`procedures/audit.md` § Handing a unit to a Lead), and
   outside one this command runs `amend.md` with that `DEF` as the trigger. Stop here.
 
@@ -114,7 +123,7 @@ each job is reachable by one path or by two, never by none (`hire.md` § Transac
    change is this record, and no second one is filed. **A split hire whose probe FAILs is fixed in
    this run through `hire.md`'s own fix path** (`hire.md` § Initial roster, item 5), before
    registration, and never through `amend.md`, which cannot amend an unregistered handbook. If its
-   probe fails twice on one section, the shape was wrong: the split is reverted (§ Reverting), and
+   probe fails twice on one section, the shape was wrong, and the split is reverted (§ Reverting), and
    no `ORG` record is filed for the unregistered handbook.
 2. **Each existing receiver** through `amend.md` Steps 1 to 7. The trigger is the `escalated` `DEF`
    together with this record, and the `AMD` adds the moved section. The receiver is re-probed,
@@ -185,14 +194,15 @@ on their chart `Release:` lines.
 The split is reverted when a receiver's own procedure ends it for good, which shows the shape was
 wrong: a new employee's probe fails twice on one section (Step 4), an existing receiver is itself
 stopped under rule 5, or the narrowed handbook's second amendment fails on one section (Step 5).
-It is also reverted when the user asks to undo an applied split. Undo what landed, through the
-procedure that landed it:
+It is also reverted when the user asks to undo an applied split: that is `/workforce split <ORG
+record> --revert`, on a record whose `**Status:**` is `applied` (Step 1). Undo what landed, in the
+reverse of the `## Application` table's order, through the procedure that landed it:
 
 - each changed handbook, the narrowed one included, is amended back to its `AMD`'s verbatim before
   text through `amend.md`, with this record as the trigger (`amend.md` Step 1);
 - each new employee that was registered is retired through `retire.md`, and only with the user's
-  own explicit confirmation for that retirement: the ratification named retirements of the
-  stopped handbook, never of a hire.
+  own explicit confirmation for that retirement, because the ratification named retirements of
+  the stopped handbook, never of a hire.
 
 Then set `**Status:** reverted` and `**Closed:** <UTC>`, and reopen the existing `DEF` citing this
 record, `escalated` back to `open`: the reverted handbook's re-probe verdicts count against that
