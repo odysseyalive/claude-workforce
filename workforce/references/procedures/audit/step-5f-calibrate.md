@@ -10,7 +10,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** seeded eval sets at `.claude/workforce/evals/<employee>.md`, and the `PERF` records
   filed first.
 - **Waits for:** Step 5e.
-- **Runs beside it:** Lead units; Step 1's early dispatches.
+- **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing at this step.
 - **Owes the release gate:** nothing. It writes no handbook.
 - **Settled here:** where a heal needs the principal's verdict on surfaces already on disk, the ask

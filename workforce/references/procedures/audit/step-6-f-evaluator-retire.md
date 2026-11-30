@@ -12,7 +12,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   name.
 - **Waits for:** Step 6-H, because it refuses to retire a file a hook registration still names. It
   runs before `checksums`.
-- **Runs beside it:** Lead units.
+- **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. It edits no handbook's text.
 

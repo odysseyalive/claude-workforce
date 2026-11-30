@@ -8,7 +8,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   each reduced skill's `SKILL.md`.
 - **Writes:** `## Interface` in each backfill-due skill (`wf-remainder --interface-only`).
 - **Waits for:** Step 5d.
-- **Runs beside it:** Lead units; Step 1's early dispatches.
+- **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. It writes skills, not handbooks. An `## Interface` inside an
   immutable block is healed by Step 5-STAMP.

@@ -11,10 +11,12 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Reads:** `deferred.md`, `verify`'s findings, each surviving `REPORT` pass finding, the `STALE`
   `CLAUDE.md` class, the permission deltas, the hook census, and each re-measurement's `OUTPUT.md`,
   including the ones Step 1 dispatched.
-- **Writes:** `deferred.md`, and whatever each repair writes. A re-measurement writes only
+- **Writes:** `deferred.md`, and whatever each repair writes, a repair a Lead unit makes included:
+  that is this step's own work. A re-measurement writes only
   `<run-dir>/discharge-<row-id>/OUTPUT.md`.
 - **Waits for:** `verify`. Its writes and `org index` never overlap.
-- **Runs beside it:** re-measurements, which may run while `org index` does, and repair units.
+- **Runs beside it:** the re-measurements and repair units each pass dispatches, beside that
+  pass's own work. A pass holds until they return, so none runs while `org index` does.
 - **Asks the user:** the one `DECIDED` prompt, only when at least one row is `DECIDED`. It is asked
   once the loop holds nothing open but survivors and `DECIDED` rows (`procedures/discharge.md`
   § Classification), and its answers are applied before the loop's closing re-scan (`audit-setup.md`
@@ -25,7 +27,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **Which rows get an agent, and what it does:** `procedures/discharge.md` § How the work is
     dispatched. The agent re-measures only, and each repair is a separate unit.
   - **When a tree-reading row is dispatched.** Here, after `verify`, so it measures the tree Step 6
-    left. "May run while `org index` does" below means the fixpoint's `org index` reruns.
+    left.
   - **In hand wins.** A row, added this run or carried in, whose answer is in hand gets no agent.
   - **The closing re-scan** reruns `verify` and recomputes the classes Step 6b computes: the `STALE`
     `CLAUDE.md` class, the permission deltas and the hook census. A pass that wrote nothing since the
@@ -36,6 +38,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     `checksums` when it wrote anything those four read: a handbook, a personnel record (a hire, a
     retirement, an `AMD`, an `EMP`), the conversion journal, `CLAUDE.md`, an immutable span or
     `.directives.sha`, or the chart.
+  - **A pass is finished when every unit it dispatched has returned** and every write one of them
+    blocked has been made (`procedures/audit.md` § Who runs what). Its closing re-scan and its
+    `deferred.md` write wait for that.
   - **`deferred.md` is rewritten whole at the end of every pass**, never at the same time as `org
     index`, so a run that dies mid-loop leaves its last completed pass on disk. That includes the
     QUEUED rows and Step 6a's canary rows.
@@ -152,4 +157,5 @@ step can still change, and a finding first computed inside the report is one not
   rewrites the chart, its `## Roster` included, and `/org` (`procedures/org.md` § Mode: `index`).
   Discharge writes `deferred.md` plus whatever its rows repair, and a row that hires or retires
   reaches the chart too (`hire.md`, `retire.md`). Two writers of one chart in parallel leave
-  whichever finished last. A re-measurement writes neither, so it may run while `org index` does.
+  whichever finished last. A re-measurement writes neither, but its pass holds until it returns, so
+  it never runs while `org index` does.

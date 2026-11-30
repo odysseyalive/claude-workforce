@@ -11,7 +11,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   `.claude/workforce/directives/`, and `staging/<name>/SKILL.md.orig` and `staging/<name>/tree/`.
   Nothing is unlinked.
 - **Waits for:** Step 5-STAMP, and per skill its own T6 registration check.
-- **Runs beside it:** Lead units.
+- **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** nothing.
 - **Owes the release gate:** no probe of its own. A conversion's handbook is probed in its own
   transaction, before T5.

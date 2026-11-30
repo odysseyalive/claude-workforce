@@ -7,7 +7,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Reads:** every handbook's ORG-RECORD `reports-to` and `direct-reports`.
 - **Writes:** each parent's `direct-reports`, rebuilt from its children's `reports-to`.
 - **Waits for:** Step 5f, and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
-- **Runs beside it:** Lead units on other handbooks; Step 1's early dispatches.
+- **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing.
 - **Owes the release gate:** each handbook it edits joins Step 5's change set and is probed in Step 5's
   probe wave (`step-5d-doctrine-refresh.md` item 3).

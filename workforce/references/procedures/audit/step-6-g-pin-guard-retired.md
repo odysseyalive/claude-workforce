@@ -8,7 +8,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** the hooks copied into the repository's real hooks directory, the restored
   `core.hooksPath`, and the removed guard copy, left unstaged. It never commits.
 - **Waits for:** `checksums`. It runs before `verify`.
-- **Runs beside it:** Lead units.
+- **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** nothing. Running the audit is the consent.
 - **Owes the release gate:** nothing.
 
