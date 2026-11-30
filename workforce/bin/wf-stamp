@@ -1600,19 +1600,38 @@ def release_state(ledger, rel):
 # record (`procedures/audit/step-5-stamp.md`, Settled here). A probe's OUTPUT.md carries no
 # verdict, since the probe returns its verdict to the caller and the caller closes the edge,
 # so it is read only as proof that a probe of the handbook ran in this run.
+# AN OPEN PROBE EDGE IS THE LATEST VERDICT, AND IT IS NOT IN (i2 round 6, R145). An edge with
+# no `closed:` line contributes nothing to `collect_verdicts`, so a PASS earlier in the run
+# stamped text whose later probe was still out: `~ would stamp c2` with `_2` open, the routine
+# shape of Step 5d's re-probe. Each open probe edge is listed per handbook, and the handbook is
+# `held:pending` whatever the earlier verdicts say.
 def run_probe_records(root, run, names, ledger):
-    """({name: [verdict evidence]}, {name: [probe OUTPUT.md]}, [problem]) for one audit run."""
+    """({name: [verdict evidence]}, {name: [probe OUTPUT.md]}, [problem], {name: [open edge]})
+    for one audit run."""
     chart = _load_sibling("wf-org-chart")
     problems = []
     verdicts = chart.collect_verdicts(root, names, ledger, problems, only_run=run)
-    outputs = {}
+    outputs, open_edges = {}, {}
     top = os.path.join(root, ".claude", "workforce", "work", run)
     for dirpath, dirnames, filenames in os.walk(top, followlinks=False):
         dirnames.sort()
         name = chart._probe_target(os.path.basename(dirpath), names)
         if name and "OUTPUT.md" in filenames:
             outputs.setdefault(name, []).append(_rel(root, os.path.join(dirpath, "OUTPUT.md")))
-    return verdicts, outputs, problems
+        for fn in sorted(filenames):
+            path = os.path.join(dirpath, fn)
+            if not fn.endswith(".spawn") or not os.path.isfile(path) or os.path.islink(path):
+                continue
+            try:
+                text = open(path, encoding="utf-8", errors="replace").read(65536)
+            except OSError:
+                continue
+            hit = chart.CALLEE_RX.search(text)
+            callee = (hit.group(1) or hit.group(2)) if hit else fn[:-6].partition("-to-")[2]
+            target = chart._probe_target(callee or "", names)
+            if target and not chart.CLOSED_RX.search(text):
+                open_edges.setdefault(target, []).append(_rel(root, path))
+    return verdicts, outputs, problems, open_edges
 
 
 # THE CLASS A HELD HANDBOOK IS LEFT IN, so Step 5-STAMP's last check can tell a hold it excuses
@@ -1623,8 +1642,11 @@ def run_probe_records(root, run, names, ledger):
 HELD_CLASSES = ("held:HELD", "held:UNAVAILABLE", "held:pending")
 
 
-def held_class(evs):
-    """The `held:*` class the run's verdicts for one handbook put it in."""
+def held_class(evs, probe_open=False):
+    """The `held:*` class the run's verdicts for one handbook put it in. A probe still out is
+    the latest verdict, so it makes the class `held:pending` (R145)."""
+    if probe_open:
+        return "held:pending"
     chart = _load_sibling("wf-org-chart")
     latest = chart.latest_verdicts(evs) if evs else []
     if latest and {chart._kind(e["verdict"]) for e in latest} == {"UNAVAILABLE"}:
@@ -1634,14 +1656,24 @@ def held_class(evs):
     return "held:pending"
 
 
-def audit_gate(root, name, body, verdicts, outputs, run):
+def audit_gate(root, name, body, verdicts, outputs, run, open_edges=None):
     """None when an audit's authority may stamp this handbook, else (class, reason).
 
-    Its latest verdicts in this run must all be exactly PASS. With no verdict in this run,
-    only a DEGRADED handbook is stamped, and only when no probe of it ran in this run: one
-    handbook that could not be probed in a run that could spawn is UNAVAILABLE and held,
-    whatever mark it carries (`step-5-stamp.md`, Settled here)."""
+    An ORG split proposal still `proposed` or `ratified` makes it `stopped`, in any run (R136).
+    A probe edge of it still open makes it `held:pending` (R145). Otherwise its latest
+    verdicts in this run must all be exactly PASS. With no verdict in this run, only a DEGRADED
+    handbook is stamped, and only when no probe of it ran in this run: one handbook that could
+    not be probed in a run that could spawn is UNAVAILABLE and held, whatever mark it carries
+    (`step-5-stamp.md`, Settled here)."""
     chart = _load_sibling("wf-org-chart")
+    org = split_record(root, name)
+    if org:
+        return "stopped", (f"{org} proposes its split and is not declined, so amending stopped "
+                           f"under the release gate's rule 5 until the user decides it")
+    still_out = (open_edges or {}).get(name)
+    if still_out:
+        return "held:pending", (f"its probe edge {still_out[-1]} has no `closed:` line, so its "
+                                f"latest verdict is not yet read")
     evs = verdicts.get(name) or []
     if not evs:
         ran = outputs.get(name) or []
@@ -1657,29 +1689,56 @@ def audit_gate(root, name, body, verdicts, outputs, run):
         chart._shown(e) for e in sorted(latest, key=lambda e: -e["hi"])[:3])
     # RULE 5 STOPS THE AMENDING, AND IT IS NEITHER A RELEASE NOR HELD (SKILL.md Off-the-Street
     # Release Gate rule 5; `procedures/audit.md` § A failed re-probe). The run's last two
-    # verdicts, in order, both FAIL: the handbook is charted UNRELEASED and an ORG record
-    # proposing a split carries it from here. Without that record it is only held.
+    # verdicts, in order, both FAIL ON THE SAME SECTION (R149): the handbook is charted
+    # UNRELEASED and an ORG record proposing a split carries it from here (above). Without that
+    # record it is only held. A FAIL on another section is a first FAIL on that one.
     last = sorted(evs, key=lambda e: (e["hi"], e["lo"]))[-2:]
     if (len(last) == 2 and last[1]["lo"] > last[0]["hi"]
-            and all(FAILED_RX.match(e["verdict"]) for e in last)):
-        two = "two consecutive FAILs in this run (" + "; ".join(chart._shown(e) for e in last) + ")"
-        org = split_record(root, name)
-        if org:
-            return "stopped", (f"{two}, so amending stopped under the release gate's rule 5 and "
-                               f"{org} proposes the split")
-        return "held:pending", (f"{two}, and no ORG record under .claude/workforce/personnel/ "
+            and all(FAILED_RX.match(e["verdict"]) for e in last)
+            and same_section(last[0]["verdict"], last[1]["verdict"])):
+        two = ("two consecutive FAILs on one section in this run ("
+               + "; ".join(chart._shown(e) for e in last) + ")")
+        return "held:pending", (f"{two}, and no live ORG record under .claude/workforce/personnel/ "
                                 f"proposes its split, which the release gate's rule 5 owes")
     return held_class(evs), shown
+
+
+# A VERDICT NAMES ITS SECTION AS `FAIL: <section heading>: <why>` (`staging.md` § Phase B).
+# Rule 5 counted the last two FAILs whatever they named, so a FAIL on step 3 then one on
+# section 7 stopped a handbook the rule leaves open (i2 round 6, R149). A verdict with no
+# parseable section, an AMBIGUOUS question that names none above all, counts as the same
+# section as any FAIL (R125), which keeps the old, stricter reading for an unformed verdict.
+VERDICT_SECTION_RX = re.compile(r"^(?:FAIL|AMBIGUOUS):\s*(.+?):\s+\S")
+
+
+def verdict_section(verdict):
+    """The normalised section a FAIL or AMBIGUOUS verdict names, or None."""
+    m = VERDICT_SECTION_RX.match(verdict or "")
+    if not m:
+        return None
+    sec = re.sub(r"[`*\"'§#]", " ", m.group(1)).strip().lower()
+    return re.sub(r"\s+", " ", sec) or None
+
+
+def same_section(a, b):
+    sa, sb = verdict_section(a), verdict_section(b)
+    return sa is None or sb is None or sa == sb
 
 
 FAILED_RX = re.compile(r"^(?:FAIL|AMBIGUOUS)\b")
 ORG_TRIGGER_RX = re.compile(r"^\*\*Trigger:\*\*.*\bsplit-proposal\b", re.M)
 ORG_AFFECTS_RX = re.compile(r"^\*\*Affects:\*\*(.*)$", re.M)
+ORG_STATUS_RX = re.compile(r"^\*\*Status:\*\*\s*([A-Za-z-]+)", re.M)
+# A SPLIT PROPOSAL STOPS AMENDING UNTIL THE USER DECIDES IT (i2 round 6, R136/R137): `proposed`
+# and `ratified` hold the handbook `stopped` in every later run; `declined`, `applied` and
+# `reverted` release it. A record with no Status line is read as `proposed`.
+ORG_LIVE_STATUSES = ("proposed", "ratified")
 
 
 def split_record(root, name):
-    """The project-relative ORG record whose Trigger is `split-proposal` and whose Affects line
-    names the handbook (`personnel-templates.md` § ORG), or None."""
+    """The project-relative ORG record whose Trigger is `split-proposal`, whose Status is
+    `proposed` or `ratified`, and whose Affects line names the handbook (`personnel-templates.md`
+    § ORG), or None."""
     token = re.compile(r"(?<![A-Za-z0-9._-])" + re.escape(name) + r"(?![A-Za-z0-9_-])")
     for path in sorted(glob.glob(os.path.join(root, ".claude", "workforce", "personnel", "ORG-*.md"))):
         try:
@@ -1687,9 +1746,26 @@ def split_record(root, name):
         except (OSError, UnicodeDecodeError):
             continue
         affects = ORG_AFFECTS_RX.search(text)
-        if ORG_TRIGGER_RX.search(text) and affects and token.search(affects.group(1)):
+        status = ORG_STATUS_RX.search(text)
+        live = (status.group(1).lower() if status else "proposed") in ORG_LIVE_STATUSES
+        if ORG_TRIGGER_RX.search(text) and affects and token.search(affects.group(1)) and live:
             return _rel(root, path)
     return None
+
+
+def audit_hold(root, name, body, rel, ledger, verdicts, outputs, run, open_edges):
+    """None, or (class, reason, unreleased record) for a handbook an audit's authority may not
+    stamp. ONE ORDER FOR BOTH COMMANDS (i2 round 6, R146/R148): `stopped` first, so a
+    rule-5-stopped handbook with an `amended` record is never held as UNRELEASED; then an
+    `amended` record with no release on a handbook not DEGRADED for this run, in command 1's
+    UNSTAMPED path exactly as in command 2's MISMATCH path; then the run's verdicts."""
+    gate = audit_gate(root, name, body, verdicts, outputs, run, open_edges)
+    if gate and gate[0] == "stopped":
+        return gate[0], gate[1], None
+    rec = release_state(ledger, rel)
+    if rec and not is_degraded(root, name, body, run):
+        return held_class(verdicts.get(name), bool((open_edges or {}).get(name))), None, rec
+    return (gate[0], gate[1], None) if gate else None
 
 
 def resolve_authority(root, arg):
@@ -1895,7 +1971,7 @@ def stamp_contracts(root, args):
               f".claude/workforce/staging/agents/)", file=sys.stderr)
         return 2
     ledger, bad = ledger_read(root)
-    verdicts, outputs, backup, where, excused = {}, {}, None, None, {}
+    verdicts, outputs, backup, where, excused, open_edges = {}, {}, None, None, {}, {}
     if authority and authority[0] == "audit":
         backup, where = run_backup(root, authority[1])
         if backup is None and not args.restamp:
@@ -1916,7 +1992,7 @@ def stamp_contracts(root, args):
     if bad:
         print(f"  ! {LEDGER_REL}: {bad} unreadable line(s), not taken as evidence of anything")
     if authority and authority[0] == "audit":
-        verdicts, outputs, problems = run_probe_records(
+        verdicts, outputs, problems, open_edges = run_probe_records(
             root, os.path.basename(authority[1]), {t[0] for t in targets}, ledger)
         for problem in problems:
             print(f"  ! {problem}")
@@ -1978,18 +2054,19 @@ def stamp_contracts(root, args):
                 why = "unreleased"
             elif not moved[0]:
                 why = "pre-existing"
-            elif (authority[0] == "audit" and release_state(ledger, _rel(root, path))
-                    and not is_degraded(root, name, body, os.path.basename(authority[1]))):
-                # AN AUDIT'S AUTHORITY IS NOT A RELEASE. It covers every handbook, so before
-                # this branch it stamped over an amendment whose re-probe FAILED or had not
-                # run, and the stamp then read as the eval baseline of text no probe passed.
-                # Only a DEGRADED handbook, which no probe can reach on this host, is
-                # stamped unreleased (SKILL.md Off-the-Street Release Gate rule 3b).
-                why = "held"
             elif authority[0] == "audit":
-                gate = audit_gate(root, name, body, verdicts, outputs,
-                                  os.path.basename(authority[1]))
-                why = gate[0] if gate else None
+                # AN AUDIT'S AUTHORITY IS NOT A RELEASE. It covers every handbook, so before
+                # the release check it stamped over an amendment whose re-probe FAILED or had
+                # not run, and the stamp then read as the eval baseline of text no probe
+                # passed. Only a DEGRADED handbook, which no probe can reach on this host, is
+                # stamped unreleased (SKILL.md Off-the-Street Release Gate rule 3b).
+                hold = audit_hold(root, name, body, _rel(root, path), ledger, verdicts, outputs,
+                                  os.path.basename(authority[1]), open_edges)
+                if hold and hold[2]:
+                    why, held_as = "held", hold[0]
+                elif hold:
+                    gate = hold[:2]
+                    why = gate[0]
             if why:
                 counts[state] += 1
                 refused.append(name)
@@ -2011,7 +2088,7 @@ def stamp_contracts(root, args):
                           f"--authority <AMD record> --agent {name}`.")
                     continue
                 if why == "held":
-                    excused.setdefault(held_class(verdicts.get(name)), []).append(name)
+                    excused.setdefault(held_as, []).append(name)
                     rec = release_state(ledger, _rel(root, path))
                     print(f"  ~ held        {name}  UNRELEASED since `{rec.get('authority')}` and "
                           f"not marked `{DEGRADED_MARK} in run {os.path.basename(authority[1])}`: an audit's authority does not stamp text "
@@ -2053,15 +2130,24 @@ def stamp_contracts(root, args):
         # the backup holds unchanged was not this run's to gate and is stamped as before.
         if (state in ("UNSTAMPED", "PRE-FOLD") and authority and authority[0] == "audit"
                 and moved_since_backup(backup, _rel(root, path), body)):
-            gate = audit_gate(root, name, body, verdicts, outputs, os.path.basename(authority[1]))
-            if gate:
+            hold = audit_hold(root, name, body, _rel(root, path), ledger, verdicts, outputs,
+                              os.path.basename(authority[1]), open_edges)
+            if hold:
                 counts["UNSTAMPED"] += 1
                 refused.append(name)
-                excused.setdefault(gate[0], []).append(name)
-                print(f"  ~ {gate[0].split(':')[0]:11s} {name}  {state}, and {gate[1]}. An audit's "
+                excused.setdefault(hold[0], []).append(name)
+                reason = hold[1] or (f"UNRELEASED since `{hold[2].get('authority')}` with no "
+                                     f"re-probe recorded")
+                print(f"  ~ {hold[0].split(':')[0]:11s} {name}  {state}, and {reason}. An audit's "
                       f"authority does not stamp text no probe has passed, so it stays {state}.")
                 continue
 
+        # THE DEGRADED CLASS (i2 round 6, R152): a handbook this command stamps under the run's
+        # DEGRADED mark, with no verdict in the run, is named so Step 5-STAMP's final check
+        # names each DEGRADED excuse from this line rather than from the mark alone.
+        if (authority and authority[0] == "audit" and not verdicts.get(name)
+                and is_degraded(root, name, body, os.path.basename(authority[1]))):
+            excused.setdefault("degraded", []).append(name)
         verb, future = {"MISMATCH": ("restamped", "restamp"),
                         "STAMP-REMOVED": ("restamped", "restamp"),
                         "PRE-FOLD": ("upgraded", "upgrade")}.get(state, ("stamped", "stamp"))
@@ -2147,7 +2233,7 @@ def stamp_contracts(root, args):
         print(f"LEFT UNSTAMPED under {authority[1]}: " + " · ".join(
             f"{cls} {len(excused.get(cls, []))}"
             + (f" ({', '.join(excused[cls])})" if excused.get(cls) else "")
-            for cls in HELD_CLASSES + ("stopped", "pre-existing")))
+            for cls in HELD_CLASSES + ("stopped", "pre-existing", "degraded")))
     if backup:
         backup.close()
 

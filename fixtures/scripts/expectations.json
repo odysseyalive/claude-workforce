@@ -12616,8 +12616,7 @@
     ],
     "exit": 1,
     "want": [
-      "~ stopped     g  MISMATCH, and two consecutive FAILs in this run",
-      ".claude/workforce/personnel/ORG-2026-11-29-g-split.md proposes the split",
+      "~ stopped     g  MISMATCH, and .claude/workforce/personnel/ORG-2026-11-29-g-split.md proposes its split and is not declined",
       "LEFT UNSTAMPED under .claude/workforce/work/audit-20261129T090000Z: held:HELD 0 · held:UNAVAILABLE 0 · held:pending 0 · stopped 1 (g) · pre-existing 0"
     ],
     "not": [
@@ -12643,8 +12642,8 @@
     ],
     "exit": 1,
     "want": [
-      "~ held        g  MISMATCH, and two consecutive FAILs in this run",
-      "no ORG record under .claude/workforce/personnel/ proposes its split",
+      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "no live ORG record under .claude/workforce/personnel/ proposes its split",
       "held:pending 1 (g) · stopped 0"
     ],
     "not": [
@@ -12785,6 +12784,168 @@
     ],
     "not": [
       "+ stamped",
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-open-probe-edge": {
+    "_why": "AN OPEN PROBE EDGE IS THE LATEST VERDICT (i2 round 6, R145). g's first probe closed PASS in this run and its second probe, `audit-to-probe-g_2.spawn`, has no `closed:` line: the routine shape of a Step 5d re-probe still out. collect_verdicts reads only closed edges, so the earlier PASS alone decided and the restamp wrote text whose latest probe had not returned (the reader's `~ would stamp c2` with `_2` open). Fixed, g is held:pending and the MISMATCH stays. Planted defect: run_probe_records returning no open edges, which restamps g.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and its probe edge .claude/workforce/work/audit-20261129T090000Z/audit-to-probe-g_2.spawn has no `closed:` line",
+      "LEFT UNSTAMPED under .claude/workforce/work/audit-20261129T090000Z: held:HELD 0 · held:UNAVAILABLE 0 · held:pending 1 (g)"
+    ],
+    "not": [
+      "+ restamped",
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-stopped-amended": {
+    "_why": "STOPPED WINS OVER THE UNRELEASED HOLD (i2 round 6, R146). The stopped tree plus an `amended` ledger record with no release for g: two FAILs in the run and a proposed ORG split record. The UNRELEASED held branch ran before the rule-5 check, so g was `held:HELD`, a class Step 5-STAMP's last check stops the run on. Fixed, it is `stopped`, citing the ORG record. Planted defect: the release check moved back ahead of the stopped check.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ stopped     g  MISMATCH, and .claude/workforce/personnel/ORG-2026-11-29-g-split.md proposes its split",
+      "held:HELD 0 · held:UNAVAILABLE 0 · held:pending 0 · stopped 1 (g)"
+    ],
+    "not": [
+      "+ restamped",
+      "~ held",
+      "Traceback"
+    ]
+  },
+  "stamp-execute-audit-unstamped-unreleased": {
+    "_why": "COMMAND 1 CHECKS THE RELEASE AS COMMAND 2 DOES (i2 round 6, R148). The moved-pass tree, whose probe closed PASS in this run, plus an `amended` ledger record with no `released` after it. The UNSTAMPED path consulted only the run's verdicts, so the PASS stamped an amendment whose re-probe was never recorded as a release (the reader's a2 case). Fixed, it is held and stays UNSTAMPED. Planted defect: the UNSTAMPED path calling audit_gate without the release check, which stamps g.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  UNSTAMPED, and UNRELEASED since `.claude/workforce/personnel/AMD-2026-11-29-g-step1-def-g.md`",
+      "held:pending 1 (g)"
+    ],
+    "not": [
+      "+ stamped",
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-fails-two-sections": {
+    "_why": "RULE 5 COUNTS TWO FAILS ON THE SAME SECTION (i2 round 6, R149). g's probe closed `FAIL: Procedure: …` and its re-probe `FAIL: Verification: …`, the verdict form staging.md § Phase B now defines. Those are first FAILs on two sections, so g is held:HELD for its latest FAIL, not a rule-5 case owing an ORG record. Planted defect: same_section always True, which reads the two as consecutive and holds g as held:pending owing a split.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and its latest verdict in this run is FAIL: Verification",
+      "held:HELD 1 (g) · held:UNAVAILABLE 0 · held:pending 0"
+    ],
+    "not": [
+      "two consecutive",
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-fails-one-section": {
+    "_why": "The control for stamp-restamp-audit-fails-two-sections (i2 round 6, R149): `FAIL: Procedure: …` then `FAIL: `## Procedure`: …` name one section once the heading's markup is dropped, so they are two consecutive FAILs on one section, and with no ORG record g is held:pending, owing the split rule 5 requires.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "held:HELD 0 · held:UNAVAILABLE 0 · held:pending 1 (g)"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-stopped-next-run": {
+    "_why": "A RULE-5 STOP CARRIES INTO LATER RUNS (i2 round 6, R136). The stopped tree with this run's probe edges removed: the next audit, in which g has no verdict at all. Only two FAILs in the same run classed it `stopped`, so the next run held it as pending and Step 5-STAMP stopped on it. Fixed, an ORG split-proposal record whose Status is `proposed` or `ratified` makes g `stopped` in any run. Planted defect: audit_gate consulting split_record only after two FAILs in the run.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ stopped     g  MISMATCH, and .claude/workforce/personnel/ORG-2026-11-29-g-split.md proposes its split",
+      "stopped 1 (g)"
+    ],
+    "not": [
+      "held:pending 1",
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-org-declined": {
+    "_why": "A DECLINED SPLIT RELEASES THE STOP (i2 round 6, R136/R137). The stopped tree with the ORG record's Status set to `declined`: split_record reads Status and returns only a `proposed` or `ratified` record, so g is not stopped. Its two FAILs in this run then hold it as rule 5 owing a live record. Planted defect: split_record ignoring Status, which reports g `stopped` on a declined record.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "~ held        g  MISMATCH, and two consecutive FAILs on one section in this run",
+      "stopped 0"
+    ],
+    "not": [
+      "~ stopped",
+      "Traceback"
+    ]
+  },
+  "stamp-restamp-audit-degraded-class": {
+    "_why": "LEFT UNSTAMPED NAMES THE DEGRADED CLASS (i2 round 6, R152). The stamp-restamp-audit-degraded tree: g carries this run's DEGRADED mark and no verdict, so the restamp writes it. Step 5-STAMP's final check excuses a DEGRADED handbook's UNRELEASED, and before this the LEFT UNSTAMPED line had no class to name it from. Planted defect: the `degraded` class dropped from the line.",
+    "script": "wf-stamp",
+    "args": [
+      "--execute",
+      "--restamp",
+      "--authority",
+      ".claude/workforce/work/audit-20261129T090000Z"
+    ],
+    "exit": 1,
+    "want": [
+      "+ restamped   g",
+      "pre-existing 0 · degraded 1 (g)"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "stamp-report-carried-unreleased": {
+    "_why": "STEP 5D LISTS EVERY CARRIED-IN UNRELEASED HANDBOOK FROM THIS COMMAND (i2 round 6, R147). Report mode, no flags, on a tree whose only ledger record for g is an `amended` record from an earlier run (2026-10-22) with no release since. The `! UNRELEASED` line is the listing step-5d-doctrine-refresh.md item 3 cites to put such a handbook on the probe list.",
+    "script": "wf-stamp",
+    "args": [],
+    "exit": 1,
+    "want": [
+      "! UNRELEASED  g  amended under `.claude/workforce/personnel/AMD-2026-10-22-g-guardrail.md` at 2026-10-22T09:00:00Z"
+    ],
+    "not": [
       "Traceback"
     ]
   },
