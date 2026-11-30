@@ -12,7 +12,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   `workforce-version:`. A run directory to reap is staged at Step 6-S and unlinked at Step 6c, never
   here.
 - **Waits for:** Step 5g, and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
-- **Runs beside it:** Lead units on other handbooks; Step 1's early dispatches.
+- **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing at this step. Run-directory retention, where no policy thins hundreds
   of directories, is a `DECIDED` row in Step 6b's one prompt. A settings write the classifier refuses
   goes out as one `!` command in Step 0.05's form, counted as a hand-back.

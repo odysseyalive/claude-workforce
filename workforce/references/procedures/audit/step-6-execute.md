@@ -20,8 +20,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Waits for:** Step 5-STAMP. Within Step 6 the main session runs its slots in the exact order of
   `procedures/audit.md` § The step order, each after the previous slot's own work is finished; the
   arrows there decide only when a dispatched unit may start.
-- **Runs beside it:** Lead units, repair units, pre-T5 probe waves and Step 6b re-measurements,
-  each dispatched the moment its arrows allow.
+- **Runs beside it:** within each slot, the units that slot dispatches (Lead units, repair units,
+  pre-T5 probe waves, Step 6b re-measurements), each dispatched the moment its arrows allow; across
+  slots, only Step 1's early dispatches still out (`procedures/audit.md` § Who runs what).
 - **Asks the user:** nothing in these slots. Step 6b's prompt is in `step-6b-discharge.md`.
 - **Owes the release gate:** a conversion's or new hire's handbook is probed before its T5
   registration.

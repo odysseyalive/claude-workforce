@@ -9,7 +9,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** hook registrations, the update-command `Bash(...)` rule in
   `.claude/settings.local.json`, the retired rows its `heal` removes, and `.settings-owned.json`.
 - **Waits for:** Step 6-E. It runs before Step 6-F.
-- **Runs beside it:** Lead units.
+- **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** one `!` command when the classifier refuses the write, counted as a hand-back
   (`audit-setup.md` § The question budget).
 - **Owes the release gate:** nothing.

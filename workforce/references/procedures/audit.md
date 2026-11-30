@@ -48,11 +48,15 @@ re-read 576 KB of procedure and chart between them and peaked at 708K tokens, wh
 waited on one agent at a time for 165 of 236 minutes.*
 
 **The main session never writes a file an outstanding unit writes.** An outstanding unit is one
-dispatched and not yet handed back. It blocks only writes to the files it writes. Every other write
-proceeds, and so does every later slot except `org index`, which waits as § The step order
-states: the main session keeps working down the line. **What the order governs is the main session's own slots.** It never starts a slot before
-the previous slot's own work is finished. A slot is finished when its own writes are written, its T5
-registrations included, so a registration still waiting on its probe verdict holds the next slot.
+dispatched and not yet handed back. It blocks only writes to the files it writes, and the main
+session makes the slot's other writes meanwhile. **What the order governs is the main session's own
+slots.** It never starts a slot before the previous slot is finished. **A slot is finished when all
+of its own work is done:** its writes, its T5 registrations, the return of every unit it
+dispatched, and every write an outstanding unit blocked, made after that unit returned. So a
+registration still waiting on its probe verdict holds the next slot, Step 6-K and each Step 6b pass
+hold until their units return, and Step 6-M waits on a pin a unit blocked. **The only work that runs
+beside a later slot is Step 1's early dispatch** (`audit/step-1-survey.md` § Work that needs nothing
+a later step produces). Everything else a slot dispatches runs beside that slot's own work.
 The stamp ledger, `.claude/workforce/stamp-ledger.jsonl`, is an append-only log, so two units
 that append to it do not write the same file. **An edit to a handbook's text also waits for that
 handbook's outstanding probe verdict**, meaning a probe dispatched and not yet returned, so no verdict
@@ -109,7 +113,8 @@ wait they state: `org index`'s. These are the arrows that are dependencies, with
 - **Every step that writes a handbook comes before `org index`.** Those steps are conversions, Step
   6-S and `handbooks` (all three through the conversion journal), Step 6a's `Tier ceiling:` restamp,
   Step 6-K's amendments, Step 6-M's `model:` pins, and Step 6-F's removal of registrations that
-  pointed into a retired copy. `org index` reads every handbook's
+  pointed into a retired copy. An amendment made by a unit a slot dispatched is that slot's own
+  work (§ Who runs what). `org index` reads every handbook's
   frontmatter, `ORG-RECORD` and contract stamp, and the journal (`procedures/org.md` § Mode:
   `index`, steps 1 and 1a). The chart is written last, from committed rows (`SKILL.md` §
   Atomic-or-Absent Conversion Gate, rule 8). So `org index` also waits for every probe verdict the
@@ -133,13 +138,16 @@ wait they state: `org index`'s. These are the arrows that are dependencies, with
 - **`verify` → discharge → the sweep**, for the reason given under **Discharge sits between `verify`
   and the sweep** (`audit/step-6-execute.md`).
 
-**The work the main session dispatches runs beside it, and goes out the moment its arrows allow.**
-The main session is one context, so the steps it performs itself run one after another. Time is
-saved in what it hands to agents: a unit handed to a Lead (§ Handing a unit to a Lead), and a Step 6b
-row's re-measurement or repair. Dispatch each one as soon as every arrow into it is satisfied.
+**The work the main session dispatches runs beside the dispatching slot's own work, and goes out
+the moment its arrows allow.** The main session is one context, so the steps it performs itself run
+one after another. Time is saved in what it hands to agents: a unit handed to a Lead (§ Handing a
+unit to a Lead), and a Step 6b row's re-measurement or repair. Dispatch each one as soon as every
+arrow into it is satisfied.
 Dispatch units that write different files together, and units that write the same file one after
 another (`procedures/org.md` rung 12g), in waves under the concurrent cap (`platform.md` fact 8).
-Keep working down the line while they run, and read each result at the step that consumes it.
+Keep working on the slot's other writes while they run. The slot is finished when they have
+returned (§ Who runs what). Step 1's early dispatch alone is read at a later step, the one that
+consumes it.
 
 ## The step files
 

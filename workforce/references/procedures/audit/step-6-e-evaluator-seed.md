@@ -9,7 +9,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** `WF-ADDITIONS:<tag>` regions and the `additions-seeded` record (`wf-seed --execute`),
   and the `WF-HOUSE-RULES` region in each `CATALOG-ANCHOR.md` (`wf-catalog --house-rules --execute`).
 - **Waits for:** Step 6-M. It runs before `checksums` and `verify`.
-- **Runs beside it:** Lead units.
+- **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. It writes catalog files, not handbooks.
 

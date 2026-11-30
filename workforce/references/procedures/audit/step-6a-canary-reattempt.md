@@ -8,7 +8,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Writes:** `.claude/workforce/platform-local.md` on `PASS`, and each handbook's `Tier ceiling:`
   line. Under `--review`, nothing.
 - **Waits for:** `handbooks`, and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what). It runs before `org index`.
-- **Runs beside it:** Lead units on other handbooks.
+- **Runs beside it:** Step 1's early dispatches still out.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. The restamp is a record line, not an amendment
   (`staging.md` § Phase B).

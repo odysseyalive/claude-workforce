@@ -13,7 +13,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   (`wf-catalog --restore-retired image --execute`), `workforce-version:` and `handbook-version:`
   (`wf-stamp --versions --execute`), and any measured floor (`wf-stamp --floor`).
 - **Waits for:** Step 5c, and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
-- **Runs beside it:** Lead units on other handbooks; Step 1's early dispatches.
+- **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing. A chart stamp newer than the install stops the refresh, and the step
   reports both numbers.
 - **Owes the release gate:** item 3 names the probes of Step 5's change set. The list is every
