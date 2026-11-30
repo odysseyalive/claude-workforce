@@ -1625,8 +1625,43 @@ def audit_gate(root, name, body, verdicts, outputs):
     latest = chart.latest_verdicts(evs)
     if {chart._kind(e["verdict"]) for e in latest} == {"PASS"}:
         return None
-    return "held", "its latest verdict in this run is " + "; ".join(
+    shown = "its latest verdict in this run is " + "; ".join(
         chart._shown(e) for e in sorted(latest, key=lambda e: -e["hi"])[:3])
+    # RULE 5 STOPS THE AMENDING, AND IT IS NEITHER A RELEASE NOR HELD (SKILL.md Off-the-Street
+    # Release Gate rule 5; `procedures/audit.md` § A failed re-probe). The run's last two
+    # verdicts, in order, both FAIL: the handbook is charted UNRELEASED and an ORG record
+    # proposing a split carries it from here. Without that record it is only held.
+    last = sorted(evs, key=lambda e: (e["hi"], e["lo"]))[-2:]
+    if (len(last) == 2 and last[1]["lo"] > last[0]["hi"]
+            and all(FAILED_RX.match(e["verdict"]) for e in last)):
+        two = "two consecutive FAILs in this run (" + "; ".join(chart._shown(e) for e in last) + ")"
+        org = split_record(root, name)
+        if org:
+            return "stopped", (f"{two}, so amending stopped under the release gate's rule 5 and "
+                               f"{org} proposes the split")
+        return "held", (f"{two}, and no ORG record under .claude/workforce/personnel/ proposes "
+                        f"its split, which the release gate's rule 5 owes")
+    return "held", shown
+
+
+FAILED_RX = re.compile(r"^(?:FAIL|AMBIGUOUS)\b")
+ORG_TRIGGER_RX = re.compile(r"^\*\*Trigger:\*\*.*\bsplit-proposal\b", re.M)
+ORG_AFFECTS_RX = re.compile(r"^\*\*Affects:\*\*(.*)$", re.M)
+
+
+def split_record(root, name):
+    """The project-relative ORG record whose Trigger is `split-proposal` and whose Affects line
+    names the handbook (`personnel-templates.md` § ORG), or None."""
+    token = re.compile(r"(?<![A-Za-z0-9._-])" + re.escape(name) + r"(?![A-Za-z0-9_-])")
+    for path in sorted(glob.glob(os.path.join(root, ".claude", "workforce", "personnel", "ORG-*.md"))):
+        try:
+            text = open(path, encoding="utf-8").read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        affects = ORG_AFFECTS_RX.search(text)
+        if ORG_TRIGGER_RX.search(text) and affects and token.search(affects.group(1)):
+            return _rel(root, path)
+    return None
 
 
 def resolve_authority(root, arg):
@@ -1818,7 +1853,7 @@ def stamp_contracts(root, args):
               f".claude/workforce/staging/agents/)", file=sys.stderr)
         return 2
     ledger, bad = ledger_read(root)
-    verdicts, outputs, backup, where = {}, {}, None, None
+    verdicts, outputs, backup, where, excused = {}, {}, None, None, {}
     if authority and authority[0] == "audit":
         backup, where = run_backup(root, authority[1])
         if backup is None:
@@ -1912,19 +1947,24 @@ def stamp_contracts(root, args):
                 counts[state] += 1
                 refused.append(name)
                 if gate:
+                    excused.setdefault(gate[0], []).append(name)
+                    tail = (" It is excused, charted UNRELEASED, and the ORG record decides what "
+                            "happens next." if gate[0] == "stopped" else
+                            f" A PASS recorded in this run — its probe edge closed `returned PASS`, "
+                            f"or its EMP Release Record naming "
+                            f"`work/{os.path.basename(authority[1])}/` — lets this command stamp it.")
                     print(f"  ~ {gate[0]:11s} {name}  {state}, and {gate[1]}. An audit's authority "
-                          f"does not stamp text no probe has passed, so the {state} stays. A PASS "
-                          f"recorded in this run — its probe edge closed `returned PASS`, or its "
-                          f"EMP Release Record naming `work/{os.path.basename(authority[1])}/` — "
-                          f"lets this command stamp it.")
+                          f"does not stamp text no probe has passed, so the {state} stays.{tail}")
                     continue
                 if why == "pre-existing":
+                    excused.setdefault(why, []).append(name)
                     print(f"  ~ pre-existing {name}  {state} this run did not move: {moved[1]} in "
                           f"{where}. Left in place for the operator: `review {name}`, and where an "
                           f"authorized amendment moved it, `wf-stamp --execute --restamp "
                           f"--authority <AMD record> --agent {name}`.")
                     continue
                 if why == "held":
+                    excused.setdefault(why, []).append(name)
                     rec = release_state(ledger, _rel(root, path))
                     print(f"  ~ held        {name}  UNRELEASED since `{rec.get('authority')}` and "
                           f"not marked `{DEGRADED_MARK}`: an audit's authority does not stamp text "
@@ -2037,6 +2077,14 @@ def stamp_contracts(root, args):
           f"n/a {counts['N/A']} · no-sections {counts['NO-SECTIONS']} · "
           f"adopted {counts['NO-RECORD']} · unreadable {counts['UNREADABLE']} · "
           f"stamp-removed {counts['STAMP-REMOVED']} · unreleased {counts['UNRELEASED']}")
+    if backup:
+        # THE NAMES STEP 5-STAMP'S LAST CHECK EXCUSES, each class with its members, so the
+        # check compares names rather than counting rows by eye.
+        print(f"LEFT UNSTAMPED under {authority[1]}: " + " · ".join(
+            f"{cls} {len(excused.get(cls, []))}"
+            + (f" ({', '.join(excused[cls])})" if excused.get(cls) else "")
+            for cls in ("held", "stopped", "pre-existing")))
+        backup.close()
 
     # THE HINT NAMES THE FLAG THAT WOULD ACTUALLY DO IT. `--execute` alone never
     # touches a MISMATCH, so printing it under a drift-only run sends the reader to a

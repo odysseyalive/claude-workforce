@@ -12,7 +12,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   --authority`).
 - **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, its edge closed
   `closed: <UTC> returned <VERDICT>`, and each PASS recorded where Settled here says, and each DEF
-  amendment such a verdict opened released by its own re-probe or HELD (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
+  amendment such a verdict opened released by its own re-probe, HELD, or stopped under release-gate
+  rule 5 with its ORG record filed (Settled here). It runs once for the whole of Step 5. It also waits for every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** Step 1's early dispatches.
 - **Asks the user:** nothing.
 - **Owes the release gate:** nothing. Its stamps and pins are records of text the run already
@@ -38,7 +39,13 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
        - a handbook with no verdict in this run, unless it is DEGRADED and no probe of it ran in
          this run.
 
-       An exit 1 whose only causes are excused rows (below) is reported, and the step goes on.
+       A handbook whose last two verdicts in this run are FAIL or AMBIGUOUS, in order, and that an
+       ORG record with `**Trigger:** split-proposal` names on its `**Affects:**` line, is printed
+       `~ stopped <name>` with that record instead. With no such record it stays `~ held`, and
+       the reason names the record rule 5 owes. The run ends with
+       `LEFT UNSTAMPED under <run-dir>: held <n> (<names>) · stopped <n> (<names>) ·
+       pre-existing <n> (<names>)`. An exit 1 whose only causes are excused rows (below) is
+       reported, and the step goes on.
     3. `--directives --execute` is a classifying pass. It exits 1 on drift in a block this run
        moved, or on a stale pin, and the read is never gating.
     4. `--directives --execute --restamp --authority <run-dir>` must exit 0, except for
@@ -49,14 +56,21 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **BLOCKING applies to the state the four commands leave.** The step's last check is
     `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}"`, a report-mode run. It must show
     `mismatch 0` and no `UNRELEASED` handbook, except a HELD handbook's MISMATCH and `UNRELEASED`,
-    an `UNAVAILABLE` one's MISMATCH, a `pre-existing` one's MISMATCH, and a DEGRADED one's
-    `UNRELEASED`, each named. A run whose backup was declined has nothing to scope with, so
+    an `UNAVAILABLE` one's MISMATCH, a `stopped` one's MISMATCH and `UNRELEASED`, a
+    `pre-existing` one's MISMATCH, and a DEGRADED one's `UNRELEASED`, each named from command 2's
+    `LEFT UNSTAMPED` line. A run whose backup was declined has nothing to scope with, so
     commands 2 and 4 exit 2. Every MISMATCH and DRIFT then stays, is named, and goes to the
     operator, and the step goes on. A `~ held` row
     from command 2 that is none of these means the wait above did not clear, and it stops the run.
     A symlink lost or retargeted
     stops the run at any of the four commands, and so does a ledger write that failed. Any other
     nonzero cause after the restamps stops the run too.
+  - **A handbook stopped under rule 5 is excused too, as `stopped`, and is reported by name with
+    its ORG record.** After the second consecutive FAIL, amending stops, the handbook is charted
+    `UNRELEASED`, and an ORG record proposing a split or scope reduction is filed
+    (`procedures/audit.md` § Handing a unit to a Lead, `SKILL.md` Off-the-Street Release Gate
+    rule 5). It is neither released nor HELD, and it waits on nothing in this run. It stays
+    unstamped until the ORG record is applied.
   - **Excused `UNRELEASED` handbooks are two classes, each reported by name.** The first is DEGRADED:
     marked `not probed (spawning unavailable)` (`SKILL.md` Off-the-Street Release Gate rule 3b). The
     second is HELD: a handbook whose probe-wave DEF needs the human key. A HELD handbook is charted
