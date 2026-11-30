@@ -32,6 +32,12 @@ often contradicts the first, and only a cold reader notices. `AMBIGUOUS:` opens 
 Read each edge's caller and callee from its `caller:` and `callee:` fields. An edge named from its
 file is `<caller>-to-<callee>.spawn` or, for an audit unit, `<caller>-to-<callee>.<unit-label>.spawn`
 (`procedures/org.md` rung 1a); drop the label before matching the callee.
+**A plain-subagent callee is not an employee and is never on the chart:** `probe-<name>[_<n>]`,
+`discharge-<row-id>`, `repair-<row-id>`, `research-<role-slug>` and `wf-doctrine-auditor` (rung
+1a's per-item labels). Such an edge is authorized when the caller's order or the step it ran names
+that kind of spawn: a probe and the doctrine auditor under `amend.md` Step 6, a `discharge-` or
+`repair-` under audit Step 6b, a `research-` under Step 5c. No script performs this diff; the
+reviewer does, from the edge fields and the order.
 An unauthorized edge is a `PERF` against the **caller's** handbook — its Chain of Command section
 failed to constrain. Never against the callee, which merely answered when called.
 
