@@ -164,7 +164,7 @@ takes the next number. The count reads edges, because every caller writes its ed
 spawns, and a probe that returned without writing its report still left its edge.
 **The caller claims `<n>` by creating the probe directory `<run-dir>/probe-<name>[_<n>]/` with one
 atomic `mkdir`, before it writes the edge**, so two callers counting at once never take one number.
-The directory's name holds no caller, which is why it is the claim: the edge's name does hold one,
+The directory's name holds no caller, which is why it is the claim. The edge's name does hold one,
 so `audit-to-probe-ops-1_4` and `ops-lead-to-probe-ops-1_4` could both be created and then share one
 `OUTPUT.md`. Use `mkdir <dir>` in a shell, never `mkdir -p`, or `os.mkdir` in code. When it fails
 because the directory exists, the caller takes the next `<n>` and tries again. `wf-stamp

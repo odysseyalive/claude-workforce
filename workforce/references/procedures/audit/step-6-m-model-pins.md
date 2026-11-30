@@ -55,8 +55,8 @@ WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="$
    lane is never written as "inherit". **A lane still `UNRESOLVED` once every file is judged becomes a
    `DECIDED` row** asking the user which model that lane selects, answered in Step 6b's one prompt
    (`step-6b-discharge.md`). The main session writes that row to `deferred.md` here, at Step 6-M,
-   as it does for a Lead's returned question, and Step 6b carries it. The answer is applied by
-   the main session: it writes the chosen model into that lane's cell in `org-config.md`, then runs
+   as it does for a Lead's returned question, and Step 6b carries it. The main session applies
+   the answer by writing the chosen model into that lane's cell in `org-config.md`, then running
    `wf-model-lanes --execute` (`procedures/model-map.md` § Resolution). Step 6-M then finishes: its exit 1 for that lane is excused by name, and
    no other cause of exit 1 is.
 4. **A shipped file is reported `SHIPPED` and never written.** `update` overwrites it, so its pin is held

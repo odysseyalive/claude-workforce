@@ -72,7 +72,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     DISCHARGED. Then it renders the `DECIDED` chooser in that turn. With none pending, the main
     session re-reads the trees whose commands an earlier step emitted and renders the chooser in
     the same turn. One command covers each distinct refused write, and `hand-backs N`
-    counts emissions only: Step 7 printing a held row's command as its carrier is not one.
+    counts emissions only. Step 7 printing a held row's command as its carrier is not one.
   - **A `!` hand-back that surfaces while the answers are applied**, such as a split hire whose
     settings write the classifier refuses (`procedures/split.md` Step 4), gets one more two-turn
     exchange in this fixpoint: write the checkpoint, emit the command, end the turn, and re-read on

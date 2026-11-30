@@ -338,7 +338,7 @@ INV-DEFERRED    3 carried · 1 discharged · 1 decided · 2 added · 0 aged
 **`discharged` and `decided` are `INV-CLOSE`'s buckets** (`procedures/discharge.md` § Output), one
 set of definitions: `discharged` is a row closed by the work, and `decided` is a `DECIDED` row whose
 answer was applied this run. A row answered at the prompt counts under `decided` and never under
-`discharged`, a rule-5 split row ratified or declined included: what `procedures/split.md` or the
+`discharged`, a rule-5 split row ratified or declined included. What `procedures/split.md` or the
 reopened `DEF` then does is that answer's application. Here both count only queue rows, carried in or added. **`added` counts the rows this
 run wrote to `deferred.md`** that were not carried in, a Step 6b checkpoint's included
 (`procedures/audit/step-6b-discharge.md`, Settled here); a row closed before it was ever written is
