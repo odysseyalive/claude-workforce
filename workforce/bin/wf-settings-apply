@@ -2484,7 +2484,7 @@ def do_unwire_copy(root, kinds, execute, scope="project"):
                 and os.path.realpath(h["file"]) == os.path.realpath(spath)]
         rel = os.path.relpath(spath, root) if scope != "user" else spath
         for h in mine:
-            if h["removal"] == "fail-closed":
+            if h["removal"] == "fail-closed" and not h.get("unreadable"):
                 rc, held = 1, held + 1
                 print(f"  HELD  {h['kind']}  {rel}  {h['event']}  {h['command']}  — names the "
                       f"skill directory itself, a `$` or a `..`, which wf-catalog fails closed "

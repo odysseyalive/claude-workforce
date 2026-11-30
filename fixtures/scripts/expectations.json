@@ -5684,6 +5684,36 @@
       "Traceback"
     ]
   },
+  "catalog-migrate-unparseable-settings": {
+    "_why": "A SETTINGS FILE WF-CATALOG CANNOT PARSE FAILS CLOSED (i2 round 6, R166). `.claude/settings.json` is truncated JSON whose only row runs the copy's `hooks/gate.sh`. hook_registrations skipped an unparseable file, so `--migrate --execute` saw no registration and removed gate.sh while the row inside still ran it, and `wf-settings-apply --unwire-copy` reported the same file NOT UNWIRED. Fixed, every kind with removable files is REFUSED naming the file, and nothing is removed. Planted defect: the old `except (OSError, ValueError): continue`, which archives and removes gate.sh.",
+    "script": "wf-catalog",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "args": [
+      "--migrate",
+      "--execute",
+      "--kind",
+      "code"
+    ],
+    "exit": 1,
+    "want": [
+      "does not parse, so a registration in it may name a file this retirement would remove",
+      "1 kind(s) REFUSED on hooks"
+    ],
+    "not": [
+      "REMOVED  ",
+      "ARCHIVED",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/skills/code-evaluator/hooks/gate.sh": {
+        "want": [
+          "exit 0"
+        ]
+      }
+    }
+  },
   "sa-hook-user-scope-already-wired": {
     "_why": "EVERY DEFAULT HOOK OFFERED A SECOND TIME ON TOP OF ITSELF. The presence check read ONE file -- `settings_for_scope(root, scope)` -- so it asked `is it wired in the file I am about to write` rather than `is it wired`. Registrations concatenate across scopes exactly as grants do (platform.md fact 17, the argument `union_allow` already makes), and at `root == $HOME` the user `settings.json` and the project `settings.local.json` are siblings in ONE directory: the user-scope hook is visibly live and the project-scope offer lands a second copy that double-fires it. Measured against HEAD's wf-settings-apply on this identical tree: 9 of 9 `would register`, 8 of them already running. This tree resolves project scope to settings.local.json by giving it a workforce key and no hooks, so the two scopes are two real files and not one. THE AGENT HOOK IS THE CONTROL: `wf-widen-agent` is genuinely absent here and MUST still be offered, or the fix would be a blanket suppression that reports every tree already wired. `would register` appearing exactly once is what separates the two.",
     "script": "wf-settings-apply",
@@ -13407,6 +13437,18 @@
           "OUTPUT.md`)",
           "Traceback"
       ]
+  },
+  "conform-write-list-lead-def-emp": {
+    "_why": "A SENTENCE NEVER ENDS INSIDE A CODE SPAN OR A PATH GLOB (i2 round 6, R157; a known false fire). lead's Guardrails carry the Lead template's write list, which names `.claude/workforce/negatives/<ic>.*` and then, after a line break, \"that IC's `AMD-*` and `EMP-*` records\". SENTENCE_SPLIT_RX cut at the `.` before `*`, so the personnel records fell out of the list, and the DEF order recorded on `audit-to-lead.def-ic.spawn`, which updates `.claude/workforce/personnel/EMP-ic.md`, raised a write-list advisory. Fixed, the list holds the EMP record and no advisory is raised; the tree's other findings (missing sections) are why it exits 1. Planted defect: the old SENTENCE_SPLIT_RX.split, which prints `lead: 1 work order clause(s) require a write outside its Guardrails write list (`.claude/workforce/personnel/EMP-ic.md`)`.",
+    "script": "wf-conform",
+    "exit": 1,
+    "want": [
+      "write lists: 1 handbook(s) name one · 0 ordering a write outside it · 0 with a work order that did"
+    ],
+    "not": [
+      "require a write outside",
+      "Traceback"
+    ]
   },
   "conform-write-list-labelled-edge": {
       "_why": "An audit unit's edge carries a unit label after the callee, `audit-to-books.repair-7.spawn` (procedures/audit.md § Who runs what). The order it records says `build scripts/ynab_pull.py`, outside the write list, so it is ADVISED exactly as the unlabelled edge in conform-write-list-order is. A matcher that reads only `-to-books.spawn` misses the edge and drops that line and the `1 with a work order that did` count.",

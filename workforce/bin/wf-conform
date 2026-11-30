@@ -3897,13 +3897,35 @@ LOCATION_RX = re.compile(r"\b(?:under|inside|within|beneath|below|across)\b", re
 SENTENCE_SPLIT_RX = re.compile(r"(?<=[.;:!?])[*_`)]*\s+")
 
 
+# A SENTENCE NEVER ENDS INSIDE A BACKTICKED SPAN OR A PATH GLOB (i2 round 6, R157). The Lead
+# template's write list names `` `.claude/workforce/negatives/<ic>.*` `` and goes on, after a
+# line break, "and that IC's `AMD-*` and `EMP-*` records": the `.` before `*`` read as a
+# sentence end, so the list was cut there, the IC's personnel records dropped out of it, and
+# every DEF order that updates `EMP-<ic>.md` raised a write-list advisory (a known false fire).
+# A cut is kept only outside backticks, and never where the `.` begins a `.*` glob (one `*`,
+# where a bold closer is two).
+def split_sentences(text):
+    """`text` cut into sentences by SENTENCE_SPLIT_RX, except inside a code span or a glob."""
+    out, start = [], 0
+    for m in SENTENCE_SPLIT_RX.finditer(text):
+        if text.count("`", 0, m.start()) % 2:
+            continue
+        if text[m.start() - 1] == "." and m.group(0).startswith("*") \
+                and not m.group(0).startswith("**"):
+            continue
+        out.append(text[start:m.start()])
+        start = m.end()
+    out.append(text[start:])
+    return out
+
+
 def _unfenced_sentences(text):
     """Sentences outside fenced code, each as one line of readable evidence."""
     out = []
     for line in _unfenced_lines(text):
         if not line.strip():
             continue
-        out += [s.strip() for s in SENTENCE_SPLIT_RX.split(line.strip()) if s.strip()]
+        out += [s.strip() for s in split_sentences(line.strip()) if s.strip()]
     return out
 
 
@@ -4095,7 +4117,7 @@ def write_allow_list(body):
     allow, said = set(), None
     for bullet in _bullets(section(body, "## Guardrails")):
         flat = re.sub(r"\([^()]*\)", " ", bullet)
-        for sentence in SENTENCE_SPLIT_RX.split(flat):
+        for sentence in split_sentences(flat):
             toks = _permitted_objects(sentence)
             if toks is None:
                 continue

@@ -90,8 +90,10 @@ row that runs the install's own file. Each removal is recorded in `.settings-own
 - any other `--unwire-copy` failure, `NOT UNWIRED` (a settings file that does not parse, or a
   write or re-read that failed) or `REFUSED` (a symlinked or hard-linked file, a personal config
   root): it exits 1, and the row quotes that line;
-- a `wf-catalog` refusal other than the hook one: `ORPHANED GATE`, `no-install`, or
-  `keep-symlink`.
+- a `wf-catalog` refusal other than a hook row: `ORPHANED GATE`, `no-install`, `keep-symlink`, or
+  a settings file it cannot parse. `wf-catalog` fails closed on that file, because a row inside it
+  may run a file the retirement removes, and `--unwire-copy` reports the same file `NOT UNWIRED`;
+  the HELD row asks the user to repair it.
 
 **If the auto-mode classifier refuses a write**, the `--unwire-copy` write or `wf-catalog --migrate
 --execute` itself, emit that command as a `!` hand-back in Step 0.05's form (`audit-setup.md`

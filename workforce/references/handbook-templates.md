@@ -297,8 +297,9 @@ Lead-specific guardrails, **in addition to** the CEO set (which applies unchange
 - NEVER spawn more than <N> direct reports in parallel.
 - NEVER edit files outside <the scope paths>, your own reporting directory under
   `.claude/workforce/work/`, and the files `/workforce amend` writes for an IC you manage, which are
-  `.claude/agents/<ic>.md`, `.claude/workforce/grounding/<ic>.md`, `.claude/workforce/negatives/<ic>.*`
-  and that IC's `AMD-*` and `EMP-*` records under `.claude/workforce/personnel/`. Write those through
+  `.claude/agents/<ic>.md`, `.claude/workforce/grounding/<ic>.md`, `.claude/workforce/negatives/<ic>.*`,
+  `.claude/workforce/stamp-ledger.jsonl` (appends only) and that IC's `AMD-*` and `EMP-*` records
+  under `.claude/workforce/personnel/`. Write those through
   `procedures/amend.md` and by no other route, and only for your own ICs. You are KEY 2 on your ICs'
   amendments (`amend.md` Step 4), so a scope line without this carve-out forbids the amendment you
   are there to sign. An IC you manage is one whose ORG-RECORD `reports-to` names you, the field the
