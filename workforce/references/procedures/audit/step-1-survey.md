@@ -158,6 +158,8 @@ other wave in flight shares:
   reads only the installed release and a scratch copy it makes itself** (`step-6b-discharge.md`).
 
 The step that consumes a result reads it when the run gets there, and waits there for one still out.
+Under `--review` none of this is dispatched, because `--review` writes nothing (`modes.md`): Step 6b
+prints `would re-measure` for those rows instead (`step-6b-discharge.md`, Settled here).
 
 ## Step 1a — Mode fork
 

@@ -83,20 +83,20 @@ cell names the same command with no changed precondition, the row is not deferre
 that stopped**, and the work belonged in that run (`conversion-taxonomy.md` § What succession does not
 do). Every legitimate row names a precondition the run genuinely could not satisfy itself:
 
-| Legitimate | Example |
+| Legitimate (two of the survivors, `procedures/discharge.md` § Classification) | Example |
 |---|---|
 | a fix **in another repository** | *"`wf-conform` false positive — `.censusignore` unread. Discharged by:* `/workforce dev verify, run in /home/you/lab/claude-workforce`*"* |
 | a **measured host limit** the run hit and recorded, with its attempt count | *"canary UNAVAILABLE after two attempts"* |
 
 **BLOCKING — a row about THIS project's own work may not survive to a next run.** The queue a run
-closes with ends EMPTY but for those two survivor categories, and each survivor carries its citation
-in the cell — the other repository named, or the host limit measured with its attempt count.
+closes with ends EMPTY but for the survivors `procedures/discharge.md` § Classification lists, and
+each survivor names its precondition in its cell.
 `carried N` and `decided-keep N` for the project's own work are the exact outcomes this forbids: a
 run does not hand its own unfinished refinements to the next invocation of itself, and it does not
 park a preference as a standing *"kept"* state. Anything the run can perform is performed this run;
-anything it must decide is put to the user once and applied this run. A row that is neither another
-repository nor a measured host limit is not deferrable — it is work the run stopped short of, and it
-is drained to fixpoint before the run closes.
+anything it must decide is put to the user once and applied this run. A row in none of those
+categories is not deferrable. It is work the run stopped short of, and it is drained to fixpoint
+before the run closes.
 
 **BLOCKING — an other-repository row names the repository's PATH and the command that closes it
 THERE.** Not "upstream", not "the workforce distribution", not a prose sentence a reader has to
@@ -172,8 +172,9 @@ a host limit, and it is never queued as one.** The classifier sits above the per
 grant lifts it — but the write is not *unavailable*, it is only unavailable *to the agent*. A human runs
 it out of band in one gesture, and `wf-settings-apply` is the artifact that performs it:
 `! wf-settings-apply --root <abs> --execute --grants -` (or `--wire-hook <name>`, or `--automode`). So
-the row is **DISCHARGED** — the remedy is emitted, the human runs it via `!`, the run re-reads and
-proceeds — never held as a measured-limit row it re-hands every session. The only rows that survive as
+the row is **DISCHARGED**: the remedy is emitted, the human runs it via `!`, and the run re-reads and
+proceeds. It is never queued as a measured-limit row it re-hands every session. Until the human runs it,
+the row is HELD (`procedures/discharge.md` § Classification, survivor 4). The only rows that survive as
 host limits are the ones no human command can clear this side of the tree, `canary UNAVAILABLE` being
 the type case. *Added 2026-08-08: three consecutive audits on `apps-odyssey-alive` categorised a
 classifier-refused `settings.local.json` write as a "measured host limit" and handed the user a

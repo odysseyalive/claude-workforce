@@ -47,8 +47,7 @@ repair that exposes a stale contract, a conversion that leaves a dead reference,
 orphans a hook — and each new row is added to the queue and discharged in **this same invocation**,
 never carried to a next run. The loop is: resolve every OPEN row, re-scan, resolve every row the
 last pass surfaced, repeat, and terminate only when a re-scan finds nothing OPEN but the
-survivor categories below. Under `audit`, held rows and hand-backs awaiting the user's command also
-let it end (`procedures/audit/step-6b-discharge.md`). A single pass that leaves freshly-surfaced rows OPEN is the deferment
+survivors listed under § Classification. A single pass that leaves freshly-surfaced rows OPEN is the deferment
 queue rebuilding itself one level down, which is the exact failure this command exists to end.
 
 ### Classification — three outcomes, and there is no fourth
@@ -57,15 +56,31 @@ queue rebuilding itself one level down, which is the exact failure this command 
 |---|---|---|
 | **DISCHARGED** | the default for everything | the work is done in this run, and the row is closed with the evidence |
 | **DECIDED** | the row turns on a genuine either/or preference no evidence in the project can settle | put to the user as **one consolidated prompt**, then **applied in this run** — never parked as a standing "kept" refinement the user must come back to |
-| **QUEUED** | a fix in **another repository**, a **measured host limit** with its attempt count, or a write the user's own `deny` or `ask` rule refuses (`references/audit-setup.md` § Step 0.05, item 1) | stays OPEN, and the cell carries the precondition |
+| **QUEUED** | the row is one of survivors 1 to 3 below | stays OPEN, and the cell carries the precondition |
 
 "A **user decision**" is no longer a queueable category. It is `DECIDED`, asked once and acted on in the same
 run, because a decision parked in a file is a decision nobody makes. The prompt is asked inside the
-loop, once nothing is open but `DECIDED` rows and the two survivor categories. Under `audit`, what it
+loop, once nothing is open but survivors and `DECIDED` rows. A hand-back waiting on the user's
+command is a survivor, so it never holds the prompt back. Under `audit`, what it
 counts against and what else is counted beside it is `references/audit-setup.md` § The question
 budget.
 *Changed 2026-08-04: it was one of three legitimate categories in `deferred.md`, and rows 5 and 6 above
 are what that produced — two questions the user would have to go and find.*
+
+**A row survives the fixpoint in exactly four categories.** This is the one list; every other file
+cites it.
+
+1. **A fix in another repository** (QUEUED).
+2. **A measured host limit**, with its attempt count (QUEUED).
+3. **A write the user's own `deny` or `ask` rule refuses** (QUEUED, `references/audit-setup.md` §
+   Step 0.05, item 1).
+4. **HELD, awaiting the user:** a `DECIDED` row asked and not yet answered, a `!` hand-back emitted
+   and not yet run (or whose re-read still shows the block), and any row a headless or `--quick` run
+   held. Such a run asks nothing, so its rows wait for the next full interactive run.
+
+**HELD is a survivor class, not a fourth outcome.** A held row keeps its outcome and waits for the
+user's answer or command. `INV-CLOSE` counts it under `held`, never under `decided` or `queued`
+(§ Output).
 
 **BLOCKING — a refusal cites a shipped rule at `path:line`, verbatim.** IF a row is not DISCHARGED and
 the reason does not resolve to a line in this distribution → STOP and discharge it. The refusals
@@ -129,7 +144,13 @@ INV-CLOSE   6 candidates · 4 discharged · 2 decided · 0 queued · 0 held · 0
 
 **`0 uncited refusals` is the number that matters**, and it prints at zero for the same reason every
 other invariant does: a missing line is silence, and silence reads as nothing having been refused.
+`held` counts survivor 4 (§ Classification), a hand-back whose re-read still shows the block among
+them.
 
 Under `--review`, and when invoked without `--execute`: classify, print every line above, render
 no `DECIDED` prompt (print the rows it would hold), dispatch no re-measurement, write nothing, and close by naming `/workforce discharge --execute` as the one gesture that applies exactly
-what was shown. Under `audit --review`, the audit's own closing command is named instead (`procedures/audit/modes.md`).
+what was shown. The line then counts what would happen:
+
+```
+INV-CLOSE   6 candidates · would discharge 3 · would re-measure 1 · would decide 1 · 0 queued · held 1 · 0 uncited refusals
+``` Under `audit --review`, the audit's own closing command is named instead (`procedures/audit/modes.md`).

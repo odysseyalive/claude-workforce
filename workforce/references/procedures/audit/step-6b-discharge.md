@@ -16,8 +16,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Waits for:** `verify`. Its writes and `org index` never overlap.
 - **Runs beside it:** re-measurements, which may run while `org index` does, and repair units.
 - **Asks the user:** the one `DECIDED` prompt, only when at least one row is `DECIDED`. It is asked
-  once the loop holds nothing open but `DECIDED` rows and the two survivor categories, and its
-  answers are applied before the loop's closing re-scan (`audit-setup.md` § The question budget).
+  once the loop holds nothing open but survivors and `DECIDED` rows (`procedures/discharge.md`
+  § Classification), and its answers are applied before the loop's closing re-scan (`audit-setup.md`
+  § The question budget).
 - **Owes the release gate:** each repair to a handbook is an amendment through `amend.md`, its own
   change set with its own probe. A hire goes through `hire.md` and a retirement through `retire.md`.
 - **Settled here:**
@@ -41,12 +42,17 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **The asks are held until the loop is otherwise quiescent**, then made in one turn: the `!`
     commands first, then the `DECIDED` prompt, in the same message. Asking ends the turn. Refused
     writes to one tree collapse into that tree's one command across every repair
-    (`step-6-h-hooks.md`), and `hand-backs N` counts the commands emitted.
-  - **`INV-CLOSE` counts held rows apart:** `N candidates · discharged · decided · queued · held ·
-    uncited refusals` (`procedures/discharge.md` § Output). A held row is neither decided nor queued. Step 7 prints them, and writes only a row first found at Step 7.
+    (`step-6-h-hooks.md`), and `hand-backs N` counts the commands emitted. A tree whose command
+    Step 0.05 or Step 6-H already emitted gets no second one here: its row cites that command and is
+    held (`audit-setup.md` § Step 0.05, item 2).
+  - **`INV-CLOSE` counts held rows apart** (`procedures/discharge.md` § Output), a hand-back whose
+    re-read still shows the block among them. Step 7 prints them, and writes only a row first found
+    at Step 7.
   - **Under `--review` nothing is written anywhere** (`modes.md`). No `deferred.md` write and no
-    re-measurement goes out. Rows are classified from what is in hand, the rest print `would
-    re-measure`, and the only command named is the audit's own closing one.
+    re-measurement goes out, and Step 1 dispatched none. Rows are classified from what is in hand,
+    the rest print `would re-measure`, `INV-CLOSE` prints its `--review` form
+    (`procedures/discharge.md` § Output), and the only command named is the audit's own closing
+    one.
   - **A row another command owns** (`review <employee>`, `model-map --execute`) is DISCHARGED here
     by running that command's procedure in this run. Step 6-M is `model-map`'s rewrite; a `review`
     row runs `procedures/review.md` for that employee. That procedure's own gates hold
@@ -57,8 +63,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   - **A repair whose settings write the classifier refuses** emits one `!` command in Step 0.05's
     form, counted as a hand-back (`audit-setup.md` § Step 0.05, item 2). The row is DISCHARGED only once
     the human ran the command and the re-read confirms it. If the re-read still shows the block, the
-    row stays OPEN, and the main session neither retries nor re-emits. At the fixpoint it is reported
-    by name as a hand-back awaiting the user's command, a survivor class, so the loop can end. A headless run holds it exactly as it holds a `DECIDED` row (below).
+    row stays OPEN, and the main session neither retries nor re-emits. It is HELD, a survivor
+    (`procedures/discharge.md` § Classification), and is reported by name, so the loop can end. A
+    headless run holds it exactly as it holds a `DECIDED` row (below).
   - **Under `--review`** no prompt is rendered (`procedures/discharge.md` § Output).
   - **How often the fixpoint reruns `org index` → `org embed` → `wf-claude-md` → `checksums`.** Once
     before each closing `verify` that follows a pass which wrote what the item above lists. When
@@ -69,8 +76,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
     entirely in headless, non-interactive, and `--quick` runs"). Each `DECIDED` row stays OPEN in
     `deferred.md`, and its cell names the precondition: asked at the next full interactive audit's
     Step 6b. Nothing is applied for it and no answer is guessed (`procedures/discharge.md` § What this
-    command never does). The loop ends when nothing is OPEN but the two survivor
-    categories, hand-backs awaiting the user's command, and these held rows. The closing report names each held row beside `INV-CLOSE`, citing
+    command never does). These rows are HELD, and the loop ends when nothing is OPEN but survivors
+    (`procedures/discharge.md` § Classification). The closing report names each held row beside `INV-CLOSE`, citing
     `audit-setup.md`'s suppression line as its rule. Each gate the answer would have opened stays
     shut. Step 5h stages no run directory for reaping. A Step 5f row leaves `INV-EVALS` `NOT
     UPHELD`, which aborts Step 6c's sweep. A Lead unit's amendment stays unwritten.
@@ -90,8 +97,8 @@ DECIDED, or QUEUED — and a refusal that cites no shipped rule at `path:line` i
 
 **Discharge drains to FIXPOINT here, and "a refinement kept for later" is not one of its outcomes.**
 The loop resolves each row, re-scans for the rows its own repairs surfaced, resolves those too, and
-terminates only when the queue is EMPTY but for the two survivor categories — a fix in another
-repository, or a measured host limit with its attempt count. **There is no keep-the-stable-state
+terminates only when the queue is EMPTY but for the survivors `procedures/discharge.md`
+§ Classification lists. **There is no keep-the-stable-state
 disposition.** A close that hands the user a menu of "optional refinements" to keep or resolve —
 *"you chose to keep the stable state"* — has parked the project's own work as a standing choice,
 which is the deferment queue wearing a friendlier label. A refinement this run can perform is

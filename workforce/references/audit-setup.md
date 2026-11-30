@@ -40,8 +40,8 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
   row that no evidence in the project can settle (`procedures/discharge.md` § Classification). Among
   them are a question a Lead hands back that no step settles (`procedures/audit.md` § Handing a unit
   to a Lead) and Step 5h's run-directory retention. It is asked once the discharge loop holds
-  nothing open but `DECIDED` rows and the two survivor categories, and its answers are applied
-  before the loop's closing re-scan.
+  nothing open but survivors and `DECIDED` rows (`procedures/discharge.md` § Classification), and
+  its answers are applied before the loop's closing re-scan.
 - **The `!` hand-backs.** Step 0.05 hands over one `! wf-settings-apply …` command for each write
   the harness's classifier would refuse. Any later step whose settings write the classifier refuses
   surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H and a Step 6b repair. They are counted, not capped: each is a write the harness refuses from the
@@ -317,7 +317,11 @@ they refuse no write (`procedures/preflight.md` § Procedure item 6).
    `! wf-settings-apply …` command the scout returned and **ask the human to run it inline** — one
    command, in their own shell, which the classifier does not gate. Where several rows share one refused
    act they collapse to ONE command. Then **re-read to confirm the block cleared and proceed.** Asking ends the
-   turn: emit the command, ask the human to run it, and re-read when the human replies. The run
+   turn: emit the command, ask the human to run it, and re-read when the human replies. **The run
+   proceeds whatever the re-read shows.** A block still in place surfaces at Step 6b as a HELD row
+   (`procedures/discharge.md` § Classification, survivor 4). **A tree gets one `!` command per
+   run.** Whichever step first emits it (Step 0.05, Step 6-H or a Step 6b repair) owns it; a later
+   step that meets the same refused write never emits it again, and cites the one emitted. The run
    does not stop here, meaning the audit is not abandoned, and it does not hand the command to the
    closing report — it is surfaced and run at
    setup, which is the whole point of running first. **Every later step that

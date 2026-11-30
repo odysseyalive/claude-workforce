@@ -16,9 +16,10 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Asks the user:** nothing. It names no command for the user to run, except the one that closes a
   `--review` run (`modes.md`).
 - **Owes the release gate:** nothing. It reports each handbook's release state.
-- **Settled here:** a `DECIDED` row a headless run held is not refused by the BLOCKING "names this
-  same command in a later session" test below. No headless session can render it, and the row cites
-  that rule (`step-6b-discharge.md`, Settled here).
+- **Settled here:** a HELD row (`procedures/discharge.md` § Classification, survivor 4) is not
+  refused by the BLOCKING "names this same command in a later session" test below. That covers every
+  HELD row, a `DECIDED` row and an unrun hand-back alike. Such a row waits on the user, not on work
+  this run could do, and it cites its rule (`step-6b-discharge.md`, Settled here).
 
 ---
 
@@ -86,7 +87,7 @@ past every gate in prose.
 |---|---|
 | **DISCHARGED** | the default. The run does the work now |
 | **DECIDED** | it turns on a preference no evidence in the project can settle — put in the **one consolidated prompt**, then **applied in this run**. Never printed as a question the user must come back to |
-| **QUEUED** | **only** another repository, or a **measured host limit with its attempt count** — and a settings/frontmatter write the self-modification classifier refused is NOT a host limit (`deferred.md`): it is a hand-back row, held and closed as `step-6b-discharge.md` states, never queued. A write the user's own `deny` or `ask` rule refuses is QUEUED (`audit-setup.md` § Step 0.05, item 1) |
+| **QUEUED** | **only** survivors 1 to 3 of `procedures/discharge.md` § Classification. A settings/frontmatter write the self-modification classifier refused is NOT a host limit (`deferred.md`): it is a hand-back row, HELD until the user runs its command (survivor 4) and closed as `step-6b-discharge.md` states, never queued |
 
 **A proposal about THIS project's own org shape can NEVER be QUEUED.** It is not another repository and
 it is not a host limit, so it is DISCHARGED or it is DECIDED. "That's your call", "proposed, not
@@ -196,8 +197,8 @@ this run's own newly hired employees** — their handbooks are on disk, and fact
 rather than the work.
 
 **By the time this step runs, Step 6b has already classified every row and drained what it could**, so
-the rows printed here are the residue: a fix in another repository, or a measured host limit with its
-attempt count. Two categories, and `deferred.md` owns the list — it is not restated here.
+the rows printed here are the residue: the survivors `procedures/discharge.md` § Classification
+lists. That section owns the list, and it is not restated here.
 **Print `INV-CLOSE`** with the rest of the invariant block; a queue with no classification line is
 indistinguishable from a queue nobody classified.
 
