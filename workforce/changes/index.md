@@ -8,7 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
-| 1.99.1 | 2026-12-01 | docs | no | (pending — message lands on the next regeneration) |
+| 1.99.1 | 2026-12-01 | changes, hooks, scripts, installer | no | Release 1.99.1: the user's words relayed from another session open an ask and a Work list |
 | 1.99.0 | 2026-11-30 | handbook, chart, audit, verify, changes, hooks, scripts, installer | **yes** | Release 1.99.0: the split audit procedure closes rounds 4-7 of cold reads, wf-stamp counts rule 5 per amendment and section, --unwire-copy and wf-catalog agree on which hook rows block a retirement, and /workforce split applies or reverts a ratified rule-5 split |
 | 1.98.0 | 2026-11-30 | changes, installer | no | Release 1.98.0: a handoff stops the agents and scripts its session started, and pick-up restarts them from where each left off |
 | 1.97.0 | 2026-11-29 | handbook, chart, principles, audit, verify, update, changes, scripts, installer, platform | **yes** | Release 1.97.0: the audit procedure is split into one file per step with a contract, wf-stamp never stamps text no probe passed in the run, and a slow audit's waits are named |
