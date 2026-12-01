@@ -20,9 +20,20 @@ every version. This playbook is the loop around them.
 - Collect the source documents, the sharing rule (private unless the principal says otherwise), and
   the terms that must never reach the shareable page: program names, agreement names, regulated
   detail, internal prices. Write the terms one per line to `terms.txt`.
-- Keep the page and its `img/` in a folder of their own, where the principal wants the source kept,
-  and `terms.txt` outside that folder. The terms list holds the very names it guards, so it must
-  never be served or published.
+- Keep the page in a folder of its own, where the principal wants the source kept. The folder is
+  also the rebuild kit, enough to rebuild the same page on another account:
+
+  ```
+  <page>.html, img/   the page and the figures cropped from their documents
+  research/           every research report, saved as it lands (NN-<topic>.md)
+  REFERENCES.md       the page's References section as Markdown, one "## R-NN <principle>"
+                      heading per entry, rewritten whenever the section changes
+  README.md           what the page is, the source documents and where they live, and the
+                      steps to publish it again from this folder on another account
+  ```
+
+  Only the page and `img/` are published. Keep `terms.txt` outside the folder: the terms list
+  holds the very names it guards, so it must never be served or published.
 - Decide now whether to build inline or hand the build to an agent. Inline keeps the live context.
   In the main session, workforce denies the first file change of a turn that spawned no agent,
   once; the retry is allowed, so retry rather than change course mid-turn.
@@ -44,47 +55,79 @@ every version. This playbook is the loop around them.
 
 ## How the page grows
 
-Add each stage when the principal asks for it, in this order:
+Research runs ahead of the build (§ Research), but a piece's section is built only when the
+principal asks for it. Add each stage when the principal asks for it, in this order:
 
 1. An overview diagram of the whole system, as one standard plan with no site names. Every part is
    shown and marked built first, next or later.
 2. A zoom diagram of the first piece.
-3. One major section per overview box, in build order. Each box carries a number chip matching its
-   section. Draw each box as a `<g>` holding its `rect` and its text, which the checks rely on.
-4. Subsections for the first piece, numbered under its section (N.1, N.2). Each has what it does,
-   "From their materials" (document and page), "New versus their plan" with PLAN and NEW tags,
-   and its questions.
-5. A short stub for each later piece: what it is, with a "not yet fleshed out" chip.
-6. In-page links both ways. Each diagram box is an `<a href="#id">` to its section, and each
-   section has a "Back to the chart" link.
-7. One Questions and answers section at the end, grouped by section number. Each question links to
-   its section, and each section links to its questions.
-8. A contents rail listing the major sections, with subsections indented.
+3. Numbered major sections (01, 02): one per overview box in build order, plus References and
+   Questions and answers. Each box carries a number chip matching its section. Draw each box as
+   a `<g>` holding its `rect` and its text, which the checks rely on.
+4. Numbered subsections under every major section (4.1, 4.2). A built piece's subsections each
+   have what it does, "From their materials" (document and page), "New versus their plan" with
+   PLAN and NEW tags, the references it draws on, and the markers of its questions. References
+   group their entries by topic; Questions and answers group theirs by the section they affect.
+5. A short stub for each piece not yet asked for: what it is, a "not yet fleshed out" chip, and
+   the references its research has found so far.
+6. Links everywhere. Each overview box is an `<a href="#id">` to its section or stub, and each
+   zoom box to its subsection. Each section has a "Back to the chart" link. Every reference
+   citation and question marker links to its entry, and each entry links back to the parts that
+   cite it or that it affects.
+7. A contents rail listing every major section with its subsections indented under it: 04, then
+   4.1 and 4.2.
+
+**References.** Numbered entries, `id="r-01"` shown as R-01, each with the principle, what it is,
+why it exists, and its source as a link. Every source a research report turns up goes in, whether
+or not the page applies it. Each part of the page cites the entries it draws on, as
+`<a href="#r-03">R-03</a>`.
+
+**Questions and answers.** One entry per question, `id="q-07" data-status="open"` shown as Q-07,
+with its status: open, answered, decided or dropped. A settled question says who settled it, when,
+and from where (a call, an email, a research report). Each part a question affects carries a
+marker, `<a class="qm" href="#q-07">? Q-07</a>` while it is open and `✓ Q-07` once settled; change
+the marker in the same edit as the status. At the top of the section, filter buttons by status
+and a count per status, both from one small script so the counts cannot drift. With JavaScript
+off every question shows.
 
 **Use their own images.** Crop figures from the client's documents (`pdftoppm -png -r 150`, then
 an image crop), cite document and page under each, and ship them in the publish call's `files` map.
 
 ## Research
 
-Give each research question to its own background agent, read-only, and keep building:
+Research comes first, so the page is built from real-world examples and not from concept alone.
+Brief each piece as it appears on the overview. Brief an open question too when it is important
+enough not to wait for the client: it blocks a design choice, or the principal says so. Give each
+brief to its own background agent, read-only, and keep building:
 
 ```
-Question: <one question>
+Question: <one question>   (answers Q-NN, when it does)
 Read first: <the documents and sites to start from>
 Fetch every URL you cite and drop any that does not load.
 Lead with your recommendation, then the evidence, in under <N> words.
+For each source: the principle, what it is, why it exists, and its URL.
 Edit nothing. Report only.
 ```
 
 If the session has a `web-search` or `deep-research` skill, name it in the brief as the method.
-When a report lands, fold it into its section, republish, and open the reply with the
-recommendation. Mark interpretive or unverified points on the page and name who must confirm them.
+When a report lands:
+
+1. Save it to `research/` in the page folder.
+2. Add every source to References and rewrite `REFERENCES.md`.
+3. Fold what applies into its section or stub, citing the entries, republish, and open the reply
+   with the recommendation.
+4. If it answers a question, the question records its own answer: status answered, "answered by
+   research", the date, the report file and the entries it cites, plus "confirm with client" when
+   the answer is a recommendation rather than a fact. Its markers turn to ✓.
+
+Mark interpretive or unverified points on the page and name who must confirm them.
 
 ## Privacy
 
 - The page stays private. Never share it or change who can see it; that is the principal's call.
 - Anything the client must not see goes on a separate private notes page.
-- Before every publish, `grep -inFf terms.txt <page>.html` must print nothing.
+- Before every publish, `grep -rinFf terms.txt <page folder>` must print nothing. That covers
+  the page and the whole rebuild kit.
 - Before the first share, have an agent that did not build the page check every factual claim
   against the source documents, and fix what it finds. The builder misses its own invented facts.
 
@@ -103,30 +146,39 @@ automation the session has:
 1. SVG text sits inside its box and inside the diagram.
 2. The page has no horizontal overflow.
 3. Every `href="#x"` has a matching `id="x"`.
-4. Several in-page links, clicked, land on their target. Wait about 3 s before reading the
-   position, because a long smooth scroll is slow.
+4. Every Q-NN and R-NN on the page has its entry, every reference entry has a source link, and
+   every question marker reads `?` exactly when its question is open.
 5. Every image has `naturalWidth > 0`, and none uses `loading="lazy"`, which leaves blanks in a
    full-page screenshot.
-6. One desktop screenshot, plus one at 390 px when the layout changed.
+6. Several in-page links, clicked, land on their target. Wait about 3 s before reading the
+   position, because a long smooth scroll is slow.
+7. One desktop screenshot, plus one at 390 px when the layout changed.
+8. `REFERENCES.md` lists the same entries as the page. This prints nothing:
+   `diff <(grep -oE 'id="r-[0-9]+"' <page>.html | grep -oE '[0-9]+' | sort -u) <(grep -oE '^## R-[0-9]+' REFERENCES.md | grep -oE '[0-9]+' | sort -u)`
 
-Checks 1, 2, 3 and 5 run as one `browser_evaluate` call. Clicking the links and taking the
-screenshots are separate steps:
+Checks 1 to 5 run as one `browser_evaluate` call. Clicking the links and taking the screenshots
+are separate steps:
 
 ```js
 () => { const bad = [], de = document.documentElement;
   if (de.scrollWidth > innerWidth) bad.push(`overflow ${de.scrollWidth}>${innerWidth}`);
   for (const a of document.querySelectorAll('a[href^="#"]')) { const id = decodeURIComponent(a.getAttribute('href').slice(1)); if (id && !document.getElementById(id)) bad.push(`no id ${id}`); }
+  for (const [, k, n] of document.body.innerText.matchAll(/\b([QR])-(\d+)\b/g)) if (!document.getElementById(`${k.toLowerCase()}-${n}`)) bad.push(`no entry ${k}-${n}`);
+  for (const r of document.querySelectorAll('[id^="r-"]')) if (!r.querySelector('a[href^="http"]')) bad.push(`no source ${r.id}`);
+  for (const a of document.querySelectorAll('a.qm')) { const s = document.getElementById(a.getAttribute('href').slice(1))?.dataset.status;
+    if ((a.textContent.trim()[0] === '?') !== (s === 'open')) bad.push(`marker ${a.textContent.trim()}, question ${s}`); }
   for (const i of document.images) { if (!i.naturalWidth) bad.push(`image ${i.src}`); if (i.loading === 'lazy') bad.push(`lazy ${i.src}`); }
   for (const t of document.querySelectorAll('svg text')) { const r = t.getBoundingClientRect(), o = (t.closest('g')?.querySelector('rect') || t.ownerSVGElement).getBoundingClientRect();
     if (r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1) bad.push(`text out of box: ${t.textContent.slice(0, 40)}`); }
   return bad.length ? bad : 'clean'; }
 ```
 
-Then publish, stop the server, and delete the screenshots and snapshots.
+Then publish the page with `img/` in the `files` map, stop the server, and delete the screenshots
+and snapshots.
 
 ## Pitfalls
 
 - A regex shifting `x="…"` coordinates also matches `rx="…"` and turns boxes into ovals. Match
   `\bx="`.
-- The local server sends no charset, so `·`, `–` and `↑` show garbled there. The published page
-  is fine; leave the page alone.
+- The local server sends no charset, so `·`, `–`, `↑` and `✓` show garbled there. The published
+  page is fine; leave the page alone. The marker check reads only the leading `?`, so it holds.
