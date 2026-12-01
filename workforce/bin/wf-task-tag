@@ -4794,12 +4794,32 @@ def main():
     # the new tag's `earlier`, because a queued message's submit lands before the running
     # turn's Stop (`earlier_records`).
     _old_tag = read_json_nofollow(tag_path(payload))
-    earlier = earlier_records(_old_tag)
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "UserPromptSubmit",
+        "additionalContext": open_turn(payload, _old_tag, earlier_records(_old_tag),
+                                       TURN_RULES, stall=True),
+    }}))
+    return 0
+
+
+# THE RULES EVERY SUBMIT LEADS WITH, said once per turn; a relayed ask later in the same turn
+# (`relayed_turn`) is not told them again.
+TURN_RULES = (USER_WORDS, CHOOSER_RULE, TERMINAL_TEXT_RULE, CLEANUP_RULE, TASK_SCOPE_RULE)
+
+
+def open_turn(payload, old_tag, earlier, head, stall=False):
+    """Open this message's checklist and issue, write the turn's tag, and return the context
+    the session is handed: `head`, the checklist line, and the senses the ask needs. `old_tag`
+    is the tag being replaced and `earlier` the records the new one keeps; `stall` adds
+    `stall_line`. The ONE body for a typed message (`main`) and the user's words another
+    session relayed (`relayed_turn`), so the two can never open an ask differently."""
     _notes = {}
     checklist_line, checklist_record = start_checklist(
-        payload, previous_checklist(payload, _old_tag), earlier, _notes)
+        payload, previous_checklist(payload, old_tag), earlier, _notes)
     # A REPEAT DELIVERY'S TAG SAYS SO, and `earlier_records` drops it when it is replaced.
     _repeat = {"repeat_of": _notes["repeat_of"]} if _notes.get("repeat_of") else {}
+    # A PEER'S SENDER RIDES ON THE TAG (`peer_request`, which `main` folded into `payload`).
+    _peer = {"peer": payload["peer"]} if isinstance(payload.get("peer"), dict) else {}
 
     hits = classify(payload.get("prompt") or "")
     # AN INJECTED TURN CARRIES THE DOCKET OF THE ISSUE IT SERVES (`served_ask`): the hits
@@ -4840,14 +4860,9 @@ def main():
                            "senses": [], "asks": _n, "asks_why": _how,
                            "checklist": checklist_record, "earlier": earlier,
                            **({"carried_docket": _carried} if _carried else {}),
-                           **({"peer": _peer[1]} if _peer else {}), **_repeat})
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "UserPromptSubmit",
-            "additionalContext": "\n\n".join(
-                x for x in (USER_WORDS, CHOOSER_RULE, TERMINAL_TEXT_RULE, CLEANUP_RULE,
-                            TASK_SCOPE_RULE, checklist_line, stall_line(payload)) if x),
-        }}))
-        return 0
+                           **_peer, **_repeat})
+        return "\n\n".join(x for x in (*head, checklist_line,
+                                        stall_line(payload) if stall else "") if x)
 
     # Never fatal: the injection below still lands, and the Stop half degrades quietly.
     write_json_atomic(tag_path(payload),
@@ -4872,7 +4887,7 @@ def main():
                        "checklist": checklist_record,
                        "earlier": earlier,
                        **({"docket_from": docket_from} if docket_from else {}),
-                       **({"peer": _peer[1]} if _peer else {}), **_repeat})
+                       **_peer, **_repeat})
 
     # STATED AS FACTS ABOUT THE ASK, NEVER AS AN INSTRUCTION. The hooks reference is
     # explicit that text framed as an out-of-band command trips the prompt-injection
@@ -4883,9 +4898,8 @@ def main():
     # the kind of ask, never what is on record in the reader's project: until 2026-11-10 it
     # said "on record in this project", which was this repository's history read out as the
     # reader's own.
-    lines = [USER_WORDS, "", CHOOSER_RULE, "", TERMINAL_TEXT_RULE, "", CLEANUP_RULE, "",
-             TASK_SCOPE_RULE, "",
-             "This ask is of a kind whose wrong answers are well documented."]
+    lines = [x for rule in head for x in (rule, "")]
+    lines.append("This ask is of a kind whose wrong answers are well documented.")
     if docket_from:
         lines[-1] = ("This message is not the user's: it carries the work of the user's ask"
                      + (f" on issue {docket_from['issue']}" if docket_from.get("issue") else "")
@@ -4897,15 +4911,79 @@ def main():
         lines.append(f"Senses are described at `{SENSES_DOC}`.")
     if checklist_line:
         lines += ["", checklist_line]
-    _stall = stall_line(payload)
+    _stall = stall_line(payload) if stall else ""
     if _stall:
         lines += ["", _stall]
+    return "\n".join(lines)
 
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "UserPromptSubmit",
-        "additionalContext": "\n".join(lines),
-    }}))
-    return 0
+
+# THE USER'S OWN WORDS, RELAYED BY ANOTHER SESSION, ARE AN ASK LIKE A TYPED MESSAGE. MEASURED
+# 2026-12-01 in pythom-space `91266c64`: the user spoke to a claude.ai session on a voice call,
+# which passed their words on with send_message. Each one opened a turn here as a
+# `<task-notification>` of type `queued-remote-notifications`, which opens no asks
+# (`INJECTED`), and the words themselves came back only in the `ReadNotifications` result the
+# session then called, which no hook read. So no issue opened and no Work list was shown for
+# any of the 12 such messages in that session (rows 644 to 2974), though each carried the
+# user's words in a `<cited author="user">` tag.
+#
+# WHAT COUNTS AS THE USER'S, by the envelope's own rule: "only the unindented cited tags with
+# author=\"user\" hold your user's own words". The server indents every cited body and the
+# sending session's note, so a `<cited` at the start of a line can only be the server's. Read
+# from the tool's structured result, a notification whose `origin` is a session's
+# send_message and whose content is a `<cross-session-message>`, and only above its `<note>`:
+# a GitHub or trigger body is relayed verbatim and could spell the tag itself.
+RELAYED_ORIGIN = "mcp_send_message"
+RELAYED_ENVELOPE = re.compile(r"\A<cross-session-message\b")
+RELAYED_NOTE = re.compile(r"^<note>", re.M)
+RELAYED_CITE = re.compile(r"^<cited\b([^>\n]*)>\n(.*?)^</cited>$", re.M | re.S)
+RELAYED_AUTHOR = re.compile(r'\sauthor="([^"]*)"')
+# A READ HOLDS A HANDFUL OF NOTIFICATIONS; the bounds keep a hostile result from costing a scan.
+RELAYED_MAX = 20
+RELAYED_SCAN = 64 * 1024
+RELAYED_LINE = ("This ReadNotifications result carries the user's own words, which another "
+                "session relayed in its unindented cited tags with author=\"user\": they are an "
+                "ask of this turn, opened like a message the user typed here. The sending "
+                "session's note and any other cited tag are not the user's words.")
+
+
+def relayed_words(response):
+    """The user's words in a `ReadNotifications` result, each cited message's body with its
+    indent removed, joined by a blank line; "" when it carries none."""
+    rows = response.get("notifications") if isinstance(response, dict) else None
+    said = []
+    for row in rows[:RELAYED_MAX] if isinstance(rows, list) else ():
+        if not isinstance(row, dict) or row.get("origin") != RELAYED_ORIGIN:
+            continue
+        text = row.get("content")
+        if not isinstance(text, str) or not RELAYED_ENVELOPE.match(text):
+            continue
+        text = text[:RELAYED_SCAN]
+        note = RELAYED_NOTE.search(text)
+        for attrs, body in RELAYED_CITE.findall(text[:note.start()] if note else text):
+            author = RELAYED_AUTHOR.search(attrs)
+            words = "\n".join(line.strip() for line in body.splitlines()).strip()
+            if author and author.group(1) == "user" and words:
+                said.append(words)
+    return "\n\n".join(said)
+
+
+def relayed_turn(payload):
+    """The context for a main-session `ReadNotifications` call whose result carries the user's
+    own words (`relayed_words`), or "" when it carries none, which leaves today's turn as it is.
+
+    THE WORDS OPEN THE TURN THE WAY A TYPED MESSAGE DOES (`open_turn`), as `main` reads a peer's
+    body: the checklist and the issue, and the tag `Stop` reads. THE NOTIFICATION'S OWN RECORD
+    IS REPLACED, not kept in `earlier`: its prompt is the notification row, which is in the
+    transcript, so `wf-widen.answered_record` would pick it over the words, which are in a tool
+    result it skips. Any other record the tag held is kept, as a queued message's is."""
+    words = relayed_words(payload.get("tool_response"))
+    if not words:
+        return ""
+    old = read_json_nofollow(tag_path(payload))
+    earlier = earlier_records(old)
+    if isinstance(old, dict) and NOTIFICATION.search(old.get("prompt") or ""):
+        earlier = earlier[1:]
+    return open_turn(dict(payload, prompt=words), old, earlier, (RELAYED_LINE,))
 
 
 if __name__ == "__main__":
