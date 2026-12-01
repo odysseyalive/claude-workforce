@@ -26,7 +26,7 @@ every version. This playbook is the loop around them.
   ```
   <page>.html, img/   the page and the figures cropped from their documents
   research/           every research report, saved as it lands (NN-<topic>.md)
-  REFERENCES.md       the page's References section as Markdown, one "## R-NN <principle>"
+  REFERENCES.md       the page's References section as Markdown, one "## REF-NN <principle>"
                       heading per entry, rewritten whenever the section changes
   README.md           what the page is, the source documents and where they live, and the
                       steps to publish it again from this folder on another account
@@ -77,10 +77,11 @@ principal asks for it. Add each stage when the principal asks for it, in this or
 7. A contents rail listing every major section with its subsections indented under it: 04, then
    4.1 and 4.2.
 
-**References.** Numbered entries, `id="r-01"` shown as R-01, each with the principle, what it is,
-why it exists, and its source as a link. Every source a research report turns up goes in, whether
+**References.** Numbered entries, `id="ref-01"` shown as REF-01, each with the principle, what it
+is, why it exists, and its source as a link. The prefix is always REF, never R, so a page code such
+as R1 is never mistaken for a reference. Every source a research report turns up goes in, whether
 or not the page applies it. Each part of the page cites the entries it draws on, as
-`<a href="#r-03">R-03</a>`.
+`<a href="#ref-03">REF-03</a>`.
 
 **Questions and answers.** One entry per question, `id="q-07" data-status="open"` shown as Q-07,
 with its status: open, answered, decided or dropped. A settled question says who settled it, when,
@@ -146,7 +147,7 @@ automation the session has:
 1. SVG text sits inside its box and inside the diagram.
 2. The page has no horizontal overflow.
 3. Every `href="#x"` has a matching `id="x"`.
-4. Every Q-NN and R-NN on the page has its entry, every reference entry has a source link, and
+4. Every Q-NN and REF-NN on the page has its entry, every reference entry has a source link, and
    every question marker reads `?` exactly when its question is open.
 5. Every image has `naturalWidth > 0`, and none uses `loading="lazy"`, which leaves blanks in a
    full-page screenshot.
@@ -154,7 +155,7 @@ automation the session has:
    position, because a long smooth scroll is slow.
 7. One desktop screenshot, plus one at 390 px when the layout changed.
 8. `REFERENCES.md` lists the same entries as the page. This prints nothing:
-   `diff <(grep -oE 'id="r-[0-9]+"' <page>.html | grep -oE '[0-9]+' | sort -u) <(grep -oE '^## R-[0-9]+' REFERENCES.md | grep -oE '[0-9]+' | sort -u)`
+   `diff <(grep -oE 'id="ref-[0-9]+"' <page>.html | grep -oE '[0-9]+' | sort -u) <(grep -oE '^## REF-[0-9]+' REFERENCES.md | grep -oE '[0-9]+' | sort -u)`
 
 Checks 1 to 5 run as one `browser_evaluate` call. Clicking the links and taking the screenshots
 are separate steps:
@@ -163,8 +164,8 @@ are separate steps:
 () => { const bad = [], de = document.documentElement;
   if (de.scrollWidth > innerWidth) bad.push(`overflow ${de.scrollWidth}>${innerWidth}`);
   for (const a of document.querySelectorAll('a[href^="#"]')) { const id = decodeURIComponent(a.getAttribute('href').slice(1)); if (id && !document.getElementById(id)) bad.push(`no id ${id}`); }
-  for (const [, k, n] of document.body.innerText.matchAll(/\b([QR])-(\d+)\b/g)) if (!document.getElementById(`${k.toLowerCase()}-${n}`)) bad.push(`no entry ${k}-${n}`);
-  for (const r of document.querySelectorAll('[id^="r-"]')) if (!r.querySelector('a[href^="http"]')) bad.push(`no source ${r.id}`);
+  for (const [, k, n] of document.body.innerText.matchAll(/\b(Q|REF)-(\d+)\b/g)) if (!document.getElementById(`${k.toLowerCase()}-${n}`)) bad.push(`no entry ${k}-${n}`);
+  for (const r of document.querySelectorAll('[id^="ref-"]')) if (!r.querySelector('a[href^="http"]')) bad.push(`no source ${r.id}`);
   for (const a of document.querySelectorAll('a.qm')) { const s = document.getElementById(a.getAttribute('href').slice(1))?.dataset.status;
     if ((a.textContent.trim()[0] === '?') !== (s === 'open')) bad.push(`marker ${a.textContent.trim()}, question ${s}`); }
   for (const i of document.images) { if (!i.naturalWidth) bad.push(`image ${i.src}`); if (i.loading === 'lazy') bad.push(`lazy ${i.src}`); }
