@@ -1163,6 +1163,25 @@ def checklist_shown(payload):
     return 0
 
 
+# THE USER'S WORDS ANOTHER SESSION RELAYED OPEN AN ASK (`wf-task-tag.relayed_turn`, which
+# holds the measurement). They arrive only in a `ReadNotifications` result, so the turn's own
+# submit never saw them; this hook already runs on that call, so it needs no row of its own.
+RELAYED_TOOL = "ReadNotifications"
+
+
+def relayed_asks(payload):
+    """Hand the session the asks checklist for the user's relayed words, as `PostToolUse`
+    `additionalContext`. Silent when the result carries none. Always 0, and NEVER RAISES, for
+    `_ledger_write`'s reason."""
+    try:
+        text = _task_tag().relayed_turn(payload)
+    except Exception:
+        text = ""
+    if text:
+        emit(text)
+    return 0
+
+
 # THE USER'S WORDS BEFORE A PAGE IS PUBLISHED OR A QUESTION IS ASKED, on this same
 # `PreToolUse` row (`wf-task-tag.ask_words` holds the reason and the measurement). Context
 # only: it never denies, it reads and never writes the ledger, and it spawns nothing.
@@ -1203,6 +1222,8 @@ def main():
     agent_id = payload.get("agent_id")
     agent_type = payload.get("agent_type")
     if agent_id is None:
+        if payload.get("tool_name") == RELAYED_TOOL:
+            return relayed_asks(payload)
         return checklist_shown(payload)
     if not bare(agent_id) or not bare(agent_type):
         return 0
