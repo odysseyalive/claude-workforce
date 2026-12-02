@@ -14808,20 +14808,22 @@
       ]
   },
   "dispatch-line-org-project": {
-      "_why": "THE DEFAULT DISPATCH. The user, relayed from mutze-studio on 2026-10-29: \"I should[n't] have to run audit or invoke the org skill to make that work out of the box.\" In `29c3e592` i1 to i6 were all worked inline with 27 employees on disk. A message that opens an issue in a project whose `.claude/workforce/org-chart.md` carries workforce's marker gets one line: a job goes to the employee whose description fits, as a background plain subagent, linked to the issue. No Lead in the chart, so no Lead clause. Fails on the old code.",
+      "_why": "THE DEFAULT DISPATCH. The user, relayed from mutze-studio on 2026-10-29: \"I should[n't] have to run audit or invoke the org skill to make that work out of the box.\" In `29c3e592` i1 to i6 were all worked inline with 27 employees on disk. A message that opens an issue in a project whose `.claude/workforce/org-chart.md` carries workforce's marker gets one line: a job an employee's description fits goes to that employee as a background plain subagent, a job that would hold the session long goes to a background subagent, each linked to the issue, and every other job stays in the session that has it loaded (issue i8, 2026-12-02). No Lead in the chart, so no Lead clause. Fails on the old code.",
       "exit": 0,
       "not": [
           "Traceback",
-          "names Leads, so the job goes to the lowest node whose scope covers it",
+          "names Leads, so an employee's job goes to the lowest node whose scope covers it",
           "This project has no workforce org",
           "general-purpose"
       ],
       "script": "wf-task-tag",
       "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"So we had a catastrophe. It looks like our Nvidia eGPU died mid render, so research a replacement that fits this machine\"}",
       "want": [
-          "This project has a workforce org. A job in this message goes to the employee whose description fits",
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee",
           "linked to issue i1",
-          "background plain subagent"
+          "background plain subagent",
+          "goes to a background subagent, so the user's next message is not left waiting. Each spawn is linked to issue i1",
+          "Every other job is done in this session"
       ]
   },
   "dispatch-line-org-with-leads": {
@@ -14834,22 +14836,22 @@
       "script": "wf-task-tag",
       "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"So we had a catastrophe. It looks like our Nvidia eGPU died mid render, so research a replacement that fits this machine\"}",
       "want": [
-          "This project has a workforce org. A job in this message goes to the employee whose description fits",
-          "names Leads, so the job goes to the lowest node whose scope covers it"
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee",
+          "names Leads, so an employee's job goes to the lowest node whose scope covers it"
       ]
   },
   "dispatch-line-third-party-agents-only": {
-      "_why": "AGENT FILES ARE NOT AN ORG. `.claude/agents/` holds a plugin's agent and there is no workforce chart, so the message gets the no-org dispatch line, never the org one: the job still goes to a background `general-purpose` subagent linked to the issue.",
+      "_why": "AGENT FILES ARE NOT AN ORG. `.claude/agents/` holds a plugin's agent and there is no workforce chart, so the message gets the no-org dispatch line, never the org one: no employee's handbook fits, so only a job that would hold the session long goes to a background `general-purpose` subagent linked to the issue.",
       "exit": 0,
       "not": [
           "Traceback",
-          "This project has a workforce org. A job in this message goes to the employee whose description fits"
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee"
       ],
       "script": "wf-task-tag",
       "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"So we had a catastrophe. It looks like our Nvidia eGPU died mid render, so research a replacement that fits this machine\"}",
       "want": [
           "issue i1",
-          "This project has no workforce org, which changes who takes a job and not whether one is handed off. A job in this message goes to a background plain `general-purpose` subagent",
+          "This project has no workforce org, so no employee's handbook fits a job here. A job in this message that would hold this session long, such as a long build, test run or batch job, goes to a background plain `general-purpose` subagent",
           "linked to issue i1"
       ]
   },
@@ -14872,12 +14874,12 @@
       "exit": 0,
       "not": [
           "Traceback",
-          "This project has a workforce org. A job in this message goes to the employee whose description fits"
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee"
       ],
       "script": "wf-task-tag",
       "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"Also set up the setup script for brand new pods and the always-on versus on-demand modes\"}",
       "want": [
-          "This project has no workforce org, which changes who takes a job and not whether one is handed off",
+          "This project has no workforce org, so no employee's handbook fits a job here",
           "linked to issue i2",
           "holds 3 still-open item(s)",
           "With this many items open they are partitioned rather than worked one after another: grouped by the files or areas they touch, the groups that share no file go to parallel background subagents now, each told which files it owns and to stay out of the rest, or each in its own worktree when they edit the same checkout; only groups that overlap wait, one small item can be done inline, and an item an agent already holds stays with it."
@@ -14893,7 +14895,7 @@
       "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"Also set up the setup script for brand new pods and the always-on versus on-demand modes\"}",
       "want": [
           "they are partitioned rather than worked one after another",
-          "This project has a workforce org. A job in this message goes to the employee whose description fits",
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee",
           "linked to issue i2"
       ]
   },
@@ -15059,18 +15061,18 @@
       ]
   },
   "dispatch-line-no-org": {
-      "_why": "NO ORG STILL DISPATCHES. MEASURED 2026-11-08 in tmux-revive `2dca2a45`, a project that never ran audit: i1 was diagnosed, edited, tested and installed in the main thread with `agents: []`, because with no chart the dispatch line was not said at all. A project with neither a chart nor agents now gets `DISPATCH_NO_ORG`: the job goes to a background plain `general-purpose` subagent linked to the issue, with the org line's inline clause word for word. Fails on the old code.",
+      "_why": "NO ORG STILL DISPATCHES. MEASURED 2026-11-08 in tmux-revive `2dca2a45`, a project that never ran audit: i1 was diagnosed, edited, tested and installed in the main thread with `agents: []`, because with no chart the dispatch line was not said at all. A project with neither a chart nor agents now gets `DISPATCH_NO_ORG`: a job that would hold the session long goes to a background plain `general-purpose` subagent linked to the issue, and every other job stays in the session that has it loaded, in the org line's inline clause word for word (issue i8, 2026-12-02: the old clause handed off everything but a few tool calls, and cold agents paid to learn again what the session held). Fails on the old code.",
       "exit": 0,
       "not": [
           "Traceback",
-          "This project has a workforce org. A job in this message goes to the employee whose description fits"
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee"
       ],
       "script": "wf-task-tag",
       "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"So we had a catastrophe. It looks like our Nvidia eGPU died mid render, so research a replacement that fits this machine\"}",
       "want": [
           "issue i1",
-          "This project has no workforce org, which changes who takes a job and not whether one is handed off. A job in this message goes to a background plain `general-purpose` subagent, spawned so this session stays free for the next message; the spawn is linked to issue i1 and the Work list tracks it until it hands back.",
-          "Work inline only when the answer is already in hand or the job is a few tool calls: data in hand that answers the question is itself the answer."
+          "This project has no workforce org, so no employee's handbook fits a job here. A job in this message that would hold this session long, such as a long build, test run or batch job, goes to a background plain `general-purpose` subagent, so the user's next message is not left waiting. The spawn is linked to issue i1 and the Work list tracks it until it hands back.",
+          "Every other job is done in this session, and so is a question the data in hand already answers: the files it has read and the decisions it settled with the user are loaded here, and an agent handed the job would pay to learn them again. The order for a job that is handed off carries what this session already knows (the paths, the excerpts that matter, the decisions made), so the agent does not start cold."
       ]
   },
   "dispatch-line-short-message": {
@@ -15078,7 +15080,7 @@
       "exit": 0,
       "not": [
           "Traceback",
-          "This project has a workforce org. A job in this message goes to the employee whose description fits",
+          "This project has a workforce org. A job in this message that an employee's description fits goes to that employee",
           "This project has no workforce org"
       ],
       "script": "wf-task-tag",
@@ -17715,7 +17717,7 @@
     ]
   },
   "dispatch-guard-first-change-denied-once": {
-    "_why": "DENY ONCE, RETRY ALLOWED. The first file change of a main-session turn that spawned no agent is denied with the dispatch named; the identical retry passes, so a genuine few-line fix costs one round-trip and a deliberate inline turn is never stopped twice.",
+    "_why": "DENY ONCE, RETRY ALLOWED, IN AN ORG. The first file change of a main-session turn that spawned no agent, in a project whose chart carries workforce's marker, is denied with the chart's employee named; the reason says that when no employee's description fits the retry is the expected path, since this session already holds the work (issue i8, 2026-12-02). The identical retry passes, so an inline turn costs one round-trip and is never stopped twice.",
     "exit": 0,
     "script": "wf-dispatch-guard",
     "before": [
@@ -17725,12 +17727,48 @@
         "want": [
           "\"permissionDecision\": \"deny\"",
           "Denied once",
-          "plain `general-purpose` subagent",
+          "the employee in `.claude/workforce/org-chart.md` whose description fits",
+          "If no employee's description fits",
+          "this session already holds the work",
           "re-issue this exact call"
         ]
       }
     ],
     "stdin_raw": "{\"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/scratch\", \"transcript_path\": \"${TREE}/transcript.jsonl\", \"hook_event_name\": \"PreToolUse\", \"permission_mode\": \"default\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/app.sh\", \"old_string\": \"hello\", \"new_string\": \"hi\"}}",
+    "not": [
+      "permissionDecision",
+      "hookSpecificOutput"
+    ]
+  },
+  "dispatch-guard-no-org-first-change-allowed": {
+    "_why": "HALF 2 IS NOT SAID WITHOUT AN ORG, issue i8 (2026-12-02). The main session's default is now that a job is handed off when it would keep the user waiting or an employee's handbook fits it, and otherwise the session that has it loaded does it. With no org chart there is no handbook to fit, so the first in-project change of a turn that spawned nothing passes, by the Edit tool, by a Bash heredoc writer and by `sed -i`, each in a turn of its own so none rides on an earlier deny's marker. The long foreground call is still denied: half 1 is what keeps the user's next message from waiting. Fails on the old code, which denied the first change once and named a plain `general-purpose` subagent.",
+    "exit": 0,
+    "script": "wf-dispatch-guard",
+    "before": [
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/scratch\", \"transcript_path\": \"${TREE}/transcript.jsonl\", \"hook_event_name\": \"PreToolUse\", \"permission_mode\": \"default\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"timeout 900 bash test/panel.sh </dev/null\", \"description\": \"d\", \"timeout\": 920000}}",
+        "want": [
+          "\"permissionDecision\": \"deny\"",
+          "920000 ms timeout"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/scratch\", \"transcript_path\": \"${TREE}/transcript.jsonl\", \"hook_event_name\": \"PreToolUse\", \"permission_mode\": \"default\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/app.sh\", \"old_string\": \"hello\", \"new_string\": \"hi\"}}",
+        "not": [
+          "permissionDecision"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"session_id\": \"fx2\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/scratch\", \"transcript_path\": \"${TREE}/transcript.jsonl\", \"hook_event_name\": \"PreToolUse\", \"permission_mode\": \"default\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"python3 - <<'EOF'\\np='app.sh'\\ns=open(p).read()\\nopen(p,'w').write(s.replace('hello','hi'))\\nEOF\", \"description\": \"d\"}}",
+        "not": [
+          "permissionDecision"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"session_id\": \"fx3\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/scratch\", \"transcript_path\": \"${TREE}/transcript.jsonl\", \"hook_event_name\": \"PreToolUse\", \"permission_mode\": \"default\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -i 's/hello/hi/' app.sh\", \"description\": \"d\"}}",
     "not": [
       "permissionDecision",
       "hookSpecificOutput"
