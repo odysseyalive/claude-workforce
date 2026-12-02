@@ -10401,7 +10401,7 @@
     ]
   },
   "issues-handback-lands-on-its-newest-entry": {
-    "_why": "A RESUMED AGENT IS LINKED AGAIN, AND ITS STOP BELONGS TO THE NEWEST LINK. MEASURED 2026-10-28, mutze session `6caae2f5`: a background agent resumed with SendMessage fired `SubagentStart` again, so `link_agent` put a second `running` entry on the then-current issue -- seven entries for one id. `agent_returned` walked oldest-first and landed every later stop on the first issue, so the newer entries read `running` forever and their issues held. Here `a3` already `returned` on i1 and is `running` on i2; this stop must settle i2 and leave i1's recorded judgment alone. Oldest-first fails both assertions.",
+    "_why": "A RESUMED AGENT IS LINKED AGAIN, AND ITS STOP BELONGS TO THE NEWEST LINK. MEASURED 2026-10-28, mutze session `6caae2f5`: a background agent resumed with SendMessage fired `SubagentStart` again, so `link_agent` put a second `running` entry on the then-current issue -- seven entries for one id. `agent_returned` walked oldest-first and landed every later stop on the first issue, so the newer entries read `running` forever and their issues held. Here `a3` already `returned` on i1 and is `running` on i2; this stop must settle i2 and leave i1's recorded judgment alone. Oldest-first fails both assertions. a3 RAN its check, so this stop is a hand-back the hook does not block: a blocked stop leaves the entry `running` (`widen-subagent-blocked-stop-keeps-the-agent-running`).",
     "after": {
       ".claude/workforce/issues/s1.json": {
         "not": [
@@ -10492,7 +10492,7 @@
     "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"so the composer will most likely need to find the software for these effects and have me download and stage it\"}"
   },
   "issues-handback-lands-on-its-own-issue": {
-    "_why": "NO CROSS-TALK, and this is the case that pins it. Two issues are open with two agents each, and a3 -- i2's agent -- hands back while a2, a3's and a4's siblings are still out. The issue is found BY `agent_id`, never by which issue is newest, because with interleaved hand-backs \"the current issue\" is the wrong answer for every stop but the luckiest. So a3 goes `returned` on i2 and NOTHING on i1 moves: a2 is still `running` on i1 and a4 is still `running` on i2, both asserted, because a verdict that marked the wrong agent would otherwise pass a test that only looked at a3.",
+    "_why": "NO CROSS-TALK, and this is the case that pins it. Two issues are open with two agents each, and a3 -- i2's agent -- hands back while a2, a3's and a4's siblings are still out. The issue is found BY `agent_id`, never by which issue is newest, because with interleaved hand-backs \"the current issue\" is the wrong answer for every stop but the luckiest. So a3 goes `returned` on i2 and NOTHING on i1 moves: a2 is still `running` on i1 and a4 is still `running` on i2, both asserted, because a verdict that marked the wrong agent would otherwise pass a test that only looked at a3. a3 RAN its check, so this stop is a hand-back the hook does not block: a blocked stop leaves the entry `running` (`widen-subagent-blocked-stop-keeps-the-agent-running`).",
     "after": {
       ".claude/workforce/issues/s1.json": {
         "want": [
@@ -10736,7 +10736,7 @@
     ]
   },
   "widen-cap-under-the-threshold-returns-the-agent": {
-    "_why": "THE TRIAL'S THIRD ROUND, WHICH IS THE STOP THAT IS NOT A CUT (measured 2026-10-13, session `83ab658c`). A cap-10 filer was cut in round 1 and again in round 2, was resumed by `SendMessage`, and in round 3 made four tool calls, wrote its four remaining files and returned -- the harness emitted no cut notice for that round and the hook fired no final notice in it. The counter here is the trial's own, key for key: 23 turns against a round anchored at 20, one row short of the four the agent actually spent. Read CUMULATIVELY, 23 is over a cap of 10 -- and so is every count after the first cut, forever -- so the stop filed `turn cap -- filer stopped at turn 3 of 10 (round 3)`, left the entry `handoff`, and the next main `Stop` would have demanded a RESUME of an agent that had finished. Read inside the allowance, with the missed row folded in, it is turn 4 of a round whose final threshold is 7: no cap, no PERF, no mark, and the `handoff` round 2 left on this agent is RETIRED, because an agent that came back is not holding the round it came back from. What it still owes is its report, which is the ordinary K3 kickback and has nothing to do with turns. `(round 3)` is forbidden in the output because the round-relative line is only printed for a cap hit.",
+    "_why": "THE TRIAL'S THIRD ROUND, WHICH IS THE STOP THAT IS NOT A CUT (measured 2026-10-13, session `83ab658c`). A cap-10 filer was cut in round 1 and again in round 2, was resumed by `SendMessage`, and in round 3 made four tool calls, wrote its four remaining files and returned -- the harness emitted no cut notice for that round and the hook fired no final notice in it. The counter here is the trial's own, key for key: 23 turns against a round anchored at 20, one row short of the four the agent actually spent. Read CUMULATIVELY, 23 is over a cap of 10 -- and so is every count after the first cut, forever -- so the stop filed `turn cap -- filer stopped at turn 3 of 10 (round 3)`, left the entry `handoff`, and the next main `Stop` would have demanded a RESUME of an agent that had finished. Read inside the allowance, with the missed row folded in, it is turn 4 of a round whose final threshold is 7: no cap, no PERF, no mark, and the `handoff` round 2 left on this agent is RETIRED, because an agent that came back is not holding the round it came back from. What it still owes is its report, which is the ordinary K3 kickback and has nothing to do with turns. `(round 3)` is forbidden in the output because the round-relative line is only printed for a cap hit. THAT KICKBACK BLOCKS the stop, and a blocked stop is not a hand-back (`widen-subagent-blocked-stop-keeps-the-agent-running`), so the `before` step is the blocked stop and the retirement is asserted on the continuation that follows it, which still has no report.",
     "after": {
       ".claude/workforce/issues/s1.json": {
         "want": [
@@ -10755,6 +10755,24 @@
       "WF_BLIND_SAMPLE": "0"
     },
     "exit": 0,
+    "before": [
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"agent_transcript_path\": \"t.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"hook_event_name\": \"SubagentStop\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"last_assistant_message\": \"PASS | the install section is rewritten.\"}",
+        "want": [
+          "\"decision\": \"block\"",
+          "There is no report at .claude/workforce/work/perf-run/eng-coder/OUTPUT.md",
+          "WIDEN  no report"
+        ],
+        "not": [
+          "Traceback",
+          "turn cap",
+          "PERF filed",
+          "RESUME",
+          "(round 3)"
+        ]
+      }
+    ],
     "not": [
       "Traceback",
       "turn cap",
@@ -10763,12 +10781,8 @@
       "(round 3)"
     ],
     "script": "wf-widen",
-    "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"agent_transcript_path\": \"t.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"hook_event_name\": \"SubagentStop\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"last_assistant_message\": \"PASS | the install section is rewritten.\"}",
-    "want": [
-      "\"decision\": \"block\"",
-      "There is no report at .claude/workforce/work/perf-run/eng-coder/OUTPUT.md",
-      "WIDEN  no report"
-    ]
+    "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"agent_transcript_path\": \"t.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"hook_event_name\": \"SubagentStop\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"stop_hook_active\": true, \"last_assistant_message\": \"PASS | the install section is rewritten.\"}",
+    "want": []
   },
   "widen-cap-the-missed-row-crosses-the-threshold": {
     "_why": "THE ROW THE COUNTER NEVER SAW IS THE ROW THAT REACHES THE THRESHOLD, which is why the stop recounts instead of trusting. MEASURED 2026-10-13 in session `83ab658c`: `count.json` read 23 turns and 23 writes while the subagent transcript held 24 tool-call rows and 24 `Write` calls, with exactly one unread assistant row past the stored `off`. The host appends transcript rows on a 100 ms timer, a `Write` returns well inside it, so the row carrying the call that fired the writer's last `PostToolUse` is never in the file that call reads -- and a stop has no next call to clear the deficit. Here the stored count is 26 against a round anchored at 20, which is turn 6 and silence; the unread row makes it turn 7, which is the round's final threshold and a cap hit. One turn decides whether a cut is recorded at all, so `turn 6 of 10` is the negative that pins it.",
@@ -17084,6 +17098,48 @@
       "bquoted01",
       "\"decision\": \"block\""
     ]
+  },
+  "widen-subagent-blocked-stop-keeps-the-agent-running": {
+    "_why": "A STOP THIS HOOK BLOCKED IS NOT A HAND-BACK. MEASURED 2026-12-02, mutze session `ceef9b72`: `a710652eee98bbce4` and `a9810fc26f7936215` were blocked at SubagentStop for an open background shell and marked `returned` anyway, so their issues closed and the WORK list showed only one of three running agents while both kept writing. The `before` step is that blocked stop: it must still block, and `a1` stays `running` with the block reason as its judgment. The main Stop then holds i1 as PROCESSING although its one item is done; marked `returned`, the same ledger closes i1 and the row vanishes.",
+    "script": "wf-widen",
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "before": [
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"agent_transcript_path\": \"t/subagents/agent-a1.jsonl\", \"cwd\": \".\", \"hook_event_name\": \"SubagentStop\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"docs-owner\", \"last_assistant_message\": \"PASS | the node upgrade section is written.\"}",
+        "want": [
+          "\"decision\": \"block\"",
+          "bwatch01"
+        ],
+        "not": [
+          "Traceback"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The node upgrade section is with docs-owner.\"}",
+    "exit": 0,
+    "want": [
+      "WORK",
+      "i1  PROCESSING"
+    ],
+    "not": [
+      "Traceback",
+      "CLOSED"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "{\"agent_id\": \"a1\", \"agent_type\": \"docs-owner\", \"state\": \"running\", \"judgment\": \"You are stopping with a background shell",
+          "\"id\": \"i1\", \"prompt\": \"add the node upgrade section\", \"state\": \"open\""
+        ],
+        "not": [
+          "\"state\": \"returned\"",
+          "\"state\": \"closed\""
+        ]
+      }
+    }
   },
   "widen-shell-agent-told-still-reaches-parent": {
     "_why": "DEFECT 2, timing. mutze-studio agent `af2154159bd55ca5b` was told about `b1wp3gxsx` at its SubagentStop, after its hand-back had been delivered; it ran `pkill -f`, killed its own shell, and the real one ran seven hours. Telling the agent wrote `s:b1wp3gxsx` into the session's one close-out record, the key the parent's Stop reads, so the parent was never told. The agent is now recorded under `sa:` and the parent's next Stop still names the open shell with the line that stops it.",

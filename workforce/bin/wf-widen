@@ -3697,8 +3697,9 @@ def ledger_verdict(payload, decided):
 
       `SubagentStop`   the stopping agent is marked `returned` ON ITS OWN ISSUE and its
                        judgment — whatever this hook just decided about its hand-back — is
-                       recorded there. The issue is found BY `agent_id`, never by which
-                       issue is newest, which is what keeps two issues' interleaved
+                       recorded there. A stop this hook BLOCKED records the judgment only:
+                       that agent is still working. The issue is found BY `agent_id`, never
+                       by which issue is newest, which is what keeps two issues' interleaved
                        hand-backs from crossing. A stop with no `agent_id` is NOT KEYABLE:
                        `agent_returned` records nothing rather than guessing a name, and
                        the negative fixture `widen-subagent-with-no-slot-is-not-given-the-
@@ -3784,7 +3785,13 @@ def ledger_verdict(payload, decided):
         cut = stopped != () and not came_back(payload)
         if not delivered and stopped and cut:
             TT.agent_handoff(payload, led)
-        if TT.agent_returned(payload, led, judgment, delivered, cut=cut):
+        # AND A STOP THIS HOOK BLOCKED IS NOT A HAND-BACK: the agent goes on working. It was
+        # marked `returned` anyway, so its issue closed and it left the WORK list while it
+        # ran. MEASURED 2026-12-02, mutze session `ceef9b72`: `a710652eee98bbce4` and
+        # `a9810fc26f7936215` blocked for an open background shell, their issues closed, and
+        # a9810's transcript was still being written 17 minutes later.
+        blocked = isinstance(decided, dict) and decided.get("decision") == "block"
+        if TT.agent_returned(payload, led, judgment, delivered, cut=cut, blocked=blocked):
             TT.save_ledger(payload, led)
         return "", ""
     # THE CARRIED STATUSES LAND BEFORE THE JUDGMENT. This turn's checklist carries the still-

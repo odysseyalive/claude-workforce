@@ -2915,7 +2915,7 @@ def held_items(iss, numbers):
     return out
 
 
-def agent_returned(payload, led, judgment, delivered=False, cut=True):
+def agent_returned(payload, led, judgment, delivered=False, cut=True, blocked=False):
     """Record the stopping agent's judgment ON ITS OWN ISSUE, and settle its state.
 
     THE ISSUE IS FOUND BY THE AGENT'S ID, never by which issue is newest. That is the
@@ -2957,6 +2957,10 @@ def agent_returned(payload, led, judgment, delivered=False, cut=True):
     the round logic downstream still sees `running` → `handoff` → `running` and never a
     `handoff` agent that is secretly working.
 
+    A STOP THE HOOK BLOCKED IS NOT A HAND-BACK (`blocked`): the agent goes on working, so
+    the judgment is recorded and the state is left as it was, `running` or `handoff`. That
+    agent's later unblocked stop, or `agents_finished`, settles it.
+
     Returns the issue id it landed on, or None.
     """
     aid = agent_component(payload)
@@ -2964,6 +2968,8 @@ def agent_returned(payload, led, judgment, delivered=False, cut=True):
     if a is None:
         return None
     a["judgment"] = str(judgment or "")[:500]
+    if blocked:
+        return iss.get("id")
     if a.get("state") != "handoff" or delivered or not cut:
         a["state"] = "returned"
     return iss.get("id")
