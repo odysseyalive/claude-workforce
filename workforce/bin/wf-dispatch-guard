@@ -26,14 +26,26 @@ fact 22a: `agent_id` is present inside a subagent and absent on the main thread)
      which the host reports on exit, or to hand the job to a background subagent. A call
      with no `timeout` is left alone: the host moves it to the background at the default.
 
-  2. THE FIRST FILE CHANGE OF A MAIN-SESSION TURN THAT HAS SPAWNED NO AGENT is denied ONCE.
-     A file change is an `Edit`, `Write`, `MultiEdit` or `NotebookEdit`, or a Bash command
-     that edits in place (`sed -i`, `perl -i`), feeds a heredoc to an interpreter whose body
-     writes a file, or redirects a heredoc into one. The reason names the dispatch: the
-     employee in the org chart whose description fits, or, with no chart, a plain
-     background `general-purpose` subagent. Re-issuing the call is allowed, and so is every
-     later change in that turn, so a genuine few-line fix costs one round-trip and a
-     deliberate inline turn is never stopped twice.
+  2. THE FIRST FILE CHANGE OF A MAIN-SESSION TURN THAT HAS SPAWNED NO AGENT, IN A PROJECT
+     WITH AN ORG, is denied ONCE. A file change is an `Edit`, `Write`, `MultiEdit` or
+     `NotebookEdit`, or a Bash command that edits in place (`sed -i`, `perl -i`), feeds a
+     heredoc to an interpreter whose body writes a file, or redirects a heredoc into one.
+     The reason names the employee in the org chart whose description fits, and says that
+     when none fits the retry is the expected path, because this session already holds the
+     work. Re-issuing the call is allowed, and so is every later change in that turn, so an
+     inline turn costs one round-trip and is never stopped twice.
+
+HALF 2 IS NOT SAID WHERE THERE IS NO ORG (issue i8, 2026-12-02). The main session's default
+changed: a job is handed off when it would keep the user waiting or an employee's handbook
+fits it, and otherwise the session that has it loaded does it (`wf-task-tag`, the comment
+above `ORG_CHART`, has the measurement: the fastest-growing cost was long cold
+`general-purpose` agents re-learning what the session had already read and settled). Half 1
+covers the waiting. With no chart there is no handbook to fit, so half 2's only advice there
+was the `general-purpose` hand-off the new rule ends, and every one of its no-org fires would
+now be a wrong one: an edit to work the session already holds, which nothing in a PreToolUse
+payload can tell apart from a cold one. In an org it stays, because a job an employee's
+handbook fits is a hand-off half 1 does not cover, and the sentence alone did not route it
+(mutze-studio `29c3e592`, the same comment in `wf-task-tag`).
 
 WHAT IS NEVER DENIED BY HALF 2. A change whose target is outside the project, inside the
 config root (memory files, plans, installed skills), inside the host's session temp tree
@@ -57,6 +69,8 @@ long foreground calls. No turn in the corpus made its first change in the same r
 first spawn, which is the case the transcript cannot show (below). RE-REPLAYED after the
 review fixes (perl argument switches, stdin and stdout-buffer writes, `..` paths; 2,287 turns,
 11,081 Bash calls): 696 and 227 denials, the identical set of fired turns as before the fixes.
+Those half 2 counts were taken when it fired with or without an org; `a933f135` itself has no
+org, so since issue i8 its two first edits pass and its six long calls are still denied.
 
 A TURN is everything after the newest user row in the main transcript that is not a tool
 result and not a host-written meta row. An agent is spawned when an assistant row in the turn
@@ -298,17 +312,25 @@ def first_in_turn(payload, key):
 
 
 # ── what the model is told ──────────────────────────────────────────────────────────────
-def dispatch_target(project):
+def has_org(project):
+    """True when the project holds the chart `org index` writes. Read on every in-project file
+    change, so it never follows a link planted at the chart's name (`wf-task-tag` reads it the
+    same way and would hear no org) and never waits on a FIFO there."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        with open(os.path.join(project, ORG_CHART), "rb") as fh:
-            if ORG_MARKER in fh.read(4096):
-                return ("the employee in `%s` whose description fits, spawned with the Agent "
-                        "tool and `run_in_background: true`" % ORG_CHART)
+        with os.fdopen(os.open(os.path.join(project, ORG_CHART), flags), "rb") as fh:
+            return ORG_MARKER in fh.read(4096)
     except OSError:
-        pass
+        return False
+
+
+def dispatch_target(project):
+    if has_org(project):
+        return ("the employee in `%s` whose description fits, spawned with the Agent tool and "
+                "`run_in_background: true`" % ORG_CHART)
     return ("a plain `general-purpose` subagent, spawned with the Agent tool and "
-            "`run_in_background: true` (this project has no workforce org, which changes who "
-            "takes the job and not whether it is handed off)")
+            "`run_in_background: true` (this project has no workforce org, so no employee's "
+            "handbook fits the job)")
 
 
 LONG_REASON = (
@@ -319,11 +341,14 @@ LONG_REASON = (
     "end and queued messages get through. Or hand the job to %s. Subagents are not held to "
     "this.")
 INLINE_REASON = (
-    "Denied once: this is the first file change of this turn in the main session, and no "
-    "agent has been spawned this turn. Building inline holds the session, and the user's next "
-    "messages wait as Queued until the build ends. Decide before going on. Hand the job to "
-    "%s; or, if this is a few-line fix or the user asked for it to be done here, re-issue "
-    "this exact call: the retry is allowed, and no later change in this turn is stopped.")
+    "Denied once: this is the first file change of this turn in the main session, no agent "
+    "has been spawned this turn, and this project has a workforce org. If an employee's "
+    "handbook fits this job, hand it to the employee in `%s` whose description fits, spawned "
+    "with the Agent tool and `run_in_background: true`, and put in the order what this "
+    "session already knows: the paths, the excerpts that matter, the decisions made. If no "
+    "employee's description fits, or the user asked for it to be done here, re-issue this "
+    "exact call: this session already holds the work, the retry is allowed, and no later "
+    "change in this turn is stopped.")
 
 
 def deny(reason):
@@ -345,13 +370,13 @@ def decide(payload):
             and isinstance(timeout, (int, float)) and not isinstance(timeout, bool)
             and timeout > HOST_DEFAULT_TIMEOUT_MS):
         return deny(LONG_REASON % (timeout, HOST_DEFAULT_TIMEOUT_MS, dispatch_target(project)))
-    if not file_change(payload, project):
+    if not file_change(payload, project) or not has_org(project):
         return None
     transcript = payload.get("transcript_path")
     turn = current_turn(transcript) if isinstance(transcript, str) else None
     if turn is None or turn[1] or not first_in_turn(payload, turn[0]):
         return None
-    return deny(INLINE_REASON % dispatch_target(project))
+    return deny(INLINE_REASON % ORG_CHART)
 
 
 def main():

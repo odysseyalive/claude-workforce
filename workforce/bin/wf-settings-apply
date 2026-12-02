@@ -277,8 +277,9 @@ SHIPPED_HOOKS = {
     # ignored, every edit was made inline through Bash, and foreground Bash calls with
     # 520000-920000 ms timeouts left the user's messages Queued. Main session only (no
     # `agent_id`): it denies a foreground Bash call whose `timeout` exceeds the host's 120000
-    # ms default, and denies ONCE the first file change of a turn that spawned no agent, the
-    # retry allowed. Bash is in the matcher because that session's edits were all Bash.
+    # ms default, and, in a project with an org chart, denies ONCE the first file change of a
+    # turn that spawned no agent, the retry allowed (no chart, no second denial: issue i8).
+    # Bash is in the matcher because that session's edits were all Bash.
     "wf-dispatch-guard": ("PreToolUse", "Bash|Edit|Write|MultiEdit|NotebookEdit"),
     # A RULE SAVED TO CLAUDE MEMORY IS APPLIED IN THE PROJECT. User, 2026-11-26: memory items
     # "stashed where they can't be accessed by any account" must be "'caught' and applied
