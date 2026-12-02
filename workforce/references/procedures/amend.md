@@ -157,7 +157,11 @@ tell you the check works — only running it does.
 (`references/deferred.md` — the queue, and who drains it). **This is the one caller that may overwrite
 a stamp** — `wf-stamp --root <tree> --execute --restamp --authority <AMD record> --agent <name>`
 (`procedures/checksums.md` § Where it runs). The `AMD` must name `.claude/agents/<name>.md`; the
-restamp is refused without it, and is written to the stamp ledger with it.
+restamp is refused without it, and is written to the stamp ledger with it. Then record the
+template passages: `wf-passages --root <tree> --record --authority <AMD record> --agent <name>
+--execute`, adding `--passage <id>` for each template passage the amendment brought up to date.
+Without one it changes no recorded hash, and gives a handbook that has no `passages:` line one
+from its text.
 Everywhere else a differing stamp is `MISMATCH` and is reported rather than repaired; here the
 amendment IS the authorization, which is why the flag exists and why it is not the default.
 Update the `EMP` amendment history with both keys and the real latency. Close the triggering record.

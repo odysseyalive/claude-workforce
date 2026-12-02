@@ -40,6 +40,10 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 
 ## Step 7 — Close
 
+**A fast-path run's report** (`procedures/audit.md` § The fast path) is `wf-due`'s output before
+and after, each passage rewritten with its handbook and probe verdict, the `wf-passages --record`
+lines, and one line naming every step the fast path skipped. Nothing else below applies to it.
+
 **WRITE THE REPORT, then print it.** Everything below goes to
 `${CLAUDE_PROJECT_DIR}/.claude/workforce/work/<run-id>/report.md` **and** to the terminal — the file
 first, so a run that dies mid-report still leaves what it had. **The orchestrating session writes this

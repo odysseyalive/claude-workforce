@@ -21306,17 +21306,19 @@
       ]
   },
   "due-lead-org-audit": {
-      "_why": "The same org with a Lead stamped 1.96.3, missing the 1.99.0 carve-out. The reason names the Lead and only the Lead.",
+      "_why": "A Lead stamped 1.96.3 whose body is a bare `# Fixture`. `lead.guardrails` and `org-chain` changed after its stamp and its text holds no version of either, so it could not be told: audit, and NOT the fast path, which only rewrites a passage whose version is known. The stopgap named it by its stamp alone.",
       "script": "wf-due",
       "args": [],
       "exit": 2,
       "want": [
           "AUDIT NEEDED",
-          "1.99.0 changed `handbook-templates.md` § Lead, and these handbooks hold the copy from before it: eng-lead.",
-          "`org.md` ORG-CHAIN"
+          "`lead.guardrails`: could not tell which version these hold. It changed since their stamp and their text matches none of its versions, so audit reads it: eng-lead.",
+          "`org-chain`: could not tell which version these hold."
       ],
       "reject": [
-          "NO AUDIT NEEDED"
+          "NO AUDIT NEEDED",
+          "FAST PATH",
+          "eng-writer"
       ]
   },
   "due-unattributed-audit": {
@@ -21331,5 +21333,219 @@
       "reject": [
           "NO AUDIT NEEDED"
       ]
+  },
+  "due-passages-lead-stale": {
+      "_why": "Two Leads stamped 1.96.3 holding the Lead guardrails as 1.68.0 shipped them, before the write-scope carve-out 1.97.0 added and 1.99.0 extended, and the current ORG-CHAIN. The answer names that one passage and those two handbooks, and every finding is fast-path work. The ICs and every other passage are untouched.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "AUDIT NEEDED",
+          "`lead.guardrails` is stale, holding the text first shipped in 1.68.0: eng-lead, ops-lead.",
+          "FAST PATH"
+      ],
+      "reject": [
+          "NO AUDIT NEEDED",
+          "org-chain",
+          "eng-writer",
+          "ops-tester",
+          "could not tell"
+      ]
+  },
+  "due-passages-lead-current-text": {
+      "_why": "The same org with the Leads already holding the current guardrail text. Their stamps still say 1.96.3; the stopgap sent this org to audit on the stamp. The text decides: no audit.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 0,
+      "want": [
+          "NO AUDIT NEEDED"
+      ],
+      "reject": [
+          "Run `/workforce audit`",
+          "lead.guardrails",
+          "FAST PATH"
+      ]
+  },
+  "due-passages-unmatchable": {
+      "_why": "ops-lead rewords the carve-out sentence, so its guardrails match neither the current version nor any earlier one: could not tell, full audit, no fast path. eng-lead holds the current text and is not named.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "AUDIT NEEDED",
+          "`lead.guardrails`: could not tell which version these hold. It changed since their stamp and their text matches none of its versions, so audit reads it: ops-lead."
+      ],
+      "reject": [
+          "FAST PATH",
+          "eng-lead.",
+          "NO AUDIT NEEDED"
+      ]
+  },
+  "due-passages-recorded-flat-old": {
+      "_why": "A flat org stamped 1.80.0 whose `passages:` lines record the current hash of every passage tier 3 carries. The record is the evidence and the stamp only a summary: no audit, although IC passages changed in 1.89.0 and 1.94.0. The hashes are 1.99.1's; a later template change makes this fixture report stale, as it should.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 0,
+      "want": [
+          "NO AUDIT NEEDED"
+      ],
+      "reject": [
+          "Run `/workforce audit`",
+          "could not tell",
+          "FAST PATH"
+      ]
+  },
+  "due-passages-recorded-stale": {
+      "_why": "The same flat org with eng-writer's record naming the `ic.guardrails` hash 1.68.0 shipped. The record names that passage stale in that handbook only, and it is fast-path work.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "`ic.guardrails` is stale by its record, holding the text first shipped in 1.68.0: eng-writer.",
+          "FAST PATH"
+      ],
+      "reject": [
+          "eng-tester",
+          "could not tell",
+          "NO AUDIT NEEDED"
+      ]
+  },
+  "due-passages-recorded-reworded": {
+      "_why": "A Lead in its own words, as odyssey-alive's five are: no template sentence survives, ORG-CHAIN included. Its `passages:` line records the current hash of every passage tier 2 carries, `rules.*` among them, because a record means reconciled and probe-passed, not verbatim (operator, 2026-12-01). No audit.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 0,
+      "want": [
+          "NO AUDIT NEEDED"
+      ],
+      "reject": [
+          "Run `/workforce audit`",
+          "could not tell",
+          "FAST PATH"
+      ]
+  },
+  "due-passages-recorded-reworded-stale": {
+      "_why": "The same reworded Lead with `lead.guardrails` recorded at the hash 1.97.0 shipped. A tailored handbook gets a precise fast-path finding: that passage, that handbook.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "`lead.guardrails` is stale by its record, holding the text first shipped in 1.97.0: eng-lead.",
+          "FAST PATH"
+      ],
+      "reject": [
+          "could not tell",
+          "org-chain",
+          "eng-writer.",
+          "NO AUDIT NEEDED"
+      ]
+  },
+  "passages-record-needs-authority": {
+      "_why": "A registered handbook is recorded only on an authority a probe passed. With none, it is held and its bytes do not move.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "eng-lead",
+          "--all",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "~ held eng-lead  a registered handbook is recorded only on an authority a probe passed"
+      ],
+      "reject": [
+          "+ recorded",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/eng-lead.md": {
+              "unchanged": true
+          }
+      }
+  },
+  "passages-record-staged-stale": {
+      "_why": "A staged draft (hire T1, before its registration probe) needs no authority. Its Lead guardrails are the 1.68.0 text verbatim, so `--all` records that older hash for `lead.guardrails`, says so, and exits 1, and the next `wf-due` names it rather than trusting the attestation.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "eng-lead",
+          "--all",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "+ recorded eng-lead",
+          "! lead.guardrails=1006fa523818  its text holds the version first shipped in 1.68.0",
+          "org-chain=2bb959b16b99  its text matches the current version"
+      ],
+      "reject": [
+          "Traceback"
+      ],
+      "after": {
+          ".claude/workforce/staging/agents/eng-lead.md": {
+              "want": [
+                  "lead.guardrails=1006fa523818",
+                  "rules.lead="
+              ]
+          }
+      }
+  },
+  "passages-record-audit-pass": {
+      "_why": "An audit run directory whose probe edge for eng-lead closed `returned PASS`: `wf-stamp`'s release gate lets it through, and every passage tier 2 carries is recorded.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "eng-lead",
+          "--all",
+          "--authority",
+          ".claude/workforce/work/audit-20261201T090000Z",
+          "--execute"
+      ],
+      "exit": 0,
+      "want": [
+          "+ recorded eng-lead",
+          "lead.guardrails=81bce3014d4b  its text matches the current version"
+      ],
+      "reject": [
+          "~ held",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/eng-lead.md": {
+              "want": [
+                  "<!-- passages: ",
+                  "rules.lead="
+              ]
+          }
+      }
+  },
+  "passages-record-audit-open": {
+      "_why": "The control: the same run with the probe edge still open. No verdict is read, so nothing is recorded and the handbook keeps its bytes.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "eng-lead",
+          "--all",
+          "--authority",
+          ".claude/workforce/work/audit-20261201T090000Z",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "~ held eng-lead  held:pending"
+      ],
+      "reject": [
+          "+ recorded",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/eng-lead.md": {
+              "unchanged": true
+          }
+      }
   }
 }

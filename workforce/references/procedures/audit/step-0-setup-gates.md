@@ -64,4 +64,5 @@ entry point is the only thing that sequences them.
 Run them in order and carry their outcomes forward, because three of them change what the rest of the audit may do: the backup state gates conversion's destructive step, the budget answers are what Step 6's
 receipt asserts against, and Step 0.6's record check decides whether Step 4b spawns at all.
 
-**Nothing below writes anything until those gates have run.**
+**Nothing below writes anything until those gates have run.** A fast-path run
+(`procedures/audit.md` § The fast path) runs Steps 0.01, 0.2 and 0.9 only.

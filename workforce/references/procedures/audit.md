@@ -27,6 +27,32 @@ backup call, not a lane and not a call of its own, and so is the user's time zon
 (`audit-setup.md` § Step 0.2, applied there by `wf-timezone`). Everything else is resolved by agent panels. Failures
 land as ✗ in the Execution Summary with the step they failed at, never as "run this command yourself."
 
+## The fast path
+
+**Run `"$WF/bin/wf-due" --root <root>` before anything else.** `NO AUDIT NEEDED`: report that
+line and stop, with nothing written. `FAST PATH`: every finding is a template passage a handbook
+holds an older version of or lacks, and the run is only these five steps:
+
+1. Steps 0.01, 0.2 and 0.9 (`audit-setup.md`): the run id, the backup, the spawn measurement.
+   Nothing is hired, so no budget question is asked.
+2. For each finding, in each handbook it names, run `"$WF/bin/wf-passages" --root <root> --agent
+   <name> --show <id>` and change only the lines it marks `+` and `-`. Keep the handbook's own
+   wording where it has one, and fill placeholders from what the handbook already says. Rewrite
+   `org-chain` from `procedures/org.md` § Mode: `embed`. Change nothing else in any handbook.
+3. Probe each handbook step 2 changed, one probe each (`staging.md` § Phase B, edges as § Who
+   runs what states). A handbook step 2 did not change is not probed.
+4. For each handbook whose probe returned PASS, run `"$WF/bin/wf-passages" --root <root> --record
+   --agent <name> --passage <id> [--passage <id> ...] --authority .claude/workforce/work/<run-id>
+   --execute`. It refuses a handbook `wf-stamp`'s release gate holds. If any probe does not
+   PASS, the fast path ends there and the run goes on as the full audit, from Step 0.
+5. Run `wf-due` again and quote it. Step 7's report (`audit/step-7-close.md`) lists each passage
+   rewritten, in which handbook, with its probe verdict, and names every other step as skipped
+   by the fast path. `workforce-version:` stamps are not moved: the `passages:` line is the
+   evidence, and the stamp is a summary.
+
+Under `--review`, the fast path prints step 2's edit lists and writes nothing. Any other `wf-due`
+answer is the full run below.
+
 ## Who runs what
 
 **The main session runs this procedure, Steps 0 through 7, and never hands the run to an agent.** It

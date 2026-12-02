@@ -399,6 +399,8 @@ Same steps, plus:
 - **Recompute the `contract-stamp`** with `wf-stamp --execute --restamp --authority <AMD record> --agent <name>`
   once the re-probe is recorded (`amend.md` Steps 6-7; refused while UNRELEASED). A
   changed stamp means the eval baseline is stale; queue a `review` (`references/deferred.md`).
+- **Record the template passages** with `wf-passages --record --authority <AMD record> --agent
+  <name> --execute` (`amend.md` Step 7).
 - **Never reword hand-authored text.** Append only.
 
 ---

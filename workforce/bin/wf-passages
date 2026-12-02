@@ -1,0 +1,694 @@
+#!/usr/bin/env python3
+"""wf-passages — which template passages each handbook holds, named by ID and hash.
+
+    wf-passages --root <dir>                         every governed handbook: each passage its
+                                                     tier carries, and whether it holds the
+                                                     current text. Writes nothing
+    wf-passages --show <id>                          the current text of one passage
+    wf-passages --root <dir> --agent <name> --show <id>
+                                                     that handbook's edit list for the passage:
+                                                     `+` current text it lacks, `-` older text it
+                                                     still holds, `=` text it already has; for a
+                                                     recorded hash, what changed since it
+    wf-passages --root <dir> --record --agent <name> [--passage <id> ... | --all]
+                [--authority <audit run dir | AMD record>] [--execute]
+                                                     write the handbook's `passages:` line
+
+THE DEFECT. `wf-due` decided "is this handbook current?" from its one `workforce-version:`
+stamp and its tier. A stamp says which release last wrote the handbook, and says it about
+the whole file, so a handbook stamped old that already held the current text was sent to
+audit, and an audit that rewrote one paragraph had to restamp everything or nothing. The
+user, 2026-12-01: "We need a better way of tracking this."
+
+A PASSAGE is a unit of template text a handbook is written from. Its ID is derived from the
+template's own headings, so a hand edit of the text keeps the ID and changes only the hash:
+  copied   the text inside a role template's ```markdown fence in `handbook-templates.md`
+           (§ CEO, § Lead, § IC), one passage per handbook `## ` heading, and the `ORG-CHAIN`
+           block of `procedures/org.md`. ID `<role>.<heading>` (`lead.guardrails`,
+           `ic.reporting`) and `org-chain`. A handbook holds this text, placeholders filled,
+           so it can be MATCHED in a handbook's own words.
+  rule     everything else in a `handbook-templates.md` `## ` section: the prose that says how
+           a handbook is written, the frontmatter fences, the author notes inside the role
+           fences. ID `rules.<section>`. A handbook never holds this text, so it is never
+           matched; only a step that wrote the handbook from it can record it.
+Left out on purpose: the ORG-RECORD lines (per-handbook data that scripts write) and the
+§ Untrusted-content-facing IC fences (the web-fetch grant and its guardrail line, which
+`wf-web-grant` rewrites at every session start). The current passages are parsed from the
+installed templates on every run, never from a table, so a template edited by hand is read
+as it is. `changes/passages.json`, which `bin/gen-changes` writes from git history, holds
+only the past versions, so a handbook's text can be matched against them.
+
+WHAT A HANDBOOK HOLDS, in order of evidence:
+  recorded  the `<!-- passages: <id>=<hash> ... -->` line in its ORG-RECORD, written by the
+            step that wrote the text (hire T1, amend Step 7, audit Step 5-STAMP and the audit
+            fast path), through `--record` here. `<id>=?` records a passage nobody could tell.
+  legacy    no such line. The `workforce-version:` stamp is read as the OLDEST text the
+            handbook can hold, never the newest. A passage whose text has not changed since
+            that release is held. One that changed is matched: the units of text that tell its
+            versions apart are searched for in the handbook. Current text found is current; an
+            older version's text found is stale; nothing found is missing when the passage did
+            not exist at the stamp, and UNKNOWN otherwise. A rule passage that changed is
+            always UNKNOWN. Nothing is guessed current. This floor is the one place a
+            stamp is still read, and it can overclaim: `wf-stamp --versions` moves every older
+            stamp at audit Step 5d, reconciled or not. A recorded handbook's stamp is never
+            read; its line is the evidence and the stamp only a summary.
+
+A RECORD MEANS RECONCILED, NOT VERBATIM (operator, 2026-12-01). `<id>=<hash>` says the
+handbook was brought into line with that version of the passage and a probe then passed it,
+in its own words or the template's. A tailored handbook, which is the usual one, is tracked
+as precisely as a verbatim one once it has the line. `--record` names the passages the step
+reconciled (`--passage`, or `--all` for a whole handbook, as audit Step 5-STAMP and hire T1
+do) at their current hash, and keeps or works out the rest. A named passage whose text
+plainly holds an older version is recorded at that older hash instead, and the run exits 1.
+A registered handbook is refused without an authority that a probe passed it: an audit run
+directory is read through `wf-stamp`'s own release gate (`audit_gate`), and an AMD record
+must name the handbook and be released. A staged draft (hire T1, before its registration probe) needs no authority. The
+staged copy of a registered handbook is written too when it held the same bytes.
+
+EXIT CODES: 0 = done · 1 = something refused, unreadable, or (report mode) a handbook not
+current · 2 = bad arguments. Runs on Python 3.6+.
+"""
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(HERE)
+TEMPLATES_REL = "references/handbook-templates.md"
+ORG_REL = "references/procedures/org.md"
+HISTORY_REL = "changes/passages.json"
+
+ALL_TIERS = (1, 2, 3)
+ROLES = {"CEO": "ceo", "Lead": "lead", "IC": "ic"}
+ROLE_TIERS = {"ceo": (1, 2), "lead": (2,), "ic": (3,)}
+# A Lead carries every section the CEO template shows and § IC's `## Backed by peers`
+# (`handbook-templates.md` § Lead); the CEO's opening and `## Scope` are the CEO's own.
+# ORG-CHAIN's text is the delegating form, which an IC cannot act on (`wf-due` REACH).
+TIERS = {"ceo.opening": (1,), "ceo.scope": (1,), "ic.backed-by-peers": (2, 3),
+         "org-chain": (1, 2)}
+RULE_TIERS = {"CEO": (1, 2), "Lead": (2,), "Untrusted-content-facing IC": (3,)}
+SESSION_START_SECTIONS = ("Untrusted-content-facing IC",)
+
+FENCE_RX = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+ORG_RECORD_RX = re.compile(r"^[ \t]*<!--\s*ORG-RECORD\s+START\b", re.I | re.M)
+ORG_RECORD_END_RX = re.compile(r"^[ \t]*<!--\s*ORG-RECORD\s+END\b.*$", re.I | re.M)
+TIER_RX = re.compile(r"tier:\s*(\d)")
+WV_RX = re.compile(r"workforce-version:[ \t]*(\d+(?:\.\d+)*)")
+RECORD_RX = re.compile(r"^[ \t]*<!--\s*passages:(.*?)-->[ \t]*\n?", re.M)
+ENTRY_RX = re.compile(r"^([a-z0-9][a-z0-9.-]*)=([0-9a-f]{12}|\?)$")
+CHAIN_RX = re.compile(r"<!-- ORG-CHAIN START[^\n]*\n(.*?)^[ \t]*<!-- ORG-CHAIN END", re.S | re.M)
+LIST_RX = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+")
+PLACEHOLDER_RX = re.compile(r"<(?!!--)[^<>\n]{1,120}>")
+CODE_RX = re.compile(r"`[^`\n]*`")
+SENTENCE_RX = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][)\"*])|(?<=[.!?]\*\*))\s+(?=[A-Z*`(\[\"])")
+WILD = ".{1,300}?"
+
+
+def _sibling(name):
+    sys.dont_write_bytecode = True
+    path = os.path.join(HERE, name)
+    modname = name.replace("-", "_")
+    spec = importlib.util.spec_from_loader(modname, importlib.machinery.SourceFileLoader(modname, path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def section_key(heading):
+    """A `## ` heading's name up to its first ` — ` or ` (`. `bin/gen-changes` names a
+    record's changed sections with this same function."""
+    return heading.split(" — ")[0].split(" (")[0].strip()
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def squash(text):
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def units(lines):
+    """The matchable sentences of a copied passage, list markers stripped and whitespace
+    collapsed. A sentence with fewer than three words outside its placeholders says nothing
+    a handbook could be told apart by, and is dropped."""
+    blocks, cur, in_item = [], [], False
+    for line in lines:
+        lazy = in_item and not line[:1].isspace()   # a line at column 0 after a list item
+        if not line.strip():
+            if cur:
+                blocks.append(cur)
+            cur, in_item = [], False
+        elif LIST_RX.match(line) or line.lstrip().startswith("#") or lazy:
+            if cur:
+                blocks.append(cur)
+            in_item = bool(LIST_RX.match(line))
+            cur = [LIST_RX.sub("", line) if in_item else
+                   ("" if line.lstrip().startswith("#") else line)]
+        else:
+            cur.append(line)
+    if cur:
+        blocks.append(cur)
+    out = []
+    for b in blocks:
+        text = squash(" ".join(b))
+        keep = {}
+
+        def hide(m):
+            keep[f"\0{len(keep)}\0"] = m.group(0)
+            return f"\0{len(keep) - 1}\0"
+        hidden = CODE_RX.sub(hide, PLACEHOLDER_RX.sub(hide, text))
+        for s in SENTENCE_RX.split(hidden):
+            for k, v in reversed(list(keep.items())):
+                s = s.replace(k, v)
+            s = s.strip()
+            if len(re.findall(r"[A-Za-z]{2,}", PLACEHOLDER_RX.sub(" ", s))) >= 3:
+                out.append(s)
+    return out
+
+
+def parse(templates, org=None):
+    """{id: {"kind", "tiers", "units", "hash"}} for one pair of template texts. Either text
+    may be None (the file did not exist at that release); its passages are then absent."""
+    copied, rules = {}, {}
+    if templates is not None:
+        key, fence, role_fence, heading, in_record, in_comment = "opening", None, False, None, False, False
+        for line in templates.split("\n"):
+            m = FENCE_RX.match(line)
+            if fence is None and m:
+                fence = m.group(1)
+                role_fence = key in ROLES and m.group(2).strip() == "markdown"
+                heading = "opening"
+                if key not in SESSION_START_SECTIONS:
+                    rules.setdefault(key, []).append(line)
+                continue
+            if fence is not None and m and m.group(1)[0] == fence[0] \
+                    and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+                fence, role_fence = None, False
+                if key not in SESSION_START_SECTIONS:
+                    rules.setdefault(key, []).append(line)
+                continue
+            if fence is None and line.startswith("## "):
+                key = section_key(line[3:])
+            if not role_fence:
+                if not (fence is not None and key in SESSION_START_SECTIONS):
+                    rules.setdefault(key, []).append(line)
+                continue
+            # Inside a role template's markdown fence: the handbook's own text.
+            if ORG_RECORD_RX.match(line):
+                in_record = True
+            if in_record:
+                in_record = not ORG_RECORD_END_RX.match(line)
+                continue
+            if in_comment or line.lstrip().startswith("<!--"):
+                in_comment = "-->" not in line
+                rules.setdefault(key, []).append(line)
+                continue
+            if line.startswith("## "):
+                heading = slug(line[3:])
+                continue
+            copied.setdefault(f"{ROLES[key]}.{heading}", []).append(line)
+    if org is not None:
+        m = CHAIN_RX.search(org)
+        if m:
+            copied["org-chain"] = m.group(1).split("\n")
+    out = {}
+    for pid, lines in copied.items():
+        u = units(lines)
+        if u:
+            out[pid] = {"kind": "copied", "units": u, "hash": digest("\n".join(u)),
+                        "tiers": TIERS.get(pid, ROLE_TIERS.get(pid.split(".")[0], ALL_TIERS))}
+    for key, lines in rules.items():
+        text = squash("\n".join(lines))
+        if text:
+            out[f"rules.{slug(key)}"] = {"kind": "rule", "units": [], "hash": digest(text),
+                                         "tiers": RULE_TIERS.get(key, ALL_TIERS)}
+    return out
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def current(skill=SKILL):
+    """The installed templates' passages, or None when the handbook template cannot be read."""
+    templates = _read(os.path.join(skill, TEMPLATES_REL))
+    if templates is None:
+        return None
+    return parse(templates, _read(os.path.join(skill, ORG_REL)))
+
+
+def history(skill=SKILL):
+    """{id: [(since, hash or None, [unit text])]} oldest first, from `changes/passages.json`,
+    or None when it is absent or malformed: past versions are then unknown, never empty."""
+    try:
+        with open(os.path.join(skill, HISTORY_REL), encoding="utf-8") as fh:
+            data = json.load(fh)
+        texts, out = data["units"], {}
+        for pid, versions in data["passages"].items():
+            out[pid] = [(v["since"], v["hash"], [texts[u] for u in v.get("units", [])])
+                        for v in versions]
+        return out
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError):
+        return None
+
+
+def build_history(releases):
+    """The `changes/passages.json` object for [(version, passages)] oldest first: each
+    passage's versions as (since, hash, units), a hash of None while it is absent, and every
+    unit's text stored once."""
+    texts, passages = {}, {}
+    ids = sorted({pid for _v, ps in releases for pid in ps})
+    for pid in ids:
+        versions, last = [], "unset"
+        for ver, ps in releases:
+            p = ps.get(pid)
+            h = p["hash"] if p else None
+            if h == last:
+                continue
+            last = h
+            refs = []
+            for u in (p["units"] if p else []):
+                uh = digest(u)
+                texts[uh] = u
+                refs.append(uh)
+            versions.append({"since": ver, "hash": h, "units": refs})
+        passages[pid] = versions
+    return {"format": 1, "passages": passages, "units": texts}
+
+
+def vkey(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or ""))
+
+
+# ── a handbook ──────────────────────────────────────────────────────────────────
+def read_record(body):
+    """({id: hash or '?'} from the ORG-RECORD's `passages:` line, None when it has none), or
+    False when the line is there and does not parse: a record nobody can read."""
+    span = record_span(body)
+    if span is None:
+        return None
+    m = RECORD_RX.search(body, span[0], span[1])
+    if not m:
+        return None
+    out = {}
+    for tok in m.group(1).split():
+        e = ENTRY_RX.match(tok)
+        if not e:
+            return False
+        out[e.group(1)] = e.group(2)
+    return out
+
+
+def record_span(body):
+    s = ORG_RECORD_RX.search(body)
+    if not s:
+        return None
+    e = ORG_RECORD_END_RX.search(body, s.end())
+    return (s.start(), e.end()) if e else None
+
+
+def write_record(body, record):
+    """The body with its `passages:` line set to `record`, inside the ORG-RECORD block just
+    before its END line; None when the block has no END."""
+    span = record_span(body)
+    if span is None:
+        return None
+    line = "<!-- passages: " + " ".join(f"{k}={record[k]}" for k in sorted(record)) + " -->\n"
+    block = body[span[0]:span[1]]
+    m = RECORD_RX.search(block)
+    if m:
+        block = block[:m.start()] + line + block[m.end():]
+    else:
+        end = ORG_RECORD_END_RX.search(block)
+        block = block[:end.start()] + line + block[end.start():]
+    return body[:span[0]] + block + body[span[1]:]
+
+
+def tier_of(body):
+    span = record_span(body)
+    m = TIER_RX.search(body[span[0]:span[1]]) if span else None
+    return int(m.group(1)) if m else None
+
+
+def stamp_of(body):
+    span = record_span(body)
+    m = WV_RX.search(body[span[0]:span[1]]) if span else None
+    return m.group(1) if m else None
+
+
+def expected(cur, tier):
+    return sorted(pid for pid, p in cur.items() if tier in p["tiers"])
+
+
+def _regex(unit):
+    parts = PLACEHOLDER_RX.split(unit)
+    longest = max(parts, key=len).strip()
+    return longest, re.compile(WILD.join(re.escape(p) for p in parts))
+
+
+def finder(body):
+    """found(unit) over the handbook's text with whitespace collapsed."""
+    flat = squash(body)
+    seen = {}
+
+    def found(unit):
+        if unit not in seen:
+            longest, rx = _regex(unit)
+            seen[unit] = longest in flat and bool(rx.search(flat))
+        return seen[unit]
+    return found
+
+
+def versions_for(pid, cur, hist, floor=None):
+    """[(since, hash or None, units)] the handbook can hold, oldest first, current last.
+    `floor` is its stamp: versions that ended before it are left out. None when the history
+    cannot be read, since the past versions are then unknown."""
+    if hist is None:
+        return None
+    past = hist.get(pid, [])
+    if floor is not None and past and vkey(past[0][0]) <= vkey(floor):
+        start = max(i for i, v in enumerate(past) if vkey(v[0]) <= vkey(floor))
+        past = past[start:]
+    out = [v for v in past if v[1] != cur["hash"]]
+    return out + [("current", cur["hash"], cur["units"])]
+
+
+def match(pid, cur, hist, found, floor=None):
+    """(state, since): which version of a passage the handbook's text holds. state is
+    current | stale | missing | unknown; `since` names the version found or the floor."""
+    vs = versions_for(pid, cur, hist, floor)
+    if vs is None:
+        return "unknown", None
+    if len(vs) == 1 and floor is not None:
+        return "current", floor            # its text has not changed since the stamp
+    if cur["kind"] == "rule":
+        return "unknown", None             # changed, and never held verbatim
+    units_now = cur["units"]
+    older = [v for v in vs[:-1] if v[1] is not None]
+    if not older:                          # nothing earlier to tell it from
+        if all(found(u) for u in units_now):
+            return "current", None
+        if vs[0][1] is None and not any(found(u) for u in units_now):
+            return "missing", None
+        return "unknown", None
+    inter = set(units_now).intersection(*[set(v[2]) for v in older])
+    mine = [u for u in units_now if u not in inter]
+    gone = {u for v in older for u in v[2]} - set(units_now)
+    if mine and all(found(u) for u in mine):
+        return "current", None
+    if not mine and not any(found(u) for u in gone):
+        return "current", None             # the change only removed text, and none is left
+    for v in reversed(older):
+        dv = [u for u in v[2] if u not in units_now]
+        added = [u for u in units_now if u not in v[2]]
+        # Its own text all there; or, for a version the current one only added to, all of
+        # its text there and none of what was added since.
+        if (dv and all(found(u) for u in dv)) or (
+                not dv and all(found(u) for u in v[2]) and not any(found(u) for u in added)):
+            return "stale", v[0]
+    if vs[0][1] is None and not any(found(u) for u in mine or units_now):
+        return "missing", None
+    return "unknown", None
+
+
+def holdings(body, cur, hist):
+    """{id: (state, evidence, since)} for every passage the handbook's tier carries, or a
+    str naming why it cannot be told. evidence is `recorded` or `matched`."""
+    tier = tier_of(body)
+    if tier is None:
+        return "its ORG-RECORD names no `tier:`, so which passages it carries is unknown"
+    record = read_record(body)
+    if record is False:
+        return "its `passages:` line does not parse"
+    out = {}
+    known = {}
+    for pid, vs in (hist or {}).items():
+        for since, h, _u in vs:
+            if h:
+                known.setdefault((pid, h), since)
+    found = finder(body) if record is None else None
+    floor = stamp_of(body)
+    for pid in expected(cur, tier):
+        p = cur[pid]
+        if record is not None:
+            h = record.get(pid)
+            if h is None:
+                out[pid] = ("missing", "recorded", None)
+            elif h == p["hash"]:
+                out[pid] = ("current", "recorded", None)
+            elif (pid, h) in known:
+                out[pid] = ("stale", "recorded", known[(pid, h)])
+            else:
+                out[pid] = ("unknown", "recorded", None)
+        elif floor is None:
+            out[pid] = ("unknown", "matched", None)
+        else:
+            state, since = match(pid, p, hist, found, floor)
+            out[pid] = (state, "matched", since)
+    return out
+
+
+def governed(root):
+    """([(name, path, body)], [unreadable name]) for the handbooks workforce authored."""
+    agents = os.path.join(root, ".claude", "agents")
+    out, bad = [], []
+    try:
+        names = sorted(n for n in os.listdir(agents) if n.endswith(".md"))
+    except OSError:
+        return out, bad
+    for n in names:
+        path = os.path.join(agents, n)
+        body = _read(path)
+        if body is None:
+            bad.append(n[:-3])
+        elif ORG_RECORD_RX.search(body):
+            out.append((n[:-3], path, body))
+    return out, bad
+
+
+# ── the commands ────────────────────────────────────────────────────────────────
+def report(root):
+    cur, hist = current(), history()
+    if cur is None:
+        print(f"wf-passages: {TEMPLATES_REL} cannot be read; nothing to compare against",
+              file=sys.stderr)
+        return 1
+    hbs, bad = governed(root)
+    print(f"wf-passages — {root}  ·  {len(cur)} passage(s) in the installed templates"
+          + ("" if hist is not None else f"  ·  {HISTORY_REL} unreadable: no past versions"))
+    behind = len(bad)
+    for n in bad:
+        print(f"  ! {n}  unreadable")
+    for name, _path, body in hbs:
+        held = holdings(body, cur, hist)
+        if isinstance(held, str):
+            behind += 1
+            print(f"  ? {name}  {held}")
+            continue
+        off = {k: v for k, v in held.items() if v[0] != "current"}
+        behind += bool(off)
+        how = "recorded" if read_record(body) else f"matched, stamp {stamp_of(body) or '(none)'}"
+        print(f"  {'~' if off else '='} {name}  {len(held) - len(off)}/{len(held)} current ({how})")
+        for pid, (state, _ev, since) in sorted(off.items()):
+            print(f"      {state:<8} {pid}" + (f"  (holds the {since} text)" if since else ""))
+    return 1 if behind else 0
+
+
+def show(root, agent, pid):
+    cur, hist = current(), history()
+    if cur is None or pid not in cur:
+        print(f"wf-passages: no passage `{pid}` in the installed templates", file=sys.stderr)
+        return 2
+    p = cur[pid]
+    if agent and not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", agent):
+        print(f"wf-passages: {agent!r} is not an employee name", file=sys.stderr)
+        return 2
+    if not agent:
+        print(f"{pid}  {p['kind']}  hash {p['hash']}  tiers {','.join(map(str, p['tiers']))}")
+        for u in p["units"]:
+            print(f"  {u}")
+        return 0
+    body = _read(os.path.join(root, ".claude", "agents", agent + ".md"))
+    if body is None:
+        print(f"wf-passages: .claude/agents/{agent}.md cannot be read", file=sys.stderr)
+        return 2
+    found = finder(body)
+    held = holdings(body, cur, hist)
+    state = held if isinstance(held, str) else held.get(pid, ("not carried by its tier",))[0]
+    print(f"{agent} · {pid}  {state}  ·  current hash {p['hash']}")
+    was = (read_record(body) or {}).get(pid)
+    before = next((us for _s, h, us in (hist or {}).get(pid, []) if h == was), None)
+    if was and was != p["hash"] and before is not None:
+        # A RECORDED HANDBOOK MAY WORD THE PASSAGE ITS OWN WAY, so its edit list is what the
+        # template changed since the version it was reconciled against, not a text search.
+        print(f"  changed since the recorded {was}: bring the handbook's own wording of each "
+              "line below into line with it")
+        for u in p["units"]:
+            if u not in before:
+                print(f"  + {u}")
+        for u in before:
+            if u not in p["units"]:
+                print(f"  - {u}")
+        return 0
+    for u in p["units"]:
+        print(f"  {'=' if found(u) else '+'} {u}")
+    old = {u for _s, _h, us in (hist or {}).get(pid, []) for u in us} - set(p["units"])
+    for u in sorted(old):
+        if found(u):
+            print(f"  - {u}")
+    return 0
+
+
+def record(root, args):
+    cur, hist = current(), history()
+    if cur is None:
+        print(f"wf-passages: {TEMPLATES_REL} cannot be read; nothing recorded", file=sys.stderr)
+        return 1
+    stamp = _sibling("wf-stamp")
+    targets, unresolved = stamp.select_targets(root, args.agent)
+    if unresolved or not args.agent:
+        print(f"wf-passages: no handbook for {', '.join(unresolved) or '(no --agent)'}",
+              file=sys.stderr)
+        return 2
+    authority = None
+    if args.authority:
+        authority = stamp.resolve_authority(root, args.authority)
+        if authority[0] is None:
+            print(f"wf-passages: REFUSED: {authority[1]}", file=sys.stderr)
+            return 2
+    gate = None
+    if authority and authority[0] == "audit":
+        names = {n for n, _p, _k in stamp.select_targets(root, None)[0]}
+        run = os.path.basename(authority[1])
+        verdicts, outputs, _probs, open_edges = stamp.run_probe_records(
+            root, run, names, stamp.ledger_read(root)[0])
+        gate = (verdicts, outputs, run, open_edges)
+    failed = 0
+    for name, path, kind in targets:
+        body = _read(path)
+        if body is None or record_span(body) is None:
+            failed += 1
+            print(f"  ! {name}  no readable ORG-RECORD with an END line; nothing recorded")
+            continue
+        if kind == "registered":
+            why = None
+            if authority is None:
+                why = ("a registered handbook is recorded only on an authority a probe passed: "
+                       "--authority <audit run dir | AMD record>")
+            elif authority[0] == "amd":
+                if not stamp.authority_covers(authority, name):
+                    why = f"{authority[1]} does not name .claude/agents/{name}.md"
+                elif stamp.release_state(stamp.ledger_read(root)[0], stamp._rel(root, path)):
+                    why = "it is UNRELEASED: its amendment has no recorded re-probe PASS"
+            else:
+                held = stamp.audit_gate(root, name, body, gate[0], gate[1], gate[2], gate[3])
+                if held:
+                    why = f"{held[0]}: {held[1]}"
+            if why:
+                failed += 1
+                print(f"  ~ held {name}  {why}")
+                continue
+        tier = tier_of(body)
+        if tier is None:
+            failed += 1
+            print(f"  ! {name}  its ORG-RECORD names no `tier:`; nothing recorded")
+            continue
+        want = expected(cur, tier)
+        named = set(want) if args.all else set(args.passage or [])
+        stray = named - set(want)
+        if stray:
+            failed += 1
+            print(f"  ! {name}  tier {tier} carries none of: {', '.join(sorted(stray))}")
+            continue
+        old = read_record(body) or {}
+        held = holdings(body, cur, hist)
+        if isinstance(held, str):
+            held = {}
+        found = finder(body)
+        new, lines = {}, []
+        for pid in want:
+            p = cur[pid]
+            if pid in named:
+                state, since = (match(pid, p, hist, found) if p["kind"] == "copied"
+                                else ("unknown", None))
+                if state == "stale":
+                    failed += 1
+                    new[pid] = next(h for s, h, _u in hist[pid] if s == since)
+                    lines.append(f"      ! {pid}={new[pid]}  its text holds the version first "
+                                 f"shipped in {since}, not the current one, so that is recorded")
+                    continue
+                new[pid] = p["hash"]
+                lines.append(f"      + {pid}={p['hash']}  "
+                             + ("its text matches the current version" if state == "current"
+                                else "reconciled against the current template; its wording is its own"))
+            elif pid in old:
+                new[pid] = old[pid]
+            else:
+                state, _ev, since = held.get(pid, ("unknown", None, None))
+                if state == "current":
+                    new[pid] = p["hash"]
+                elif state == "stale":
+                    new[pid] = next(h for s, h, _u in hist[pid] if s == since)
+                elif state == "unknown":
+                    new[pid] = "?"
+                lines.append(f"      . {pid}={new.get(pid, '(missing)')}  {state}, from its text")
+        updated = write_record(body, new)
+        if updated == body:
+            print(f"  = {name}  already records this")
+            continue
+        if not args.execute:
+            print(f"  ~ would record {name}")
+            print("\n".join(lines))
+            continue
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(updated)
+        also = ""
+        for sp in (stamp.staged_paths(root, name) if kind == "registered" else []):
+            if _read(sp) == body:
+                with open(sp, "w", encoding="utf-8") as fh:
+                    fh.write(updated)
+                also = f" (staged {stamp._rel(root, sp)} too)"
+        print(f"  + recorded {name}{also}")
+        print("\n".join(lines))
+    return 1 if failed else 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Template passages each handbook holds.")
+    ap.add_argument("--root", default=os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    ap.add_argument("--agent", action="append")
+    ap.add_argument("--show", metavar="ID")
+    ap.add_argument("--record", action="store_true")
+    ap.add_argument("--passage", action="append", metavar="ID")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--authority")
+    ap.add_argument("--execute", action="store_true")
+    args = ap.parse_args()
+    root = os.path.abspath(args.root)
+    if args.show:
+        return show(root, (args.agent or [None])[0], args.show)
+    if args.record:
+        if args.all and args.passage:
+            print("wf-passages: --all and --passage are two answers to one question; give one",
+                  file=sys.stderr)
+            return 2
+        return record(root, args)
+    return report(root)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
