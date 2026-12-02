@@ -15,10 +15,19 @@ the last several updates you mentioned that there was no need for an audit." —
 "if there is a necessary need for an audit, I'm good … but something might have changed."
 So the answer has to be measured per project, and has to say what changed when it is yes.
 
+MEASURED 2026-12-01, the same complaint one level down: on mutze-studio, 32 handbooks, every
+one an IC reporting to `ceo`, this said AUDIT NEEDED for 1.97.0 and 1.99.0. What those
+releases changed in handbook text was the Lead template's scope carve-out, and that org has
+no Lead. The answer was per project only down to the stamp, so it is now per handbook: a
+release counts for a handbook only when the template section it changed is one that
+handbook's role is written from, and the reasons name the handbooks.
+
 WHAT IT READS, all of it already produced by a shipped script, none of it restated here:
   - whether there is an org at all (`.claude/workforce/org-chart.md`, `.claude/agents/`)
-  - the OLDEST `workforce-version:` stamp among the handbooks workforce authored, and
-    `wf-changes`'s index for the releases since
+  - each handbook workforce authored: its `workforce-version:` stamp and its `tier:`, both
+    from the ORG-RECORD; and `wf-changes`'s index for the releases since the oldest stamp
+  - for each `Org: yes` release in that range, the `audit-reach:` line `bin/gen-changes`
+    writes into its record: the template sections and marker blocks it changed
   - each Core skill's state from `wf-companion.evaluate`
 
 WHY THE HANDBOOK STAMPS AND NOT THE CHART'S. Audit Step 5d stamps each handbook it brings
@@ -31,12 +40,18 @@ one. An adopted handbook — no ORG-RECORD, so workforce never authored it — i
 it is everywhere else.
 
 WHAT COUNTS AS AUDIT WORK, and what does not:
-  audit    a release since the chart stamp whose change waits for audit (its index row says
-           `Org: yes`); a chart with no stamp; a Core skill ABSENT, INCOMPLETE, MIGRATE or
+  audit    an `Org: yes` release newer than a handbook's stamp that changed a section that
+           handbook is written from (REACH below); an `Org: yes` release whose change this
+           cannot place in a section (no `audit-reach:` line, a record that cannot be read,
+           or a section REACH does not name), exactly as before sections were read; a
+           handbook or chart with no stamp; a Core skill ABSENT, INCOMPLETE, MIGRATE or
            SUPPLEMENT — the states only `wf-companion --execute`, which audit runs, writes.
   no       a DRIFTED region — `wf-heal` refreshes it at the next session start
            (`refresh_drifted`), so nothing has to be run. UNMANAGED / NO-REGION are reported
-           states audit does not change either, so they never make the answer yes.
+           states audit does not change either, so they never make the answer yes. A
+           section no handbook of this org is written from, a record format (new records
+           take it, filed ones are history), and the chart's format, which `org index`
+           rewrites on every `hire`, `handbook` and `amend` — that one is named in a note.
 
 A READ THAT FAILS IS "COULD NOT TELL", NEVER "FINE". A false "no audit" leaves an org
 stale with nothing to say so, so every unreadable input — a missing root, a Core skill
@@ -49,6 +64,7 @@ Runs on Python 3.6+, the floor the other shipped scripts hold.
 import argparse
 import importlib.machinery
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -60,6 +76,51 @@ UNKNOWN_STATES = ("UNDECODABLE", "UNREADABLE", "UNPRODUCIBLE")
 # (`personnel-templates.md`), and the stamp on it (`wf-conform`'s own pattern).
 ORG_RECORD_RX = re.compile(r"<!--\s*hired:")
 STAMP_RX = re.compile(r"workforce-version:\s*([0-9.]+)")
+TIER_RX = re.compile(r"<!--\s*tier:\s*(\d+)")
+# The line `bin/gen-changes` writes under a record's audit banner: {path: [names] | null}.
+REACH_RX = re.compile(r"^<!-- audit-reach: (\{.*\}) -->$", re.M)
+
+# WHICH COPIES A CHANGED SECTION REACHES. Keys are the names the record carries: `§ <key>`
+# for a `## ` section (`gen-changes` `section_key`), a marker block's own name, and `*` for
+# any other section of that file and for the whole file. A name with no row, and a path
+# with no table, is a change this cannot place, and it says audit for it.
+#   ("handbooks", tiers)  the handbooks of those ORG-RECORD tiers; None is every one.
+#   ("core",)    a Core skill; what audit writes there is `wf-companion`'s state, read below.
+#   ("chart",)   the org chart, which `org index` rewrites; a note, never a reason.
+#   ("none",)    nothing an existing org holds a copy of.
+HANDBOOKS_ALL = ("handbooks", None)
+NO_COPY = ("none",)
+CORE_SKILL = ("core",)
+REACH = {
+    # A Lead carries every section the CEO template shows and the CEO guardrail set
+    # (`handbook-templates.md` § Lead), and `## Backed by peers` "exactly as § IC shows
+    # it", so § IC is left on `*`.
+    "workforce/references/handbook-templates.md": {
+        "§ CEO": ("handbooks", (1, 2)),
+        "§ Lead": ("handbooks", (2,)),
+        "*": HANDBOOKS_ALL,
+    },
+    # The block's text is the delegating form: who you may delegate to and your spawn
+    # budget. An IC holds neither `Agent` grant (`disallowedTools: Agent` and a `tools:`
+    # list without it), so nothing in it can act in an IC's copy.
+    "workforce/references/procedures/org.md": {"ORG-CHAIN": ("handbooks", (1, 2))},
+    "workforce/references/templates.md": {"§ `/org`": CORE_SKILL, "§ `operating-principles`": CORE_SKILL},
+    # Record formats: a new record takes the current one, and a filed record is history
+    # that nothing rewrites (`org-config.template.md` § Superseded models: "History is not
+    # a choice and is not moved: personnel records ...").
+    "workforce/references/personnel-templates.md": dict(
+        {"§ `personnel-ledger`": CORE_SKILL},
+        **{f"§ {k}": NO_COPY for k in ("EMP", "PERF", "DEF", "AMD", "RFI", "ORG",
+                                        "The project family", "DEC", "INC", "PAT", "FLW")}),
+    "workforce/references/org-chart-format.md": {"*": ("chart",)},
+    # Audit "instantiates this once ... and NEVER clobbers that copy", and writes back only
+    # the values chosen at its questions (the template's own header). These sections are
+    # read from the shipped template or explain those values; the rest say audit.
+    "workforce/references/org-config.template.md": {
+        f"§ {k}": NO_COPY for k in ("Model statics", "Effort statics",
+                                    "Budget question wording", "The four lanes",
+                                    "Employee overrides", "Resolution")},
+}
 
 
 def _sibling(name):
@@ -88,20 +149,102 @@ def handbooks(root):
 
 
 def handbook_stamps(paths):
-    """(stamps, unstamped, unreadable) over the handbooks workforce authored."""
-    stamps, unstamped, unreadable = [], [], []
+    """(authored, unstamped, unreadable) over the handbooks workforce authored.
+    `authored` is [(name, stamp, tier)], the tier None when the ORG-RECORD names none."""
+    authored, unstamped, unreadable = [], [], []
     for p in paths:
+        name = os.path.basename(p)
         try:
             with open(p, encoding="utf-8") as fh:
                 body = fh.read()
         except (OSError, UnicodeDecodeError):
-            unreadable.append(os.path.basename(p))
+            unreadable.append(name)
             continue
         if not ORG_RECORD_RX.search(body):
             continue
-        m = STAMP_RX.search(body)
-        (stamps if m else unstamped).append(m.group(1) if m else os.path.basename(p))
-    return stamps, unstamped, unreadable
+        m, t = STAMP_RX.search(body), TIER_RX.search(body)
+        if m:
+            authored.append((name[:-3], m.group(1), int(t.group(1)) if t else None))
+        else:
+            unstamped.append(name)
+    return authored, unstamped, unreadable
+
+
+def release_reach(changes_dir, ver):
+    """{path: [names] | None} from a release record's `audit-reach:` line, or None when the
+    record cannot be read or carries no well-formed line: a change that cannot be placed."""
+    try:
+        with open(os.path.join(changes_dir, f"{ver}.md"), encoding="utf-8") as fh:
+            m = REACH_RX.search(fh.read())
+        data = json.loads(m.group(1)) if m else None
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(data, dict) or not all(
+            isinstance(k, str) and (v is None or (isinstance(v, list)
+                                                  and all(isinstance(n, str) for n in v)))
+            for k, v in data.items()):
+        return None
+    return data
+
+
+def place(reach):
+    """[(kind, tiers, where)] for each name a release's reach carries; kind None when REACH
+    cannot place it. `where` is `path` or `path § name`, as a reason names it."""
+    out = []
+    for path, names in reach.items():
+        table = REACH.get(path, {})
+        short = path.rsplit("/", 1)[-1]
+        for name in names or [None]:
+            kind = table.get(name, table.get("*")) if name else table.get("*")
+            where = f"`{short}` {name}" if name else f"`{short}`"
+            out.append((kind[0], kind[1] if len(kind) > 1 else None, where)
+                       if kind else (None, None, where))
+    return out
+
+
+def release_reasons(ch, rows, inst, floor, authored, chart_stamp):
+    """(reasons, unsure, chart_versions) for the `Org: yes` releases newer than `floor`."""
+    reasons, unsure, chart = [], [], []
+    for r in reversed(rows):
+        ver = r["version"]
+        if not (r["heal"] and ch.vkey(floor) < ch.vkey(ver) <= ch.vkey(inst)):
+            continue
+        reach = release_reach(ch.CHANGES, ver)
+        subj, pre = r["subject"], f"Release {ver}: "
+        subj = subj[len(pre):] if subj.startswith(pre) else subj
+        if reach is None:
+            reasons.append(f"{ver} changed what this org's handbooks carry, and its record "
+                           f"names no section to check them against: {subj}")
+            continue
+        hit, untold, unplaced = {}, set(), []
+        for kind, tiers, where in place(reach):
+            if kind is None:
+                unplaced.append(where)
+            elif kind == "chart":
+                if not chart_stamp or ch.vkey(chart_stamp) < ch.vkey(ver):
+                    chart.append(ver)
+            elif kind == "handbooks":
+                for name, stamp, tier in authored:
+                    if ch.vkey(stamp) >= ch.vkey(ver):
+                        continue
+                    if tiers is None or tier in tiers:
+                        hit.setdefault(where, []).append(name)
+                    elif tier is None:
+                        untold.add(name)
+        by_names = {}
+        for where, names in hit.items():
+            by_names.setdefault(tuple(names), []).append(where)
+        for names, wheres in by_names.items():
+            reasons.append(f"{ver} changed " + " and ".join(wheres) + ", and these handbooks "
+                           "hold the copy from before it: " + ", ".join(names) + ".")
+        if unplaced:
+            reasons.append(f"{ver} changed " + ", ".join(unplaced) + ", which this cannot "
+                           f"match to a handbook, so audit checks it: {subj}")
+        if untold:
+            unsure.append(f"{ver} changed a section written for one role, and these "
+                          "handbooks name no `tier:` in their ORG-RECORD: "
+                          + ", ".join(sorted(untold)) + ".")
+    return reasons, unsure, sorted(set(chart), key=ch.vkey)
 
 
 def is_distribution(root):
@@ -119,8 +262,8 @@ def measure(root):
     paths = handbooks(root)
     if paths is None:
         return "unknown", [], [".claude/agents exists and cannot be listed."]
-    chart = os.path.join(root, ".claude", "workforce", "org-chart.md")
-    if not paths and not os.path.lexists(chart):
+    chart_path = os.path.join(root, ".claude", "workforce", "org-chart.md")
+    if not paths and not os.path.lexists(chart_path):
         return "none", [], ["No org in this project, so there is nothing for audit to "
                             "bring up to date."]
 
@@ -131,7 +274,8 @@ def measure(root):
         return "unknown", [], ["The installed release has no change index or no version "
                                "line, so what changed cannot be read. Re-run the installer."]
     reasons, notes, unsure = [], [], []
-    stamps, unstamped, unreadable = handbook_stamps(paths)
+    authored, unstamped, unreadable = handbook_stamps(paths)
+    stamps = [s for _n, s, _t in authored]
     if unreadable:
         unsure.append("These handbooks could not be read: " + ", ".join(unreadable) + ".")
     if unstamped:
@@ -146,7 +290,7 @@ def measure(root):
             reasons.append("Neither the handbooks nor the org chart carry a "
                            "`workforce-version:` stamp, so nothing records which release "
                            "last brought this org up to date."
-                           if os.path.isfile(chart) else
+                           if os.path.isfile(chart_path) else
                            "There is no org chart and no handbook carries a "
                            "`workforce-version:` stamp.")
     if not stamp:
@@ -155,12 +299,14 @@ def measure(root):
         return "unknown", [], [f"The org was last updated by {stamp}, newer than the "
                                f"installed {inst}. Update workforce before anything else."]
     else:
-        for r in reversed(rows):
-            if ch.vkey(stamp) < ch.vkey(r["version"]) <= ch.vkey(inst) and r["heal"]:
-                subj, pre = r["subject"], f"Release {r['version']}: "
-                subj = subj[len(pre):] if subj.startswith(pre) else subj
-                reasons.append(f"{r['version']} changed what this org's handbooks carry: "
-                               f"{subj}")
+        chart_stamp = ch.chart_stamp(root)
+        found, doubt, chart = release_reasons(ch, rows, inst, stamp, authored, chart_stamp)
+        reasons += found
+        unsure += doubt
+        if chart and os.path.isfile(chart_path):
+            notes.append(f"{', '.join(chart)} changed the org chart's format. "
+                         "`/workforce org index` rewrites the chart, and `hire`, `handbook` "
+                         "and `amend` run it too; it needs no audit.")
 
     co = _sibling("wf-companion")
     wf = co.wf_source_root()
