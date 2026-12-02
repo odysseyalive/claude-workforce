@@ -37,7 +37,10 @@ DERIVED, NEVER AUTHORED. Both the bodies and the classifications come from git:
             by what repairs it: a machine-owned region is rewritten at the next session
             start with nobody running anything (SESSION_START_REGIONS), while a handbook's
             copy waits for `/workforce audit`. `Reaches an existing org: YES` means the
-            second kind exists; `no` means nothing is left for an audit to do.
+            second kind exists; `no` means nothing is left for an audit to do. The audit
+            half names each changed `## ` section or marker block, and the `audit-reach:`
+            line carries the same names for `wf-due`, which works out which of ONE
+            project's copies they reach (a Lead template section reaches only Leads).
 
 Regenerating from history rather than appending means the record cannot rot: it is a
 projection of the commits, and a maintainer who forgets to write an entry has not
@@ -45,6 +48,7 @@ created a gap, because there is no entry to write.
 """
 import importlib.machinery
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -148,14 +152,63 @@ def comment_only_change(before, after):
     return _prose_comments(before) == _prose_comments(after)
 
 
+# WHICH SECTION OF A WHOLE-FILE HEAL PATH MOVED. MEASURED 2026-12-01 on mutze-studio:
+# 1.97.0 and 1.99.0 changed `handbook-templates.md` only inside § Lead, and every project
+# was told to audit, an org of 32 ICs and no Lead included. A file-level flag cannot tell
+# the Lead template from the IC one, so the record names each changed `## ` section, and
+# `wf-due` decides per project which handbooks a section reaches.
+_FENCE_RX = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+
+def section_key(heading):
+    """A `## ` heading's name up to its first ` — ` or ` (`: `Lead`, `CEO`, `DEF`."""
+    return heading.split(" — ")[0].split(" (")[0].strip()
+
+
+def sections(text):
+    """{key: text} for each `## ` section outside a code fence, the text before the first
+    one keyed `opening`. None when two sections share a key or a fence never closes,
+    because then a changed line cannot be placed in one section for certain."""
+    out, key, buf, fence = {}, "opening", [], None
+    for line in text.split("\n"):
+        m = _FENCE_RX.match(line)
+        if fence is None and m:
+            fence = m.group(1)
+        elif (fence is not None and m and m.group(1)[0] == fence[0]
+              and len(m.group(1)) >= len(fence) and not m.group(2).strip()):
+            fence = None
+        elif fence is None and line.startswith("## "):
+            if key in out:
+                return None
+            out[key], key, buf = "\n".join(buf), section_key(line[3:]), []
+        buf.append(line)
+    if fence is not None or key in out:
+        return None
+    out[key] = "\n".join(buf)
+    return out
+
+
+def changed_sections(before, after):
+    """('§ <key>', ...) for the sections whose text moved in more than uncopied comments,
+    or None when they cannot be named, which the caller treats as the whole file."""
+    sb, sa = sections(before), sections(after)
+    if sb is None or sa is None:
+        return None
+    return tuple(f"§ {k}" for k in dict.fromkeys(list(sa) + list(sb))
+                 if sb.get(k) != sa.get(k)
+                 and not comment_only_change(sb.get(k), sa.get(k))) or None
+
+
 def heal_hits(paths, old_text, new_text):
     """The heal paths through which a change reaches an existing org, in HEAL_PATHS order.
 
-    [(path, regions)] — `regions` names the copied blocks that changed, and is None when
-    the WHOLE file counts: a heal path outside REGIONED, or a regioned one whose blocks
-    cannot be compared. None is the uncertain answer and the caller treats it as the
-    broadest one. A path can appear twice: once naming what a session start rewrites and
-    once as None, when `session_split` finds the rest of the file moved as well.
+    [(path, regions)] — `regions` names the copied blocks that changed, or, outside
+    REGIONED, the `§ <key>` sections of the rest of the file (`changed_sections`). It is
+    None when the WHOLE file counts: a file created or deleted, markers that do not pair,
+    or sections that cannot be told apart. None is the uncertain answer and the caller
+    treats it as the broadest one. A path can appear twice: once naming what a session
+    start rewrites and once naming what is left, when `session_split` finds the rest of
+    the file moved as well.
 
     `paths` is the set of files the range changed. `old_text(path)` and `new_text(path)`
     return the file at the range's two ends, or None when it does not exist there.
@@ -170,11 +223,11 @@ def heal_hits(paths, old_text, new_text):
         if h not in REGIONED:
             split = session_split(old_text(h), new_text(h), SESSION_START_REGIONS.get(h, {}))
             if split is not None:
-                moved, rest_moved = split
+                moved, rest_moved, rests = split
                 if moved:
                     hits.append((h, moved))
                 if rest_moved:
-                    hits.append((h, None))
+                    hits.append((h, changed_sections(*rests)))
                 continue
         if h in REGIONED:
             before, after = old_text(h), new_text(h)
@@ -283,8 +336,9 @@ def _grant_healed(kind, old, new):
 
 
 def session_split(before, after, regions):
-    """(moved, rest_moved) for a whole-file heal path: what of the change a session start
-    rewrites, and whether anything is left for an audit.
+    """(moved, rest_moved, rests) for a whole-file heal path: what of the change a session
+    start rewrites, whether anything is left for an audit, and the two sides with all of
+    that cut out, for `changed_sections` to name what is left.
 
     `moved` names the session-start regions whose bytes differ, the way `wf-companion` reads
     them (`span`, both markers included), and `WEB_GRANT` when a piece `wf-web-grant` writes
@@ -316,7 +370,11 @@ def session_split(before, after, regions):
             rest_moved = True
         if any(ok and pb[1] != pa[1] for ok, pb, pa in zip(healed, parts_b, parts_a)):
             moved += (WEB_GRANT,)
-    return moved, rest_moved
+    # A grant span takes its line end with it, which glued a closing fence onto its
+    # placeholder and left every later heading inside a fence. Each placeholder gets a line
+    # of its own back, on both sides alike, before `changed_sections` reads them.
+    return moved, rest_moved, tuple(re.sub("(\0[a-z]+\0)", "\\1\n", r)
+                                    for r in (rest_b, rest_a))
 
 
 # A RECORD OF AN OLDER RELEASE IS NOT RESTATED BY A LATER MECHANISM. This file regenerates
@@ -338,16 +396,18 @@ def heal_label(path, regions):
 
 
 def heal_split(hits):
-    """(session, audit): the hits a session start repairs, and the ones an audit does.
+    """(session, audit, reach): the hits a session start repairs, the ones an audit does,
+    and the audit half as data for the `audit-reach:` line.
 
     Banner labels, in HEAL_PATHS order. A file with a changed block on each side appears in
-    both lists, each naming only its own blocks.
+    both lists, each naming only its own blocks. `reach` maps each audit path to the blocks
+    and sections it names, or to None when the whole file counts.
 
     THE VERSION GATE IS NOT REPEATED HERE. `heal_banner` returns the older releases' own
     text before it ever asks for a split, so a second copy of the SESSION_START_FROM test
     in this function would be a rule stated twice that only one caller can reach.
     """
-    session, audit = [], []
+    session, audit, reach = [], [], {}
     for path, regions in hits:
         auto = (*SESSION_START_REGIONS.get(path, ()), WEB_GRANT)
         at_start = [r for r in regions or () if r in auto]
@@ -356,7 +416,9 @@ def heal_split(hits):
             session.append(heal_label(path, at_start))
         if at_audit or not regions:
             audit.append(heal_label(path, at_audit))
-    return session, audit
+            whole = not regions or (path in reach and reach[path] is None)
+            reach[path] = None if whole else reach.get(path, []) + at_audit
+    return session, audit, reach
 
 
 def heal_banner(hits, ver):
@@ -368,7 +430,7 @@ def heal_banner(hits, ver):
     """
     if vkey(ver) < vkey(SESSION_START_FROM):
         return bool(hits), list(AUDIT_BANNER) if hits else []
-    session, audit = heal_split(hits)
+    session, audit, reach = heal_split(hits)
     lines = []
     if audit:
         lines += list(AUDIT_BANNER)
@@ -381,6 +443,11 @@ def heal_banner(hits, ver):
     if audit:
         lines += ["Reaches existing handbooks at the next `/workforce audit`: "
                   + ", ".join(audit) + ".", ""]
+        # THE SAME NAMES AS DATA, for `wf-due`, which reads this line and nothing else of
+        # the banner. A record without it is one `wf-due` says audit for, as it always did.
+        line = json.dumps(reach, sort_keys=True, ensure_ascii=False)
+        if "-->" not in line:
+            lines += [f"<!-- audit-reach: {line} -->", ""]
     return bool(audit), lines
 
 # Surface labels, in the order they are reported. First match wins per path.
@@ -592,8 +659,11 @@ def main():
            "matter; read `<version>.md` only for the ones that do. Both are queried by "
            "`wf-changes`, which is a script — no agent is spawned to answer "
            "\"what changed\".", "",
-           "`Org` says whether an existing org carries a copy of something the release "
-           "changed. **`yes` means `/workforce audit` has real work to do**; `no` means "
+           "`Org` says whether an existing org can carry a copy of something the release "
+           "changed. **`yes` means `/workforce audit` has real work to do in an org that "
+           "holds such a copy**, and the release's own record names the template sections "
+           "it changed. Whether THIS project holds one is measured by `wf-due`: a change to "
+           "the Lead template, for one, reaches only an org that has Leads. `no` means "
            "the change is self-contained in the skill directory and installing it was "
            "the whole update.", "",
            "*Generated by `bin/gen-changes` from git history — never hand-edited. It is "

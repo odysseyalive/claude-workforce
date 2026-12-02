@@ -21289,5 +21289,47 @@
               "absent": true
           }
       }
+  },
+  "due-flat-org-no-audit": {
+      "_why": "An org of ICs reporting to ceo, stamped 1.96.3. 1.97.0 and 1.99.0 changed handbook text only in what a Lead is written from (`handbook-templates.md` § Lead, `org.md` ORG-CHAIN), so no handbook here is behind. Measured 2026-12-01 on mutze-studio, which this said AUDIT NEEDED for.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 0,
+      "want": [
+          "NO AUDIT NEEDED",
+          "changed the org chart's format"
+      ],
+      "reject": [
+          "Run `/workforce audit`",
+          "1.97.0 changed `handbook",
+          "1.99.0 changed"
+      ]
+  },
+  "due-lead-org-audit": {
+      "_why": "The same org with a Lead stamped 1.96.3, missing the 1.99.0 carve-out. The reason names the Lead and only the Lead.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "AUDIT NEEDED",
+          "1.99.0 changed `handbook-templates.md` § Lead, and these handbooks hold the copy from before it: eng-lead.",
+          "`org.md` ORG-CHAIN"
+      ],
+      "reject": [
+          "NO AUDIT NEEDED"
+      ]
+  },
+  "due-unattributed-audit": {
+      "_why": "A handbook stamped 1.75.0. 1.76.0 is an Org: yes release whose record predates the audit-reach line, so its change cannot be placed in a section and the answer stays audit, as before sections were read.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "AUDIT NEEDED",
+          "1.76.0 changed what this org's handbooks carry, and its record names no section to check them against"
+      ],
+      "reject": [
+          "NO AUDIT NEEDED"
+      ]
   }
 }
