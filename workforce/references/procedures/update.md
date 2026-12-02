@@ -169,14 +169,14 @@ locations have been looked at.
    not say whether this project needs an audit.** A `yes` row is the same for every project, so it
    cannot tell an org that already carries the change from one that does not, or a region the next
    session start refreshes by itself from a handbook that waits for audit, or a Lead template change
-   from an org with no Lead. `wf-due` measures that here — each handbook's stamp and role against the
-   sections each release's record names, and each Core skill's state — and prints one of three
-   verdicts. Each is the closing line; do not soften or second-guess it:
+   from an org with no Lead. `wf-due` measures that here — each template passage each handbook
+   carries, from its `passages:` line or its text, the release records for what lies outside the
+   handbooks, and each Core skill's state — and prints one of three verdicts. Each is the closing line; do not soften or second-guess it:
 
    | `wf-due` prints | Say |
    |---|---|
    | `NO AUDIT NEEDED` (exit 0) | the update is complete for this project. Nothing else to run |
-   | `AUDIT NEEDED` (exit 2) | the update reached the install, and this project also needs `/workforce audit` — name each reason it listed, in its words |
+   | `AUDIT NEEDED` (exit 2) | the update reached the install, and this project also needs `/workforce audit` — name each reason it listed, in its words. With a `FAST PATH` line, add that the audit rewrites only those passages (`audit.md` § The fast path) |
    | `COULD NOT TELL` (exit 1) | what it could not read, from its own lines |
 
    It already answers the workforce repository itself (never audited) and a project with no org
@@ -315,8 +315,9 @@ the two until it was retired on 2026-10-14; nothing asserts it now.** A restated
 replacement. It does not read a handbook, walk the chart, reconcile a checksum, or evaluate
 conformance. Those belong to `verify` (detection) and `audit` (treatment), and the division is stated
 once in `verify.md` § Detection vs treatment. **`wf-due` in step 7 is not an exception**: it reads each
-handbook's ORG-RECORD lines, one record line per `Org: yes` release, and the three Core skills, about
-a tenth of a second for a 23-handbook org, and it answers only whether an audit is due — never whether a handbook conforms.
+handbook once to compare its template passages, one record line per `Org: yes` release, and the
+three Core skills. MEASURED 2026-12-01: 0.2 s for odyssey-alive's 22 handbooks and 0.3 s for
+mutze-studio's 32 (2.3 MB). It answers only whether an audit is due — never whether a handbook conforms.
 
 The reason is cost, and the cost is not incidental. A conformance sweep scales with the size of the
 **org**, not the size of the release, so bolting one onto `update` makes staying current expensive in

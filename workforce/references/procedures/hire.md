@@ -253,7 +253,12 @@ before T3 lints it, run:
 
 ```bash
 wf-stamp --root <tree> --agent <name> --execute
+wf-passages --root <tree> --record --all --agent <name> --execute
 ```
+
+The second line records each template passage the handbook was written from, at its current hash,
+in the same staged draft, so T6's sha covers it too. It needs no authority: the draft is not
+registered until its probe passes.
 
 `--agent` is what makes this reach the staged draft: `<name>` is not registered yet, so `wf-stamp`
 stamps `.claude/workforce/staging/agents/<name>.md`, the T1 path above, prints

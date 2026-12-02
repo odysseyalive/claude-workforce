@@ -7,7 +7,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 - **Reads:** every registered handbook, symlinked ones counted first, `.directives.sha`, the stamp
   ledger, `.claude/workforce/work/<run-id>` as the authority, and the run's Step 0.2 archive under
   `.claude-backups/` (Settled here).
-- **Writes:** contract stamps (`wf-stamp --execute`, then `--restamp --authority`), and
+- **Writes:** the `passages:` line of each handbook Step 5d refreshed (`wf-passages --record`),
+  contract stamps (`wf-stamp --execute`, then `--restamp --authority`), and
   `.directives.sha` rows, mirrors and directive pins (`--directives --execute`, then `--restamp
   --authority`).
 - **Waits for:** Step 5's probe wave: every probe of Step 5's change set returned, its edge closed
@@ -171,7 +172,15 @@ change set).
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --execute --restamp --authority .claude/workforce/work/<run-id>  # clear what THIS run moved
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute            # cover new sacred blocks
 "$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --directives --execute --restamp --authority .claude/workforce/work/<run-id>  # and what THIS run moved
+"$WF/bin/wf-passages" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --record --all --authority .claude/workforce/work/<run-id> --agent <name> [--agent <name> ...] --execute  # each handbook Step 5d brought up to the installed contract
 ```
+
+**The last line records each passage those handbooks carry at its current hash**, `rules.*` and
+reworded passages included: Step 5d reconciled them and a probe passed them, which is what a
+`passages:` line says. It holds a handbook the release gate holds, and records the older hash for
+a passage whose text still holds an older version, exiting 1. Read that exit; it is never gating.
+The next release that changes one passage is then a fast-path finding for exactly the handbooks
+that carry it (`procedures/audit.md` § The fast path).
 
 **PRECONDITION — count the symlinks first, and never bulk-edit `.claude/agents/*.md` in place.**
 This step touches every registered handbook at once, and a registration may be a symlink into a
