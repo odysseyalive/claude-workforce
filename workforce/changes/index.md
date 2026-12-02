@@ -8,7 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
-| 1.101.0 | 2026-12-02 | docs | no | (pending — message lands on the next regeneration) |
+| 1.101.0 | 2026-12-02 | changes, hooks, scripts | no | Release 1.101.0: the per-message dispatch line hands a job off when it would keep the user waiting or an employee's handbook fits it, otherwise the session that has it loaded does it, and the first-edit guard applies only where there is an org |
 | 1.100.0 | 2026-12-02 | handbook, audit, update, changes, scripts, installer | no | Release 1.100.0: wf-due asks for an audit only where a changed template passage reaches a handbook the project holds, handbooks record the passages they were reconciled against, and audit takes a fast path when stale passages are all there is |
 | 1.99.1 | 2026-12-01 | changes, hooks, scripts, installer | no | Release 1.99.1: the user's words relayed from another session open an ask and a Work list |
 | 1.99.0 | 2026-11-30 | handbook, chart, audit, verify, changes, hooks, scripts, installer | **yes** | Release 1.99.0: the split audit procedure closes rounds 4-7 of cold reads, wf-stamp counts rule 5 per amendment and section, --unwire-copy and wf-catalog agree on which hook rows block a retirement, and /workforce split applies or reverts a ratified rule-5 split |
