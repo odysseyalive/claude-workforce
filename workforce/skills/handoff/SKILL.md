@@ -201,4 +201,8 @@ copied.
    `session:` line to `${CLAUDE_SESSION_ID}` and its `account:` line to this session's. It is now
    this session's job: `working-files` § Finishing deletes the folder when the work is done, or
    the next handoff folds it in.
-5. Continue from `next:`.
+5. Put the rest of the handoff on this session's Work list, the asks checklist's `items`: each
+   `## Open items` entry and each `## Waiting on the user` entry becomes its own item. An entry
+   that starts with an issue id is already on the checklist's `carried` list, so it is not added
+   again, and a folder held by another session stays with that session.
+6. Continue from `next:`.
