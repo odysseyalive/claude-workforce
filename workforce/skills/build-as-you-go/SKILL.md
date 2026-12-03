@@ -33,12 +33,20 @@ the user calls the work.
   research/           every research report, saved as it lands (NN-<topic>.md)
   REFERENCES.md       the page's References section as Markdown, one "## REF-NN <principle>"
                       heading per entry, rewritten whenever the section changes
-  README.md           what the page is, the source documents and where they live, and the
-                      steps to publish it again from this folder on another account
+  README.md           what the page is, the source documents and where they live, the steps
+                      to publish it again from this folder on another account, and a
+                      "## Draft history" with one line per draft: its number, date and change
+  *.draftN.bak        a copy of each file as it stood in draft N, made before draft N+1
+                      changes it, one per file per draft
   ```
 
   Only the page and `img/` are published. Keep `terms.txt` outside the folder: the terms list
-  holds the very names it guards, so it must never be served or published.
+  holds the very names it guards, so it must never be served or published. Research goes in
+  this folder's `research/` and never in a job folder: a job folder is deleted when the job
+  ends and is not part of the kit, so research kept there is lost to the next account.
+- Once the page has more than about 20 questions, keep them in a `qa.json` in the folder and
+  build the page and `REFERENCES.md` from one data source with a build script. Recommended,
+  not required: past that size, hand edits to entries, markers and counts drift apart.
 - Decide now whether to build inline or hand the build to an agent. Inline keeps the live context.
   In the main session, workforce denies the first file change of a turn that spawned no agent,
   once; the retry is allowed, so retry rather than change course mid-turn.
@@ -50,7 +58,9 @@ the user calls the work.
    display, so leave it out unless asked.
 2. **One change per turn, on the same link.** Republish the same `file_path`, which keeps the URL,
    with a version label such as "Draft 3: questions moved to the end". Never open a second
-   artifact for the same page. The masthead reads "Draft N" and the date.
+   artifact for the same page. The masthead reads "Draft N" and the date. Before the change, copy
+   each file it touches to `<file>.draftN.bak`; after it, add the draft's line to the README's
+   Draft history. A backup per draft is what lets the principal say "go back to Draft 3".
 3. **Open every reply with "What changed"**, in a few lines. The principal is reading along.
 4. **Confirmation is the walk-through.** Publish, report, and let the next instruction confirm or
    redirect. Never stop to ask whether to go on. Ask with a chooser only for a decision that is the
@@ -119,7 +129,7 @@ Edit nothing. Report only.
 If the session has a `web-search` or `deep-research` skill, name it in the brief as the method.
 When a report lands:
 
-1. Save it to `research/` in the page folder.
+1. Save it to `research/` in the page folder, never to a job folder.
 2. Add every source to References and rewrite `REFERENCES.md`.
 3. Fold what applies into its section or stub, citing the entries, republish, and open the reply
    with the recommendation.
@@ -153,7 +163,8 @@ python3 -I "$C" <page folder>/<page>.html <terms.txt>
 It checks that tags balance and ids are unique; every `href="#x"` has an `id="x"`; questions are
 `q-NN` and references `ref-NN`; every Q-NN and REF-NN on the page has its entry; every reference
 entry has a source link; every question has a status; every marker has class `qm` and reads `?`
-exactly when its question is open; `REFERENCES.md` lists the same entries as the page; no terms
+exactly when its question is open; `REFERENCES.md` lists the same entries as the page; the
+README has a Draft history; no terms
 list is inside the folder; and no term appears anywhere in the folder, as a whole word in any
 case. It exits 1 on any failure; fix each `FAIL` line before going on.
 

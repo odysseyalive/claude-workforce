@@ -5,8 +5,8 @@
 
 Prints one line per check, `ok` or `FAIL` with what failed, and exits 1 on any failure and 2
 on a page it cannot read. Relative paths resolve against `--root` (default: the current
-directory). The page's folder is the rebuild kit: REFERENCES.md sits beside the page, and
-the terms list must not be inside it.
+directory). The page's folder is the rebuild kit: REFERENCES.md and README.md sit beside the
+page, and the terms list must not be inside it.
 
 Generalized from a real page's own check script. Standard library only, so it runs on any
 machine with Python 3 and no install.
@@ -160,6 +160,10 @@ def main():
     check("REFERENCES.md lists the same entries as the page",
           ["REF-%s only on the page" % n for n in sorted(on_page - md)]
           + ["REF-%s only in REFERENCES.md" % n for n in sorted(md - on_page)])
+    readme = os.path.join(folder, "README.md")
+    check("README.md beside the page has a Draft history",
+          [] if os.path.isfile(readme) and re.search(r"^#+\s+Draft history", read(readme), re.M)
+          else ["README.md missing, or it has no Draft history heading"])
 
     files = sorted(os.path.join(d, f) for d, _ds, fs in os.walk(folder) for f in fs)
     terms_path = os.path.normpath(os.path.join(args.root, args.terms)) if args.terms else ""
