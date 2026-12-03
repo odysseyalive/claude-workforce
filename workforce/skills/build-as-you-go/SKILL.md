@@ -132,8 +132,10 @@ Mark interpretive or unverified points on the page and name who must confirm the
 
 - The page stays private. Never share it or change who can see it; that is the principal's call.
 - Anything the client must not see goes on a separate private notes page.
-- Before every publish, `grep -rinFf terms.txt <page folder>` must print nothing. That covers
-  the page and the whole rebuild kit.
+- Before every publish, `grep -rinwFf terms.txt <page folder>` must print nothing. That covers
+  the page and the whole rebuild kit. The `-w` matches whole words only: without it a short term
+  such as PLAT hits `grid-template` and `platform` on a clean page, and a check that always
+  prints something trains its reader to skip it.
 - Before the first share, have an agent that did not build the page check every factual claim
   against the source documents, and fix what it finds. The builder misses its own invented facts.
 
