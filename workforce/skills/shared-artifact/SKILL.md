@@ -21,7 +21,7 @@ a suggestion.
 |---|---|
 | `Invoke` | Loaded automatically by `wf-artifact-style` on every `Artifact` call that creates or publishes a page, and on every Claude Docs doc birth the user did not ask for. Also usable by name when styling a page by hand. |
 | `Returns` | One self-contained HTML page in the briefing-binder layout, published, plus the note that the link is private until the user shares it. |
-| `Fails` | It ships no script of its own. `wf-artifact-style` (`PreToolUse`, `Artifact` and the Claude Docs `batch` tool) DENIES a publish whose page is missing an item of the floor in § The floor, and its reason names each one. It also DENIES a Claude Docs birth unless the user's own words asked for Docs, co-editing or comments (§ Routing). |
+| `Fails` | It ships no script of its own. `wf-artifact-style` (`PreToolUse`, `Artifact` and the Claude Docs `batch` tool) DENIES a publish whose page is missing an item of the floor in § The floor, and its reason names each one. It also DENIES a Claude Docs birth unless the user's own words asked for Docs, co-editing or comments (§ Routing). A page carrying `<meta name="wf-playbook" content="build-as-you-go">` is never denied for it; its publish adds context to load the `build-as-you-go` skill too. |
 
 ## Routing: HTML or Claude Docs
 

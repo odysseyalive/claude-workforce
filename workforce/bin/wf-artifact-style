@@ -119,6 +119,15 @@ machine, listed in `fixtures/scripts/artifact-style-*/README.md`:
                       side-by-side of projector slides and a narrow layout is meaningless
                       for it. ADVISORY, so it is always named and never blocks.
 
+THE PLAYBOOK FOLLOWS THE PAGE, NOT THE USER'S PHRASING. A page built with `build-as-you-go`
+carries `<meta name="wf-playbook" content="build-as-you-go">` from its first version, and a
+publish of a page carrying it gets context telling the session to load that skill along with
+`shared-artifact`. ADVISORY, never a deny: the marker adds a sentence and changes no verdict.
+MEASURED 2026-12-02: a session that picked up a handoff for a live bid page loaded only
+`shared-artifact`, because nothing the user typed matched the playbook's triggers, and the
+page drifted from it (refs shown R1, questions with no status or markers, no rebuild kit). The
+skill name in the context is a constant; the meta's value is only compared, never echoed.
+
 FAIL-OPEN, ALWAYS. Exit 0 on unparseable input, a path it cannot read, a payload shape it
 does not recognise, or any exception — the same contract `wf-code-origin` states one file
 over. A hook bug must never stand between the user and their own publish.
@@ -247,6 +256,16 @@ STYLE_CLOSE = "</style"
 TITLE_RX = re.compile(r"<title[^>]*>\s*\S[^<]*</title>", re.I)
 HEAD_RX = re.compile(r"<head[\s>]", re.I)
 VIEWPORT_RX = re.compile(r"name\s*=\s*[\"']viewport[\"']", re.I)
+# THE PLAYBOOK MARKER. Each `<meta` is read to its `>` within a bound, so a page of inline
+# base64 costs one bounded look per `<meta`, never a scan to a distant `>`.
+META_TAG_RX = re.compile(r"<meta\b[^<>]{0,400}>", re.I)
+PLAYBOOK_NAME_RX = re.compile(r"\bname\s*=\s*[\"']wf-playbook[\"']", re.I)
+PLAYBOOK_BAYG_RX = re.compile(r"\bcontent\s*=\s*[\"']build-as-you-go[\"']", re.I)
+PLAYBOOK = (
+    "This page follows the `build-as-you-go` playbook: its `wf-playbook` meta says so. Load "
+    "the `build-as-you-go` skill along with `shared-artifact` if this session has not, and "
+    "follow its loop, its rebuild-kit folder and its checks before every publish."
+)
 
 # The style instruction, in one place. It names the skill rather than restating the recipe:
 # a second copy of the rules inside a hook is the copy that drifts, and the recipe lives in
@@ -386,6 +405,12 @@ def floor_failures(text):
         soft.append("no width media query — check the page at about 390px and collapse the "
                     "contents rail to a static grid at the top there")
     return bad, soft
+
+
+def follows_playbook(text):
+    """True when the page carries `<meta name="wf-playbook" content="build-as-you-go">`."""
+    return any(PLAYBOOK_NAME_RX.search(m.group(0)) and PLAYBOOK_BAYG_RX.search(m.group(0))
+               for m in META_TAG_RX.finditer(text))
 
 
 # THE REASON IS AN INSTRUCTION CHANNEL, AND ONLY FIXED TEXT GOES INTO IT. A PreToolUse
@@ -641,18 +666,23 @@ def main():
         return 0
 
     bad, soft = floor_failures(text)
+    playbook = ("\n\n" + PLAYBOOK) if follows_playbook(text) else ""
     if bad:
         deny("This page is about to be published without the house style for shareable "
              "artifacts, and %d item(s) of its floor are missing:\n%s\n\n%s Then rewrite "
              "%s so every item above is satisfied and publish again. The floor is the part "
              "a reader LOSES THE PAGE OVER, not a preference: unguarded dark mode renders "
              "dark text on a dark background for every viewer in dark mode, and you are "
-             "publishing from a light session and will not see it."
-             % (len(bad), "\n".join("  - " + b for b in bad), APPLY, safe_name(path)))
+             "publishing from a light session and will not see it.%s"
+             % (len(bad), "\n".join("  - " + b for b in bad), APPLY, safe_name(path),
+                playbook))
         return 0
     if soft:
         context("The page meets the shareable-artifact floor. Still open, and worth fixing "
-                "before this is shared:\n%s" % "\n".join("  - " + s for s in soft))
+                "before this is shared:\n%s%s" % ("\n".join("  - " + s for s in soft),
+                                                    playbook))
+    elif playbook:
+        context(PLAYBOOK)
     return 0
 
 

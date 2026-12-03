@@ -1,6 +1,6 @@
 ---
 name: build-as-you-go
-description: A playbook for building one shareable page piece by piece in a live dialogue with a principal, republishing on the same link after every change. Use when asked to "build this with me piece by piece", "walk through it live", "keep it on the same link" or "build as you go", or when someone wants to shape a design in real time into a page they can later share, built from their own documents. Covers the turn loop, the order the page grows in, research briefs, privacy, and the checks before each publish. The page's look comes from the shared-artifact skill.
+description: A playbook for building one shareable page piece by piece in a live dialogue with a principal, republishing on the same link after every change. Use when asked to "build this with me piece by piece", "walk through it live", "keep it on the same link" or "build as you go", when building a bid, a proposal or a design doc with mock-ups as a page, or when someone wants to shape a design in real time into a page they can later share, built from their own documents. Also use whenever a page carries `<meta name="wf-playbook" content="build-as-you-go">`, including a page picked up from a handoff. Covers the turn loop, the order the page grows in, research briefs, privacy, and the checks before each publish. The page's look comes from the shared-artifact skill.
 lane: writing
 allowed-tools: Read, Bash, Write, Edit
 strictness: standard
@@ -14,6 +14,11 @@ one diagram and grows into a linked reference document, one change per turn, on 
 
 Load the `shared-artifact` skill first. Its house style, template, publish steps and floor apply to
 every version. This playbook is the loop around them.
+
+The page names its playbook: version 1 carries `<meta name="wf-playbook" content="build-as-you-go">`
+after its `<title>`. On every publish of a page carrying it, `wf-artifact-style` tells the session
+to load this skill, so a session that picks the page up later follows the same process whatever
+the user calls the work.
 
 ## Before the first version
 
