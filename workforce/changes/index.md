@@ -8,7 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
-| 1.103.0 | 2026-12-03 | docs | no | (pending — message lands on the next regeneration) |
+| 1.103.0 | 2026-12-03 | principles, changes, hooks, scripts | no | Release 1.103.0: a handoff pick-up puts every Open item and pending decision on the Work list, blueprints run one session-sized section at a time with its items on the Work list and a fresh session suggested at each section's end, and a short pick-up or plan resume message opens an asks checklist so those items reach the ledger |
 | 1.102.0 | 2026-12-03 | changes, scripts, installer | no | Release 1.102.0: build-as-you-go pages carry a wf-playbook meta so the playbook loads on their publish, the skill ships scripts/check.py as a stdlib page checker with the question marker pinned to qm, the terms check matches whole words, and the page folder is the standard rebuild kit |
 | 1.101.1 | 2026-12-02 | changes, scripts | no | Release 1.101.1: a SubagentStop that wf-widen refuses no longer marks the agent returned, so a running job stays on the WORK list as PROCESSING; twelve multi-event scenarios now drive several hooks against one ledger, each named for the live session whose bug it encodes |
 | 1.101.0 | 2026-12-02 | changes, hooks, scripts | no | Release 1.101.0: the per-message dispatch line hands a job off when it would keep the user waiting or an employee's handbook fits it, otherwise the session that has it loaded does it, and the first-edit guard applies only where there is an org |
