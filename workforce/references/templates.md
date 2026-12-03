@@ -162,9 +162,10 @@ what success depends on, and what it will not do.>
     cannot tell which of their questions was addressed, and neither can anyone re-reading it later —
     including you, which is how two separate problems become one confused thread. `wf-task-tag`
     reports `asks: N` with the evidence for the number; N greater than 1 means N headings. In the
-    operating session a message of a dozen words or more also gets a checklist of its asks, written
-    before the work starts and updated as it goes, and a reader that did not write it checks the list
-    and the reply against the message.
+    operating session a message of a dozen words or more, and a slash command, handoff pick-up or
+    plan resume of any length, also gets a checklist of its asks, written before the work starts
+    and updated as it goes, and a reader that did not write it checks the list and the reply
+    against the message.
 15. **A rule the user sets lives in the project.** When the user sets a rule (what Claude Code
     would save as `feedback`, `project` or `reference` memory), apply it in the project's own
     files in that same turn, and do the same for any such rule recalled from memory, from any
