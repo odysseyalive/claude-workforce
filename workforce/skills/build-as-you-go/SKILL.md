@@ -92,7 +92,8 @@ or not the page applies it. Each part of the page cites the entries it draws on,
 with its status: open, answered, decided or dropped. A settled question says who settled it, when,
 and from where (a call, an email, a research report). Each part a question affects carries a
 marker, `<a class="qm" href="#q-07">? Q-07</a>` while it is open and `✓ Q-07` once settled; change
-the marker in the same edit as the status. At the top of the section, filter buttons by status
+the marker in the same edit as the status. The class is always `qm`, so the checker reads every
+marker: one page used another name, and its marker check passed on 185 markers it never read. At the top of the section, filter buttons by status
 and a count per status, both from one small script so the counts cannot drift. With JavaScript
 off every question shows.
 
@@ -141,40 +142,45 @@ Mark interpretive or unverified points on the page and name who must confirm the
 
 ## Checks before every publish
 
-Serve the page locally, in the background, because the browser tools refuse `file://`:
+First the checker this skill ships. It needs only Python, no browser, and covers the page and
+its whole folder:
+
+```bash
+C="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/build-as-you-go/scripts/check.py"; [ -f "$C" ] || C="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/build-as-you-go/scripts/check.py"
+python3 -I "$C" <page folder>/<page>.html <terms.txt>
+```
+
+It checks that tags balance and ids are unique; every `href="#x"` has an `id="x"`; questions are
+`q-NN` and references `ref-NN`; every Q-NN and REF-NN on the page has its entry; every reference
+entry has a source link; every question has a status; every marker has class `qm` and reads `?`
+exactly when its question is open; `REFERENCES.md` lists the same entries as the page; no terms
+list is inside the folder; and no term appears anywhere in the folder, as a whole word in any
+case. It exits 1 on any failure; fix each `FAIL` line before going on.
+
+Then the browser pass, for what only a rendered page shows. Serve the page locally, in the
+background, because the browser tools refuse `file://`:
 
 ```bash
 timeout 240 python3 -I -m http.server <port> --bind 127.0.0.1 --directory <page folder>
 ```
 
 A refused first navigation means the server was still starting; retry once. Then, with
-e2e-proof-mcp's browser tools or whatever browser
-automation the session has:
+e2e-proof-mcp's browser tools or whatever browser automation the session has:
 
 1. SVG text sits inside its box and inside the diagram.
 2. The page has no horizontal overflow.
-3. Every `href="#x"` has a matching `id="x"`.
-4. Every Q-NN and REF-NN on the page has its entry, every reference entry has a source link, and
-   every question marker reads `?` exactly when its question is open.
-5. Every image has `naturalWidth > 0`, and none uses `loading="lazy"`, which leaves blanks in a
+3. Every image has `naturalWidth > 0`, and none uses `loading="lazy"`, which leaves blanks in a
    full-page screenshot.
-6. Several in-page links, clicked, land on their target. Wait about 3 s before reading the
+4. Several in-page links, clicked, land on their target. Wait about 3 s before reading the
    position, because a long smooth scroll is slow.
-7. One desktop screenshot, plus one at 390 px when the layout changed.
-8. `REFERENCES.md` lists the same entries as the page. This prints nothing:
-   `diff <(grep -oE 'id="ref-[0-9]+"' <page>.html | grep -oE '[0-9]+' | sort -u) <(grep -oE '^## REF-[0-9]+' REFERENCES.md | grep -oE '[0-9]+' | sort -u)`
+5. One desktop screenshot, plus one at 390 px when the layout changed.
 
-Checks 1 to 5 run as one `browser_evaluate` call. Clicking the links and taking the screenshots
+Checks 1 to 3 run as one `browser_evaluate` call. Clicking the links and taking the screenshots
 are separate steps:
 
 ```js
 () => { const bad = [], de = document.documentElement;
   if (de.scrollWidth > innerWidth) bad.push(`overflow ${de.scrollWidth}>${innerWidth}`);
-  for (const a of document.querySelectorAll('a[href^="#"]')) { const id = decodeURIComponent(a.getAttribute('href').slice(1)); if (id && !document.getElementById(id)) bad.push(`no id ${id}`); }
-  for (const [, k, n] of document.body.innerText.matchAll(/\b(Q|REF)-(\d+)\b/g)) if (!document.getElementById(`${k.toLowerCase()}-${n}`)) bad.push(`no entry ${k}-${n}`);
-  for (const r of document.querySelectorAll('[id^="ref-"]')) if (!r.querySelector('a[href^="http"]')) bad.push(`no source ${r.id}`);
-  for (const a of document.querySelectorAll('a.qm')) { const s = document.getElementById(a.getAttribute('href').slice(1))?.dataset.status;
-    if ((a.textContent.trim()[0] === '?') !== (s === 'open')) bad.push(`marker ${a.textContent.trim()}, question ${s}`); }
   for (const i of document.images) { if (!i.naturalWidth) bad.push(`image ${i.src}`); if (i.loading === 'lazy') bad.push(`lazy ${i.src}`); }
   for (const t of document.querySelectorAll('svg text')) { const r = t.getBoundingClientRect(), o = (t.closest('g')?.querySelector('rect') || t.ownerSVGElement).getBoundingClientRect();
     if (r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1) bad.push(`text out of box: ${t.textContent.slice(0, 40)}`); }
@@ -189,4 +195,4 @@ and snapshots.
 - A regex shifting `x="…"` coordinates also matches `rx="…"` and turns boxes into ovals. Match
   `\bx="`.
 - The local server sends no charset, so `·`, `–`, `↑` and `✓` show garbled there. The published
-  page is fine; leave the page alone. The marker check reads only the leading `?`, so it holds.
+  page is fine; leave the page alone.

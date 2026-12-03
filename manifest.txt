@@ -490,7 +490,8 @@ sibling workforce/skills/reconcile-memory/SKILL.md
 # Same install mechanism as the siblings above. Its `description` is the trigger. It carries
 # the loop, the order the page grows in, a research brief, the privacy rules and a pre-publish
 # checklist; the page's style is `shared-artifact`'s and is not restated. The checklist's
-# `browser_evaluate` snippet is inline prose, not a shipped script: no `bin/`, no fixture.
+# `browser_evaluate` snippet is inline prose; the checks that need no browser are
+# `scripts/check.py` (below), stdlib only, with fixtures `bayg-check-*`.
 # Not an evaluator and not a catalog; registered in neither `wf-catalog` nor `wf-conform`.
 # User request, 2026-12-01 (issue i1), relayed from ps-dev: *"these last couple of change
 # requests are fundamental to how I would like the build as you go platform like this to work."*
@@ -500,6 +501,11 @@ sibling workforce/skills/reconcile-memory/SKILL.md
 # `<meta name="wf-playbook" content="build-as-you-go">`, and `wf-artifact-style` adds context
 # naming this skill on that page's publish, so a session that never typed a trigger still loads it.
 sibling workforce/skills/build-as-you-go/SKILL.md
+#
+# 2026-12-02 (issue i1): the checker a good example page wrote for itself, generalized and
+# shipped, so every page built with this playbook runs the same checks. `exec-sibling` because
+# it is code with a shebang; the skill runs it as `python3 -I check.py`.
+exec-sibling workforce/skills/build-as-you-go/scripts/check.py
 
 # ── Procedures ────────────────────────────────────────────────────────────────
 workforce/references/procedures/audit.md
