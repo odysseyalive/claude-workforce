@@ -21733,8 +21733,7 @@
           "\"state\": \"running\""
         ]
       }
-    },
-    "xfail": "wf-widen records `returned` on a SubagentStop it BLOCKED (mutze-studio ceef9b72); fix in progress on main"
+    }
   },
   "scenario-refused-stop-for-a-missing-report-keeps-the-agent-running": {
     "_why": "MULTI-EVENT, the `ceef9b72` class through wf-widen's OTHER SubagentStop block. The order names `.claude/workforce/work/r1/eng/OUTPUT.md`; the agent hands back before writing it, so the stop is BLOCKED (\"There is no report at ...\") and the agent keeps working, which is the same fact as the open shell: a refused stop is not a return. The entry must stay `running` and the main Stop must say PROCESSING until the agent writes the report and hands back again.",
@@ -21823,8 +21822,7 @@
           "\"state\": \"running\""
         ]
       }
-    },
-    "xfail": "wf-widen records `returned` on a SubagentStop it BLOCKED (mutze-studio ceef9b72); fix in progress on main"
+    }
   },
   "scenario-resumed-agent-on-three-issues-settles-every-entry": {
     "_why": "MULTI-EVENT, mutze session `6caae2f5` (MEASURED 2026-10-28): a background agent resumed with SendMessage fires SubagentStart again, so `link_agent` gave `af88605b6ba45d04d` a new `running` entry on each issue current at a resume, and the older entries held their issues PROCESSING forever. Here one agent is started on i1 and resumed on i2 and i3. At the next main Stop only i3, its live round, may say PROCESSING (`agents_finished` settles every older entry); its own SubagentStop then settles i3 and nothing is held.",
