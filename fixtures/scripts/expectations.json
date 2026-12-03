@@ -8931,6 +8931,50 @@
         "Load the `build-as-you-go` skill along with `shared-artifact`"
       ]
     },
+    "bayg-check-clean": {
+      "_why": "build-as-you-go's shipped checker passes a page that follows the playbook: q-NN entries with a status, qm markers that agree with it, a sourced ref-NN entry listed in REFERENCES.md, and the terms list outside the folder. The page holds grid-template and platform while the terms list holds PLAT: whole-word matching must not report them (MEASURED 2026-12-02: 22 substring hits on a clean live bid page, 0 whole-word).",
+      "script": "../skills/build-as-you-go/scripts/check.py",
+      "args": [
+        "kit/page.html",
+        "terms.txt"
+      ],
+      "exit": 0,
+      "want": [
+        "ok   no term from the terms list in the page folder (whole words, any case)",
+        "ok   every marker reads ? exactly when its question is open",
+        "all checks passed"
+      ],
+      "not": [
+        "FAIL",
+        "Traceback"
+      ]
+    },
+    "bayg-check-drift": {
+      "_why": "The drift a live bid page showed on 2026-12-02 when a session built it without the playbook: references id r1 shown R1, a question with no status, no REFERENCES.md entry, the terms list inside the folder and a term on the page. Plus the one the good example page carried: markers under class qmk, which the browser check's a.qm query never read, so it passed on 185 markers it never looked at. Each one fails by name, and the run exits 1.",
+      "script": "../skills/build-as-you-go/scripts/check.py",
+      "args": [
+        "kit/page.html",
+        "terms.txt"
+      ],
+      "exit": 1,
+      "want": [
+        "FAIL tags balance",
+        "FAIL every href=\"#x\" has id=\"x\": q-09",
+        "FAIL questions are id q-NN and references id ref-NN: q1, r1",
+        "FAIL every Q-NN and REF-NN on the page has its entry: REF-03",
+        "FAIL every reference entry has a source link: ref-02",
+        "FAIL every question entry has data-status open, answered, decided or dropped: q-03=pending",
+        "FAIL every question marker carries class=\"qm\": ? Q-02",
+        "FAIL every marker reads ? exactly when its question is open: ? Q-02, question answered",
+        "FAIL REFERENCES.md lists the same entries as the page: REF-02 only on the page",
+        "FAIL no terms list inside the page folder: shop.terms.txt",
+        "page.html:4",
+        "11 check(s) failed"
+      ],
+      "not": [
+        "Traceback"
+      ]
+    },
     "artifact-style-advisory-only": {
       "_why": "A width media query is named and never blocked, because krull-makeover.html is an accepted artifact with none: it is a side-by-side of projector slides. The advisory must arrive as context, not as a denial.",
       "exit": 0,
