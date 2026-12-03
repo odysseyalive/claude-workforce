@@ -108,6 +108,9 @@ for its manager at a turn limit.
    - <claude.ai link>: owner <the account: value>, source <local file in the repo or $H>, playbook <the skill it follows, or none>, kit <its rebuild-kit folder, or none>
    ```
 
+   An item marked `standing` (an open-ended instruction with no finish condition) is not written
+   under `## Open items`: it lasts only as long as the session it was given in.
+
    `session:` and every claude.ai link belong to the `account:` that wrote them. Only the owner
    republishes a page; another account publishes a copy from its source. A page's playbook is
    the skill its `<meta name="wf-playbook">` names (`build-as-you-go`), and its kit is the
