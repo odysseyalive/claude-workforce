@@ -21641,5 +21641,981 @@
               "unchanged": true
           }
       }
+  },
+  "scenario-refused-stop-keeps-the-agent-running": {
+    "_why": "MULTI-EVENT, mutze-studio session `ceef9b72` (2026-12-02): i1 and i2 vanished from the WORK block while their agents ran. wf-widen BLOCKED the agent's SubagentStop (\"You are stopping with a background shell you started still open\"), so the agent kept running, but the same stop called `agent_returned` and the ledger said `returned`; the next main Stop judged the issue closed and dropped it. Sequence: submit -> SubagentStart -> blocked SubagentStop (the entry must stay `running`) -> main Stop (must say PROCESSING) -> the agent stops its shell and hands back again -> its continuation SubagentStop (`returned`) -> main Stop (the issue closes and leaves the block).",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please rebuild the studio thumbnails for every gallery page and check that each one loads.\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"id\": \"i1\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"running\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "want": [
+          "You are stopping with a background shell you started still open",
+          "bsh1"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"running\""
+            ],
+            "not": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"returned\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is rebuilding the thumbnails.\"}",
+        "want": [
+          "i1  PROCESSING"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.shell-stopped.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\", \"stop_hook_active\": true}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"returned\""
+            ]
+          }
+        }
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The thumbnails are rebuilt.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"closed\""
+        ],
+        "not": [
+          "\"state\": \"running\""
+        ]
+      }
+    },
+    "xfail": "wf-widen records `returned` on a SubagentStop it BLOCKED (mutze-studio ceef9b72); fix in progress on main"
+  },
+  "scenario-refused-stop-for-a-missing-report-keeps-the-agent-running": {
+    "_why": "MULTI-EVENT, the `ceef9b72` class through wf-widen's OTHER SubagentStop block. The order names `.claude/workforce/work/r1/eng/OUTPUT.md`; the agent hands back before writing it, so the stop is BLOCKED (\"There is no report at ...\") and the agent keeps working, which is the same fact as the open shell: a refused stop is not a return. The entry must stay `running` and the main Stop must say PROCESSING until the agent writes the report and hands back again.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please audit the pricing page copy against the style guide and write up every place it drifts.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"running\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "want": [
+          "There is no report at"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"running\""
+            ],
+            "not": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"returned\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The audit is running.\"}",
+        "want": [
+          "i1  PROCESSING"
+        ]
+      },
+      {
+        "copy": "stage/OUTPUT.md",
+        "path": ".claude/workforce/work/r1/eng/OUTPUT.md"
+      },
+      {
+        "copy": "stage/agent-a1.reported.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\", \"stop_hook_active\": true}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"returned\""
+            ]
+          }
+        }
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The audit report is in.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"closed\""
+        ],
+        "not": [
+          "\"state\": \"running\""
+        ]
+      }
+    },
+    "xfail": "wf-widen records `returned` on a SubagentStop it BLOCKED (mutze-studio ceef9b72); fix in progress on main"
+  },
+  "scenario-resumed-agent-on-three-issues-settles-every-entry": {
+    "_why": "MULTI-EVENT, mutze session `6caae2f5` (MEASURED 2026-10-28): a background agent resumed with SendMessage fires SubagentStart again, so `link_agent` gave `af88605b6ba45d04d` a new `running` entry on each issue current at a resume, and the older entries held their issues PROCESSING forever. Here one agent is started on i1 and resumed on i2 and i3. At the next main Stop only i3, its live round, may say PROCESSING (`agents_finished` settles every older entry); its own SubagentStop then settles i3 and nothing is held.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please describe the tool run in plain words so the studio can follow what happened.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Now resume the describe tool run and add the section about the failed upload step.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Resume it again for the last section, the one about what to change next time.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\", \"state\": \"running\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The description is in progress.\"}",
+        "want": [
+          "i3  PROCESSING"
+        ],
+        "not": [
+          "i1  PROCESSING",
+          "i2  PROCESSING"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.done.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}"
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"Everything is handed back.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [],
+        "not": [
+          "\"state\": \"running\"",
+          "\"state\": \"open\""
+        ]
+      }
+    }
+  },
+  "scenario-resumed-agent-finished-without-a-stop-event": {
+    "_why": "MULTI-EVENT, mutze session `6caae2f5`, the other half: the resumed agent finishes and no SubagentStop reaches the ledger. The harness's own `agent-<id>.meta.json` then says `\"finished\": true` (MEASURED 2026-10-28: absent on every agent still writing, `true` on every stopped one), and that is what settles the NEWEST entry. Sequence: start on i1, resume on i2 -> main Stop (i2 PROCESSING, i1 not) -> the meta file gains `finished` -> main Stop (nothing PROCESSING, no entry `running`).",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please describe the tool run in plain words so the studio can follow what happened.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Now resume the describe tool run and add the section about the failed upload step.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\"}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The description is in progress.\"}",
+        "want": [
+          "i2  PROCESSING"
+        ],
+        "not": [
+          "i1  PROCESSING"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.meta.finished.json",
+        "path": "s1/subagents/agent-a1.meta.json"
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The description is in progress.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [],
+        "not": [
+          "\"state\": \"running\""
+        ]
+      }
+    }
+  },
+  "scenario-cut-at-cap-asks-for-a-resume-then-closes-on-return": {
+    "_why": "MULTI-EVENT, sessions `68b82f98` and `83ab658c` (both MEASURED 2026-10-13). In 68b82f98 a `maxTurns: 10` IC was cut at its cap three times and finished on the third, and the SubagentStop after every cut overwrote `wf-turn-budget`'s `handoff` mark with `returned`, so the main Stop printed a kickback and never the resume line. In 83ab658c a filer cut in rounds 1 and 2 came back normally in round 3, and the round-2 mark survived its return. Sequence on a cap-10 eng-coder: notice at turn 7 (`handoff`) -> cut at 8, and its SubagentStop keeps the mark -> main Stop says HANDOFF and `RESUME a1 with SendMessage` -> resumed, its first call puts it back to `running` (`agent_resumed`) and the Stop says PROCESSING -> notice and cut again in round 2 -> resumed for round 3, it hands back at once, and that stop under budget retires the mark -> the issue closes.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please finish the turn limit work and prove it with a fixture that fails on the old code.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}"
+      },
+      {
+        "copy": "stage/agent-a1.r1-7.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "want": [
+          "RETURN NOW"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/agent-a1.r1-cut.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ],
+            "not": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"returned\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is on it.\"}",
+        "want": [
+          "i1  HANDOFF",
+          "RESUME a1 with SendMessage"
+        ],
+        "not": [
+          "KICKBACK",
+          "CLOSED"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.r2.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"running\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is on it.\"}",
+        "want": [
+          "i1  PROCESSING"
+        ],
+        "not": [
+          "HANDOFF"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.r2-15.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "want": [
+          "RETURN NOW"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/agent-a1.r2-cut.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/agent-a1.r3-done.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"returned\""
+            ],
+            "not": [
+              "\"state\": \"handoff\""
+            ]
+          }
+        }
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The turn limit work is done.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "HANDOFF",
+      "RESUME",
+      "ESCALATE",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"closed\""
+        ],
+        "not": [
+          "\"state\": \"handoff\""
+        ]
+      }
+    }
+  },
+  "scenario-handback-past-the-notice-is-not-a-cut": {
+    "_why": "MULTI-EVENT, odyssey-alive session `be539307` (MEASURED 2026-10-30): business-analyst `aab6052464b402b32` took the final notice on turn 37, wrote its report and handed back `PASS` on turn 39. The stop read the counter past the threshold, re-marked it `handoff`, and six minutes later the spawn guard refused a fresh business-analyst for an agent that had finished. Here a cap-10 agent takes the notice on turn 7 and hands back PASS on turn 9: its stop must record `returned` (`came_back`), a new spawn of the role must not be refused, and the main Stop must not ask for a resume.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please size the market for the studio's print line and say which three segments to lead with.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}"
+      },
+      {
+        "copy": "stage/agent-a1.r1-7.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "want": [
+          "RETURN NOW"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/agent-a1.done.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"returned\""
+            ],
+            "not": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Agent\", \"tool_input\": {\"subagent_type\": \"eng-coder\", \"description\": \"fresh run\", \"prompt\": \"Run id r2.\"}}",
+        "not": [
+          "\"permissionDecision\": \"deny\"",
+          "RESUME a1"
+        ]
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The sizing is in.\"}",
+    "exit": 0,
+    "not": [
+      "HANDOFF",
+      "RESUME",
+      "PROCESSING",
+      "Traceback"
+    ]
+  },
+  "scenario-taskstop-killed-agent-releases-its-issue": {
+    "_why": "MULTI-EVENT, MEASURED 2026-10-14: three issues held for hours on coders stopped with TaskStop. A stopped agent fires no SubagentStop, so its entry read `running` forever. Here the agent is linked, the main Stop says PROCESSING, the session stops it with TaskStop and the harness writes `<status>killed</status>` into the main transcript; the next main Stop must mark the entry `stopped` (`agents_stopped`) and stop holding i1.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please regenerate the sitemap for the docs site and check every link in it resolves.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng\"}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is regenerating it.\"}",
+        "want": [
+          "i1  PROCESSING"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"running\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/s1.killed.jsonl",
+        "path": "s1.jsonl"
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"I stopped the sitemap coder; the old sitemap stays.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"agent_id\": \"a1\", \"agent_type\": \"eng\", \"state\": \"stopped\""
+        ],
+        "not": [
+          "\"state\": \"running\""
+        ]
+      }
+    }
+  },
+  "scenario-resume-on-a-new-issue-retires-the-old-handoff": {
+    "_why": "MULTI-EVENT, mutze session `6caae2f5` (MEASURED 2026-10-28): the cut agent is resumed after the user's next message, so its SubagentStart links a NEW `running` entry on i2 while the `handoff` mark sits on i1. `agent_resumed` took the newest entry, already `running`, and the old mark survived: i1 kept asking for a resume of an agent that was working. Sequence: cut on i1 (HANDOFF) -> submit i2 -> SubagentStart (resume) -> the agent's first call in its fresh allowance -> main Stop: no issue says HANDOFF, i2 says PROCESSING, and no entry is `handoff`.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please finish the turn limit work and prove it with a fixture that fails on the old code.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}"
+      },
+      {
+        "copy": "stage/agent-a1.r1-7.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "want": [
+          "RETURN NOW"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.r1-cut.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is on it.\"}",
+        "want": [
+          "i1  HANDOFF",
+          "RESUME a1 with SendMessage"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Pick the turn limit work back up from where the coder stopped and finish the fixture.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}"
+      },
+      {
+        "copy": "stage/agent-a1.r2.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [],
+            "not": [
+              "\"state\": \"handoff\""
+            ]
+          }
+        }
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is on it.\"}",
+    "exit": 0,
+    "want": [
+      "i2  PROCESSING"
+    ],
+    "not": [
+      "HANDOFF",
+      "RESUME",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [],
+        "not": [
+          "\"state\": \"handoff\""
+        ]
+      }
+    }
+  },
+  "scenario-stale-handoff-ages-out-of-the-spawn-guard": {
+    "_why": "MULTI-EVENT, session `bb8a3e53` (trial e2e3, MEASURED 2026-10-13): a cut filer was replaced in the same turn by a SECOND and a THIRD fresh spawn, and neither cut agent was ever resumed, so a fresh spawn of a role whose agent is cut is refused with the resume line. The refusal must expire: a mark that outlives its agent would deny the spawn forever. Sequence: cut (handoff) -> Agent spawn of the role DENIED naming a1 -> the mark's `handoff_at` is moved 1801 s back (`HANDOFF_STALE_AFTER` + 1) -> the same spawn is allowed -> and the main Stop still names the resume, because the age frees the guard, not the work.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please finish the turn limit work and prove it with a fixture that fails on the old code.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}"
+      },
+      {
+        "copy": "stage/agent-a1.r1-7.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "want": [
+          "RETURN NOW"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Agent\", \"tool_input\": {\"subagent_type\": \"eng-coder\", \"description\": \"fresh run\", \"prompt\": \"Run id r2.\"}}",
+        "want": [
+          "\"permissionDecision\": \"deny\"",
+          "RESUME a1 with SendMessage"
+        ]
+      },
+      {
+        "age": ".claude/workforce/issues/s1.json",
+        "key": "handoff_at",
+        "seconds": 1801
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Agent\", \"tool_input\": {\"subagent_type\": \"eng-coder\", \"description\": \"fresh run\", \"prompt\": \"Run id r2.\"}}",
+        "not": [
+          "\"permissionDecision\": \"deny\""
+        ]
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The coder is on it.\"}",
+    "exit": 0,
+    "want": [
+      "i1  HANDOFF",
+      "RESUME a1 with SendMessage"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "scenario-continuation-after-a-blocked-stop-retires-the-handoff": {
+    "_why": "MULTI-EVENT, this repository, agent `ad43558b02c2df16b` (MEASURED 2026-11-10): the final turn-budget notice marked an engineering-coder `handoff` (00:34:59Z); its stop was blocked for an open background shell, and the continuation handed back `PASS` (00:35:34Z) on a `stop_hook_active` stop that recorded nothing, so the mark stayed and the spawn guard refused the next engineering-coder for an agent that had finished. Here the continuation's SubagentStop must leave the entry `returned` and a new spawn of the role must be allowed.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please finish the turn limit work and prove it with a fixture that fails on the old code.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}"
+      },
+      {
+        "copy": "stage/agent-a1.r1-7.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"true\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+        "want": [
+          "RETURN NOW"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"handoff\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/agent-a1.shell.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}",
+        "want": [
+          "You are stopping with a background shell you started still open"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.done.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\", \"stop_hook_active\": true}",
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"state\": \"returned\""
+            ],
+            "not": [
+              "\"state\": \"handoff\""
+            ]
+          }
+        }
+      }
+    ],
+    "script": "wf-turn-budget",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Agent\", \"tool_input\": {\"subagent_type\": \"eng-coder\", \"description\": \"fresh run\", \"prompt\": \"Run id r2.\"}}",
+    "exit": 0,
+    "not": [
+      "\"permissionDecision\": \"deny\"",
+      "RESUME a1",
+      "Traceback"
+    ]
+  },
+  "scenario-interleaved-handbacks-land-on-their-own-issues": {
+    "_why": "MULTI-EVENT, odyssey-alive session `6d306850` (MEASURED 2026-11-23): i5 \"VIP rotation\" held agents that served i4, because every spawn went to the NEWEST open issue. Two issues are open; the agent for i1 is dispatched while i2 is newest, each order naming its issue on its `Issue:` line. Each must link to the issue its order names, and the hand-backs interleave (a2 first): after a2's stop only i1 says PROCESSING, and after a1's stop nothing does. `agent_returned` finds the issue by agent id, never by recency.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please rotate the VIP list so that the business books group gets the first slot this month.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Separately, please rewrite the platform lead's onboarding note so it names the new on-call rota.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"business-analyst\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a2\", \"agent_type\": \"platform-lead\"}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"Both are dispatched.\"}",
+        "want": [
+          "i1  PROCESSING",
+          "i2  PROCESSING"
+        ]
+      },
+      {
+        "copy": "stage/s1.a2.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a2\", \"agent_type\": \"platform-lead\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a2.jsonl\"}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The onboarding note is done; the VIP rotation is still running.\"}",
+        "want": [
+          "i1  PROCESSING"
+        ],
+        "not": [
+          "i2  PROCESSING"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"agent_id\": \"a1\", \"agent_type\": \"business-analyst\", \"state\": \"running\"",
+              "\"agent_id\": \"a2\", \"agent_type\": \"platform-lead\", \"state\": \"returned\""
+            ]
+          }
+        }
+      },
+      {
+        "copy": "stage/s1.a1.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"business-analyst\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}"
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"Both are done.\"}",
+    "exit": 0,
+    "not": [
+      "PROCESSING",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [],
+        "not": [
+          "\"state\": \"running\""
+        ]
+      }
+    }
+  },
+  "scenario-silent-agent-is-said-once": {
+    "_why": "MULTI-EVENT, mutze-studio session `0cb6fb41` (MEASURED 2026-11-09): a research scout sat about three hours on one `web_fetch` and nothing told the user. The main Stop names a running agent whose own transcript has not changed for `SILENT_AFTER` once, keeps the transcript time it reported on the ledger entry (`silent_said`), and does not repeat it while the silence is the same; once the agent hands back, nothing is said. `WF_SILENT_AFTER=0` stands in for the twenty minutes, so the row does not wait.",
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0",
+      "TMPDIR": "${TREE}/tmp",
+      "WF_SILENT_AFTER": "0"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please research which print labs in the region can do archival giclee at our sizes and price.\"}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\", \"agent_type\": \"research-scout\"}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The scout is researching.\"}",
+        "want": [
+          "i1  SILENT  research-scout a1 has written nothing"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "\"silent_said\""
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The scout is researching.\"}",
+        "not": [
+          "SILENT"
+        ]
+      },
+      {
+        "copy": "stage/agent-a1.done.jsonl",
+        "path": "s1/subagents/agent-a1.jsonl"
+      },
+      {
+        "copy": "stage/s1.done.jsonl",
+        "path": "s1.jsonl"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\", \"agent_type\": \"research-scout\", \"agent_transcript_path\": \"${TREE}/s1/subagents/agent-a1.jsonl\"}"
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}/tmp\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The research is in.\"}",
+    "exit": 0,
+    "not": [
+      "SILENT",
+      "PROCESSING",
+      "Traceback"
+    ]
   }
 }

@@ -20,6 +20,13 @@ A case about the working directory takes `cwd`: a path inside the tree to run fr
 A case about speed takes `timeout`: the seconds the script may run, at most the 120 every
 case gets.
 
+A case about a SEQUENCE takes `before`: earlier hook events run in order in the same tree,
+each able to assert on its own output and on the files it left (`after`), with harness
+steps between them that write, copy or age a file. The `scenario-*` rows are built this
+way: several hooks acting on one agent and one issue ledger over time, each row named for
+the live session whose bug it encodes. A row may carry `xfail`, naming a known bug whose
+fix has not landed; it is reported and does not fail the run until it passes.
+
 **Exit code and output are both checked.** A script that exits correctly while
 reporting the wrong thing is the failure this project keeps finding — a report that
 reads clean about something it never examined.
@@ -57,11 +64,13 @@ BIN = os.path.join(ROOT, "workforce", "bin")
 NEGATIVE_KEYS = ("not", "must_not", "reject")
 ROW_KEYS = {"script", "exit", "args", "env", "want", "after", "chmod", "concurrent", "mtime",
             "subst", "hardlink", "git", "before", "cwd", "timeout",
-            "stdin_file", "stdin_raw", "_why", *NEGATIVE_KEYS}
+            "stdin_file", "stdin_raw", "_why", "xfail", *NEGATIVE_KEYS}
 AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_KEYS}
 GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index"}
-STEP_KEYS = {"script", "stdin_raw", "want", *NEGATIVE_KEYS}
+STEP_KEYS = {"script", "stdin_raw", "want", "after", *NEGATIVE_KEYS}
 WRITE_STEP_KEYS = {"write", "path_from", "path_rx", "path"}
+COPY_STEP_KEYS = {"copy", "path"}
+AGE_STEP_KEYS = {"age", "key", "seconds"}
 
 
 def _unknown_keys(spec, allowed, where):
@@ -458,17 +467,43 @@ def _run_in(tree, script, spec):
     # added 2026-11-23 for the agent meta file measured to be born after `SubagentStart` ran:
     # the file a hook reads has to be absent at one step and present at the next. The path is
     # relative and must stay inside the tree.
+    #
+    # A `copy` STEP IS THE SAME HARNESS WRITE WITH ITS BYTES STAGED IN THE TREE, added
+    # 2026-12-02 for the multi-event scenarios: an agent transcript that grows across a turn
+    # cap is forty rows per stage, and a stage spelled as a JSON string in this file is one
+    # nobody can read. `copy` names the staged file, `path` where it lands; both stay inside.
+    #
+    # AN `age` STEP MOVES ONE STAMP BACK IN TIME: every integer under `key` in the JSON file
+    # `age` names, anywhere in it, less `seconds`. Added the same day for the stale `handoff`
+    # mark. The mark is stamped by the hook with the real clock (`agent_handoff`), and
+    # `held_by` has no injectable clock on purpose, so the only way a sequence reaches
+    # "half an hour later" is to move the stamp the hook wrote, which is the clock asked the
+    # same question. `${NOW}` cannot do it: the stamp does not exist until a step writes it.
+    #
+    # A STEP MAY ASSERT ON THE FILES IT LEFT (`after`, the row's own vocabulary), added the
+    # same day: a scenario's whole subject is the state BETWEEN events, so a defect that a
+    # later event happens to heal is invisible to an `after` read only at the end.
     _outs = []
     for _i, _step in enumerate(spec.get("before") or []):
+        if isinstance(_step, dict) and ("copy" in _step or "age" in _step):
+            _kind = "copy" if "copy" in _step else "age"
+            _bad = _unknown_keys(_step, COPY_STEP_KEYS if _kind == "copy" else AGE_STEP_KEYS,
+                                 f"before[{_i}]")
+            if _bad:
+                return False, "; ".join(_bad)
+            _err = (_copy_step(tree, _step) if _kind == "copy" else _age_step(tree, _step))
+            if _err:
+                return False, f"before[{_i}] {_err}"
+            _outs.append("")
+            continue
         if isinstance(_step, dict) and "write" in _step:
             _bad = _unknown_keys(_step, WRITE_STEP_KEYS, f"before[{_i}]")
             if _bad:
                 return False, "; ".join(_bad)
             if "path" in _step:
                 _rel = _step["path"]
-                _dest = os.path.normpath(os.path.join(tree, str(_rel)))
-                if (not isinstance(_rel, str) or os.path.isabs(_rel)
-                        or not _dest.startswith(os.path.normpath(tree) + os.sep)):
+                _dest = _inside(tree, _rel)
+                if not _dest:
                     return False, f"before[{_i}] path {_rel!r} is not inside the tree"
                 os.makedirs(os.path.dirname(_dest), exist_ok=True)
                 with open(_dest, "w", encoding="utf-8") as _fh:
@@ -501,6 +536,7 @@ def _run_in(tree, script, spec):
         _bad = ([f"before[{_i}] missing {w!r}" for w in _step.get("want", []) if w not in _said]
                 + [f"before[{_i}] present but forbidden: {w!r}" for _key in NEGATIVE_KEYS
                    for w in _step.get(_key, []) if w in _said])
+        _bad += [f"before[{_i}] {p}" for p in _check_after(tree, _step.get("after") or {}, {})]
         if _bad:
             return False, "; ".join(_bad)
         _outs.append(_sp.stdout)
@@ -614,7 +650,16 @@ def _run_in(tree, script, spec):
     # writing script is asserted on its artifact the same way a talking one is on its
     # stdout. An unreadable path is a FAILURE, never a skip — a missing file and a file
     # whose contents are wrong must not report the same.
-    for rel, expect in spec.get("after", {}).items():
+    problems += _check_after(tree, spec.get("after", {}), _snap)
+    return (not problems), "; ".join(problems) or "ok"
+
+
+def _check_after(tree, after, snap):
+    """The problems an `after` map finds in `tree`, for a row's end or for one step's."""
+    problems = []
+    if not isinstance(after, dict):
+        return [f"after: expected a map, got {type(after).__name__}"]
+    for rel, expect in after.items():
         problems += _unknown_keys(expect, AFTER_KEYS, f"after {rel}")
         if not isinstance(expect, dict):
             continue
@@ -640,8 +685,61 @@ def _run_in(tree, script, spec):
             for s in expect.get(_key, []):
                 if s in body:
                     problems.append(f"after {rel}: present but forbidden: {s!r}")
-        problems += _left_alone(rel, expect, _snap.get(rel), os.path.join(tree, rel))
-    return (not problems), "; ".join(problems) or "ok"
+        problems += _left_alone(rel, expect, snap.get(rel), os.path.join(tree, rel))
+    return problems
+
+
+def _inside(tree, rel):
+    """`rel` joined under `tree`, or None when it is absolute or escapes the tree."""
+    if not isinstance(rel, str) or os.path.isabs(rel):
+        return None
+    dest = os.path.normpath(os.path.join(tree, rel))
+    return dest if dest.startswith(os.path.normpath(tree) + os.sep) else None
+
+
+def _copy_step(tree, step):
+    """A `copy` step: the staged file `copy` written over `path`. A problem string, or ""."""
+    src, dest = _inside(tree, step.get("copy")), _inside(tree, step.get("path"))
+    if not src or not dest:
+        return f"copy {step.get('copy')!r} -> {step.get('path')!r} is not inside the tree"
+    try:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copyfile(src, dest)
+    except OSError as exc:
+        return f"copy {step.get('copy')!r}: {exc.strerror}"
+    return ""
+
+
+def _age_step(tree, step):
+    """An `age` step: every int under `key` in JSON file `age`, less `seconds`. A problem
+    string, or "". A file holding no such stamp is a problem: the step aged nothing."""
+    path, key, by = _inside(tree, step.get("age")), step.get("key"), step.get("seconds")
+    if not path or not isinstance(key, str) or isinstance(by, bool) or not isinstance(by, int):
+        return f"age needs a path inside the tree, a key and int seconds: {step!r}"
+    hit = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == key and isinstance(v, int) and not isinstance(v, bool):
+                    node[k] = v - by
+                    hit.append(k)
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError) as exc:
+        return f"age {step.get('age')!r}: unreadable ({exc})"
+    walk(doc)
+    if not hit:
+        return f"age {step.get('age')!r}: no integer {key!r} to move"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh)
+    return ""
 
 
 def _left_alone(rel, expect, snap, path):
@@ -757,15 +855,30 @@ def main():
             print(n)
         return 0
 
-    fails = []
+    # `xfail` NAMES A KNOWN BUG THE ROW ENCODES BEFORE ITS FIX HAS LANDED, added 2026-12-02
+    # with the multi-event scenarios. Such a row that fails is reported `xfail` with the bug
+    # and does not fail the run; one that PASSES fails the run, so the marker is removed the
+    # moment the fix lands rather than silently outliving it. The marker must NAME the bug:
+    # anything but a non-empty string fails the row, so no row is excused for no stated cause.
+    fails, xfails = [], []
     for n in names:
         ok, detail = run_case(n, cases[n])
+        bug = cases[n].get("xfail") if isinstance(cases[n], dict) else None
+        if bug is not None and not (isinstance(bug, str) and bug.strip()):
+            ok, detail, bug = False, f"xfail {bug!r} names no bug", None
+        if bug and not ok:
+            print(f"  xfail {n:<26} {bug} — {detail}")
+            xfails.append(n)
+            continue
+        if bug:
+            ok, detail = False, f"passes, so its xfail ({bug}) is fixed: remove the marker"
         print(f"  {'ok  ' if ok else 'FAIL'}  {n:<26} {'' if ok else detail}")
         if not ok:
             fails.append(n)
 
-    print(f"\n{len(names) - len(fails)} passed, {len(fails)} failed, "
-          f"{len(names)} of {len(cases)} cases run")
+    print(f"\n{len(names) - len(fails) - len(xfails)} passed, {len(fails)} failed, "
+          + (f"{len(xfails)} expected failures, " if xfails else "")
+          + f"{len(names)} of {len(cases)} cases run")
     return 1 if fails else 0
 
 
