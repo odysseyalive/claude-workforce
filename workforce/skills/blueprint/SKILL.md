@@ -45,6 +45,8 @@ which mode; the request answers it.
 2. **Never implement what the plan describes**, in the same turn or a later one, unless the
    operator asks for it in a new message. Writing the plan is not consent to run it. Ticking a
    tracker box records work that already happened; it is never a reason to do the work.
+   Putting a stage on the Work list is part of running the work, so writing or revising a plan
+   never does that.
 3. **Never close by offering to start.** "Want me to implement this?" is the offer this skill
    is defined against. Close with the report line and stop.
 4. **Editing files that are not the plan file is out of scope.** Reading the whole tree is
@@ -100,7 +102,7 @@ changes.
    what is done: its `CLAUDE.md` or README may name one, and the same file listing filtered with
    `grep -iE '(^|[/_.-])(state|status|progress|tracker)([/_.-].*)?\.md$'` finds the usual names,
    including files inside a folder such as `build-state/`. The tracker must say which
-   file owns state. If one exists, it wins: the tracker is the work list on top of it, and where
+   file owns state. If one exists, it wins: the tracker is the plan of work on top of it, and where
    the two disagree the tracker is corrected. If none exists, the tracker says it owns state.
    Skipping this produces two trackers that drift apart.
 3. **Name what is uncertain, and resolve what can be resolved.** Anything the code or the record
@@ -149,6 +151,17 @@ filling it with restatement.
 
 A step that names no file is not yet a step.
 
+**A plan too big for one session** splits its Steps into sections, sized and grouped the way a
+tracker's stages are (below), and its steps take a tracker's checkboxes so the next session can
+see which section is done. Put this line above the first section, as written:
+
+> How to run: one section per session, starting at the first section with an open box. Put that
+> section's open steps on this session's Work list, the asks checklist's `items`. Work them in
+> order and tick each with evidence when it is done. When the section's last box is ticked, tell
+> the user to start a fresh session (`/clear` or a new one) and continue from this file.
+
+A plan that fits one session stays as it is.
+
 ## Tracker shape
 
 For `/blueprint track`. Paths that later stages will create can't all be known today, so a stage
@@ -166,6 +179,9 @@ names the directory or module it works in and its items name files as they becom
 | Open questions | As in a plan |
 | Unverified | Every claim still marked unverified, and what would verify it |
 
+**Stages.** Size each stage to finish in one session. Group items into stages by the files or
+area they touch, so the session running a stage loads only the context that stage needs.
+
 **Checkboxes.**
 
 - `- [ ] item` is open.
@@ -175,14 +191,18 @@ names the directory or module it works in and its items name files as they becom
   reads as open work; the strike and the reason say it was dropped, not done. Never delete an
   item: what was dropped and why is part of the record.
 
-**Resume** is written into the tracker for the session that picks the work back up. A
-`/blueprint revise` run does steps 1 and 2 and stops there; step 3 is the work, and rule 2 still
-holds.
+**Resume** is written into the tracker as these steps, because the session that picks the work
+back up reads the tracker and may never load this skill. A `/blueprint revise` run does steps 1
+and 2 and stops there; steps 3 and 4 are the work, and rule 2 still holds.
 
 1. Read Status and the state record. Where they disagree, the state record is right; fix Status.
 2. Re-check the evidence on the most recently ticked items. Untick any whose evidence no longer
    holds.
-3. Continue from the next open item, stopping at any human gate before it.
+3. Put the current stage's open items on this session's Work list, the asks checklist's
+   `items`. Then continue from the next open item, stopping at any human gate before it.
+4. When the stage's last item is done, tick it with evidence and rewrite Status first, because a
+   fresh session resumes from this file. Then tell the user to start a fresh session (`/clear`
+   or a new one) and resume from this tracker's path.
 
 **Revising a tracker** means: update Status, tick boxes that now have evidence, strike items
 that no longer apply, add items the work uncovered, then check and report as above.
