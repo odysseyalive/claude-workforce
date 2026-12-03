@@ -1073,6 +1073,17 @@ CARRY_ASK = 200
 # count of the others, never the whole pile on every message.
 ELSEWHERE_MAX = 10
 
+# A STANDING ASK LASTS AS LONG AS THE SESSION IT WAS GIVEN IN. An open-ended instruction with
+# no finish condition ("take incoming bug reports and fix them") never reaches `done`, so it
+# was carried into every later session: MEASURED 2026-12-03 in this repository, three such
+# asks (`646c1b67`, `d52d9f0b`, `de6fea96`, all i1) rode every Work list for five weeks and
+# read to the user as handoff items that would not go away. The user, 2026-12-03: a standing
+# ask lasts only as long as the session it was given in. The session marks it with this
+# status; it stays open and carried in its own session (`carry_forward`), and no later session
+# carries or shows it (`_elsewhere_open`). A status, not a field, because a status is what
+# every copy of an item already keeps (`absorb_items`, `continue_checklist`, `absorb_carried`).
+STANDING = "standing"
+
 # HOW MANY STATED INTENTIONS ONE ISSUE KEEPS UNDER `noted`, newest last (`note_intentions`).
 # They are advisory and nothing judges them, so the bound only keeps the file readable.
 MAX_NOTED = 10
@@ -1493,8 +1504,14 @@ def item_done(item):
     A TRAILING FULL STOP IS NOT A DIFFERENT STATUS. `"dropped."` is the same answer as
     `"dropped"`, and an item held open by a period is the defect this function already had.
     """
+    return status_word(item) in DONE_STATUSES
+
+
+def status_word(item):
+    """An item's status as one comparable word: stripped, lower-cased, no trailing full stop,
+    or "" when it has none. What `item_done` and the `STANDING` test both read."""
     s = item.get("status")
-    return isinstance(s, str) and s.strip().lower().rstrip(".") in DONE_STATUSES
+    return s.strip().lower().rstrip(".") if isinstance(s, str) else ""
 
 
 def issue_agents(iss):
@@ -2317,13 +2334,15 @@ def _elsewhere_open(payload, marks=None):
     """Every unfinished item of `earlier_sessions`, in its order, as
     `(session, issue, dead, ask, status)`. `marks` maps `(session, issue id, ask)` to the
     status a checklist file already gave that row, which wins over the ledger's, so an item
-    this turn finished is neither carried again nor shown."""
+    this turn finished is neither carried again nor shown. A `STANDING` item stays with the
+    session it was given in and is skipped."""
     for key, iss, dead in earlier_sessions(payload):
         for item in issue_items(iss):
             ask = item["ask"][:CARRY_ASK]
             st = (marks or {}).get((key, iss["id"], ask)) or item.get("status")
             st = st.strip()[:40] if isinstance(st, str) and st.strip() else "open"
-            if not item_done(item) and not item_done({"status": st}):
+            if (not item_done(item) and not item_done({"status": st})
+                    and status_word(item) != STANDING):
                 yield key, iss, dead, ask, st
 
 
@@ -4042,7 +4061,10 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
             "call, and the session then shows the list in its reply before working; statuses "
             "are updated as the work goes, and an ask found along the way is added. A finished ask is \"done\", or "
             "\"answered\" when the work was answering it; one the user withdrew or sent by "
-            "mistake is \"dropped\". Give the issue a short \"title\" of a few words; an item "
+            "mistake is \"dropped\". An open-ended instruction for the session with no finish "
+            "condition, such as \"fix any bug reports that come in\", is \"standing\": it stays "
+            "open in this session and is not carried into later ones. Give the issue a short "
+            "\"title\" of a few words; an item "
             "that continues an earlier issue, open or closed, carries \"issue\": <its id> and "
             "stays on this message's list, where it was asked. A message that only adds context "
             "to an earlier issue gets one item "

@@ -18498,6 +18498,63 @@
       }
     }
   },
+  "work-list-earlier-session-standing-ask-not-carried": {
+    "_why": "USER-DECIDED 2026-12-03: a standing ask, an open-ended instruction for the session with no finish condition, lasts only as long as the session it was given in. Three such asks (646c1b67, d52d9f0b, de6fea96, each i1: \"please take incoming bug reports and fix them\") were carried into every later session for five weeks and read to the user as handoff items that would not go away. Session e1 writes one item \"standing\" and one ordinary \"open\"; e1's next message still carries both, s1 carries and shows only the ordinary one. Fails on 1.103.0's hook, which carries and shows both in s1.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"e1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please take incoming bug reports and fix them as they come in, and put the fold key back in the bottom tray where it was.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Bug reports and fold key\", \"items\": [{\"ask\": \"take incoming bug reports and fix them\", \"status\": \"standing\"}, {\"ask\": \"put the fold key back in the tray\", \"status\": \"open\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"e1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"ok\"}",
+        "want": [
+          "holds 2 still-open item(s) from this session's earlier issues"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Make the status bar show the hostname of the remote pane when it is focused, and keep it short.\"}",
+        "want": [
+          "also holds 1 open item(s) from this project's earlier sessions"
+        ],
+        "not": [
+          "also holds 2 open item(s)"
+        ]
+      },
+      {
+        "path_from": 3,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Remote hostname\", \"items\": [{\"ask\": \"show the remote hostname\", \"status\": \"open\"}], \"carried\": []}"
+      }
+    ],
+    "script": "wf-turn-budget",
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i1.json\"}, \"tool_response\": {}}",
+    "exit": 0,
+    "want": [
+      "WORK LIST  i1  Remote hostname",
+      "OPEN FROM EARLIER SESSIONS\\n  e1 i1  Bug reports and fold key\\n    open  put the fold key back in the tray"
+    ],
+    "not": [
+      "Traceback",
+      "take incoming bug reports and fix them"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "want": [
+          "\"session\": \"e1\", \"issue\": \"i1\", \"ask\": \"put the fold key back in the tray\""
+        ],
+        "not": [
+          "take incoming bug reports and fix them"
+        ]
+      }
+    }
+  },
   "work-list-earlier-sessions-cap-says-how-many-more": {
     "_why": "A PROJECT WITH DOZENS OF STALE ISSUES MUST NOT FLOOD EVERY LIST (work order, 2026-11-21). An earlier session holds twelve open items; the block lists ELSEWHERE_MAX (10), in their order, and says how many more exist. Fails if the cap is removed (items 11 and 12 printed) or if the count line is dropped.",
     "before": [
