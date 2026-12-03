@@ -1592,7 +1592,8 @@ def add_issue(payload, led, link=None):
     THE GATE IS `start_checklist`'S, deliberately the same one: injected text is not the
     user's ask, and under a dozen words a message is almost always one ask and not a new
     issue ("commit it", "yes"). A slash command the user typed opens one at any length
-    (`SLASH_COMMAND`). Reusing the gate means a message either opens an issue AND a
+    (`SLASH_COMMAND`), and so does a handoff pick-up or a plan resume (`PICK_UP_REQUEST`).
+    Reusing the gate means a message either opens an issue AND a
     checklist or neither, so the two can never disagree about whether work started.
 
     EARLIER OPEN ISSUES STAY. That is the whole point of the file.
@@ -3360,6 +3361,53 @@ CHECKLIST_MIN_WORDS = 12
 # whitespace or the end, so a path like "/home/user/x is broken" is not a command.
 SLASH_COMMAND = re.compile(r"\A\s*/[A-Za-z][\w:.-]*(?=\s|\Z)")
 
+# A HANDOFF PICK-UP OR A PLAN RESUME IS NEW WORK HOWEVER SHORT IT IS, for the slash command's
+# reason. The handoff skill's Pick up step 5 and the blueprint skill's resume put the loaded
+# items on this message's `items`, and a short pick-up got either no checklist or the
+# carry-only one, whose `items` stay empty, so `wf-widen` never absorbed them and they never
+# reached the ledger. MEASURED 2026-12-03 on a throwaway project: "pick up from the latest
+# handoff" (6 words) and "where were we" (3) lost the items; a 12-word pick-up kept them.
+#
+# THE WHOLE MESSAGE IS THE PICK-UP. A polite lead ("okay, can we", "please", "let's"), one
+# pick-up verb and a named target: the handoff, "where we left off", the tracker, the
+# blueprint, "the plan" after pick up or resume, or the next section of one of them. After
+# the handoff or "where we left off" an extra ask may follow ("… and present the artifact",
+# "…: <path>"), but a deferral ("later", "tomorrow") never fires. Neither does a following
+# noun ("the handoff skill"), a question about a handoff ("do we have a handoff?"), or
+# "where were we going with X". "continue with the plan" stays a continuation reply.
+# MEASURED 2026-12-03 over this machine's 9,901 prompts under the word gate: 73 match, and
+# all are pick-ups. 69 are the session's first work message. 4 come mid-session: one right
+# after "do we have a handoff?", three after `/compact`, `/mcp` or a pause. Those three are
+# pick-ups too by the handoff skill's own trigger list.
+_PICK_UP_LEAD = (r"\A\s*(?:(?:ok(?:ay)?|so|yes|great|alright|now|hi|hey)\b[\s,.!]*)*"
+                 r"(?:(?:please|can\s+(?:we|you)|could\s+(?:we|you)|let'?s|let\s+us"
+                 r"|i'?d\s+like(?:\s+to)?|go\s+ahead\s+and)\s+)*")
+_PICK_UP_ART = r"(?:(?:the|our|your|my|this|that)\s+)?"
+_PICK_UP_VERB = r"pick\s+(?:(?:it|this|things)\s+)?up"
+_PICK_UP_END = r"(?:\s+(?:now|today|please))*[\s?.!]*\Z"
+_PICK_UP_LATER = r"(?!.*\b(?:later|tomorrow|next\s+time|another\s+time|some\s*time|after\b))"
+PICK_UP_REQUEST = re.compile(
+    _PICK_UP_LEAD + r"(?:"
+    # the handoff: "pick up from the latest handoff", "please start with the handoff"
+    r"(?:(?:" + _PICK_UP_VERB + r"|continue|resume|carry\s+on|process)\s+"
+    r"(?:(?:from|with|at|on)\s+)?"
+    r"|(?:start|begin|follow\s+through|go\s+on)\s+(?:from|with|at|on)\s+)"
+    + _PICK_UP_ART + r"(?:(?:latest|lastest|last|newest|most\s+recent|recent|previous|next)\s+)?"
+    r"hand-?\s?off" + _PICK_UP_LATER + r"(?:\s*:\s*\S.*|\s+and\s.*|" + _PICK_UP_END + r")"
+    # "continue where we left off", "can we pick up where we left off yesterday?"
+    r"|(?:" + _PICK_UP_VERB + r"|continue|resume|carry\s+on|start)\s+(?:(?:from|at)\s+)?"
+    r"where\s+we\s+(?:left\s+off|stopped)" + _PICK_UP_LATER
+    + r"(?:\s+(?:with|on|and)\s.*|(?:\s+yesterday)?" + _PICK_UP_END + r")"
+    r"|where\s+were\s+we(?:\s+at)?" + _PICK_UP_END
+    # "resume the tracker", "continue the blueprint", "pick up the plan",
+    # "next section of the plan"
+    + r"|(?:(?:" + _PICK_UP_VERB + r"|continue|resume|carry\s+on)\s+(?:(?:with|on)\s+)?"
+    + _PICK_UP_ART + r"(?:(?:latest|last|current)\s+)?(?:tracker|blueprint)"
+    r"|(?:" + _PICK_UP_VERB + r"|resume)\s+" + _PICK_UP_ART + r"plan"
+    r"|(?:(?:do|start|begin|work\s+on|move\s+on\s+to|go\s+on\s+to|on\s+to)\s+)?(?:the\s+)?"
+    r"next\s+(?:section|stage|step|phase|item)\s+(?:of|in|on)\s+" + _PICK_UP_ART
+    + r"(?:plan|tracker|blueprint))" + _PICK_UP_END + r")", re.I)
+
 
 def opens_issue(prompt):
     """Whether this message opens an issue AND a checklist. The ONE gate both use, so the two
@@ -3368,7 +3416,8 @@ def opens_issue(prompt):
     prompt = prompt or ""
     if INJECTED.search(prompt):
         return False
-    return len(prompt.split()) >= CHECKLIST_MIN_WORDS or bool(SLASH_COMMAND.match(prompt))
+    return (len(prompt.split()) >= CHECKLIST_MIN_WORDS or bool(SLASH_COMMAND.match(prompt))
+            or bool(PICK_UP_REQUEST.match(prompt)))
 
 
 # THE TWO SENTENCES WITH TWO READERS, EACH WRITTEN ONCE. A turn that opens no asks of its

@@ -11236,6 +11236,198 @@
       "stay empty, because this message makes no asks of its own"
     ]
   },
+  "task-tag-short-handoff-pick-up-lands-its-items": {
+    "_why": "ISSUE i1 OF 2026-12-03, approved by the user (\"Yes, fix the hook\"). The handoff skill's Pick up step 5 puts each `## Open items` and `## Waiting on the user` entry on this message's `items`, and a pick-up is short: \"pick up from the latest handoff\" is 6 words, under `CHECKLIST_MIN_WORDS`. It got the carry-only list or none, the session's items had nowhere to land, and `wf-widen` never absorbed them. `PICK_UP_REQUEST` opens an issue and a writable list for it, so the three loaded items reach the ledger at Stop and i1 is kicked back with them open. Fails on 38d390d4, whose submit opens no list.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"pick up from the latest handoff\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i1.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Handoff pick-up\", \"items\": [{\"ask\": \"Finish the parser rewrite\", \"status\": \"open\"}, {\"ask\": \"Re-run the import against the March data\", \"status\": \"open\"}, {\"ask\": \"Decide whether the old CSV path stays\", \"status\": \"open\"}], \"carried\": []}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"The handoff is read; the parser rewrite is next.\"}",
+    "want": [
+      "WORK",
+      "i1  KICKBACK  Handoff pick-up"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "{\"ask\": \"Finish the parser rewrite\", \"status\": \"open\"}",
+          "{\"ask\": \"Re-run the import against the March data\", \"status\": \"open\"}",
+          "{\"ask\": \"Decide whether the old CSV path stays\", \"status\": \"open\"}"
+        ]
+      }
+    }
+  },
+  "task-tag-short-resume-phrasings-open-a-list": {
+    "_why": "THE REST OF THE PHRASINGS `PICK_UP_REQUEST` IS FOR, each under `CHECKLIST_MIN_WORDS`: the handoff skill's own trigger list (\"continue where we left off\", \"resume from the handoff\", \"where were we\") and the blueprint skill's tracker resume (\"resume the tracker\", \"continue the blueprint\", \"next section of the plan\", \"pick up the plan\"). Each opens its own issue and a writable list, never the carry-only one. Fails on 38d390d4, where the first submit gets no list and the rest get the carry-only one.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"continue where we left off\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i1.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"resume from the handoff\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i2.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"where were we\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i3.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"resume the tracker\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i4.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"continue the blueprint\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i5.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"next section of the plan\"}",
+        "want": [
+          "Asks checklist for this message",
+          "wf-asks.s1.i6.json"
+        ],
+        "not": [
+          "stay empty, because this message makes no asks of its own"
+        ]
+      }
+    ],
+    "exit": 0,
+    "not": [
+      "Traceback",
+      "stay empty, because this message makes no asks of its own"
+    ],
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"pick up the plan\"}",
+    "want": [
+      "Asks checklist for this message",
+      "wf-asks.s1.i7.json"
+    ]
+  },
+  "task-tag-pick-up-look-alikes-open-nothing": {
+    "_why": "THE FALSE FIRES `PICK_UP_REQUEST` IS WRITTEN AGAINST, every one short enough that the pattern alone decides. Five are real prompts from this machine's history: four name a handoff or a plan without picking one up (\"do we have a handoff?\", \"please create a handoff\", \"okay, please update the plan\", and the continuation reply \"please continue with the plan\"), and one puts the work off (\"can we stop now and pick this up later?\"). The rest are near misses: a question that only starts like one (\"where were we going with \u2026\"), the handoff as a topic (\"the handoff skill\"), and a deferral (\"tomorrow\"). None opens an issue, so with nothing open none gets a list, and the ledger is never written. A pattern that grows to take any of them fails here.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"do we have a handoff?\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"please create a handoff\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"okay, please update the plan\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"where were we going with the cache?\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"continue with the handoff skill\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"pick up where we left off tomorrow\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"please continue with the plan\"}",
+        "not": [
+          "Asks checklist for this message"
+        ]
+      }
+    ],
+    "exit": 0,
+    "not": [
+      "Traceback",
+      "Asks checklist for this message"
+    ],
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"can we stop now and pick this up later?\"}",
+    "want": [],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "absent": true
+      }
+    }
+  },
   "issues-short-reply-with-nothing-open-gets-no-list": {
     "_why": "NOTHING OPEN, NOTHING WRITTEN, which is the half of the carry-only rule that keeps a short reply free. \"yes it's done\" is under `CHECKLIST_MIN_WORDS` and opens no asks of its own, and this session's one issue is CLOSED while still carrying an item -- so what the gate reads is the OPEN set and not the shape of the message. No checklist file, no context line and a `null` record on the tag: three spellings of the same refusal, because a file written here would be a chore on every short reply in every session that ever closed an issue.",
     "after": {
