@@ -8893,6 +8893,44 @@
       "script": "wf-artifact-style",
       "stdin_file": "page.html"
     },
+    "artifact-style-playbook-marked": {
+      "_why": "THE PLAYBOOK FOLLOWS THE PAGE (2026-12-02). A session that picked up a handoff for a live bid page loaded only shared-artifact, because nothing the user typed matched build-as-you-go's triggers, and the page drifted from the playbook. A page carrying the wf-playbook meta, here with its attributes in the other order, gets context naming build-as-you-go on publish. Advisory: a page that meets the floor is never denied for it.",
+      "exit": 0,
+      "not": [
+        "permissionDecision",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_file": "page.html",
+      "want": [
+        "additionalContext",
+        "Load the `build-as-you-go` skill along with `shared-artifact`"
+      ]
+    },
+    "artifact-style-playbook-other-value": {
+      "_why": "Only the build-as-you-go value names that skill. A wf-playbook meta with any other content is not this playbook, and the meta's value is never echoed into the model's context, so this page passes in silence like any page that meets the floor.",
+      "exit": 0,
+      "not": [
+        "hookSpecificOutput",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_file": "page.html"
+    },
+    "artifact-style-playbook-floor-denied": {
+      "_why": "A marked page that misses the floor is still denied for the floor, and the denial carries the playbook sentence too, so the session that fixes the floor loads build-as-you-go before it republishes.",
+      "exit": 0,
+      "not": [
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_file": "page.html",
+      "want": [
+        "\"permissionDecision\": \"deny\"",
+        "prefers-color-scheme",
+        "Load the `build-as-you-go` skill along with `shared-artifact`"
+      ]
+    },
     "artifact-style-advisory-only": {
       "_why": "A width media query is named and never blocked, because krull-makeover.html is an accepted artifact with none: it is a side-by-side of projector slides. The advisory must arrive as context, not as a denial.",
       "exit": 0,

@@ -105,11 +105,13 @@ for its manager at a turn limit.
    - <the decision and its options>
 
    ## Pages
-   - <claude.ai link>: owner <the account: value>, source <local file in the repo or $H>
+   - <claude.ai link>: owner <the account: value>, source <local file in the repo or $H>, playbook <the skill it follows, or none>, kit <its rebuild-kit folder, or none>
    ```
 
    `session:` and every claude.ai link belong to the `account:` that wrote them. Only the owner
-   republishes a page; another account publishes a copy from its source.
+   republishes a page; another account publishes a copy from its source. A page's playbook is
+   the skill its `<meta name="wf-playbook">` names (`build-as-you-go`), and its kit is the
+   folder that playbook rebuilds it from, so the next session follows the same process.
 
    A `Resume:` line continues from the checkpoint and never starts over: a script re-run with its
    checkpoint or skip arguments, or a fresh agent whose order names its work dir and what is
@@ -190,7 +192,8 @@ copied.
    nothing else about accounts. When the session start printed a `MEMORY RULES` line, run the
    `reconcile-memory` skill before continuing: those are rules the other account saved that the
    project does not hold yet. A page under `## Pages` this account does not own is published
-   again as a copy from its source file.
+   again as a copy from its source file. Load the skill each page's `playbook` names before
+   touching that page, and work from its `kit` folder.
 3. Tell the user in a few lines what the handoff says, what checked out, what changed since, and
    the next step. Put each decision under `## Waiting on the user` to them before doing anything
    that depends on it.
