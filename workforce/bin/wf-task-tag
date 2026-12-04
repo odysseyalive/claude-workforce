@@ -1084,6 +1084,19 @@ ELSEWHERE_MAX = 10
 # every copy of an item already keeps (`absorb_items`, `continue_checklist`, `absorb_carried`).
 STANDING = "standing"
 
+# AN EARLIER SESSION'S ISSUE STILL OPEN THIS MANY DAYS AFTER IT OPENED IS NO LONGER CARRIED OR
+# SHOWN (`_elsewhere_open`). It is not deleted: it stays open in its session's own file, and
+# the session is told once how many items left the carry (`AGED_LINE`). MEASURED 2026-12-04 in
+# mutze-studio: 35 session files, 472 asks, 117 still open, and the oldest of them took the
+# `ELSEWHERE_MAX` slots and came back on every Work list. The producer, relayed by that
+# session: "holding specific information that helps them do their job is one thing, but line
+# per line dialogue is way overboard". This session's own issues are never aged here
+# (`carry_forward`). AN ISSUE WITH NO `opened_at` IS AGED OUT: the stamp shipped on
+# 2026-11-09 (5d26b8cb), so one without it was opened by an older release: on 2026-12-04 the
+# 2 such open issues in this repository and the 13 in odyssey-alive sit in files last written
+# between 2026-10-13 and 2026-11-09.
+AGE_OUT_DAYS = 14
+
 # HOW MANY STATED INTENTIONS ONE ISSUE KEEPS UNDER `noted`, newest last (`note_intentions`).
 # They are advisory and nothing judges them, so the bound only keeps the file readable.
 MAX_NOTED = 10
@@ -1535,10 +1548,20 @@ def close_issue(iss):
     WHY THE TIME (2026-11-10). The ledger recorded `state` and no time, so `bin/replay-seating`
     could only rebuild what a past Stop carried from TODAY's states: an issue closed after the
     Stop read as never carried, and a whole-session replay of mutze `30e77777` showed Stop 2007
-    fall from "seated touch [carried i1]" to none with no code change behind it."""
+    fall from "seated touch [carried i1]" to none with no code change behind it.
+
+    A CLOSED ISSUE KEEPS ITS OUTCOME AND ITS ASK, NOT THE MESSAGE (`AGE_OUT_DAYS` gives the
+    measurement). Its `prompt` is flattened and cut to `CARRY_ASK`, the cut every item and
+    carried row already gets. NOT AT OPEN: an open issue's readers need its whole message:
+    `ask_words` quotes up to `ASK_WORDS_MAX`, `served_ask` and `carried_docket` classify all of
+    it, and `repeat_of` compares a whole peer body. A peer's pointer stays whole, because a cut
+    one no longer matches `PEER_POINTER`, and `ask_text`, `repeat_of` and the index read it."""
     if iss.get("state") != "closed":
         iss["closed_at"] = utc_now()
     iss["state"] = "closed"
+    p = iss.get("prompt")
+    if isinstance(p, str) and pointer_id(p) is None:
+        iss["prompt"] = " ".join(p.split())[:CARRY_ASK].rstrip()
 
 
 def item_key(item):
@@ -2330,37 +2353,51 @@ def earlier_sessions(payload):
     return out
 
 
-def _elsewhere_open(payload, marks=None):
+def aged_out(iss, now=None):
+    """Whether an issue opened more than `AGE_OUT_DAYS` ago, or with no `opened_at` stamp."""
+    at = _iso_seconds(iss.get("opened_at"))
+    now = time.time() if now is None else now
+    return at is None or now - at > AGE_OUT_DAYS * 86400
+
+
+def _elsewhere_open(payload, marks=None, aged=None):
     """Every unfinished item of `earlier_sessions`, in its order, as
     `(session, issue, dead, ask, status)`. `marks` maps `(session, issue id, ask)` to the
     status a checklist file already gave that row, which wins over the ledger's, so an item
     this turn finished is neither carried again nor shown. A `STANDING` item stays with the
-    session it was given in and is skipped."""
+    session it was given in and is skipped. So is an item of an issue `aged_out`, which is
+    appended to `aged` when one is given, so the session can be told how many left."""
+    now = time.time()
     for key, iss, dead in earlier_sessions(payload):
+        old = aged_out(iss, now)
         for item in issue_items(iss):
             ask = item["ask"][:CARRY_ASK]
             st = (marks or {}).get((key, iss["id"], ask)) or item.get("status")
             st = st.strip()[:40] if isinstance(st, str) and st.strip() else "open"
             if (not item_done(item) and not item_done({"status": st})
                     and status_word(item) != STANDING):
-                yield key, iss, dead, ask, st
+                if not old:
+                    yield key, iss, dead, ask, st
+                elif aged is not None:
+                    aged.append((key, iss["id"], ask))
 
 
 def carry_elsewhere(payload, marks=None):
     """The open items of earlier sessions as carried rows, each naming its `"session"`,
-    at most `ELSEWHERE_MAX`, and how many more are open: `(rows, more)`.
+    at most `ELSEWHERE_MAX`, how many more are open, and how many were left out as
+    `aged_out`: `(rows, more, aged)`.
 
     THE SESSION ID IS THE KEY THAT MAKES THE ROW ADDRESSABLE. Issue ids restart at `i1` in
     every session — tmux-revive's `ed0d294b` and `c6040b20` each have an open `i4` — so a
     row is `(session, issue, ask)`, and `absorb_elsewhere` takes the session back as the
     name of the file to write."""
-    rows, more = [], 0
-    for key, iss, _dead, ask, st in _elsewhere_open(payload, marks):
+    rows, more, aged = [], 0, []
+    for key, iss, _dead, ask, st in _elsewhere_open(payload, marks, aged):
         if len(rows) >= ELSEWHERE_MAX:
             more += 1
         else:
             rows.append({"session": key, "issue": iss["id"], "ask": ask, "status": st})
-    return rows, more
+    return rows, more, len(aged)
 
 
 def agents_over(iss, now=None):
@@ -3461,6 +3498,10 @@ CARRIED_LINE = ("\"carried\" holds %d still-open item(s) from this session's ear
 ELSEWHERE_LINE = ("\"carried\" also holds %d open item(s) from this project's earlier "
                   "sessions, each naming its \"session\" beside its issue id; mark one the "
                   "same way, and the mark closes it in that session's own ledger.")
+# WHAT LEFT THE CARRY BY AGE (`AGE_OUT_DAYS`), said once per count in a session: the tag keeps
+# the count last said (`open_turn`), so a new count is said again and an unchanged one is not.
+AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged out of the "
+             "carry (still in .claude/workforce/issues/).")
 # SEVERAL OPEN ITEMS ARE PARTITIONED, NOT QUEUED. MEASURED 2026-11-02 in runpod-claude-gateway
 # `89bbc493`: the user sent about twelve asks while a turn ran (installers, README and images,
 # Docker packaging, setup and update commands), they touched disjoint files, and the session
@@ -3944,7 +3985,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
     # issue finished during a turn closes on that turn's Stop; this is the half that holds
     # when no Stop fired.
     issue_id, repeat, cont, iss = None, None, None, None
-    carried, untitled, inline = [], [], None
+    carried, untitled, inline, aged = [], [], None, 0
     try:
         led = load_ledger(payload)
         inline = led.get(INLINE_KEY)
@@ -3998,7 +4039,14 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         # issue it repeats, whose items are on that issue's own list.
         skip = issue_id or next((x.get("id") for x in (repeat, cont) if x is not None), None)
         # AND THIS PROJECT'S EARLIER SESSIONS' OPEN ITEMS AFTER THEM (`carry_elsewhere`).
-        carried = carry_forward(led, skip=skip) + carry_elsewhere(payload)[0]
+        # The aged-out count is said only when it differs from the one last said
+        # (`AGED_LINE`), which `open_turn` hands in on `notes`.
+        far, _more, aged = carry_elsewhere(payload)
+        carried = carry_forward(led, skip=skip) + far
+        if aged == (notes or {}).get("aged_said"):
+            aged = 0
+        if isinstance(notes, dict):
+            notes["aged"] = aged
         untitled = untitled_issues(led, skip=skip)
     except OSError:
         pass
@@ -4021,15 +4069,16 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         live = live_list(payload, rid, prev, earlier)
         if live is not None:
             return said.strip(), live
-        line, record = carry_only_checklist(bare, carried, untitled, inline)
+        line, record = carry_only_checklist(bare, carried, untitled, inline, aged)
         return (said.strip() + (" " + line if line else "")), record
     if cont is not None:
-        return continue_checklist(payload, cont, prev, earlier, carried, untitled, inline)
+        return continue_checklist(payload, cont, prev, earlier, carried, untitled, inline,
+                                  aged)
     # Injected text opens no list of its own: it is not the user's ask. IT STILL CARRIES,
     # when this session has earlier open items — see `carry_only_checklist`, which is where
     # the measured hand-back case is written down.
     if not opens_issue(prompt):
-        return carry_only_checklist(bare, carried, untitled, inline)
+        return carry_only_checklist(bare, carried, untitled, inline, aged)
     # `issue` PAIRS THE LIST WITH THE ISSUE IT BELONGS TO, and it is what the next
     # message's absorb reads. Without it the items would have no issue to land on. `key`
     # names this message's own file (`checklist_path`).
@@ -4079,7 +4128,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
                "beside them." + SPAWN_LINE % (issue_id, issue_id, issue_id)
                + agent_say_line(payload, iss)
                if issue_id else "")
-            + earlier_lines(carried, untitled, inline)
+            + earlier_lines(carried, untitled, inline, aged)
             + (dispatch_line(payload, issue_id) if issue_id else "")), record
 
 
@@ -4175,10 +4224,11 @@ def checklist_head(p, untitled):
     return CHECKLIST_HEAD % (p, ", \"titles\"" if untitled else "")
 
 
-def earlier_lines(carried, untitled, inline=None):
+def earlier_lines(carried, untitled, inline=None, aged=0):
     """The sentences about this session's EARLIER issues, each said only when it has something
     to name, and each with its leading space. One builder for both checklist variants.
-    `inline` is the ledger's `INLINE_KEY` mark, said only ahead of the partition line."""
+    `inline` is the ledger's `INLINE_KEY` mark, said only ahead of the partition line.
+    `aged` is how many earlier sessions' items `AGED_LINE` reports, 0 for none."""
     # AN EARLIER SESSION'S ROWS NEVER REACH `PARTITION_LINE`: a new session told to fan out
     # agents over another session's stale backlog would be working what nobody asked of it.
     own = [r for r in carried if "session" not in r]
@@ -4186,6 +4236,7 @@ def earlier_lines(carried, untitled, inline=None):
     said = len(own) >= PARTITION_MIN
     return ((" " + CARRIED_LINE % len(own) if own else "")
             + (" " + ELSEWHERE_LINE % far if far else "")
+            + (" " + AGED_LINE % (aged, AGE_OUT_DAYS) if aged else "")
             + (" " + inline_line(inline) if said and inline_line(inline) else "")
             + (" " + PARTITION_LINE if said else "")
             + (" " + TITLES_LINE % ", ".join(untitled) if untitled else ""))
@@ -4284,7 +4335,7 @@ def live_list(payload, iid, prev, earlier):
                  and os.path.exists(checklist_path(payload, r))), None)
 
 
-def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline):
+def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, aged=0):
     """The file and the line for a turn a peer's reply opened on issue `cont`: that issue's
     list, its items already in it, keyed to it, so what the session adds lands on it and
     nothing it held is lost when the list is absorbed (`absorb_items` replaces). A list of
@@ -4312,10 +4363,10 @@ def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline):
             cont.get("title"), TITLE_MAX), "items": items, "carried": carried}):
         return "", None
     return (checklist_head(p, untitled) + "." + said
-            + earlier_lines(carried, untitled, inline)), record
+            + earlier_lines(carried, untitled, inline, aged)), record
 
 
-def carry_only_checklist(p, carried, untitled, inline=None):
+def carry_only_checklist(p, carried, untitled, inline=None, aged=0):
     """The file and the line a message that opens no asks of its own still gets, when this
     session has earlier issues with open items or no title. `("", None)` when it has neither.
 
@@ -4355,7 +4406,7 @@ def carry_only_checklist(p, carried, untitled, inline=None):
         return "", None
     return (checklist_head(p, untitled)
             + " and its \"items\" stay empty, because this message makes no asks of its "
-            "own." + earlier_lines(carried, untitled, inline),
+            "own." + earlier_lines(carried, untitled, inline, aged),
             {"prompt": "", "ended": False, "issue": None, "carry_only": True})
 
 
@@ -4910,9 +4961,14 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
     is the tag being replaced and `earlier` the records the new one keeps; `stall` adds
     `stall_line`. The ONE body for a typed message (`main`) and the user's words another
     session relayed (`relayed_turn`), so the two can never open an ask differently."""
-    _notes = {}
+    # THE AGED-OUT COUNT LAST SAID (`AGED_LINE`) rides on the tag, so it is said once per count.
+    _said = old_tag.get("aged_said") if isinstance(old_tag, dict) else None
+    _notes = {"aged_said": _said}
     checklist_line, checklist_record = start_checklist(
         payload, previous_checklist(payload, old_tag), earlier, _notes)
+    if _notes.get("aged") and AGED_LINE % (_notes["aged"], AGE_OUT_DAYS) in checklist_line:
+        _said = _notes["aged"]
+    _aged = {"aged_said": _said} if type(_said) is int else {}
     # A REPEAT DELIVERY'S TAG SAYS SO, and `earlier_records` drops it when it is replaced.
     _repeat = {"repeat_of": _notes["repeat_of"]} if _notes.get("repeat_of") else {}
     # A PEER'S SENDER RIDES ON THE TAG (`peer_request`, which `main` folded into `payload`).
@@ -4957,7 +5013,7 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
                            "senses": [], "asks": _n, "asks_why": _how,
                            "checklist": checklist_record, "earlier": earlier,
                            **({"carried_docket": _carried} if _carried else {}),
-                           **_peer, **_repeat})
+                           **_peer, **_repeat, **_aged})
         return "\n\n".join(x for x in (*head, checklist_line,
                                         stall_line(payload) if stall else "") if x)
 
@@ -4984,7 +5040,7 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
                        "checklist": checklist_record,
                        "earlier": earlier,
                        **({"docket_from": docket_from} if docket_from else {}),
-                       **_peer, **_repeat})
+                       **_peer, **_repeat, **_aged})
 
     # STATED AS FACTS ABOUT THE ASK, NEVER AS AN INSTRUCTION. The hooks reference is
     # explicit that text framed as an out-of-band command trips the prompt-injection
