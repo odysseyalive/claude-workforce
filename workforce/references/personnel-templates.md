@@ -206,7 +206,8 @@ is the user's words; this is the org's summary of the job. Where they disagree, 
 ## Amendment
 - AMD: <id>   ·   Detected → amended: <N> min
 - No amendment is valid for EXACTLY ONE reason: "rare/random — escalated to
-  General Operating Principles § <n>". There is no third disposition.
+  General Operating Principles § <n>", an entry in the shape
+  `procedures/principles.md` § Entry shape sets. There is no third disposition.
 ```
 
 **If the responsible lines cannot be located, attribution is DOCUMENT by omission** — the handbook
@@ -235,7 +236,8 @@ did not cover the case. Proceed straight to the amendment.
 
 ## Disposition
 - [ ] AMEND — genuinely ambiguous → AMD                                    (default)
-- [ ] PRINCIPLE — rare/random; writing a procedure would be bloat
+- [ ] PRINCIPLE — rare/random; writing a procedure would be bloat. One entry
+      in `procedures/principles.md` § Entry shape, its Source: this DEF
 - [ ] NO DEFECT — the answer is present and unambiguous.
       **Requires quoting the line that answers it.** If it cannot be
       quoted, the disposition is AMEND.

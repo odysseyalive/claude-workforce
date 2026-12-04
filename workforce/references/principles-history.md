@@ -40,3 +40,5 @@ holds the text.
 - `912da4273b6a05d60eb4ea9000542dbc42b83c69e9f13b87fa0bae5634f692cb` — item 12 as of the working tree (2026-09-24, the chooser release): **Finish rather than hedge.** When the work is doable, do it
 - `b72b334040db416e5fad47453e321973f8cddc8b20bc9eb9dd646b9175b14801` — item 15 as of the working tree (2026-11-26, the memory-rules release): **A rule the user sets lives in the project.** When the user
 - `a6a20d2132277c02f220d62a9d7c04b2592ba35a16fabb75bbba54d04abcb156` — item 12 as of the working tree (2026-11-28, issue i7, a different task mid-run is a hand-back): **Finish rather than hedge.** When the work is doable, do it
+- `a7808efb099730ef8653d8979afcbc8027a1c7f1fa767688969cbaba8d3a0174` — item 14 as of `968e5c7` (2026-12-03): **One heading per thing asked.** When a message asks for mor
+- `2516813439264682f71165cf92c795c8e0fef64ff82ffd35f31770621a0e963c` — item 15 as of the working tree (2026-12-04, issue i2, a new principle takes the entry shape): **A rule the user sets lives in the project.** When the user
