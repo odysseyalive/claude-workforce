@@ -57,7 +57,10 @@ no longer true or that was a one-off case, never for a rule that merely fires ra
      Source: <DEF/AMD/DEC id or commit>.
 ```
 
-- **At most 600 characters per entry**, its number included.
+- **At most 600 characters per entry**, counted from its number to the end of its `Source:` line,
+  whitespace included.
+- **A decision about one entity (an actor, a prop, a location) is not a principle.** It is one line
+  in that entity's home record.
 - **A user quote appears at most once, kept short, and only where the rule's wording depends on
   it.** The same quote is never copied into a second file. Other files point to the one that holds
   it.
@@ -66,7 +69,9 @@ no longer true or that was a one-off case, never for a rule that merely fires ra
 - **Every entry is in a user span, so a rewrite, trim or retirement is proposed to the user and
   written only on their yes.** Audit lists as trim findings any entry over the length, with no
   `Source:`, carrying narrative or superseded text, or quoting what another file already quotes.
-  Nothing cuts an entry automatically.
+  Nothing cuts an entry automatically. After the write, restamp the span:
+  `wf-stamp --directives --execute --restamp --file .claude/skills/operating-principles/SKILL.md
+  --authority <the AMD record or audit run dir that carries the yes>`.
 - The shape binds the project's items below the END marker. The shipped items above it are
   workforce's and change only in a release.
 
