@@ -2,8 +2,8 @@
 
 <!-- Enforcement: MEDIUM — the reasoning `SKILL.md`'s Core Principles compress. Read once. -->
 
-`SKILL.md` states its principles in a paragraph each. This file explains the three that are most
-often violated by well-intentioned changes, and records what each one is defending against.
+`SKILL.md` states its principles in a paragraph each. This file explains the ones most often
+violated by well-intentioned changes, and records what each one is defending against.
 
 ---
 
@@ -107,6 +107,48 @@ the CEO the claim that a peer could not do it either — false, and answerable b
 handbook. The CEO nearly acted on the escalation before verifying it. An escalation acted on without
 verification launders the escalator's mistake into a real dispatch, and pulls the human in to
 adjudicate a non-problem the documents already settle.
+
+---
+
+## 5. What a record keeps
+
+Every file an employee preloads is paid for on every spawn, so what a record holds decides what the
+whole org pays.
+
+### Keep what does the next job
+
+**The rule:** a record keeps what a crew member needs to do the next job: the rule, the item's data
+in its home record, and the decision as one line with a pointer to its source. The conversation that
+produced it is dropped once the job closes. A record holds only its current version and appends no
+edit history of its own. Old versions live in git where the file is tracked, and in the audit's
+backup where it is not.
+
+### One home per entity
+
+**The rule:** an entity's details (an actor, a prop, a location) live only in its home record. Every
+other file names it by id. Removing an entity means editing its home record plus the references a
+grep for its id finds.
+
+### Trim by form
+
+**The rule:** what stays is decided by form, never by how often a rule fires. A rule stays while it
+is true and changes what an agent does next time, in any setting; when it is refined, it is
+rewritten in place. What goes is the path to the rule: chained quotes, dates, back-and-forth,
+superseded versions still narrated, case-specific names, and the same quote in several files. The
+same form test applies to handbooks: a trim removes narrative and history, never procedure that
+works.
+
+**What it defends against:** a constitution that grows by one entry per case and never shrinks.
+Every case decided once was routed into the principles, the only way out was promotion on a third
+firing, and nothing set an entry's form or length. On one staffed org the preloaded constitution
+reached 71 KB, a quarter of it quotes, with one entry 10 KB of dated decisions, some about single
+actors, and removing two actors touched about 400 files because their details were copied inline.
+Frequency cannot be the cut, because a rule that rarely fires can be the one that matters most.
+
+**How it shows up:** `procedures/principles.md` § Entry shape sets the entry's form and length, and
+a trim there is proposed to the user, never automatic. `procedures/defect.md`'s `PRINCIPLE`
+disposition writes the general rule and keeps the case in the DEF. Audit lists what fails this
+section as trim findings.
 
 ---
 
