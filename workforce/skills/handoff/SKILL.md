@@ -40,7 +40,8 @@ for its manager at a turn limit.
    for d in "$J"/*/; do
      n=$(basename "$d"); [ "$J/$n" = "$H" ] && continue; echo "== $n"
      [ -L "$J/$n" ] && { echo "a link: leave it"; continue; }
-     ls -A "$J/$n"; f="$J/$n/JOB.md"
+     ls -A "$J/$n"; (cd "$J/$n" && find . -mindepth 1 -type d -name 'from-*' | sed 's/^/fold-in: /')
+     f="$J/$n/JOB.md"
      if [ -f "$f" ] && [ ! -L "$f" ]; then cat "$f"; else echo "no JOB.md"; continue; fi
      s=$(sed -n 's/^session:[[:space:]]*//p' "$f" | head -1 | tr -d '[:space:]')
      case "$s" in ""|.*|*[!A-Za-z0-9._-]*|"${CLAUDE_SESSION_ID}") continue;; esac
@@ -57,8 +58,48 @@ for its manager at a turn limit.
 
    - Carry its remaining work into step 5's `## Open items`, naming the folder, and drop what it
      finished.
-   - Move every other file that work needs into `$H/from-<folder>/` and cite it there. With no
-     JOB.md, nothing says what is needed, so move every file.
+   - Write one outcome line for what it finished to the job ledger, as `working-files`
+     § Finishing says. A folder that finished nothing gets no line.
+   - Move only the files that remaining work needs into `$H/from-<folder>/`, and cite them there.
+     A `from-*` directory inside it, at any depth (the listing prints each as `fold-in:`), is an
+     earlier handoff's fold-in and is never moved whole: the files in it that the work needs go to
+     `$H/from-<its name>/`, so every fold-in sits one level under `$H`. With no JOB.md, nothing
+     says what is needed, so every file moves, by the same rule. What is not moved stays behind
+     for step 6 to delete.
+
+   Run this once per folder, listing the paths inside it that the work needs. It never overwrites
+   a file already in `$H`, skips a link and anything reached through one, and prints a line for
+   every file it moved or did not. Step 6 deletes what did not move, so check each `not moved`
+   or `skip:` line, and each listed path that printed no `moved:` line, before it runs: a file the
+   work still needs that could not move is named under `## Open items`, and never copied through
+   a link:
+
+   ```bash
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; H=<the folder from step 2>; n=<a name the listing printed after ==>
+   case "$n" in ""|.*|*[!A-Za-z0-9._-]*) n=;; esac; { [ -L "$J/$n" ] || [ "$J/$n" = "$H" ]; } && n=
+   set -- <each path inside the folder the work needs, single-quoted: a file, a directory, or . for all of it>
+   R=$(cd -P -- "$J/${n:?not a folder to fold}" && pwd -P) && HR=$(cd -P -- "$H" && pwd -P) || exit 1
+   for p in "$@"; do
+     case "/$p/" in //*|*/../*) echo "skip: $p"; continue;; esac
+     find "$J/$n/$p" -type f | while IFS= read -r f; do
+       d=$(cd -P -- "$(dirname -- "$f")" && pwd -P); case "$d/" in "$R/"*) ;; *) echo "skip: $f"; continue;; esac
+       r=${f#"$J/$n/"}; r=${r#./}; dr=$(dirname -- "/$r")
+       case "$dr/" in */from-*/*) t="from-${dr##*/from-}/${r##*/}";; *) t="from-$n/$r";; esac
+       case "${t%%/*}" in from-|from-.*|from-*[!A-Za-z0-9._-]*) echo "skip: $f"; continue;; esac
+       mkdir -p -- "$H/${t%/*}" && d=$(cd -P -- "$H/${t%/*}" && pwd -P) || continue
+       case "$d/" in "$HR/"*) mv -n -- "$f" "$H/$t" 2>/dev/null;; esac
+       if [ -e "$f" ]; then echo "not moved to $t: $f"; else echo "moved: $t"; fi
+     done
+   done
+   ```
+
+   An outcome line changes `.claude/workforce/outcomes.md` after step 1 read `git status`, so
+   list it under step 5's `## Uncommitted`. Once every folder is folded, this prints any fold-in
+   nested inside another. Fix each one it prints:
+
+   ```bash
+   H=<the folder from step 2>; find "$H" -mindepth 2 -type d -name 'from-*'
+   ```
 
    A held folder stays where it is and goes under `## Open items` as held by that session.
 
@@ -68,13 +109,16 @@ for its manager at a turn limit.
 
    Before stopping each one, note where it got to: its work dir or output, what it finished, and
    its last checkpoint. Copy any of that kept in the scratchpad or another account-local path into
-   `$H/stopped/<name>/`. Then stop it: `TaskStop` for a subagent, Workflow run, Monitor or shell,
+   `$H/stopped/<name>/`, but only the checkpoint and output its `Resume:` line needs, never a
+   scratch copy of a live record, a render or a `before/` snapshot. Then stop it: `TaskStop` for a subagent, Workflow run, Monitor or shell,
    and a `shutdown_request` through `SendMessage` for a teammate. Kill any process a stopped shell
    left behind. Count one stopped only once its task or teammate status says so and `ps -p <pid>`
    lists none of its processes.
 
 5. Write `$H/JOB.md` in exactly this shape. Keep every `key:` line on one line. Write `none` under
-   a heading with nothing to say, and never drop a heading.
+   a heading with nothing to say, and never drop a heading. An entry carries a pointer (an issue
+   id, a commit, a file:line or a path in `$H`), not the story behind it: a decision is written as
+   what was decided and where it lives, never as a transcript of the conversation.
 
    ```
    goal: <what the work is for, one line>
