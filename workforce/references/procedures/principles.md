@@ -20,9 +20,11 @@ procedure — it gets decided here. That is what keeps handbooks followable.
 
 1. **Draft** — the CEO proposes from the project's actual conventions and from recurring `DEF`
    dispositions marked `PRINCIPLE`.
-2. **Ratify** — the user approves each item. Captured **verbatim** from their wording. Mechanics
-   implementing a principle live in `references/`, never inside the immutable block.
-3. **Write** into `operating-principles/SKILL.md`, **below the `<!-- WF-PRINCIPLES END -->` marker**,
+2. **Ratify** — the user approves each item. The rule keeps the user's own wording, never tidied or
+   paraphrased; the conversation around it stays in its source record. Mechanics implementing a
+   principle live in `references/`, never inside the immutable block.
+3. **Write** each item, in the shape § Entry shape sets, into `operating-principles/SKILL.md`,
+   **below the `<!-- WF-PRINCIPLES END -->` marker**,
    inside `<!-- origin: user | immutable: true -->`. The region above that marker is workforce's
    shipped doctrine and is refreshed byte-for-byte by `wf-companion` on every audit
    (`references/templates.md` § General Operating Principles, "Two halves, two owners"); an item written inside it is silently
@@ -43,10 +45,36 @@ procedure — it gets decided here. That is what keeps handbooks followable.
      shipped items and satisfy its own gate. Added 2026-09-11, with the region that makes it
      checkable.*
 
+## Entry shape
+
+A principle is a rule stated as an instruction, plus a one-line why and a pointer to its source
+decision. It is kept while it is true and is maintained by rewriting it in place. Narrative,
+superseded versions and case-specific detail are removed at audit. Retirement is for a rule that is
+no longer true or that was a one-off case, never for a rule that merely fires rarely.
+
+```markdown
+<n>. **<The rule, as an instruction, naming no single actor, item or date.>** Why: <one line>.
+     Source: <DEF/AMD/DEC id or commit>.
+```
+
+- **At most 600 characters per entry**, its number included.
+- **A user quote appears at most once, kept short, and only where the rule's wording depends on
+  it.** The same quote is never copied into a second file. Other files point to the one that holds
+  it.
+- **Refined means rewritten.** The old wording is deleted, because git holds it. A superseded rule is
+  deleted, not described.
+- **Every entry is in a user span, so a rewrite, trim or retirement is proposed to the user and
+  written only on their yes.** Audit lists as trim findings any entry over the length, with no
+  `Source:`, carrying narrative or superseded text, or quoting what another file already quotes.
+  Nothing cuts an entry automatically.
+- The shape binds the project's items below the END marker. The shipped items above it are
+  workforce's and change only in a release.
+
 ## Growth and its limit
 
-New items arrive from `DEF` records dispositioned `PRINCIPLE` — a case decided once, expected not to
-recur.
+New items arrive from `DEF` records dispositioned `PRINCIPLE`: a case too rare to earn a procedure.
+The item is the general rule that case decided, in the shape above. The case itself stays in the DEF
+record, which the item's `Source:` names.
 
 **Promotion out:** a principle that fires a **third** time is no longer rare. Promote it into the
 relevant handbook with an `ORG` record and **remove it from the principles**. Leaving it in both

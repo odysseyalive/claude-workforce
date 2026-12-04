@@ -188,9 +188,9 @@ The numbered items are the decision filter. Carpenter's set ran to thirty and st
 for years; `principles` reports when the count drifts far past that, because a constitution nobody
 can hold has stopped filtering anything.
 
-**Authoring:** the CEO drafts, the user ratifies. Items are captured **verbatim** from the user's own
-wording — never tidied, never paraphrased. Mechanics implementing a principle live in `references/`,
-never inside the immutable block.
+**Authoring:** the CEO drafts, the user ratifies. Each project item keeps the user's own wording for
+its rule, never tidied or paraphrased, in the shape `procedures/principles.md` § Entry shape sets.
+Mechanics implementing a principle live in `references/`, never inside the immutable block.
 
 **Two halves, two owners, and the marker is the seam.** Items inside `WF-PRINCIPLES` are **workforce's
 shipped doctrine** — they carry the user's directives to *this distribution* and every project gets the
