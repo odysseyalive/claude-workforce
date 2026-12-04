@@ -902,7 +902,10 @@ captures are not cited by any eval case, is reclaimable** — the row survives, 
 The exception is exactly the captures an eval case names (`procedures/audit/step-5f-calibrate.md` § Step 5f), which are
 ground truth and are never reaped. This is the standing answer to a `work/` tree that grows without
 bound and to the tension the eval-set rule otherwise creates by arguing those directories must be kept.
-*Both cited `evals.md`, deleted in v1.30.2, until 2026-09-14; the eval-set rules live in audit Step 5f.*
+**Audit Step 6p applies it** (`procedures/audit/step-6p-prune.md`, through `wf-prune`). A closed run's
+survivor is its one line in `.claude/workforce/outcomes.md`, with its edges and `probe-verdicts.*`, which
+`wf-org-chart` and `wf-stamp` re-read. A run with no telemetry row is reclaimable on the same terms,
+because the outcome line is written before anything of it is dropped.
 
 ## Mode: `status`
 
