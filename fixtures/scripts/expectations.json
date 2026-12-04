@@ -18555,6 +18555,118 @@
       }
     }
   },
+  "work-list-earlier-session-aged-issue-leaves-the-carry": {
+    "_why": "R8, AGREED 2026-12-04 on mutze-studio's report: an issue of an earlier session still open AGE_OUT_DAYS (14) after it opened leaves the cross-session carry, is not deleted, and the session is told once how many items left. MEASURED in mutze-studio: 35 session files, 472 asks, 117 still open, and the oldest took the ELSEWHERE_MAX slots on every Work list. e1.json holds i1, opened 2026-01-02; e1's own message adds i2, opened now. s1 carries and shows i2 alone and says the aged-out sentence once; its next message does not say it again, and e1.json still holds i1 open. Fails on 1.104.0's hook, which carries and shows both.",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"e1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"The fold key is missing from the bottom tray when it is available, please put it back where it was.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Fold key in tray\", \"items\": [{\"ask\": \"put the fold key back in the tray\", \"status\": \"open\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"e1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"ok\"}",
+        "want": [
+          "holds 2 still-open item(s) from this session's earlier issues"
+        ]
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Make the status bar show the hostname of the remote pane when it is focused, and keep it short.\"}",
+        "want": [
+          "also holds 1 open item(s) from this project's earlier sessions",
+          "1 open item(s) from earlier sessions older than 14 days were aged out of the carry (still in .claude/workforce/issues/)."
+        ],
+        "not": [
+          "also holds 2 open item(s)"
+        ]
+      },
+      {
+        "path_from": 3,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Remote hostname\", \"items\": [{\"ask\": \"show the remote hostname\", \"status\": \"open\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"And keep the hostname to eight characters when the terminal is narrower than eighty columns.\"}",
+        "want": [
+          "also holds 1 open item(s) from this project's earlier sessions"
+        ],
+        "not": [
+          "aged out of the carry"
+        ]
+      }
+    ],
+    "script": "wf-turn-budget",
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i1.json\"}, \"tool_response\": {}}",
+    "exit": 0,
+    "want": [
+      "WORK LIST  i1  Remote hostname",
+      "OPEN FROM EARLIER SESSIONS\\n  e1 i2  Fold key in tray\\n    open  put the fold key back in the tray"
+    ],
+    "not": [
+      "Traceback",
+      "rework the onboarding tour first card",
+      "more open item(s) from earlier sessions"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "want": [
+          "\"session\": \"e1\", \"issue\": \"i2\", \"ask\": \"put the fold key back in the tray\""
+        ],
+        "not": [
+          "rework the onboarding tour first card"
+        ]
+      },
+      ".claude/workforce/issues/e1.json": {
+        "want": [
+          "\"id\": \"i1\"",
+          "\"opened_at\": \"2026-01-02T00:00:00Z\""
+        ]
+      }
+    }
+  },
+  "issues-closed-issue-keeps-a-short-ask": {
+    "_why": "R8, AGREED 2026-12-04: the issue file keeps the outcome and a short ask, not the message. An issue that closes keeps its prompt flattened and cut to CARRY_ASK (200), the cut every item already gets; while it is open the whole message stays, because ask_words, served_ask, carried_docket and repeat_of read it all. s1's 283-character, two-paragraph message opens i1, its list marks the item done, and the next message closes i1: the ledger holds the first 200 characters on one line and none of the rest. Fails on 1.104.0's hook, which keeps the whole message after close.",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"This is the long ask for the status bar.\\n\\nMake the status bar show the hostname of the remote pane when it is focused, and keep it short. It should fall back to the local hostname when no remote pane has focus, and the colour should follow the theme accent rather than a fixed value.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Remote hostname\", \"items\": [{\"ask\": \"show the remote hostname in the status bar\", \"status\": \"done\"}], \"carried\": []}"
+      }
+    ],
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"ok\"}",
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"closed\"",
+          "\"prompt\": \"This is the long ask for the status bar. Make the status bar show the hostname of the remote pane when it is focused, and keep it short. It should fall back to the local hostname when no remote pane h\""
+        ],
+        "not": [
+          "as focus, and the colour should follow the theme accent"
+        ]
+      }
+    }
+  },
   "work-list-earlier-sessions-cap-says-how-many-more": {
     "_why": "A PROJECT WITH DOZENS OF STALE ISSUES MUST NOT FLOOD EVERY LIST (work order, 2026-11-21). An earlier session holds twelve open items; the block lists ELSEWHERE_MAX (10), in their order, and says how many more exist. Fails if the cap is removed (items 11 and 12 printed) or if the count line is dropped.",
     "before": [
