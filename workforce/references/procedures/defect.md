@@ -52,7 +52,7 @@ not being difficult; it found a hole.
    | Disposition | When |
    |---|---|
    | **AMEND** (default) | the passage is genuinely ambiguous → open an `AMD` |
-   | **PRINCIPLE** | rare, unlikely to recur — writing a procedure would be bloat. Add to the General Operating Principles instead |
+   | **PRINCIPLE** | rare, unlikely to recur — writing a procedure would be bloat. Add the general rule the case decided to the General Operating Principles, as one entry in `principles.md` § Entry shape whose `Source:` is this DEF. The case stays here |
    | **NO DEFECT** | the answer is present and unambiguous — **requires quoting the line that answers it** |
 
 **If the answering line cannot be quoted, the disposition is AMEND.** That single mechanical rule is
@@ -100,9 +100,9 @@ the whole doctrine: *you may only blame the reader if you can point at the sente
 
 ## Anti-bloat
 
-A first occurrence that is not expected to recur goes to the **principles**, not into the handbook. A
-principle that fires a **third** time is promoted into the handbook with an `ORG` record and removed
-from the principles.
+A first occurrence that is not expected to recur goes to the **principles** as one rule in
+`principles.md` § Entry shape, not into the handbook. A principle that fires a **third** time is
+promoted into the handbook with an `ORG` record and removed from the principles.
 
 Handbooks that grow a section per surprise stop being followable, and an unfollowable handbook
 produces exactly the questions this procedure exists to eliminate.

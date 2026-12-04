@@ -22,6 +22,10 @@
 - [When Something Goes Wrong, the Document Is at Fault](#when-something-goes-wrong-the-document-is-at-fault)
 - [Your CLAUDE.md Gets Deleted](#your-claudemd-gets-deleted)
 - [The Long Session Is the Expensive One](#the-long-session-is-the-expensive-one)
+- [What a Record Keeps](#what-a-record-keeps)
+  - [Keep What Does the Next Job](#keep-what-does-the-next-job)
+  - [One Home per Entity](#one-home-per-entity)
+  - [Trim by Form](#trim-by-form)
 - [The Honest Parts](#the-honest-parts)
 - [If Your Repo Has a Test Corpus](#if-your-repo-has-a-test-corpus)
 - [Platform Facts Expire](#platform-facts-expire)
@@ -374,6 +378,28 @@ What separation doesn't catch is a single agent spinning its wheels: reading the
 You can measure how long your own agents run. `wf-runlength` reads a project's saved conversations and reports the spread. Against this repository, the median background helper peaks around 67,000 tokens of history, and the median main session around 227,000, already more than a small model can hold in mind at once, with the longest sessions near a million. A token is about three-quarters of a word. It's what the model reads, and what you're billed for. That is what the problem looks like on a real project.
 
 Three caveats. Claude Code won't tell the guard how full a conversation has gotten, so the guard watches behavior, not size: it catches loops. It can't see a large-but-productive session, and that healthy-but-huge conversation is the part no automatic check can save. The rising cost is plain arithmetic and certain; that a long conversation reasons worse is documented elsewhere and not measured here, so nothing in this project refuses your work on its basis. And the guard ships switched off. Wiring it changes how every agent behaves, so it's a step you take deliberately, the day you decide you want it.
+
+## What a Record Keeps
+
+Every file an employee preloads is paid for on every spawn, so what a record holds decides what the whole company pays. A record is there to help with the next job. It is not the story of the last one.
+
+### Keep What Does the Next Job
+
+**A record keeps what a crew member needs to do the next job: the rule, the item's data in its home record, and the decision as one line with a pointer to its source. The conversation that produced it is dropped once the job closes. Git holds history, so no record appends its own edit history.**
+
+A short decision with its pointer stays, because it helps the crew do the job. The narrative goes, and so does a quote copied into several places.
+
+### One Home per Entity
+
+**An entity's details (an actor, a prop, a location) live only in its home record. Every other file names it by id. Removing an entity means editing its home record plus the references a grep for its id finds.**
+
+When details are copied inline, removing two actors means touching hundreds of files.
+
+### Trim by Form
+
+The test for what stays is form, not how often a rule fires. A rule that rarely fires can be the most valuable one a project has. A rule stays if it changes what an agent does next time, in any setting, and when it is refined it is rewritten in place. What goes is the path to the rule: chained quotes, dates, back-and-forth, superseded versions still narrated, case-specific names, and the same quote in several files. The constitution's own entries follow this form (`workforce/references/procedures/principles.md` § Entry shape).
+
+The same form test applies to handbooks: a trim removes narrative and history, never procedure that works.
 
 ## The Honest Parts
 
