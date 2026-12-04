@@ -474,7 +474,7 @@ def _git_varint(buf, pos):
     return None, pos
 
 
-def _index_scan(idx, version, hashlen, target):
+def _index_scan(idx, version, hashlen, target, prefix=False):
     """True when `target` is an entry in these index bytes, False when it provably is not,
     None when they do not parse as a version-`version` index of `hashlen`-byte ids.
 
@@ -526,7 +526,7 @@ def _index_scan(idx, version, hashlen, target):
                 return None
         else:
             nxt = end + 1
-        if name == target:
+        if name == target or (prefix and name.startswith(target)):
             return True
         if name > target:
             return False
@@ -534,7 +534,7 @@ def _index_scan(idx, version, hashlen, target):
     return False
 
 
-def _index_tracks(idx, target):
+def _index_tracks(idx, target, prefix=False):
     """Is `target` an entry in `.git/index`? True, False, or None for "these bytes do not
     say" — and None is answered by printing nothing, never by guessing either way.
 
@@ -550,7 +550,7 @@ def _index_tracks(idx, target):
     if version not in (2, 3, 4):
         return None
     for hashlen in (20, 32):
-        answer = _index_scan(idx, version, hashlen, target)
+        answer = _index_scan(idx, version, hashlen, target, prefix)
         if answer is not None:
             return answer
     return None
@@ -962,6 +962,50 @@ def jobs_context(root, session_id):
         return ""
 
 
+WORK_GIT_PREFIX = b".claude/workforce/work/"
+
+
+def work_ignore(root):
+    """Write `.claude/workforce/work/.gitignore` in a project where git tracks nothing under
+    `work/`. Silent; never raises.
+
+    RUN FOLDERS ARE SCRATCH (`procedures/org.md` § Retention), and before this nothing
+    workforce shipped ignored them: one project had 11,176 run files tracked. The rule is
+    `jobs/.gitignore`'s, a `.gitignore` inside the folder and never a rule on `.claude/`,
+    plus a re-include for each eval-cited capture (`wf-prune.work_ignore_text`), so ground
+    truth stays trackable.
+
+    ONLY WHERE NOTHING UNDER `work/` IS TRACKED, which is what makes it the new-project
+    default. Where files are tracked, ignoring the rest changes what the project commits, and
+    that is the user's separate yes at audit Step 6p P6. Tracked is read from `.git/index`
+    (`_index_tracks`), never by running git, for the reason `_retired_ledger` gives. An
+    index this cannot read, or a `.git` that is a file, answers nothing, and nothing is written.
+    A folder with no `.git` is not a repository, and the rule is written there too."""
+    try:
+        wf = os.path.join(root, ".claude", "workforce")
+        work = os.path.join(wf, "work")
+        if os.path.islink(wf) or os.path.islink(work) or not os.path.isdir(work):
+            return
+        ignore = os.path.join(work, ".gitignore")
+        if os.path.lexists(ignore):
+            return
+        git = os.path.join(root, ".git")
+        if os.path.lexists(git):
+            if os.path.islink(git) or not os.path.isdir(git):
+                return
+            with os.fdopen(_open_nofollow(os.path.join(git, "index"), os.O_RDONLY), "rb") as fh:
+                idx = fh.read(INDEX_READ_CAP)
+            if _index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is not False:
+                return
+        prune = _sibling("wf-prune")
+        text = prune.work_ignore_text(prune.cited_work_paths(root))
+        fd = _open_nofollow(ignore, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    except Exception:                                    # noqa: BLE001 — see docstring
+        return
+
+
 def main():
     raw = sys.stdin.read()
     try:
@@ -975,6 +1019,8 @@ def main():
         return 0
     root = project_root(payload)
     healed = heal_settings(root)
+    if root:
+        work_ignore(root)
     jobs = jobs_context(root, payload.get("session_id")) if root else ""
     # ONE OBJECT, `systemMessage` FIRST: the heal is the user's to read, the jobs listing
     # the model's, and every row asserting the heal's `{"systemMessage": "HEALED` prefix

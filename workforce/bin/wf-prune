@@ -1,0 +1,1670 @@
+#!/usr/bin/env python3
+"""wf-prune — what a project's run scratch holds, what of it is still needed, and the rest.
+
+Audit Step 6p (`procedures/audit/step-6p-prune.md`) runs it. `procedures/org.md` § Retention
+states the rule it applies: a closed run keeps its one outcome line and its small records, and
+its megabytes go. Before this script, that sentence had no step and no script, and one project
+measured 878 run folders, 14,504 files and 2.0 GB under `work/`, with 11,176 of them tracked
+by git. Reads of those folders returned 321 MB of 940 MB of the tool results in its sessions,
+so the folders cost context as well as disk.
+
+THE DEFAULT MODE NEVER DELETES. With no `--execute` it prints, or with `--json` emits, five
+things:
+
+  1. the inventory of `work/`, `jobs/`, `issues/`, stamp and queue files, root-level
+     handoffs and the files git tracks there, with sizes and ages;
+  2. the classification of every entry: KEEP with its reason, DROP, or PROPOSE (bloat the
+     delete path may not touch);
+  3. the plan: the delete units, their bytes and files, and a digest `--execute` binds to;
+  4. the outcome lines it would write to `.claude/workforce/outcomes.md`;
+  5. the findings, each tagged with the bloat pattern (`B1`..`B8`, the step file's
+     destination map) whose mechanical signal it is.
+
+KEEP, and why each one stays:
+  eval-cited      a path an eval case under `.claude/workforce/evals/` names: ground truth.
+                  A citation that resolves to nothing keeps its whole run
+  open-job        a `jobs/` folder not yet closed, and any run its JOB.md names
+  held            touched within --hold-minutes, or a job whose session's transcript was
+                  (the handoff skill's held test)
+  current-run     the run doing this prune, and the `.current-run` pointer's run
+  queue-pending   a run an unfinished stamp or queue file still names
+  record          `*.spawn` edges and `probe-verdicts.*`: the run's telemetry, re-read by
+                  `wf-org-chart`, `wf-stamp` and `wf-conform`
+  undo            `staging/` trees, the conversion undo `wf-conform` proves on disk
+  gate-history    reports of an employee that owns records and has no eval set yet: audit
+                  Step 5f counts them, and zero would read as "never ran"
+  final-report    the newest OUTPUT*/HANDOFF* report of a closed run, until a later prune
+                  finds its outcome line already written
+  link            a run or job folder that is itself a symlink
+  name            a run or job folder whose name is not letters, digits, `.`, `_`, `-`
+
+DROP is everything else in a closed run or closed job, every loose file at `work/`'s top
+level, and every `from-*` folder nested below depth 1 in a job (pattern B7).
+
+`--execute --plan PLAN` deletes, and only after all of this:
+  * the classification is computed again, and only units that are in PLAN and still DROP
+    are deleted. A unit new since PLAN is listed and kept;
+  * each unit passes the guard: it lies under `.claude/workforce/work/` or `jobs/`, its run
+    or job name passes the name rule, no component is `.` or `..`, no directory on its path
+    is a link, and the unit itself is not a link;
+  * ONE backup of every unit, written OUTSIDE the project (default
+    `~/.claude-backups/prune/<project>-<hash>/`), temp file, verified, then renamed, the
+    `procedures/backup.md` Step 2 and 3 mechanism. It is refused if no backup can be made;
+  * each closed run's outcome line is appended to `outcomes.md`, unless a line for that id
+    is already there. The line is built from the run's report (a verdict line, else its
+    first heading), never from a transcript.
+It then measures the tree again and prints before and after.
+
+`--untrack-work` (P6) shows what untracking would do: the tracked count, the eval-cited
+exceptions, and the `work/.gitignore` text. With `--execute` it writes that file and runs
+`git rm -r --cached` on every tracked path under `work/` that is not an exception.
+`--history-command` prints the history rewrite command and runs nothing.
+
+Exit codes
+    0  measured, or executed with nothing refused
+    1  --execute refused a unit, or could not back up and deleted nothing
+    2  usage error, or the tree could not be read
+
+Usage
+    wf-prune --root DIR [--json] [--plan-out PATH] [--current-run ID] [--hold-minutes N]
+    wf-prune --root DIR --execute --plan PATH [--backup-dir DIR] [--current-run ID]
+    wf-prune --root DIR --untrack-work [--execute]
+    wf-prune --root DIR --history-command
+"""
+
+import argparse
+import datetime
+import fnmatch
+import glob
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import time
+import zipfile
+
+WF_REL = os.path.join(".claude", "workforce")
+WORK_REL = os.path.join(WF_REL, "work")
+JOBS_REL = os.path.join(WF_REL, "jobs")
+ISSUES_REL = os.path.join(WF_REL, "issues")
+EVALS_REL = os.path.join(WF_REL, "evals")
+OUTCOMES_REL = os.path.join(WF_REL, "outcomes.md")
+# The handoff and working-files skills create the file with this header too.
+OUTCOMES_HEADER = "# Job outcomes: one line per closed job"
+GIT_WORK = ".claude/workforce/work/"
+
+# The handoff skill's step 6 name rule: letters, digits, `.`, `_`, `-`, never a leading `.`.
+NAME_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+SID_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+REPORT_RX = re.compile(r"^(?:OUTPUT|HANDOFF)[^/]*\.md$")
+RECORD_RX = re.compile(r"(?:\.spawn|^probe-verdicts\.(?:tsv|md))$")
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff",
+             ".mp4", ".webm", ".mov", ".mkv", ".avi", ".exr", ".psd"}
+TEXT_EXT = {".md", ".txt", ".json", ".jsonl", ".yml", ".yaml", ".toml", ".tsv", ".csv"}
+# Folders whose copies are bloat when the same text or bytes live elsewhere (B1).
+COPY_DIRS = {"before", "backup", "backups", "staged", "scratch", "doc-run", "tmp", "old",
+             "archive", "snapshot", "snapshots"}
+# A test fixture's copy is intended test input and is never flagged.
+FIXTURE_DIRS = {"fixtures", "fixture", "tests", "test", "testdata", "__fixtures__"}
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build",
+             "target", ".claude-backups", "worktrees", ".mypy_cache", ".pytest_cache"}
+GENERIC_NAMES = {"assets", "images", "image", "docs", "doc", "src", "data", "test", "tests",
+                 "scripts", "script", "references", "reference", "templates", "template",
+                 "output", "outputs", "input", "inputs", "notes", "examples", "example",
+                 "config", "configs", "lib", "libs", "tools", "utils", "common", "shared",
+                 "public", "static", "media", "files", "misc", "other", "draft", "drafts"}
+FINISHED = {"done", "finished", "failed", "removed", "cancelled", "canceled", "complete",
+            "completed", "closed", "stale"}
+DATE_RX = re.compile(r"\b20\d\d-\d\d-\d\d\b")
+QUOTE_RX = re.compile(r"\"([^\"\n]{40,400})\"|\u201c([^\u201d\n]{40,400})\u201d")
+HISTORY_RX = re.compile(r"\[(?:edited|rehomed|renamed|moved|updated|revised|amended|was)\b"
+                        r"[^\]\n]{0,400}", re.I)
+WAS_RX = re.compile(r"\b(?:note|value|field|text|entry) was\b", re.I)
+SUPERSEDE_RX = re.compile(r"\b(?:superseded|no longer|was removed|removed on|retired on|"
+                          r"replaced by|previously|until 20\d\d-\d\d-\d\d)\b", re.I)
+TURN_RX = re.compile(r"^\s*(?:[-*>]\s*)?(?:\*\*)?\[?(?:20\d\d-\d\d-\d\d[T ]\d\d:\d\d|"
+                     r"(?:user|assistant|producer|operator|human|claude|q|a)\s*(?:\*\*)?"
+                     r"\s*[:>])", re.I)
+DECISION_RX = re.compile(r"\b(?:decision|decided|outcome|verdict|resolved|closed)\b", re.I)
+PROMPT_KEY_RX = re.compile(r"prompt|message|ask|request|said|text", re.I)
+VERDICT_LINE_RX = re.compile(
+    r"^\s*(?:\*\*)?(?:VERDICT|RESULT|STATE|STATUS)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(\S.*)$", re.I)
+VOCAB_RX = re.compile(r"^\s*((?:PASS|FAIL|BLOCKED|QUESTION|AMBIGUOUS)\b.*)$")
+OUTCOME_ID_RX = re.compile(r"^- \d{4}-\d{2}-\d{2} (\S+?):")
+
+DEFAULT_HOLD_MINUTES = 60
+MAX_TEXT = 1 << 20
+MAX_WALK = 200_000
+
+
+def _sibling(name):
+    """A sibling script imported by path, as `wf-heal` imports `wf-task-tag`."""
+    sys.dont_write_bytecode = True
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    modname = name.replace("-", "_")
+    spec = importlib.util.spec_from_loader(
+        modname, importlib.machinery.SourceFileLoader(modname, path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _posix(rel):
+    return rel.replace(os.sep, "/")
+
+
+def _read(path, cap=MAX_TEXT):
+    """Text of a regular file that is not a link, or None."""
+    try:
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > cap:
+            return None
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read(cap)
+    except OSError:
+        return None
+
+
+def _defang(text, cap=200):
+    """One line of untrusted text: control characters out, whitespace collapsed, capped."""
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", str(text or ""))
+    text = re.sub(r"\s+", " ", text).strip()
+    return text if len(text) <= cap else text[:cap - 1].rstrip() + "\u2026"
+
+
+# ── Walking ───────────────────────────────────────────────────────────────────
+
+def walk_entries(top):
+    """Every entry under `top`, never following a link: (rel, kind, size, mtime).
+
+    kind is 'file', 'link' or 'dir'. A link is an entry of its own and is not entered."""
+    out = []
+    stack = [""]
+    while stack:
+        rel = stack.pop()
+        d = os.path.join(top, rel) if rel else top
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            r = os.path.join(rel, n) if rel else n
+            try:
+                st = os.lstat(os.path.join(top, r))
+            except OSError:
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                out.append((r, "link", 0, st.st_mtime))
+            elif stat.S_ISDIR(st.st_mode):
+                out.append((r, "dir", 0, st.st_mtime))
+                stack.append(r)
+            elif stat.S_ISREG(st.st_mode):
+                out.append((r, "file", st.st_size, st.st_mtime))
+    return out
+
+
+def file_kind(rel):
+    """The bloat class a file under a run is counted in, for the table."""
+    parts = rel.split(os.sep)
+    base = parts[-1]
+    if RECORD_RX.search(base):
+        return "record"
+    if REPORT_RX.match(base):
+        return "report"
+    for p in parts[:-1]:
+        low = p.lower()
+        if low == "staging":
+            return "staging"
+        if low.startswith("doc-run"):
+            return "doc-run"
+        if low.startswith("before"):
+            return "before"
+        if low == "runs":
+            return "runs"
+        if low.startswith("probe") or low.startswith("re-probe") or low.startswith("reprobe"):
+            return "probe"
+    if os.path.splitext(base)[1].lower() in IMAGE_EXT:
+        return "image"
+    return "other"
+
+
+# ── Eval citations ────────────────────────────────────────────────────────────
+
+CITE_RX = re.compile(r"(?<![A-Za-z0-9_-])work/([^\s`'\"|<>\]]+)")
+
+
+def eval_citations(root):
+    """Paths under `work/` that any file under `evals/` names, as relative paths or globs.
+
+    Read as data: a citation is only ever matched against what exists under `work/`, and a
+    `..` component discards it. A bare `work/` names no capture and is skipped."""
+    evals = os.path.join(root, EVALS_REL)
+    cites = set()
+    if not os.path.isdir(evals) or os.path.islink(evals):
+        return []
+    for rel, kind, _s, _m in walk_entries(evals):
+        if kind != "file":
+            continue
+        text = _read(os.path.join(evals, rel))
+        if not text:
+            continue
+        for m in CITE_RX.finditer(text):
+            c = m.group(1).rstrip(".,;:)*")
+            parts = [p for p in c.split("/") if p]
+            if not parts or any(p in (".", "..") for p in parts):
+                continue
+            cites.add("/".join(parts) + ("/" if c.endswith("/") else ""))
+    return sorted(cites)
+
+
+def resolve_citations(root, cites):
+    """{work-relative path: citation} for every existing path a citation names.
+
+    A glob is expanded; a plain path that does not exist protects its whole run, because a
+    citation cut short by a character the pattern stops at must still keep its capture."""
+    work = os.path.join(root, WORK_REL)
+    out = {}
+    for c in cites:
+        c0 = c.rstrip("/")
+        if any(ch in c0 for ch in "*?["):
+            for p in glob.glob(os.path.join(glob.escape(work), c0)):
+                out[os.path.relpath(p, work)] = c
+            continue
+        p = os.path.join(work, *c0.split("/"))
+        if os.path.lexists(p):
+            out[os.path.relpath(p, work)] = c
+        else:
+            run = c0.split("/")[0]
+            if os.path.lexists(os.path.join(work, run)):
+                out[run] = c
+    return out
+
+
+def cited(rel, cite_map):
+    """The citation protecting work-relative `rel` (it, an ancestor, or a descendant)."""
+    for c, src in cite_map.items():
+        if rel == c or rel.startswith(c + os.sep) or c.startswith(rel + os.sep):
+            return src
+    return None
+
+
+# ── Jobs ──────────────────────────────────────────────────────────────────────
+
+def read_job(path):
+    """The `key: value` lines of a JOB.md, as data, or None."""
+    text = _read(path, 65536)
+    if text is None:
+        return None
+    job = {}
+    for line in text.splitlines():
+        m = re.match(r"^([a-z][a-z-]*):\s*(.*)$", line)
+        if m and m.group(1) not in job:
+            job[m.group(1)] = m.group(2).strip()
+    job["_text"] = text
+    return job
+
+
+def config_roots():
+    home = os.path.expanduser("~")
+    roots = []
+    env = os.environ.get("CLAUDE_CONFIG_DIR")
+    if env:
+        roots.append(env)
+    try:
+        for n in sorted(os.listdir(home)):
+            p = os.path.join(home, n)
+            if n.startswith(".claude") and os.path.isdir(p) and p not in roots:
+                roots.append(p)
+    except OSError:
+        pass
+    return roots
+
+
+def session_live(sid, now, hold_s):
+    """The handoff skill's held test: that session's transcript changed within the window."""
+    if not sid or not SID_RX.match(sid):
+        return False
+    for c in config_roots():
+        for p in glob.glob(os.path.join(glob.escape(c), "projects", "*",
+                                        glob.escape(sid) + ".jsonl")):
+            try:
+                if now - os.stat(p).st_mtime < hold_s:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def last_write(folder_stat, files):
+    """When a folder's work last moved: its newest file. A folder's own mtime is read only
+    when it holds no file, because deleting anything inside a folder moves its mtime, and a
+    prune would otherwise make every folder it touched read as held."""
+    if files:
+        return max(e[3] for e in files)
+    return folder_stat.st_mtime
+
+
+def from_depth(entries):
+    """Deepest chain of nested `from-*` folders in a job, and the depth-2+ folders."""
+    deepest, nested = 0, []
+    for rel, kind, _s, _m in entries:
+        if kind != "dir":
+            continue
+        parts = rel.split(os.sep)
+        chain = 0
+        for i, p in enumerate(parts):
+            if p.startswith("from-"):
+                chain += 1
+                if chain == 2 and i == len(parts) - 1:
+                    nested.append(rel)
+            else:
+                break
+        deepest = max(deepest, chain)
+    return deepest, nested
+
+
+# ── Judgment roles with no eval set (Step 5f counts their reports) ──────────────
+
+def gate_history_names(root):
+    agents = os.path.join(root, ".claude", "agents")
+    names = set()
+    if not os.path.isdir(agents):
+        return names
+    for rel, kind, _s, _m in walk_entries(agents):
+        if kind != "file" or not rel.endswith(".md"):
+            continue
+        text = _read(os.path.join(agents, rel), 262144) or ""
+        m = re.search(r"owns-records:\s*([^|>\n]*)", text)
+        if not m or m.group(1).strip() in ("", "(none)", "none"):
+            continue
+        name = os.path.basename(rel)[:-3]
+        if not os.path.exists(os.path.join(root, EVALS_REL, name + ".md")):
+            names.add(name)
+    return names
+
+
+# ── Stamps and queues (inventoried and proposed; outside the delete root) ──────
+
+def stamp_queue_files(root):
+    """[(project-relative path, size, finished, [run names it names], is_queue)].
+
+    A queue entry is work still to run until its status says it ended, so an unfinished one
+    holds the runs it names. A stamp is the record of a check that already ran: it holds
+    nothing, and it is finished once every run it names is closed."""
+    base = os.path.join(root, ".claude")
+    out = []
+    if not os.path.isdir(base):
+        return out
+    skip = {os.path.join(root, WORK_REL), os.path.join(root, JOBS_REL),
+            os.path.join(root, ".claude", "worktrees")}
+    for dp, dns, fns in os.walk(base, followlinks=False):
+        if dp in skip:
+            dns[:] = []
+            continue
+        dns[:] = [d for d in dns if d not in SKIP_DIRS and os.path.join(dp, d) not in skip]
+        if os.path.basename(dp).lower() not in ("stamps", "queue", "queues"):
+            continue
+        for fn in sorted(fns):
+            p = os.path.join(dp, fn)
+            text = _read(p, 4 << 20)
+            if text is None:
+                continue
+            finished, names = False, []
+            try:
+                data = json.loads(text)
+            except ValueError:
+                data = None
+            if isinstance(data, dict):
+                st_ = str(data.get("status") or data.get("result") or "").lower()
+                finished = st_ in FINISHED or bool(data.get("finished"))
+            for m in re.finditer(r"\.claude/workforce/work/([^\s'\"\\]+)", text):
+                names.append(m.group(1).split("/")[0])
+            out.append((os.path.relpath(p, root), os.path.getsize(p), finished,
+                        sorted(set(names)), os.path.basename(dp).lower() != "stamps"))
+    return out
+
+
+# ── Outcome lines ─────────────────────────────────────────────────────────────
+
+def outcome_ids(root):
+    text = _read(os.path.join(root, OUTCOMES_REL)) or ""
+    ids = set()
+    for line in text.splitlines():
+        m = OUTCOME_ID_RX.match(line)
+        if m:
+            ids.add(m.group(1))
+    return ids
+
+
+def report_summary(path):
+    """What the report says happened: a verdict line, else its first heading, else its
+    first non-empty line. Never more than one line, and never read from a transcript."""
+    text = _read(path, 262144) or ""
+    first_heading = first_line = ""
+    for line in text.splitlines()[:400]:
+        m = VERDICT_LINE_RX.match(line) or VOCAB_RX.match(line)
+        if m:
+            return _defang(m.group(1))
+        s = line.strip()
+        if s.startswith("#") and not first_heading:
+            first_heading = s.lstrip("#").strip()
+            first_heading = re.sub(r"^OUTPUT\s*[:\-\u2014]+\s*", "", first_heading, flags=re.I)
+        elif s and not first_line and not s.startswith(">"):
+            first_line = s
+    return _defang(first_heading or first_line or "no report text")
+
+
+def outcome_line(run_id, report_rel, report_path, pointer, when):
+    date = datetime.date.fromtimestamp(when).isoformat()
+    what = report_summary(report_path) if report_path else "closed with no report"
+    where = _posix(report_rel) if report_rel else f"work/{run_id}"
+    return f"- {date} {run_id}: {what}, {where} ({pointer})"
+
+
+# ── Inventory and classification ─────────────────────────────────────────────
+
+class Plan:
+    def __init__(self):
+        self.keep = []       # {"path","reason","bytes","files"}
+        self.drop = []       # {"path","bytes","files","kinds","owner"}
+        self.propose = []    # {"path","bytes","reason"}
+        self.leftovers = []  # {"path","reason"}
+        self.outcomes = []   # {"id","line"}
+        self.findings = []
+        self.inventory = {}
+
+
+def _subtree_units(top_rel, entries, keep_of, base_rel):
+    """Minimal delete units under a folder: whole subtrees with nothing kept, else files.
+
+    `entries` are relative to the folder; `keep_of(rel)` gives a reason or None. Returns
+    (units, kept) where units are (rel, bytes, files, kinds) and kept is (rel, reason)."""
+    has_keep = {}
+    kept = []
+    for rel, kind, _s, _m in entries:
+        if kind == "dir":
+            continue
+        reason = keep_of(rel)
+        if reason:
+            kept.append((rel, reason))
+            parts = rel.split(os.sep)
+            for i in range(len(parts)):
+                has_keep[os.sep.join(parts[:i])] = True
+    by_dir = {}
+    for rel, kind, size, _m in entries:
+        parent = os.path.dirname(rel)
+        by_dir.setdefault(parent, []).append((rel, kind, size))
+    units = []
+
+    def sizes(rel_dir):
+        b = f = 0
+        kinds = {}
+        for r, k, s, _m in entries:
+            if r == rel_dir or r.startswith(rel_dir + os.sep):
+                if k != "dir":
+                    b += s
+                    f += 1
+                    kd = file_kind(r)
+                    kinds[kd] = [kinds.get(kd, [0, 0])[0] + 1, kinds.get(kd, [0, 0])[1] + s]
+        return b, f, kinds
+
+    def visit(rel_dir):
+        for rel, kind, size in by_dir.get(rel_dir, []):
+            if kind == "dir":
+                if has_keep.get(rel):
+                    visit(rel)
+                else:
+                    b, f, kinds = sizes(rel)
+                    units.append((os.path.join(base_rel, rel), b, f, kinds))
+            elif not keep_of(rel):
+                units.append((os.path.join(base_rel, rel), size, 1,
+                              {file_kind(rel): [1, size]}))
+    if not has_keep.get(""):
+        b2, f2, k2 = 0, 0, {}
+        for rel, kind, size, _m in entries:
+            if kind != "dir":
+                b2 += size
+                f2 += 1
+                kd = file_kind(rel)
+                k2[kd] = [k2.get(kd, [0, 0])[0] + 1, k2.get(kd, [0, 0])[1] + size]
+        return [(base_rel, b2, f2, k2)], kept
+    visit("")
+    return units, kept
+
+
+def classify(root, now, hold_s, current_run=None):
+    plan = Plan()
+    work = os.path.join(root, WORK_REL)
+    jobs = os.path.join(root, JOBS_REL)
+    cites = eval_citations(root)
+    cite_map = resolve_citations(root, cites)
+    gate_names = gate_history_names(root)
+    already = outcome_ids(root)
+    stamps = stamp_queue_files(root)
+
+    pointer_runs = set()
+    for p in (os.path.join(work, ".current-run"), os.path.join(root, WF_REL, ".current-run")):
+        t = (_read(p, 4096) or "").strip().splitlines()
+        if t and NAME_RX.match(t[0].strip()):
+            pointer_runs.add(t[0].strip())
+    if current_run:
+        pointer_runs.add(current_run)
+
+    # Jobs first: an open job's JOB.md can hold a run.
+    job_rows = []
+    job_named_runs = set()
+    if os.path.isdir(jobs) and not os.path.islink(jobs):
+        for name in sorted(os.listdir(jobs)):
+            p = os.path.join(jobs, name)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if not stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode):
+                continue
+            job_rows.append(name)
+            jm = read_job(os.path.join(p, "JOB.md")) if not stat.S_ISLNK(st.st_mode) else None
+            if jm:
+                for m in re.finditer(r"(?:\.claude/workforce/)?work/([A-Za-z0-9][A-Za-z0-9._-]*)",
+                                     jm["_text"]):
+                    if not str(jm.get("handoff", "")).startswith("consumed"):
+                        job_named_runs.add(m.group(1))
+
+    pending_runs = set()
+    for rel, size, finished, names, is_queue in stamps:
+        if is_queue and not finished:
+            pending_runs.update(names)
+
+    # ── work/ ──
+    inv_work = {"runs": 0, "loose_files": 0, "files": 0, "bytes": 0, "older_than_7d": 0,
+                "kinds": {}}
+    closed_runs = []
+    if os.path.isdir(work) and not os.path.islink(work):
+        for name in sorted(os.listdir(work)):
+            p = os.path.join(work, name)
+            rel = os.path.join(WORK_REL, name)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) or (stat.S_ISLNK(st.st_mode) and not os.path.isdir(p)):
+                inv_work["loose_files"] += 1
+                inv_work["files"] += 1
+                inv_work["bytes"] += st.st_size if stat.S_ISREG(st.st_mode) else 0
+                if name.startswith("."):
+                    plan.keep.append({"path": _posix(rel), "reason": "dotfile",
+                                      "bytes": st.st_size, "files": 1})
+                elif stat.S_ISLNK(st.st_mode):
+                    plan.keep.append({"path": _posix(rel), "reason": "link", "bytes": 0,
+                                      "files": 1})
+                elif cited(name, cite_map):
+                    plan.keep.append({"path": _posix(rel), "reason": "eval-cited",
+                                      "bytes": st.st_size, "files": 1})
+                elif now - st.st_mtime < hold_s:
+                    plan.keep.append({"path": _posix(rel), "reason": "held",
+                                      "bytes": st.st_size, "files": 1})
+                elif not NAME_RX.match(name):
+                    plan.keep.append({"path": _posix(rel), "reason": "name",
+                                      "bytes": st.st_size, "files": 1})
+                else:
+                    plan.drop.append({"path": _posix(rel), "bytes": st.st_size, "files": 1,
+                                      "kinds": {file_kind(name): [1, st.st_size]},
+                                      "owner": name})
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                plan.keep.append({"path": _posix(rel), "reason": "link", "bytes": 0, "files": 0})
+                continue
+            if not stat.S_ISDIR(st.st_mode):
+                continue
+            inv_work["runs"] += 1
+            entries = walk_entries(p)
+            files = [e for e in entries if e[1] != "dir"]
+            b = sum(e[2] for e in files)
+            newest = last_write(st, files)
+            inv_work["files"] += len(files)
+            inv_work["bytes"] += b
+            if now - newest > 7 * 86400:
+                inv_work["older_than_7d"] += 1
+            for r, k, s, _m in files:
+                kd = file_kind(r)
+                row = inv_work["kinds"].setdefault(kd, {"files": 0, "bytes": 0})
+                row["files"] += 1
+                row["bytes"] += s
+            whole = None
+            if not NAME_RX.match(name):
+                whole = "name"
+            elif name in pointer_runs:
+                whole = "current-run"
+            elif now - newest < hold_s:
+                whole = "held"
+            elif name in job_named_runs:
+                whole = "open-job"
+            elif name in pending_runs:
+                whole = "queue-pending"
+            if whole:
+                plan.keep.append({"path": _posix(rel), "reason": whole, "bytes": b,
+                                  "files": len(files)})
+                continue
+            closed_runs.append(name)
+            reports = sorted(((m, r) for r, k, s, m in files
+                              if k == "file" and REPORT_RX.match(os.path.basename(r))),
+                             reverse=True)
+            final = reports[0][1] if reports and name not in already else None
+
+            def keep_of(r, name=name, final=final, p=p):
+                c = cited(os.path.join(name, r), cite_map)
+                if c:
+                    return "eval-cited"
+                if os.path.islink(os.path.join(p, r)):
+                    return "link"
+                base = os.path.basename(r)
+                parts = r.split(os.sep)
+                if RECORD_RX.search(base):
+                    return "record"
+                if "staging" in parts[:-1]:
+                    return "undo"
+                if REPORT_RX.match(base) and len(parts) >= 2 and parts[-2] in gate_names:
+                    return "gate-history"
+                if r == final:
+                    return "final-report"
+                return None
+            units, kept = _subtree_units(name, entries, keep_of, rel)
+            for r, reason in kept:
+                size = next((e[2] for e in entries if e[0] == r), 0)
+                plan.keep.append({"path": _posix(os.path.join(rel, r)), "reason": reason,
+                                  "bytes": size, "files": 1})
+            for u, ub, uf, kinds in units:
+                plan.drop.append({"path": _posix(u), "bytes": ub, "files": uf, "kinds": kinds,
+                                  "owner": name})
+            if units and name not in already:
+                rp = os.path.join(p, final) if final else None
+                rrel = os.path.join("work", name, final) if final else None
+                plan.outcomes.append({"id": name, "report": _posix(rrel) if rrel else None,
+                                      "_path": rp, "_when": newest, "_kind": "run"})
+    plan.inventory["work"] = inv_work
+
+    # ── jobs/ ──
+    inv_jobs = {"folders": 0, "files": 0, "bytes": 0, "max_from_depth": 0, "open": 0}
+    for name in job_rows:
+        p = os.path.join(jobs, name)
+        rel = os.path.join(JOBS_REL, name)
+        st = os.lstat(p)
+        inv_jobs["folders"] += 1
+        if stat.S_ISLNK(st.st_mode):
+            plan.keep.append({"path": _posix(rel), "reason": "link", "bytes": 0, "files": 0})
+            continue
+        entries = walk_entries(p)
+        files = [e for e in entries if e[1] != "dir"]
+        b = sum(e[2] for e in files)
+        inv_jobs["files"] += len(files)
+        inv_jobs["bytes"] += b
+        depth, nested = from_depth(entries)
+        inv_jobs["max_from_depth"] = max(inv_jobs["max_from_depth"], depth)
+        jm = read_job(os.path.join(p, "JOB.md"))
+        newest = last_write(st, files)
+        held =(now - newest < hold_s) or (jm and session_live(jm.get("session", ""), now,
+                                                                 hold_s))
+        consumed = bool(jm) and str(jm.get("handoff", "")).startswith("consumed")
+        if not NAME_RX.match(name):
+            plan.keep.append({"path": _posix(rel), "reason": "name", "bytes": b,
+                              "files": len(files)})
+            continue
+        if held:
+            plan.keep.append({"path": _posix(rel), "reason": "held", "bytes": b,
+                              "files": len(files)})
+            continue
+        if consumed:
+            plan.drop.append({"path": _posix(rel), "bytes": b, "files": len(files),
+                              "kinds": {"job": [len(files), b]}, "owner": name})
+            if name not in already:
+                plan.outcomes.append({"id": name, "report": _posix(os.path.join(
+                    "jobs", name, "JOB.md")), "_path": None, "_goal": jm.get("goal", ""),
+                    "_when": newest})
+            continue
+        inv_jobs["open"] += 1
+        for n in nested:
+            nb = sum(e[2] for e in files if e[0].startswith(n + os.sep))
+            nf = sum(1 for e in files if e[0].startswith(n + os.sep))
+            plan.drop.append({"path": _posix(os.path.join(rel, n)), "bytes": nb, "files": nf,
+                              "kinds": {"from-nested": [nf, nb]}, "owner": name})
+        kept_b = b - sum(sum(e[2] for e in files if e[0].startswith(n + os.sep))
+                         for n in nested)
+        plan.keep.append({"path": _posix(rel), "reason": "open-job", "bytes": kept_b,
+                          "files": len(files)})
+    plan.inventory["jobs"] = inv_jobs
+
+    # ── issues/, stamps and queues, root handoffs (inventory; PROPOSE only) ──
+    issues = os.path.join(root, ISSUES_REL)
+    ib = inf = 0
+    if os.path.isdir(issues) and not os.path.islink(issues):
+        for r, k, s, _m in walk_entries(issues):
+            if k == "file":
+                ib += s
+                inf += 1
+    plan.inventory["issues"] = {"files": inf, "bytes": ib}
+    sq_fin = [s for s in stamps if s[2] or (s[3] and all(n in closed_runs for n in s[3]))]
+    plan.inventory["stamps_queues"] = {
+        "files": len(stamps), "bytes": sum(s[1] for s in stamps),
+        "finished": len(sq_fin), "finished_bytes": sum(s[1] for s in sq_fin)}
+    for rel, size, finished, names, _q in sq_fin:
+        plan.propose.append({"path": _posix(rel), "bytes": size,
+                             "reason": "finished stamp or queue file, outside the delete root: "
+                                       "the tool that wrote it removes it"})
+    root_handoffs = sorted(n for n in os.listdir(root)
+                           if re.match(r"^HANDOFF.*\.md$", n, re.I)
+                           and os.path.isfile(os.path.join(root, n)))
+    plan.inventory["root_handoffs"] = len(root_handoffs)
+    for n in root_handoffs:
+        plan.propose.append({"path": n, "bytes": os.path.getsize(os.path.join(root, n)),
+                             "reason": "root-level handoff: curate its open items into a "
+                                       "handoff job, then the user removes it"})
+    plan.inventory["tracked"] = tracked_counts(root)
+    plan.inventory["eval_citations"] = cites
+    plan._closed_runs = closed_runs
+    plan._stamps = stamps
+    plan._cite_map = cite_map
+    return plan
+
+
+def tracked_counts(root):
+    """Files git tracks under work/ and jobs/, or None outside a work tree."""
+    if not os.path.exists(os.path.join(root, ".git")):
+        return None
+    out = {}
+    for key, rel in (("work", GIT_WORK), ("jobs", ".claude/workforce/jobs/")):
+        try:
+            r = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", root, "ls-files",
+                                "-z", "--", rel], capture_output=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if r.returncode != 0:
+            return None
+        out[key] = len([x for x in r.stdout.split(b"\0") if x])
+    return out
+
+
+# ── Findings B1..B8 ───────────────────────────────────────────────────────────
+
+def _fid(pattern, *keys):
+    return pattern + "-" + hashlib.sha1("\0".join(keys).encode()).hexdigest()[:10]
+
+
+def _area(rel):
+    """'fixture', 'copy' or 'live' for a project-relative path."""
+    parts = rel.split(os.sep)
+    low = [p.lower() for p in parts]
+    if any(p in FIXTURE_DIRS for p in low[:-1]):
+        return "fixture"
+    if rel.startswith(WORK_REL + os.sep) or rel.startswith(JOBS_REL + os.sep):
+        return "copy"
+    if any(p in COPY_DIRS or p.startswith("doc-run") or p.startswith("before")
+           for p in low[:-1]):
+        return "copy"
+    base = low[-1]
+    if base.endswith((".bak", ".orig")) or ".before-" in base or ".bak." in base:
+        return "copy"
+    return "live"
+
+
+def text_files(root):
+    """Project text files a record scan reads: (rel, text). Shipped workforce files skipped."""
+    out = []
+    count = 0
+    for dp, dns, fns in os.walk(root, followlinks=False):
+        rel_dp = os.path.relpath(dp, root)
+        dns[:] = sorted(d for d in dns if d not in SKIP_DIRS and not (
+            rel_dp == os.path.join(".claude", "skills") and d == "workforce"))
+        for fn in sorted(fns):
+            count += 1
+            if count > MAX_WALK:
+                return out
+            if os.path.splitext(fn)[1].lower() not in TEXT_EXT:
+                continue
+            rel = os.path.normpath(os.path.join(rel_dp, fn))
+            text = _read(os.path.join(dp, fn))
+            if text is not None:
+                out.append((rel, text))
+    return out
+
+
+def find_b1_files(root, plan):
+    """Byte-identical copies: files under a copy area whose bytes also live elsewhere."""
+    copy_sizes = {}
+    walked = 0
+    sizes = {}
+    for dp, dns, fns in os.walk(root, followlinks=False):
+        dns[:] = [d for d in dns if d not in SKIP_DIRS]
+        for fn in fns:
+            walked += 1
+            if walked > MAX_WALK:
+                break
+            p = os.path.join(dp, fn)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode) or st.st_size < 1024:
+                continue
+            rel = os.path.relpath(p, root)
+            area = _area(rel)
+            if area == "fixture":
+                continue
+            sizes.setdefault(st.st_size, []).append((rel, area))
+            if area == "copy":
+                copy_sizes[st.st_size] = True
+    findings = []
+    for size, members in sizes.items():
+        if size not in copy_sizes or len(members) < 2:
+            continue
+        groups = {}
+        for rel, area in members:
+            try:
+                h = hashlib.sha256()
+                with open(os.path.join(root, rel), "rb") as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b""):
+                        h.update(chunk)
+            except OSError:
+                continue
+            groups.setdefault(h.hexdigest(), []).append((rel, area))
+        for digest, group in groups.items():
+            copies = sorted(r for r, a in group if a == "copy")
+            live = sorted(r for r, a in group if a == "live")
+            if len(group) < 2 or not copies:
+                continue
+            keep_one = live[:1] or copies[:1]
+            extra = [c for c in copies if c not in keep_one]
+            if not extra:
+                continue
+            findings.append({
+                "pattern": "B1", "id": _fid("B1", digest), "path": keep_one[0],
+                "paths": [_posix(c) for c in extra],
+                "signal": f"{len(group)} byte-identical files, {len(extra)} of them copies "
+                          f"under job, backup or staging folders",
+                "bytes": size * len(extra), "action": "drop",
+                "detail": {"live": [_posix(x) for x in live], "sha256": digest}})
+    return findings
+
+
+def find_text_patterns(root, texts, plan):
+    findings = []
+    # B1 (quotes copied into copy areas) and B3 (one quote in several live files).
+    quotes = {}
+    for rel, text in texts + work_texts(root):
+        if _area(rel) == "fixture":
+            continue
+        seen = set()
+        for m in QUOTE_RX.finditer(text):
+            q = re.sub(r"\s+", " ", (m.group(1) or m.group(2))).strip()
+            if q not in seen:
+                seen.add(q)
+                quotes.setdefault(q, set()).add(rel)
+    for q, files in sorted(quotes.items()):
+        if len(files) < 2:
+            continue
+        copies = sorted(f for f in files if _area(f) == "copy")
+        live = sorted(f for f in files if _area(f) == "live")
+        if copies and live:
+            findings.append({
+                "pattern": "B1", "id": _fid("B1", q), "path": _posix(live[0]),
+                "paths": [_posix(c) for c in copies],
+                "signal": f"one quote in {len(files)} files, {len(copies)} of them copies",
+                "bytes": len(q) * len(copies), "action": "drop",
+                "detail": {"quote": _defang(q, 160), "live": [_posix(x) for x in live]}})
+        if len(live) >= 2:
+            findings.append({
+                "pattern": "B3", "id": _fid("B3", "quote", q), "path": _posix(live[0]),
+                "paths": [_posix(x) for x in live[1:]],
+                "signal": f"one quote in {len(live)} live files: one home, the others point "
+                          f"to it",
+                "bytes": len(q) * (len(live) - 1), "action": "curate",
+                "detail": {"quote": _defang(q, 160)}})
+    for rel, text in texts:
+        if _area(rel) != "live":
+            continue
+        # B2 self-history in records.
+        marks = HISTORY_RX.findall(text)
+        was = WAS_RX.findall(text)
+        if len(marks) + len(was) >= 2:
+            findings.append({
+                "pattern": "B2", "id": _fid("B2", rel), "path": _posix(rel), "paths": [],
+                "signal": f"{len(marks)} bracketed history markers, {len(was)} 'was' clauses",
+                "bytes": sum(len(m) for m in marks), "action": "curate", "detail": {}})
+        else:
+            for line in text.splitlines():
+                sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", line) if len(s) >= 40]
+                if len(sents) != len(set(sents)):
+                    findings.append({
+                        "pattern": "B2", "id": _fid("B2", rel, "repeat"), "path": _posix(rel),
+                        "paths": [], "signal": "a field repeats one of its own sentences",
+                        "bytes": len(line), "action": "curate", "detail": {}})
+                    break
+        # B4 conversation logged as record.
+        lines = text.splitlines()
+        turns = sum(1 for ln in lines if TURN_RX.match(ln))
+        decisions = len(DECISION_RX.findall(text))
+        if turns >= 20 and decisions * 10 < turns:
+            findings.append({
+                "pattern": "B4", "id": _fid("B4", rel), "path": _posix(rel), "paths": [],
+                "signal": f"{turns} timestamped or speaker turns, {decisions} decision words",
+                "bytes": len(text), "action": "curate", "detail": {"turns": turns}})
+        if rel.endswith(".json"):
+            bulk = _prompt_bytes(text)
+            if bulk >= 32768:
+                findings.append({
+                    "pattern": "B4", "id": _fid("B4", rel, "prompts"), "path": _posix(rel),
+                    "paths": [], "signal": f"{bulk:,} B of stored prompts or messages",
+                    "bytes": bulk, "action": "curate", "detail": {"prompt_bytes": bulk}})
+        # B3 rule buried in its backstory. A principles file is judged by the entry shape
+        # (`procedures/principles.md` § Entry shape); any other rule file by section.
+        if PRINCIPLES_END in text:
+            findings += principle_findings(rel, text, quotes)
+        elif _is_rule_file(rel):
+            for head, body in _units(text):
+                dq = sum(1 for m in QUOTE_RX.finditer(body)
+                         if DATE_RX.search(body[max(0, m.start() - 120):m.end() + 120]))
+                sup = len(SUPERSEDE_RX.findall(body))
+                if dq >= 3 or sup >= 2:
+                    findings.append({
+                        "pattern": "B3", "id": _fid("B3", rel, head), "path": _posix(rel),
+                        "paths": [], "signal": f"'{_defang(head, 60)}': {dq} dated quotes, "
+                                               f"{sup} superseded-history words",
+                        "bytes": len(body), "action": "curate",
+                        "detail": {"section": _defang(head, 120), "dated_quotes": dq,
+                                   "supersede_words": sup}})
+    findings += find_b5(root, texts)
+    return findings
+
+
+def work_texts(root):
+    """Text files under work/ and jobs/, for the quote-copy count (B1)."""
+    out = []
+    for base in (WORK_REL, JOBS_REL):
+        top = os.path.join(root, base)
+        if not os.path.isdir(top) or os.path.islink(top):
+            continue
+        for rel, kind, size, _m in walk_entries(top):
+            if kind != "file" or size > 262144:
+                continue
+            if os.path.splitext(rel)[1].lower() not in TEXT_EXT:
+                continue
+            t = _read(os.path.join(top, rel), 262144)
+            if t:
+                out.append((os.path.join(base, rel), t))
+    return out
+
+
+def _prompt_bytes(text):
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return 0
+    total = 0
+    stack = [(None, data)]
+    while stack:
+        key, v = stack.pop()
+        if isinstance(v, dict):
+            stack.extend(v.items())
+        elif isinstance(v, list):
+            stack.extend((key, x) for x in v)
+        elif isinstance(v, str) and key and PROMPT_KEY_RX.search(str(key)):
+            total += len(v)
+    return total
+
+
+def _is_rule_file(rel):
+    parts = rel.split(os.sep)
+    return rel.endswith(".md") and (
+        rel == "CLAUDE.md" or rel.startswith(os.path.join(".claude", "agents") + os.sep)
+        or (len(parts) == 4 and parts[:2] == [".claude", "skills"] and parts[3] == "SKILL.md")
+        or rel == os.path.join(WF_REL, "charter.md"))
+
+
+PRINCIPLES_END = "<!-- WF-PRINCIPLES END -->"
+ENTRY_MAX = 600
+
+
+def principle_findings(rel, text, quotes):
+    """B3 trim findings for the project's own principles, the entries below the shipped
+    block's end marker, by the four criteria `procedures/principles.md` § Entry shape names:
+    over 600 characters from its number to the end of its `Source:` line, no `Source:`,
+    narrative or superseded text, or a quote another file already holds."""
+    body = text.split(PRINCIPLES_END, 1)[1]
+    out = []
+    entries, cur = [], None
+    for line in body.splitlines(keepends=True):
+        if re.match(r"^\d+\. ", line):
+            cur = [line]
+            entries.append(cur)
+        elif re.match(r"^#{1,6} ", line):
+            cur = None
+        elif cur is not None:
+            cur.append(line)
+    for lines in entries:
+        entry = "".join(lines)
+        src = re.search(r"^.*\bSource:.*$", entry, re.M)
+        counted = entry[:src.end()] if src else entry.rstrip()
+        reasons = []
+        if len(counted) > ENTRY_MAX:
+            reasons.append(f"{len(counted)} characters, over {ENTRY_MAX}")
+        if not src:
+            reasons.append("no Source: line")
+        dq = sum(1 for m in QUOTE_RX.finditer(entry)
+                 if DATE_RX.search(entry[max(0, m.start() - 120):m.end() + 120]))
+        sup = len(SUPERSEDE_RX.findall(entry))
+        if sup or dq >= 2:
+            reasons.append(f"narrative or superseded text ({dq} dated quotes, {sup} "
+                           f"superseded-history words)")
+        shared = sorted({f for m in QUOTE_RX.finditer(entry)
+                         for f in quotes.get(re.sub(r"\s+", " ", m.group(1) or m.group(2))
+                                             .strip(), ()) if f != rel})
+        if shared:
+            reasons.append(f"quotes what {len(shared)} other file(s) already quote")
+        if reasons:
+            head = lines[0].strip()
+            out.append({
+                "pattern": "B3", "id": _fid("B3", rel, head[:80]), "path": _posix(rel),
+                "paths": [_posix(f) for f in shared],
+                "signal": f"principle '{_defang(head, 60)}': " + "; ".join(reasons),
+                "bytes": len(entry), "action": "curate",
+                "detail": {"section": _defang(head, 120), "entry_chars": len(counted),
+                           "has_source": bool(src), "dated_quotes": dq,
+                           "supersede_words": sup, "reasons": reasons}})
+    return out
+
+
+def _units(text):
+    """(heading, body) per `##`/`###` section and per top-level numbered item."""
+    units, head, buf = [], "(top)", []
+    for line in text.splitlines(keepends=True):
+        if re.match(r"^#{2,3} ", line) or re.match(r"^\d+\. ", line):
+            if buf:
+                units.append((head, "".join(buf)))
+            head, buf = line.strip()[:120], [line]
+        else:
+            buf.append(line)
+    if buf:
+        units.append((head, "".join(buf)))
+    return units
+
+
+def find_b5(root, texts):
+    """Entity data scattered: a collection member's name found in many files outside it.
+
+    Heuristic, candidates only. A collection is a folder outside `.claude/` holding three or
+    more subfolders that each hold a text file; each subfolder is one item's home record."""
+    homes = {}
+    for dp, dns, fns in os.walk(root, followlinks=False):
+        rel_dp = os.path.relpath(dp, root)
+        depth = 0 if rel_dp == "." else rel_dp.count(os.sep) + 1
+        dns[:] = [d for d in dns if d not in SKIP_DIRS and not d.startswith(".")]
+        if depth >= 4:
+            dns[:] = []
+        members = []
+        for d in dns:
+            try:
+                has = any(os.path.splitext(f)[1].lower() in TEXT_EXT
+                          for f in os.listdir(os.path.join(dp, d)))
+            except OSError:
+                has = False
+            if has and len(d) >= 4 and d.lower() not in GENERIC_NAMES and \
+                    re.match(r"^[A-Za-z][A-Za-z0-9_-]+$", d):
+                members.append(d)
+        if len(members) >= 3:
+            for d in members:
+                homes.setdefault(d.lower(), os.path.normpath(os.path.join(rel_dp, d)))
+    if not homes:
+        return []
+    rx = re.compile(r"(?<![A-Za-z0-9_-])(" + "|".join(
+        re.escape(n) for n in sorted(homes, key=len, reverse=True)) + r")(?![A-Za-z0-9_-])",
+        re.I)
+    hits = {}
+    for rel, text in texts:
+        for n in {m.group(1).lower() for m in rx.finditer(text)}:
+            if not rel.startswith(homes[n] + os.sep):
+                hits.setdefault(n, []).append(rel)
+    out = []
+    for n, files in sorted(hits.items()):
+        if len(files) < 5:
+            continue
+        out.append({
+            "pattern": "B5", "id": _fid("B5", homes[n]), "path": _posix(homes[n]),
+            "paths": [_posix(f) for f in sorted(files)],
+            "signal": f"'{n}' named in {len(files)} files outside its home record",
+            "bytes": 0, "action": "curate", "detail": {"entity": n}})
+    return out
+
+
+def find_b6_b7(root, plan):
+    out = []
+    by_owner = {}
+    for d in plan.drop:
+        if d["path"].startswith(_posix(JOBS_REL)) and "from-nested" in d["kinds"]:
+            continue
+        by_owner.setdefault(d["path"].split("/")[3], []).append(d)
+    for owner, ds in sorted(by_owner.items()):
+        b = sum(d["bytes"] for d in ds)
+        area = "jobs" if ds[0]["path"].startswith(_posix(JOBS_REL)) else "work"
+        out.append({
+            "pattern": "B6", "id": _fid("B6", area, owner),
+            "path": f".claude/workforce/{area}/{owner}",
+            "paths": [d["path"] for d in ds],
+            "signal": f"closed, {sum(d['files'] for d in ds)} files to drop",
+            "bytes": b, "action": "drop", "detail": {}})
+    tr = plan.inventory.get("tracked") or {}
+    if tr.get("work"):
+        out.append({
+            "pattern": "B6", "id": _fid("B6", "tracked-work"), "path": GIT_WORK.rstrip("/"),
+            "paths": [], "signal": f"{tr['work']} files under work/ are tracked by git",
+            "bytes": 0, "action": "untrack", "detail": {"tracked": tr["work"]}})
+    for d in plan.drop:
+        if "from-nested" in d["kinds"]:
+            out.append({
+                "pattern": "B7", "id": _fid("B7", d["path"]), "path": d["path"], "paths": [],
+                "signal": "a from-* folder nested inside a from-* folder",
+                "bytes": d["bytes"], "action": "drop", "detail": {}})
+    for p in plan.propose:
+        if re.match(r"^HANDOFF.*\.md$", p["path"], re.I):
+            out.append({
+                "pattern": "B7", "id": _fid("B7", p["path"]), "path": p["path"], "paths": [],
+                "signal": "a handoff kept as a root-level file, outside the jobs folder",
+                "bytes": p["bytes"], "action": "curate", "detail": {}})
+    return out
+
+
+def find_b8(root, ceilings):
+    """Preload growth: wf-context's per-spawn bytes against the ceilings, plus quote share."""
+    try:
+        ctx = _sibling("wf-context")
+    except Exception:  # noqa: BLE001 — a missing sibling is reported, not raised
+        return [], None
+    errs = []
+    _ident, ident_bytes, rows = ctx.measure(root, errs)
+    lim = ctx.ceilings(root, ceilings.get("handbook"), ceilings.get("principles"))
+    out = []
+    for r in rows:
+        over = ctx.over_budget(r, lim)
+        path = r.get("path") or r["employee"]
+        text = _read(os.path.join(root, path)) if r.get("path") else None
+        qshare = dshare = 0.0
+        if text:
+            qb = sum(len(m.group(0)) for m in QUOTE_RX.finditer(text))
+            lines = text.splitlines() or [""]
+            qshare = qb / max(1, len(text))
+            dshare = sum(1 for ln in lines if DATE_RX.search(ln)) / len(lines)
+        if over or qshare >= 0.25:
+            out.append({
+                "pattern": "B8", "id": _fid("B8", r["employee"]), "path": _posix(path),
+                "paths": [], "signal": "; ".join(over + ([f"quotes are {qshare:.0%} of the "
+                                                          f"handbook"] if qshare >= 0.25 else [])),
+                "bytes": r["handbook_bytes"], "action": "curate",
+                "detail": {"handbook_bytes": r["handbook_bytes"],
+                           "preload_sizes": r.get("preload_sizes", {}),
+                           "quote_share": round(qshare, 3), "dated_line_share": round(dshare, 3),
+                           "ceilings": lim}})
+    per_spawn = {r["employee"]: r["identity"] + r["routing"] + r["reference"] for r in rows}
+    return out, {"identity": ident_bytes, "per_spawn": per_spawn, "ceilings": lim}
+
+
+# ── Guarded delete ────────────────────────────────────────────────────────────
+
+def guard(root, rel):
+    """None when the unit at project-relative `rel` may be deleted, else the refusal."""
+    if not rel or "\0" in rel or "\n" in rel:
+        return "an empty or control-character path"
+    parts = rel.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        return "a path with an empty, `.` or `..` component"
+    if parts[:3] != [".claude", "workforce", "work"] and \
+            parts[:3] != [".claude", "workforce", "jobs"]:
+        return "outside .claude/workforce/work and .claude/workforce/jobs"
+    if len(parts) < 4:
+        return "the work/ or jobs/ folder itself"
+    if not NAME_RX.match(parts[3]):
+        return f"run or job name {parts[3]!r} is not letters, digits, '.', '_', '-'"
+    real_root = os.path.realpath(root)
+    parent = os.path.join(real_root, *parts[:-1])
+    if os.path.realpath(parent) != parent:
+        return "a link on the path"
+    p = os.path.join(real_root, *parts)
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return "gone"
+    if stat.S_ISLNK(st.st_mode):
+        return "a link"
+    return None
+
+
+def remove_unit(root, rel):
+    p = os.path.join(os.path.realpath(root), *rel.split("/"))
+    st = os.lstat(p)
+    if stat.S_ISDIR(st.st_mode):
+        shutil.rmtree(p)
+    else:
+        os.unlink(p)
+
+
+def backup_units(root, units, backup_dir):
+    """One verified zip of every unit, written outside the project. Its path, or raises."""
+    real_root = os.path.realpath(root)
+    bd = os.path.realpath(backup_dir)
+    if bd == real_root or bd.startswith(real_root + os.sep):
+        raise RuntimeError(f"backup dir {backup_dir} is inside the project")
+    os.makedirs(bd, mode=0o700, exist_ok=True)
+    need = sum(u["bytes"] for u in units)
+    if shutil.disk_usage(bd).free < need * 1.05 + (64 << 20):
+        raise RuntimeError(f"backup dir {bd} has less free space than the {need:,} B to keep")
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    tmp = os.path.join(bd, f".inflight-{os.getpid()}.zip.tmp")
+    final = os.path.join(bd, f"claude-prune-{ts}.zip")
+    expected = 0
+    try:
+        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1,
+                             allowZip64=True) as zf:
+            for u in units:
+                top = os.path.join(real_root, *u["path"].split("/"))
+                st = os.lstat(top)
+                items = [("", "dir" if stat.S_ISDIR(st.st_mode) else "file")]
+                if stat.S_ISDIR(st.st_mode):
+                    items = [(r, k) for r, k, _s, _m in walk_entries(top)]
+                    if not items:
+                        zf.writestr(u["path"] + "/", b"")
+                        expected += 1
+                for r, k in items:
+                    full = os.path.join(top, r) if r else top
+                    arc = u["path"] + ("/" + _posix(r) if r else "")
+                    if k == "dir":
+                        continue
+                    if k == "link":
+                        zi = zipfile.ZipInfo(arc)
+                        zi.external_attr = (stat.S_IFLNK | 0o777) << 16
+                        zf.writestr(zi, os.readlink(full))
+                    else:
+                        zf.write(full, arc)
+                    expected += 1
+        with zipfile.ZipFile(tmp) as zf:
+            if zf.testzip() is not None or len(zf.namelist()) != expected:
+                raise RuntimeError("backup failed verification")
+        os.replace(tmp, final)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return final
+
+
+def append_outcomes(root, lines):
+    p = os.path.join(root, OUTCOMES_REL)
+    if os.path.islink(p) or os.path.islink(os.path.dirname(p)):
+        raise RuntimeError("outcomes.md or its folder is a link")
+    have = outcome_ids(root)
+    new = [ln for ln in lines if OUTCOME_ID_RX.match(ln).group(1) not in have]
+    if not new:
+        return 0
+    fresh = not os.path.lexists(p)
+    fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o644)
+    with os.fdopen(fd, "a", encoding="utf-8") as fh:
+        if fresh:
+            fh.write(OUTCOMES_HEADER + "\n\n")
+        for ln in new:
+            fh.write(ln + "\n")
+    return len(new)
+
+
+# ── Untrack (P6) ──────────────────────────────────────────────────────────────
+
+def work_ignore_text(cite_paths):
+    """`work/.gitignore`: everything ignored except the eval-cited captures.
+
+    Git cannot re-include a file whose folder is excluded, so each cited path re-includes
+    every folder above it and excludes that folder's other entries again."""
+    lines = ["# Written by workforce (procedures/org.md § Retention): run folders are scratch.",
+             "# Eval-cited captures are re-included below, so they stay trackable.", "*"]
+    done = set()
+    for c in sorted(cite_paths):
+        if any(ch in c for ch in "*?[") or "\n" in c:
+            continue
+        parts = [p for p in c.rstrip("/").split("/") if p]
+        for i in range(1, len(parts)):
+            d = "/".join(parts[:i])
+            if d not in done:
+                done.add(d)
+                lines += [f"!{_gi(d)}/", f"{_gi(d)}/*"]
+        lines.append(f"!{_gi('/'.join(parts))}" + ("/" if c.endswith("/") else ""))
+    return "\n".join(lines) + "\n"
+
+
+def _gi(path):
+    """A path escaped for a .gitignore line: leading `#`/`!`, spaces at the end, globs."""
+    out = re.sub(r"([*?\[\\])", r"\\\1", path)
+    if out[:1] in ("#", "!"):
+        out = "\\" + out
+    if out.endswith(" "):
+        out = out[:-1] + "\\ "
+    return out
+
+
+def cited_work_paths(root):
+    """Eval-cited paths that exist, as `work/`-relative POSIX paths, dirs ending in `/`."""
+    work = os.path.join(root, WORK_REL)
+    out = []
+    for rel in resolve_citations(root, eval_citations(root)):
+        p = os.path.join(work, rel)
+        out.append(_posix(rel) + ("/" if os.path.isdir(p) else ""))
+    return out
+
+
+def untrack(root, execute):
+    if tracked_counts(root) is None:
+        print("wf-prune: not a git work tree, or git failed: nothing to untrack")
+        return 2
+    cites = cited_work_paths(root)
+    text = work_ignore_text(cites)
+    r = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", root, "ls-files", "-z",
+                        "--", GIT_WORK], capture_output=True, timeout=300)
+    tracked = [x.decode("utf-8", "surrogateescape") for x in r.stdout.split(b"\0") if x]
+    keep = [t for t in tracked if any(
+        t == GIT_WORK + c or (c.endswith("/") and t.startswith(GIT_WORK + c)) for c in cites)]
+    drop = [t for t in tracked if t not in set(keep)]
+    print(f"UNTRACK  {len(tracked)} tracked under {GIT_WORK} · {len(drop)} to untrack · "
+          f"{len(keep)} eval-cited stay tracked")
+    print(f"  {GIT_WORK}.gitignore will hold:")
+    for ln in text.splitlines():
+        print(f"    {ln}")
+    if not execute:
+        print("  display only: run again with --execute on the user's yes")
+        return 0
+    work = os.path.join(root, WORK_REL)
+    if os.path.islink(work) or not os.path.isdir(work):
+        print("wf-prune: work/ is a link or missing; refused", file=sys.stderr)
+        return 1
+    ign = os.path.join(work, ".gitignore")
+    if os.path.islink(ign):
+        print("wf-prune: work/.gitignore is a link; refused", file=sys.stderr)
+        return 1
+    with open(ign, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    if drop:
+        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "--literal-pathspecs", "-C",
+                            root, "rm", "-r", "--cached", "--quiet",
+                            "--pathspec-from-file=-", "--pathspec-file-nul"],
+                           input=b"\0".join(t.encode("utf-8", "surrogateescape") for t in drop),
+                           capture_output=True, timeout=600)
+        if r.returncode != 0:
+            print(f"wf-prune: git rm --cached failed: {r.stderr.decode(errors='replace')}",
+                  file=sys.stderr)
+            return 1
+    after = tracked_counts(root) or {}
+    print(f"UNTRACKED  {len(drop)} paths removed from the index; {after.get('work', '?')} "
+          f"tracked under {GIT_WORK} now. Nothing was committed: the user commits it.")
+    return 0
+
+
+HISTORY_TEXT = """HISTORY REWRITE (printed only; this script never runs it)
+  Untracking leaves every past commit holding the files. Removing them from history
+  rewrites every commit hash, so every clone must re-clone and every open branch rebases.
+  Take a mirror first:   git clone --mirror <remote> <project>-mirror.git
+  Then, with git-filter-repo installed, in a fresh clone:
+    git filter-repo --invert-paths --path .claude/workforce/work/
+  Eval-cited captures under work/ leave history too; add `--path-glob` exceptions by hand
+  if they must stay. Then force-push every branch and tag, by the user's own hand."""
+
+
+# ── Output ────────────────────────────────────────────────────────────────────
+
+def digest(units):
+    h = hashlib.sha256()
+    for u in sorted(units, key=lambda x: x["path"]):
+        h.update(f"{u['path']}\t{u['bytes']}\n".encode("utf-8", "surrogateescape"))
+    return h.hexdigest()
+
+
+def build(root, args, now):
+    hold_s = args.hold_minutes * 60
+    plan = classify(root, now, hold_s, args.current_run)
+    texts = text_files(root)
+    findings = find_b1_files(root, plan) + find_text_patterns(root, texts, plan) \
+        + find_b6_b7(root, plan)
+    b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
+                             "principles": args.principles_ceiling})
+    findings += b8
+    findings.sort(key=lambda f: (f["pattern"], f["path"], f["id"]))
+    pointer = "backup claude-prune-<ts>.zip"
+    for o in plan.outcomes:
+        if o.get("_kind") == "run":
+            o["line"] = outcome_line(o["id"], o["report"], o["_path"], pointer, o["_when"])
+        else:
+            what = _defang(o.get("_goal") or "handoff picked up and closed")
+            date = datetime.date.fromtimestamp(o["_when"]).isoformat()
+            o["line"] = f"- {date} {o['id']}: {what}, {o['report']} ({pointer})"
+    doc = {
+        "schema": "wf-prune/1",
+        "root": root,
+        "hold_minutes": args.hold_minutes,
+        "inventory": plan.inventory,
+        "keep": sorted(plan.keep, key=lambda k: k["path"]),
+        "drop": sorted(plan.drop, key=lambda d: d["path"]),
+        "propose": sorted(plan.propose, key=lambda p: p["path"]),
+        "outcomes": [{"id": o["id"], "report": o["report"], "line": o["line"]}
+                     for o in sorted(plan.outcomes, key=lambda o: o["id"])],
+        "findings": findings,
+        "context": ctx,
+    }
+    doc["plan"] = {"digest": digest(plan.drop), "units": len(plan.drop),
+                   "bytes": sum(d["bytes"] for d in plan.drop),
+                   "files": sum(d["files"] for d in plan.drop),
+                   "keep_bytes": sum(k["bytes"] for k in plan.keep),
+                   "keep_files": sum(k["files"] for k in plan.keep)}
+    return doc
+
+
+def _mb(b):
+    return f"{b / 1048576:,.1f} MB" if b >= 1048576 else f"{b:,} B"
+
+
+def print_report(doc):
+    inv = doc["inventory"]
+    w, j = inv["work"], inv["jobs"]
+    print(f"wf-prune — {doc['root']}  (display only; nothing deleted)")
+    print("INVENTORY")
+    print(f"  work/    {w['runs']} run folders ({w['older_than_7d']} untouched 7+ days), "
+          f"{w['loose_files']} loose files, {w['files']:,} files, {_mb(w['bytes'])}")
+    for k, v in sorted(w["kinds"].items(), key=lambda kv: -kv[1]["bytes"]):
+        print(f"           {k:<10} {v['files']:>7,} files  {_mb(v['bytes'])}")
+    print(f"  jobs/    {j['folders']} folders ({j['open']} open), {j['files']:,} files, "
+          f"{_mb(j['bytes'])}, deepest from-* nesting {j['max_from_depth']}")
+    print(f"  issues/  {inv['issues']['files']} files, {_mb(inv['issues']['bytes'])}")
+    sq = inv["stamps_queues"]
+    print(f"  stamps and queues  {sq['files']} files, {sq['finished']} finished "
+          f"({_mb(sq['finished_bytes'])})")
+    print(f"  root handoffs  {inv['root_handoffs']}")
+    tr = inv["tracked"]
+    print(f"  tracked by git  " + ("not a git work tree" if tr is None else
+                                  f"work/ {tr['work']:,} · jobs/ {tr['jobs']:,}"))
+    print(f"  eval citations  {len(inv['eval_citations'])}")
+    reasons = {}
+    for k in doc["keep"]:
+        r = reasons.setdefault(k["reason"], [0, 0, 0])
+        r[0] += 1
+        r[1] += k["files"]
+        r[2] += k["bytes"]
+    p = doc["plan"]
+    print("PLAN")
+    print(f"  | class | entries | files | bytes |")
+    print(f"  |---|---|---|---|")
+    print(f"  | DROP (reclaimable) | {p['units']} | {p['files']:,} | {_mb(p['bytes'])} |")
+    for r, (n, f, b) in sorted(reasons.items()):
+        print(f"  | KEEP {r} | {n} | {f:,} | {_mb(b)} |")
+    print(f"  | PROPOSE (outside the delete root) | {len(doc['propose'])} | "
+          f"{len(doc['propose'])} | {_mb(sum(x['bytes'] for x in doc['propose']))} |")
+    print(f"  plan digest {p['digest']}")
+    print(f"OUTCOME LINES  {len(doc['outcomes'])} to write to .claude/workforce/outcomes.md")
+    for o in doc["outcomes"][:5]:
+        print(f"  {o['line']}")
+    if len(doc["outcomes"]) > 5:
+        print(f"  ... and {len(doc['outcomes']) - 5} more (--json lists all)")
+    print("FINDINGS")
+    by = {}
+    for f in doc["findings"]:
+        by.setdefault(f["pattern"], []).append(f)
+    for pat in ("B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8"):
+        fs = by.get(pat, [])
+        print(f"  {pat}  {len(fs)} finding(s), {_mb(sum(f['bytes'] for f in fs))}")
+        for f in sorted(fs, key=lambda x: -x["bytes"])[:3]:
+            print(f"      {f['path']}: {f['signal']}")
+    ctx = doc.get("context")
+    if ctx:
+        lim = ctx["ceilings"]
+        print(f"CONTEXT  ceilings: handbook {lim['handbook']:,} B, preloaded principles "
+              f"{lim['principles']:,} B ({lim['source']})")
+
+
+def execute(root, args, now):
+    try:
+        with open(args.plan, encoding="utf-8") as fh:
+            shown = json.load(fh)
+    except (OSError, ValueError) as exc:
+        print(f"wf-prune: --plan unreadable: {exc}", file=sys.stderr)
+        return 2
+    before = build(root, args, now)
+    shown_paths = {d["path"] for d in shown.get("drop", [])}
+    units, refused, new = [], [], []
+    for d in before["drop"]:
+        if d["path"] not in shown_paths:
+            new.append(d["path"])
+            continue
+        why = guard(root, d["path"])
+        if why:
+            refused.append((d["path"], why))
+        else:
+            units.append(d)
+    gone = sorted(shown_paths - {d["path"] for d in before["drop"]})
+    if not units:
+        print("wf-prune: nothing in the plan is still DROP; nothing deleted")
+        return 1 if refused else 0
+    bdir = args.backup_dir or os.path.join(
+        os.path.expanduser("~"), ".claude-backups", "prune",
+        f"{os.path.basename(os.path.realpath(root))}-"
+        f"{hashlib.sha1(os.path.realpath(root).encode()).hexdigest()[:8]}")
+    try:
+        archive = backup_units(root, units, bdir)
+    except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
+        print(f"wf-prune: BACKUP FAILED, nothing deleted: {exc}", file=sys.stderr)
+        return 1
+    owners = {d["owner"] for d in units}
+    pointer = f"backup {os.path.basename(archive)}"
+    lines = [o["line"].replace("backup claude-prune-<ts>.zip", pointer)
+             for o in before["outcomes"] if o["id"] in owners]
+    try:
+        wrote = append_outcomes(root, lines)
+    except (OSError, RuntimeError) as exc:
+        print(f"wf-prune: outcome lines not written, nothing deleted: {exc}", file=sys.stderr)
+        return 1
+    deleted_b = deleted_f = 0
+    for d in units:
+        why = guard(root, d["path"])
+        if why:
+            refused.append((d["path"], why))
+            continue
+        try:
+            remove_unit(root, d["path"])
+            deleted_b += d["bytes"]
+            deleted_f += d["files"]
+        except OSError as exc:
+            refused.append((d["path"], f"delete failed: {exc.strerror}"))
+    after = build(root, args, time.time())
+    bw, aw = before["inventory"]["work"], after["inventory"]["work"]
+    bj, aj = before["inventory"]["jobs"], after["inventory"]["jobs"]
+    bt, at = before["inventory"]["tracked"] or {}, after["inventory"]["tracked"] or {}
+    print(f"EXECUTED  backup {archive}")
+    print(f"  outcome lines written {wrote}; units deleted {len(units) - len(refused)}; "
+          f"{deleted_f:,} files, {_mb(deleted_b)}")
+    print("  | measure | before | after |")
+    print("  |---|---|---|")
+    print(f"  | work/ bytes | {_mb(bw['bytes'])} | {_mb(aw['bytes'])} |")
+    print(f"  | work/ files | {bw['files']:,} | {aw['files']:,} |")
+    print(f"  | work/ run folders | {bw['runs']} | {aw['runs']} |")
+    print(f"  | jobs/ bytes | {_mb(bj['bytes'])} | {_mb(aj['bytes'])} |")
+    print(f"  | jobs/ deepest from-* | {bj['max_from_depth']} | {aj['max_from_depth']} |")
+    print(f"  | tracked under work/ | {bt.get('work', 'n/a')} | {at.get('work', 'n/a')} |")
+    bc, ac = before.get("context") or {}, after.get("context") or {}
+    for emp, b in sorted((bc.get("per_spawn") or {}).items()):
+        print(f"  | {emp} per-spawn bytes | {b:,} | {(ac.get('per_spawn') or {}).get(emp, 0):,} |")
+    for p, why in refused:
+        print(f"  LEFT {p}: {why}")
+    for p in new:
+        print(f"  LEFT {p}: new since the plan was shown")
+    for p in gone:
+        print(f"  LEFT {p}: no longer DROP (held, cited or gone since the plan)")
+    reasons = {}
+    for k in after["keep"]:
+        r = reasons.setdefault(k["reason"], [0, 0])
+        r[0] += k["files"]
+        r[1] += k["bytes"]
+    for r, (f, b) in sorted(reasons.items()):
+        print(f"  KEPT {r}: {f:,} files, {_mb(b)}")
+    for p in after["propose"]:
+        print(f"  LEFT {p['path']}: {p['reason']}")
+    return 1 if refused else 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="wf-prune")
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--json", action="store_true", help="the whole document on stdout")
+    ap.add_argument("--plan-out", help="write the plan document here for --execute --plan")
+    ap.add_argument("--plan", help="the plan the user was shown, for --execute")
+    ap.add_argument("--execute", action="store_true")
+    ap.add_argument("--backup-dir")
+    ap.add_argument("--current-run")
+    ap.add_argument("--hold-minutes", type=int, default=DEFAULT_HOLD_MINUTES)
+    ap.add_argument("--handbook-ceiling", type=int)
+    ap.add_argument("--principles-ceiling", type=int)
+    ap.add_argument("--untrack-work", action="store_true")
+    ap.add_argument("--history-command", action="store_true")
+    args = ap.parse_args()
+    if not (args.root or "").strip():
+        print("wf-prune: --root is empty; pass an explicit path", file=sys.stderr)
+        return 2
+    root = os.path.abspath(args.root)
+    if not os.path.isdir(root):
+        print(f"wf-prune: not a directory: {root}", file=sys.stderr)
+        return 2
+    wf = os.path.join(root, WF_REL)
+    if os.path.islink(wf) or os.path.islink(os.path.dirname(wf)):
+        print("wf-prune: .claude or .claude/workforce is a link; refused", file=sys.stderr)
+        return 2
+    if args.history_command:
+        print(HISTORY_TEXT)
+        return 0
+    if args.untrack_work:
+        return untrack(root, args.execute)
+    now = time.time()
+    if args.execute:
+        if not args.plan:
+            print("wf-prune: --execute needs --plan, the plan the user was shown",
+                  file=sys.stderr)
+            return 2
+        return execute(root, args, now)
+    doc = build(root, args, now)
+    if args.plan_out:
+        with open(args.plan_out, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=1, sort_keys=True)
+    if args.json:
+        json.dump(doc, sys.stdout, indent=1, sort_keys=True)
+        print()
+    else:
+        print_report(doc)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
