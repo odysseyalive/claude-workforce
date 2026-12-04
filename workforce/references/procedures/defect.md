@@ -52,7 +52,7 @@ not being difficult; it found a hole.
    | Disposition | When |
    |---|---|
    | **AMEND** (default) | the passage is genuinely ambiguous → open an `AMD` |
-   | **PRINCIPLE** | rare, unlikely to recur — writing a procedure would be bloat. Add the general rule the case decided to the General Operating Principles, as one entry in `principles.md` § Entry shape whose `Source:` is this DEF. The case stays here |
+   | **PRINCIPLE** | rare, unlikely to recur — writing a procedure would be bloat. Add the general rule the case decided to the General Operating Principles, as one entry in `principles.md` § Entry shape whose `Source:` is this DEF. The case stays here. A decision about one entity (an actor, a prop, a location) goes into that entity's home record as one line instead |
    | **NO DEFECT** | the answer is present and unambiguous — **requires quoting the line that answers it** |
 
 **If the answering line cannot be quoted, the disposition is AMEND.** That single mechanical rule is

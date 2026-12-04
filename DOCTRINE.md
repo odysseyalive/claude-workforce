@@ -381,7 +381,7 @@ Three caveats. Claude Code won't tell the guard how full a conversation has gott
 
 ## What a Record Keeps
 
-Every file an employee preloads is paid for on every spawn, so what a record holds decides what the whole company pays. A record is there to help with the next job. It is not the story of the last one.
+Every file an employee preloads is paid for on every spawn, so what a record holds decides what the whole company pays. A record is there to help with the next job.
 
 ### Keep What Does the Next Job
 
@@ -399,7 +399,7 @@ When details are copied inline, removing two actors means touching hundreds of f
 
 The test for what stays is form, not how often a rule fires. A rule that rarely fires can be the most valuable one a project has. A rule stays if it changes what an agent does next time, in any setting, and when it is refined it is rewritten in place. What goes is the path to the rule: chained quotes, dates, back-and-forth, superseded versions still narrated, case-specific names, and the same quote in several files. The constitution's own entries follow this form (`workforce/references/procedures/principles.md` § Entry shape).
 
-The same form test applies to handbooks: a trim removes narrative and history, never procedure that works.
+**The same form test applies to handbooks: a trim removes narrative and history, never procedure that works.**
 
 ## The Honest Parts
 
