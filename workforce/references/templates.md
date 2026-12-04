@@ -173,9 +173,10 @@ what success depends on, and what it will not do.>
     files reach every account that opens it, whether `.claude/` is committed or kept local.
     The home, in this order: an existing file that already covers it (merge it there, or
     confirm it is there), a handbook amendment with its AMD record, a skill, a script or hook
-    when the rule can be checked mechanically, and a new principle last. The memory entry may
-    stay; the `reconcile-memory` skill records what was carried. Who the person is and how
-    they like to be spoken to (`user` memory) is personal and stays in memory.
+    when the rule can be checked mechanically, and a new principle last, in the shape
+    `references/procedures/principles.md` § Entry shape sets. The memory entry may stay; the
+    `reconcile-memory` skill records what was carried. Who the person is and how they like to
+    be spoken to (`user` memory) is personal and stays in memory.
 <!-- WF-PRINCIPLES END -->
 
 <!-- origin: user | immutable: true -->

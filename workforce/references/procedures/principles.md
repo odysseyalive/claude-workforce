@@ -64,7 +64,8 @@ no longer true or that was a one-off case, never for a rule that merely fires ra
 - **A user quote appears at most once, kept short, and only where the rule's wording depends on
   it.** The same quote is never copied into a second file. Other files point to the one that holds
   it.
-- **Refined means rewritten.** The old wording is deleted, because git holds it. A superseded rule is
+- **Refined means rewritten.** The entry holds only its current wording. Old versions live in git
+  where the file is tracked, and in the audit's backup where it is not. A superseded rule is
   deleted, not described.
 - **Every entry is in a user span, so a rewrite, trim or retirement is proposed to the user and
   written only on their yes.** Audit lists as trim findings any entry over the length, with no

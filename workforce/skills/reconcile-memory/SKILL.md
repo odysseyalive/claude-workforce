@@ -51,7 +51,8 @@ entries stay where they are.
    3. a skill, when the rule is a way of doing a task.
    4. a script or hook, when the rule can be checked by a machine.
    5. a new principle in the project's own span of `operating-principles`, below the
-      `WF-PRINCIPLES END` marker, in the user's words, last of all.
+      `WF-PRINCIPLES END` marker, in the user's words and in the shape
+      `references/procedures/principles.md` § Entry shape sets, last of all.
 
    Show the user one table: entry, account(s), rule in a line, proposed home, action
    (`already there`, `merge`, `amend`, `new`, `left: <why>`). Under `--review`, stop here.
