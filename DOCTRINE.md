@@ -22,6 +22,7 @@
 - [When Something Goes Wrong, the Document Is at Fault](#when-something-goes-wrong-the-document-is-at-fault)
 - [Your CLAUDE.md Gets Deleted](#your-claudemd-gets-deleted)
 - [The Long Session Is the Expensive One](#the-long-session-is-the-expensive-one)
+- [What a Record Keeps](#what-a-record-keeps)
 - [The Honest Parts](#the-honest-parts)
 - [If Your Repo Has a Test Corpus](#if-your-repo-has-a-test-corpus)
 - [Platform Facts Expire](#platform-facts-expire)
@@ -374,6 +375,10 @@ What separation doesn't catch is a single agent spinning its wheels: reading the
 You can measure how long your own agents run. `wf-runlength` reads a project's saved conversations and reports the spread. Against this repository, the median background helper peaks around 67,000 tokens of history, and the median main session around 227,000, already more than a small model can hold in mind at once, with the longest sessions near a million. A token is about three-quarters of a word. It's what the model reads, and what you're billed for. That is what the problem looks like on a real project.
 
 Three caveats. Claude Code won't tell the guard how full a conversation has gotten, so the guard watches behavior, not size: it catches loops. It can't see a large-but-productive session, and that healthy-but-huge conversation is the part no automatic check can save. The rising cost is plain arithmetic and certain; that a long conversation reasons worse is documented elsewhere and not measured here, so nothing in this project refuses your work on its basis. And the guard ships switched off. Wiring it changes how every agent behaves, so it's a step you take deliberately, the day you decide you want it.
+
+## What a Record Keeps
+
+A record keeps what does the next job, an entity's details live in one home, and a trim goes by form, never by how often a rule fires: [`workforce/references/principles.md` § 5](workforce/references/principles.md#5-what-a-record-keeps).
 
 ## The Honest Parts
 

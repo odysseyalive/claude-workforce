@@ -33,8 +33,9 @@ row's label and its file path, or for a row from recalled memory, the rule's tex
 **An amendment that ADDS a section answers one more question, in the record:** *what would this have
 prevented?* Name the failure, from the trigger. An addition that cannot name one is the anti-bloat
 case, not an amendment — route it to the General Operating Principles per the Failure-Attribution Gate
-clause 8 (`SKILL.md`), and let recurrence promote it later. Rewrites, deletions, and clarifications
-are exempt: only *new* content pays this, because only new content is paid for on every future spawn.
+clause 8 (`SKILL.md`), as one entry in `principles.md` § Entry shape, and let recurrence promote it
+later. Rewrites, deletions, and clarifications are exempt: only *new* content pays this, because only
+new content is paid for on every future spawn.
 
 ## Step 2 — Classify the region
 
@@ -224,7 +225,8 @@ into a run-dir bound to nothing, so the next redesign would start blank.
 
 - **A workaround.** If the proposed resolution lives outside the handbook — "the employee will handle
   it differently next time", "we'll remember to check that" — STOP. The handbook is amended, or the
-  case is declined upward to the principles. There is no third option.
+  case is declined upward to the principles as a rule (`principles.md` § Entry shape). There is no
+  third option.
 - **A silent widening.** An amendment that removes a guardrail must say so and cite its trigger; a
   guardrail removed to make a failing task pass is the org losing a lesson it already paid for.
 - **An immutable block touched.** Flag it and stop.
