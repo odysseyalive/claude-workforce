@@ -14,9 +14,12 @@ written. The deliverable itself goes where the task says, as always.
 | The file | Where it goes |
 |---|---|
 | **Throwaway.** Nothing is lost if it vanishes: a probe, a one-off script, a scratch copy, output read once | The session scratchpad your environment names. With none named, `$TMPDIR` or `/tmp`. A reboot may clear it, and that is fine |
+| **A copy or a by-product.** A scratch copy of a live record, a render, a `before/` snapshot, a doc-run | The session scratchpad, never the project, however long it took to make |
 | **Resumable.** Losing it to a restart or a crash costs work: a plan, partial results, a download that took minutes, notes the next step depends on | `<project>/.claude/workforce/jobs/<job-id>/`, with a `JOB.md` |
 
 When unsure, ask whether you would redo work to get the file back. If you would, it is resumable.
+A job folder holds the job's own outputs, and nothing that copies or renders a record kept
+elsewhere.
 
 `<project>` is the folder the session started in, even your home folder, where the job folder is
 `~/.claude/workforce/jobs/` and every account starting in `~` reads it. Save there without asking
@@ -49,6 +52,8 @@ the user to pick a scope or an account.
 ## While it runs
 
 - Save every resumable file inside the job folder, never loose in the project.
+- Keep scratch copies of live records, renders, `before/` snapshots and doc-runs in the session
+  scratchpad, never in the job folder or anywhere else in the project.
 - After each step that changes what comes next, update `next:` and add a line under
   `## Done so far`. A JOB.md is only as good as its last update.
 - Never put a secret, a token or a password in the folder.
@@ -62,16 +67,33 @@ earlier session, read that folder's JOB.md first, then set its `session:` line t
 
 ## Finishing
 
-When the job's deliverable is in its real place, delete the job folder, and the scratch files you
-made for it:
+When the job's deliverable is in its real place, close the job.
 
-```bash
-rm -rf "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/<job-id>"
-```
+1. Add one outcome line to the job ledger, `.claude/workforce/outcomes.md`: what changed, where,
+   and a pointer to the decision (a commit hash, an issue id or a file:line). It is one line and
+   never quotes the conversation. The ledger sits outside `jobs/`, where `jobs/`'s ignore rule
+   does not reach it, so the outcome outlives the folder. Write the line between the single quotes, leaving out any `'`:
+
+   ```bash
+   O="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/outcomes.md"
+   if [ -L "$O" ]; then echo "outcomes.md is a link: not written"; else
+     [ -e "$O" ] || printf '%s\n' '# Job outcomes: one line per closed job' > "$O"
+     printf '%s\n' '- YYYY-MM-DD <job-id>: <what changed>, <where> (<commit hash, issue id or file:line>)' >> "$O"
+   fi
+   ```
+
+2. Delete the job folder, and the scratch files you made for it. A final report kept outside
+   `jobs/`, such as an employee's `OUTPUT.md`, may stay until the next audit, and the outcome
+   line can point to it. Nothing in the job folder stays:
+
+   ```bash
+   rm -rf "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/<job-id>"
+   ```
 
 Delete only your own job's folder this way. The user decides about every other one, and
 asking for a handoff is that decision: the `handoff` skill folds every other folder into the
-new one and deletes it, except a folder another live session holds.
+new one, writes each one's outcome line, and deletes it, except a folder another live session
+holds.
 
 ## Old jobs at session start
 
