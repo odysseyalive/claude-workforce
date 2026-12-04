@@ -49,9 +49,9 @@ plus a 4 KB read. Only a capped IC reaches the counter, and the counter reads th
 the transcript from a stored byte offset rather than the file.
 
 THE STATE IS SCRATCH AND LIVES UNDER THE SYSTEM TEMP DIR, NEVER IN THE PROJECT.
-`.claude/workforce/work/` is gitignored only by projects whose own audit added the entry,
-and nothing workforce ships writes that entry — so a counter file there would show up in
-`git status` on every host that installed this and in `git add -A` on some of them. The
+`.claude/workforce/work/` is gitignored by `wf-heal` only in a project where git tracks
+nothing under it, and in others only after audit Step 6p's untrack yes, so a counter file
+there would show up in `git status` on many hosts and in `git add -A` on some. The
 state is a cache in both directions: the transcript is the source of truth, and state
 that cannot be read is discarded rather than trusted.
 

@@ -13,8 +13,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   here.
 - **Waits for:** Step 5g, and every outstanding unit that writes a file this step writes, until it hands back (`procedures/audit.md` § Who runs what).
 - **Runs beside it:** Step 1's early dispatches.
-- **Asks the user:** nothing at this step. Run-directory retention, where no policy thins hundreds
-  of directories, is a `DECIDED` row in Step 6b's one prompt. A settings write the classifier refuses
+- **Asks the user:** nothing at this step. Run-directory retention is Step 6p's
+  (`step-6p-prune.md`). A settings write the classifier refuses
   goes out as one `!` command in Step 0.05's form, counted as a hand-back.
 - **Owes the release gate:** each handbook it edits joins Step 5's change set, which closes when
   this step has run (`staging.md` § Phase B). It is probed in Step 5's probe wave, which goes out
@@ -104,7 +104,10 @@ org's only hard `verify` failure, because the sacred-block scan read a finished 
 doctrine. **Report the count and the total size in the Execution Summary, always** — a number nobody
 prints is how 236 of these accumulated unnoticed.
 
-**Reaping one is a DELETION and it goes through the only step that deletes.** Never `rm` here. A run
+**Reaping run directories is Step 6p's** (`step-6p-prune.md`): it curates first, backs up once
+outside the project, and deletes on the user's yes through `wf-prune`'s guard. This step only
+reports the count and size. The rest of this paragraph is the older route, through the sweep,
+for a run directory a record stages by name. Never `rm` here. A run
 directory can hold quoted sacred spans — the measured case had them in a report — so a target is staged
 through Step 6-S with its **T2 extraction blocking**, exactly as any other removal target, and Step 6c
 unlinks it. **Retain the report.** What is stageable is a run directory whose `report.md` has been
