@@ -2454,6 +2454,48 @@
       "Step 5d"
     ]
   },
+  "conform-passages-recorded-current": {
+    "_why": "A RECORDED handbook is read by its passages, never by its stamp (wf-passages: 'a recorded handbook's stamp is never read'). The staged draft is stamped 1.9.0; the before step records every passage at the installed templates' current hash, so this case never pins a hash that the next template edit would move. The superseded-doctrine row must stay silent. DEF-Q-019's peer saw it on all 11 passages-era handbooks.",
+    "before": [
+      {
+        "script": "wf-passages",
+        "args": ["--root", "${TREE}", "--record", "--agent", "g", "--all", "--execute"],
+        "want": ["+ recorded g"]
+      },
+      {
+        "copy": ".claude/workforce/staging/agents/g.md",
+        "path": ".claude/agents/g.md"
+      }
+    ],
+    "args": [],
+    "exit": 0,
+    "not": [
+      "authored under superseded doctrine",
+      "not current",
+      "cannot be told",
+      "Traceback"
+    ],
+    "script": "wf-conform",
+    "want": [
+      "1 governed",
+      "0 failed"
+    ]
+  },
+  "conform-passages-recorded-stale": {
+    "_why": "A recorded handbook whose `passages:` line holds the 1.30.2 hash of ic.reporting. The advisory names that passage and the release its text is from, and the stamp row stays silent because the stamp is not the evidence. The hash is from changes/passages.json history, which never moves.",
+    "args": [],
+    "exit": 0,
+    "not": [
+      "authored under superseded doctrine",
+      "Traceback"
+    ],
+    "script": "wf-conform",
+    "want": [
+      "0 failed",
+      "passage(s) not current",
+      "ic.reporting (stale, holds the 1.30.2 text)"
+    ]
+  },
   "context-empty": {
     "exit": 0,
     "script": "wf-context",
@@ -16824,6 +16866,47 @@
           "61fb1bdde6dd0a5c",
           "9f962c76a0a7d26e"
         ]
+      }
+    }
+  },
+  "heal-shipped-rows-refresh": {
+    "_why": "Customer DEF-Q-019: an update reworded a shipped block in a project-scope install, and the row still stamped the old text. The installed x.md now holds exactly what the installed .immutable.sha stamps, so the session-start heal restamps its row. u.md is the user's own file with real drift: its row must not move.",
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+    "exit": 0,
+    "want": [
+      "REFRESHED  .claude/workforce/.directives.sha",
+      ".claude/skills/workforce/references/x.md"
+    ],
+    "not": [
+      "Traceback",
+      "INTERRUPTED",
+      "agents/u.md"
+    ],
+    "after": {
+      ".claude/workforce/.directives.sha": {
+        "want": [
+          "12546fb529b8c5b1b116b920b6a2408804874f51ab97961964ba21003d80e0fe  .claude/skills/workforce/references/x.md",
+          "ebc504c2e661a26d54f3cc588f4f898e6c5a7200509967e7fa3a3d0a129de24a  .claude/agents/u.md"
+        ],
+        "not": [
+          "30b8e11a17a0d29f"
+        ]
+      }
+    }
+  },
+  "heal-shipped-rows-hand-edit": {
+    "_why": "The negative half: the installed x.md was edited by hand, so its block matches nothing the release stamps. The heal says nothing and writes nothing; the stale row stays as the DRIFT evidence.",
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+    "exit": 0,
+    "not": [
+      "Traceback",
+      "REFRESHED"
+    ],
+    "after": {
+      ".claude/workforce/.directives.sha": {
+        "unchanged": true
       }
     }
   },

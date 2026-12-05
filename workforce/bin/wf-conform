@@ -108,6 +108,43 @@ def version_tuple(s):
     return tuple(int(p) for p in parts)
 
 
+_PASSAGES = []
+
+
+def passages_advice(n, body, res):
+    """Advise on a RECORDED handbook's passages that are not current. True when the handbook
+    carries a `<!-- passages: ... -->` line, so its stamp is not read; False for a legacy one.
+
+    The readers are `wf-passages`'s own (`read_record`, `holdings`, `current`, `history`),
+    imported read-only and loaded once per run. A line that does not parse, or templates that
+    cannot be read, is advised as "cannot tell", never as current."""
+    if not _PASSAGES:
+        pw = _load_sibling("wf-passages")
+        _PASSAGES.append((pw, pw.current(), pw.history()))
+    pw, cur, hist = _PASSAGES[0]
+    if pw.read_record(body) is None:
+        return False
+    if cur is None:
+        res.advise(f"{n}: passages cannot be compared",
+                   f"the installed `{pw.TEMPLATES_REL}` cannot be read, so whether this "
+                   "handbook holds the current template text is unknown")
+        return True
+    held = pw.holdings(body, cur, hist)
+    if isinstance(held, str):
+        res.advise(f"{n}: passages cannot be told", f"{held}. `/workforce audit` re-records it.")
+        return True
+    off = sorted((pid, state, since) for pid, (state, _ev, since) in held.items()
+                 if state != "current")
+    if off:
+        named = ", ".join(f"{pid} ({state}" + (f", holds the {since} text)" if since else ")")
+                          for pid, state, since in off)
+        res.advise(f"{n}: {len(off)} passage(s) not current: {named}",
+                   "its `passages:` line records text older than the installed templates, or "
+                   "none. `wf-passages --root <dir> --agent <name> --show <id>` shows each edit; "
+                   "`/workforce audit` applies them and records the passage.")
+    return True
+
+
 # Section order is fixed and asserted (procedure-for-procedures.md § File shape).
 # Leads carry no `## Procedure`; everyone else carries every row.
 SECTIONS = [
@@ -1448,11 +1485,19 @@ def check_handbook(path, body, res, ceiling, floors=None):
         # ADVISORY, never blocking, for the reason every other row here is: an org
         # one release behind is ordinary, and failing all of them at once reproduces
         # the run that taught this script "a check that always fails stops being read."
+        #
+        # A RECORDED HANDBOOK IS READ BY ITS PASSAGES, NEVER BY ITS STAMP. Since passage
+        # tracking, `wf-passages` holds that "a recorded handbook's stamp is never read; its
+        # line is the evidence and the stamp only a summary", and the audit fast path records
+        # passages without moving the stamp (`audit.md` § The fast path step 5). So this row fired
+        # on every handbook of a passages-era org on every run: the TicketTomato peer saw all
+        # 11 (2026-12-05). The stamp is still the evidence for a legacy handbook with no line.
+        recorded = passages_advice(n, body, res)
         inst = installed_version()
         m_stamp = re.search(r"workforce-version:\s*([0-9.]+)", body)
         have = version_tuple(m_stamp.group(1)) if m_stamp else None
         want = version_tuple(inst)
-        if have is not None and want is not None and have < want:
+        if not recorded and have is not None and want is not None and have < want:
             res.advise(
                 f"{n}: authored under superseded doctrine "
                 f"(stamped {m_stamp.group(1)}, installed {inst})",
