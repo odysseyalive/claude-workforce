@@ -174,7 +174,12 @@ refuses a report that is not under `.claude/workforce/work/<run-id>/`. No shippe
 Lead learns of the main session's earlier probes this way. The edge carries the fields and the UTC
 `opened:` time `procedures/org.md` rung 1a states, so a wave's edges are written just before the
 message that spawns it. When the verdict is read, the caller appends `closed: <UTC time> returned
-<VERDICT>`, the form `wf-org-chart` reads a verdict from. **A FAIL names its section:** `FAIL:
+<VERDICT>`, the form `wf-org-chart` reads a verdict from. **A re-dispatch closes the edge it
+replaces.** When a handbook is probed again before its open edge closed, a later wave or a wave
+run id `<run-id>-w<N>` included, append to that open edge a `superseded-by: <the new edge's
+path>` line and then `closed: <UTC time> returned <the new probe's VERDICT>` once that verdict
+is read. The verdict stays alone on the `closed:` line, since only an exact `PASS` passes. A
+wave run id is read as its parent run. **A FAIL names its section:** `FAIL:
 ## <Heading>: <why>`, and an AMBIGUOUS verdict whose question is about one section takes the
 same form, `AMBIGUOUS: ## <Heading>: <question>`. Only that form names a section: the section is
 the `## ` heading up to the next `: `. Anything else names none, a question with a colon in it or

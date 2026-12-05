@@ -301,14 +301,17 @@ It must neither claim a probe that never ran nor deny one that did. There are fo
 
 | Record | Read as a verdict when | Its time |
 |---|---|---|
-| `probe-verdicts.tsv` or `.md` anywhere under `work/<run-id>/`, a Lead's subdirectory included | a row's first cell names the handbook; a later row of the same file supersedes an earlier one | from the run's start to the file's last write |
+| `probe-verdicts.tsv` or `.md` anywhere under `work/<run-id>/`, a Lead's subdirectory included | a row's first cell names the handbook, and its verdict is the second cell or the column a header row names `verdict`; a later row of the same file supersedes an earlier one | from the run's start to the file's last write |
 | a probe edge's `.spawn` (callee `probe-<name>`, `reprobe-<name>`, `<name>-probe` or `<name>-cold-reader`) | its `closed:` line reads `returned <VERDICT>` or `verdict=<VERDICT>` | the `closed:` timestamp, or that whole day when only a date is written |
 | a `released` event in the stamp ledger | always, as PASS | its `at:` instant |
 | an EMP's `## Release Record` (table row or `- Cold-executor probe:` bullet) | it leads with the verdict and is not the template's `<run-id>` / `YYYY-MM-DD` placeholder | the day it names, or the EMP's own date |
 
 A closure written in prose ("re-probe PASS; looked fine") and an edge that is a dispatch, not a
 probe, are not verdicts. One verdict supersedes another only when its time starts after the other's
-ends. The latest verdicts are those nothing supersedes, and the line follows them:
+ends. An open probe edge is `probe pending`, superseded also by a table, `released` event or EMP
+Release Record of its own run (a wave run id `<run-id>-w<N>` is that run) written at or after its
+`opened:` time; a table must also hold as many rows for the handbook as the run has probe edges
+to it. The latest verdicts are those nothing supersedes, and the line follows them:
 - all `PASS` → `probe PASS`;
 - one non-PASS verdict → `NOT RELEASED` (`not probed` for `UNAVAILABLE`);
 - disagreeing verdicts that cannot be ordered → `NOT RELEASED — verdicts that cannot be ordered

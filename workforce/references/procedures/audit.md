@@ -31,7 +31,9 @@ land as ✗ in the Execution Summary with the step they failed at, never as "run
 
 **Run `"$WF/bin/wf-due" --root <root>` before anything else.** `NO AUDIT NEEDED`: report that
 line and stop, with nothing written. `FAST PATH`: every finding is a template passage a handbook
-holds an older version of or lacks, and the run is only these five steps:
+holds an older version of or lacks, or a `BLOAT` line, and the run is only these five steps.
+`PRUNE PATH`: every finding is a `BLOAT` line, and the run is steps 1, 4a and 5, never the full
+run.
 
 1. Steps 0.01, 0.2 and 0.9 (`audit-setup.md`): the run id, the backup, the spawn measurement.
    Nothing is hired, so no budget question is asked.
@@ -45,6 +47,9 @@ holds an older version of or lacks, and the run is only these five steps:
    --agent <name> --passage <id> [--passage <id> ...] --authority .claude/workforce/work/<run-id>
    --execute`. It refuses a handbook `wf-stamp`'s release gate holds. If any probe does not
    PASS, the fast path ends there and the run goes on as the full audit, from Step 0.
+   4a. When `wf-due` printed a `BLOAT` line, run Step 6p (`audit/step-6p-prune.md`). Its curation
+   readers are the spawns step 1's 0.9 measured, and Step 0.2's backup excludes `work/`, so 6p's
+   own backup is the only copy of what it deletes. The full run reaches 6p in its own order.
 5. Run `wf-due` again and quote it. Step 7's report (`audit/step-7-close.md`) lists each passage
    rewritten, in which handbook, with its probe verdict, and names every other step as skipped
    by the fast path. `workforce-version:` stamps are not moved: the `passages:` line is the
@@ -52,6 +57,10 @@ holds an older version of or lacks, and the run is only these five steps:
 
 Under `--review`, the fast path prints step 2's edit lists and writes nothing. Any other `wf-due`
 answer is the full run below.
+
+**A step added to audit gets its trigger in `wf-due` in the same change.** `NO AUDIT NEEDED` stops
+the run before any step is reached, so a step `wf-due` cannot see never runs on a project whose
+handbooks are current: 1.105.0 shipped Step 6p that way.
 
 ## Who runs what
 
