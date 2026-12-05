@@ -135,6 +135,7 @@ PROMPT_KEY_RX = re.compile(r"prompt|message|ask|request|said|text", re.I)
 VERDICT_LINE_RX = re.compile(
     r"^\s*(?:\*\*)?(?:VERDICT|RESULT|STATE|STATUS)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(\S.*)$", re.I)
 VOCAB_RX = re.compile(r"^\s*((?:PASS|FAIL|BLOCKED|QUESTION|AMBIGUOUS)\b.*)$")
+WORD_RX = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z][A-Za-z0-9_-]+")
 OUTCOME_ID_RX = re.compile(r"^- \d{4}-\d{2}-\d{2} (\S+?):")
 
 DEFAULT_HOLD_MINUTES = 60
@@ -1115,12 +1116,11 @@ def find_b5(root, texts):
                 homes.setdefault(d.lower(), os.path.normpath(os.path.join(rel_dp, d)))
     if not homes:
         return []
-    rx = re.compile(r"(?<![A-Za-z0-9_-])(" + "|".join(
-        re.escape(n) for n in sorted(homes, key=len, reverse=True)) + r")(?![A-Za-z0-9_-])",
-        re.I)
+    # One pass over each file's words and a set lookup. An alternation of every name cost
+    # time per name at every character: over 3 minutes on a 10,480-file project.
     hits = {}
     for rel, text in texts:
-        for n in {m.group(1).lower() for m in rx.finditer(text)}:
+        for n in {w.lower() for w in WORD_RX.findall(text)} & homes.keys():
             if not rel.startswith(homes[n] + os.sep):
                 hits.setdefault(n, []).append(rel)
     out = []
