@@ -49,9 +49,11 @@ run.
    --agent <name> --passage <id> [--passage <id> ...] --authority .claude/workforce/work/<run-id>
    --execute`, one `--passage` for each passage step 2 changed or found met. A passage the current
    template only added to is recorded current when it is named this way, even though its text
-   holds the older version verbatim; `--all` never does that. It refuses a handbook `wf-stamp`'s
-   release gate holds. If any probe does not PASS, the fast path ends there and the run goes on
-   as the full audit, from Step 0.
+   holds the older version verbatim; `--all` never does that. Such a passage, and one whose text
+   matches no version, is credited on the probe alone, so the run must not predate the release
+   that shipped its current version: an older run holds the handbook. It refuses a handbook
+   `wf-stamp`'s release gate holds. If any probe does not PASS, the fast path ends there and the
+   run goes on as the full audit, from Step 0.
    4a. When `wf-due` printed a `BLOAT` line, run Step 6p (`audit/step-6p-prune.md`). Its curation
    readers are the spawns step 1's 0.9 measured, and Step 0.2's backup excludes `work/`, so 6p's
    own backup is the only copy of what it deletes. The full run reaches 6p in its own order.

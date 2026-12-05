@@ -22801,6 +22801,63 @@
           }
       }
   },
+  "passages-guardrails-carve-out-old-authority": {
+      "_why": "The age hold covers the unknown path too. The carve-out handbook's `ic.guardrails` matches no version (its other lines are its own words), so `--passage` credits it on the probe alone; the audit run that passed it is audit-20260801T090000Z, before 1.94.0 (2026-11-27 in changes/index.md) shipped the current version, so it is held and nothing is written. `passages-guardrails-carve-out-record` is the same tree on a run dated after it, which records dbbb734a1cab.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.guardrails",
+          "--authority",
+          ".claude/workforce/work/audit-20260801T090000Z",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "~ held pricing-ic  its probe passed on 2026-08-01, before 1.94.0 shipped the current ic.guardrails on 2026-11-27"
+      ],
+      "reject": [
+          "+ recorded",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "unchanged": true
+          }
+      }
+  },
+  "passages-guardrails-verbatim-old-authority": {
+      "_why": "The control for the age hold on the unknown path: the same old audit run (2026-08-01, before 1.94.0 shipped the current `ic.guardrails`), but the handbook holds the current guardrails verbatim. The text proves the current version, so no probe date is needed: the current hash is recorded, exit 0.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.guardrails",
+          "--authority",
+          ".claude/workforce/work/audit-20260801T090000Z",
+          "--execute"
+      ],
+      "exit": 0,
+      "want": [
+          "+ recorded pricing-ic",
+          "+ ic.guardrails=dbbb734a1cab  its text matches the current version"
+      ],
+      "reject": [
+          "~ held",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "want": [
+                  "ic.guardrails=dbbb734a1cab"
+              ]
+          }
+      }
+  },
   "passages-guardrails-bare-line-report": {
       "_why": "The control for the carve-out rows: a legacy handbook (stamp 1.0.0) holding the bare 1.0.0 scope line, with no carve-out, still reads stale at 1.0.0, because no current unit explains that line's match.",
       "script": "wf-passages",

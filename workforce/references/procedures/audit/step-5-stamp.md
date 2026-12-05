@@ -178,7 +178,8 @@ change set).
 **The last line records each passage those handbooks carry at its current hash**, `rules.*` and
 reworded passages included: Step 5d reconciled them and a probe passed them, which is what a
 `passages:` line says. It holds a handbook the release gate holds, and records the older hash for
-a passage whose text still holds an older version, exiting 1. Read that exit; it is never gating.
+a passage whose text still holds an older version, exiting 1, unless its line already records the
+current hash and the change since is add-only, which it keeps. Read that exit; it is never gating.
 The next release that changes one passage is then a fast-path finding for exactly the handbooks
 that carry it (`procedures/audit.md` § The fast path).
 
