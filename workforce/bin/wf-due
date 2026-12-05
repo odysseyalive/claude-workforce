@@ -349,8 +349,26 @@ def release_reasons_of(root, unsure):
 # droppable scratch is a few hundred KB to a few MB, so a project prunes after some dozens of
 # runs, not after every one, while one unpruned audit's probe wave is tens of MB and the
 # measured project held 13,385 droppable files.
+# A project sets its own with `bloat-due-mb:` / `bloat-due-files:` lines in
+# `.claude/workforce/org-config.md`, as `wf-context` reads its ceilings there.
 DROP_BYTES = 100 * 1024 * 1024
 DROP_FILES = 2000
+DROP_LINE_RX = re.compile(r"^\s*[-*]?\s*`?bloat-due-(mb|files)`?\s*:\s*`?(\d+)`?\s*$", re.M | re.I)
+
+
+def drop_limits(root):
+    """(bytes, files) past which the DROP set is a reason: org-config.md's lines, else the
+    named defaults."""
+    lim = {"mb": DROP_BYTES, "files": DROP_FILES}
+    try:
+        with open(os.path.join(root, ".claude", "workforce", "org-config.md"),
+                  encoding="utf-8") as fh:
+            text = fh.read(1 << 20)
+    except (OSError, UnicodeDecodeError):
+        text = ""
+    for kind, num in DROP_LINE_RX.findall(text):
+        lim[kind.lower()] = int(num) * (1048576 if kind.lower() == "mb" else 1)
+    return lim["mb"], lim["files"]
 WORK_GIT_PREFIX = b".claude/workforce/work/"
 
 
@@ -368,7 +386,8 @@ def bloat_reasons(root, unsure, notes):
         return out
     size = sum(d["bytes"] for d in plan.drop)
     files = sum(d["files"] for d in plan.drop)
-    if size > DROP_BYTES or files > DROP_FILES:
+    max_bytes, max_files = drop_limits(root)
+    if size > max_bytes or files > max_files:
         out.append(f"BLOAT  {files:,} file(s), {size / 1048576:,.0f} MB, under "
                    f"`.claude/workforce/{{work,jobs}}` are in `wf-prune`'s DROP set; audit "
                    f"Step 6p prunes them.")
@@ -510,13 +529,15 @@ def main():
     verdict, reasons, notes = measure(root)
     if verdict in ("audit", "fast", "prune"):
         print(f"AUDIT NEEDED  {root}")
-        print("Something this project holds a copy of changed. Run `/workforce audit` "
-              "here to bring it up to date:")
+        print("This project has audit work. Run `/workforce audit` here to bring it up to "
+              "date:")
         for r in reasons:
             print(f"  - {r}")
         if verdict == "fast":
             print("FAST PATH  Every finding is a passage a handbook holds an older version of "
-                  "or lacks, so audit rewrites only those passages in only those handbooks "
+                  "or lacks" + (", or BLOAT" if any(r.startswith("BLOAT") for r in reasons)
+                                else "") +
+                  ", so audit rewrites only those passages in only those handbooks "
                   "(`procedures/audit.md` § The fast path).")
         if verdict == "prune":
             print("PRUNE PATH  Every finding is BLOAT, so audit runs its setup and Step 6p "

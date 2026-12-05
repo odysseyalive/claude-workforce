@@ -322,7 +322,8 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    Step 5-STAMP. **In a run that can spawn, every carried-in `UNRELEASED` handbook is on the list
    too:** an `amended` record with no release from an earlier run, one an earlier DEGRADED run
    restamped included. `"$WF/bin/wf-stamp" --root <root>` in report mode lists each as
-   `! UNRELEASED <name>`, and nothing else probes it. A handbook that cannot be
+   `! UNRELEASED <name>`, and nothing else probes it. **So is every handbook `wf-due` names as
+   not released** (`NOT-RELEASED`, `NOT-PROBED`), the reason that sent this run here. A handbook that cannot be
    probed is handled by the rule "One handbook that cannot be probed" (`step-5-stamp.md`, Settled
    here). Every `+ versioned` line
    `--versions --execute` printed is on it, and so is each handbook those steps edited that it
