@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.106.0 | 2026-12-04 | docs | no | (pending — message lands on the next regeneration) |
 | 1.105.0 | 2026-12-04 | handbook, chart, principles, audit, changes, hooks, scripts, installer | **yes** | Release 1.105.0: records keep what does the next job, not how it got there. Handoffs stop nesting, a closed job leaves one outcome line, old open issues age out of the carry after 14 days, principles are one rule with a why and a pointer, and audit Step 6p curates then prunes run scratch (wf-prune, B1-B8) on the user's yes, with handbook and principle size ceilings |
 | 1.104.0 | 2026-12-03 | changes, hooks, scripts | no | Release 1.104.0: a standing ask, an open-ended instruction with no finish condition such as "fix any bug reports that come in", is marked "standing" and lasts only as long as the session it was given in; no later session carries or shows it, while an ordinary open item is still carried |
 | 1.103.0 | 2026-12-03 | principles, changes, hooks, scripts | no | Release 1.103.0: a handoff pick-up puts every Open item and pending decision on the Work list, blueprints run one session-sized section at a time with its items on the Work list and a fresh session suggested at each section's end, and a short pick-up or plan resume message opens an asks checklist so those items reach the ledger |
