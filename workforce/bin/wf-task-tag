@@ -1614,14 +1614,28 @@ def open_issues(led):
 
 def current_issue(led):
     """The issue a newly spawned agent belongs to when its order names none
-    (`spawn_order`): the NEWEST open one.
+    (`spawn_order`): the NEWEST open one that STILL HAS WORK OPEN, meaning an item not
+    `item_done` (`issue_items`, so the hook's fallback for the message counts) or an agent
+    `running`, the two counts `index.json` shows as `items_open` and `agents_running`. Only
+    when no open issue has work open is it the newest open one.
 
     NEWEST, because an agent is dispatched by the turn that is running now, and that turn
     is working the issue its own message opened. Oldest-first would link a coder to work
     the user raised yesterday. When nothing is open there is no issue to link to, and
     `link_agent` records nothing rather than inventing one.
+
+    WITH WORK OPEN, because a turn a hand-back starts has no message of its own, and the
+    newest issue may already be finished. MEASURED 2026-12-05 in mutze-studio session
+    `f69bd293`: i4's one item was `done` and i1 still had an open item, the hand-back
+    turn's spawn carried no `Issue:` line, and agent `afc03bc486b2163fe`, doing i1's Senna
+    work, was linked to i4. `judge_issue` then held finished i4 as PROCESSING on an agent
+    doing other work, and i1 read KICKBACK while its work was in flight.
     """
     opened = open_issues(led)
+    for iss in reversed(opened):
+        if (any(not item_done(i) for i in issue_items(iss))
+                or any(a.get("state") == "running" for a in issue_agents(iss))):
+            return iss
     return opened[-1] if opened else None
 
 
@@ -2661,8 +2675,9 @@ def note_intentions(led, issue_id, texts):
     session authored, judged like any other.
 
     WHICH ISSUE: this message's own (`issue_id`) while it is open, else the newest open
-    issue (`current_issue`, the rule an agent is linked by), which is where a hand-back
-    turn's "I'll merge it" belongs. With no open issue there is nowhere to note it.
+    issue with work still open (`current_issue`, the rule an agent is linked by), which is
+    where a hand-back turn's "I'll merge it" belongs. With no open issue there is nowhere to
+    note it.
 
     DUPLICATES MERGE. The same words, or one wording contained in the other, are one
     intention; the longer wording is kept, so a turn restating its plan adds nothing.
@@ -2847,8 +2862,8 @@ def link_agent(payload, led):
         return None
     task = agent_task(payload, aid)
     # THE ISSUE THE ORDER NAMES (`spawn_order`), then the one the task description names,
-    # and only then the newest: an agent started for i11 while the user is already on i23
-    # belongs to i11 (measured 2026-10-14).
+    # and only then the newest with work still open (`current_issue`): an agent started for
+    # i11 while the user is already on i23 belongs to i11 (measured 2026-10-14).
     named, numbers = spawn_order(payload, aid)
     opened = {i.get("id"): i for i in open_issues(led)}
     iss = opened.get(named) or issue_named(led, task) or current_issue(led)
@@ -3101,7 +3116,8 @@ def held_by(led, agent_type):
     if not isinstance(led, dict) or not isinstance(agent_type, str) or not agent_type:
         return []
     # ONLY THE CURRENT ISSUE HOLDS A ROLE. A spawn whose order names no issue is linked to the
-    # newest open issue (`current_issue`; `spawn_order` for one that names it), so a cut agent on an OLDER issue is holding different work, and a
+    # newest open issue with work still open (`current_issue`; `spawn_order` for one that
+    # names it), so a cut agent on any other issue is holding different work, and a
     # fresh agent of its role now is a new order, not a replacement. The measured defect
     # (trial e2e3) re-spawned in the same turn, on the same issue, and is still refused.
     # The older issue's cut agent is still named for resume by the main `Stop`.
@@ -4257,7 +4273,7 @@ SPAWN_LINE = (" An agent spawned for it has a line \"Issue: %s\" in its prompt, 
               "items 2, 3\" when it holds only those items of this list, counted from 1 in "
               "the order written: that links it to issue %s and puts its name on those rows "
               "alone, and its result is recorded there. A spawn with no such line is linked "
-              "to the newest open issue.")
+              "to the newest open issue that still has work open.")
 # WHOSE ID A MARKER CARRIES, said on every issue line, so both sides of a thread read the same
 # rule (`MARK_TEXT` has the measurement): a new thread carries the sender's own marker, and a
 # reply carries the one the message it answers arrived with. THE MARKER GOES ALONE ON THE
