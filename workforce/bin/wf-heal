@@ -1088,6 +1088,8 @@ def _due_write(path, projects):
         os.mkdir(folder, 0o700)
     except OSError:
         pass
+    # sec-eval: check-then-use (CWE-367), the `jobs_context` ceiling: swapping `folder` for a
+    # link after this test needs write access to the user's own config root. Upgrade: dir_fd.
     if os.path.islink(folder) or not os.path.isdir(folder):
         return False
     tmp = f"{path}.{os.getpid()}.tmp"
@@ -1229,8 +1231,13 @@ def _due_cli(argv):
 
 
 def main():
-    if len(sys.argv) > 1:
-        return _due_cli(sys.argv[1:])
+    # The refresh CLI only when asked for by name: any other argument is the hook as before,
+    # which exits 0 whatever it is given.
+    if "--due-refresh" in sys.argv[1:]:
+        try:
+            return _due_cli(sys.argv[1:])
+        except SystemExit:
+            return 0
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
