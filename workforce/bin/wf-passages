@@ -71,7 +71,9 @@ own words, so the authority's probe decides, and only a probe that could have re
 current version: the day it passed (an audit run id's stamp, or an AMD record's last
 `released` ledger event for the handbook) must not be before the day `changes/index.md`
 dates the release that shipped it. Earlier, or either day unreadable, and the handbook is
-held. `--all` gets no such exception: it names every passage whether or not anyone
+held. The same hold covers a passage named with `--passage` whose text matches no version,
+which is credited on the probe alone; text that matches the current version verbatim needs
+no probe date. `--all` gets no such exception: it names every passage whether or not anyone
 reconciled it, so it records the older hash and exits 1, and so does a staged draft, which
 no probe has passed yet. Except that `--all` never undoes such a record: a passage its line
 already records at the current hash, whose text passes the same add-only test, keeps it.
@@ -728,6 +730,12 @@ def record(root, args):
                     lines.append(f"      ! {pid}={new[pid]}  its text holds the version first "
                                  f"shipped in {since}, not the current one, so that is recorded")
                     continue
+                if state != "current" and not args.all and kind == "registered":
+                    # Text that matches no version is credited on the probe alone, so the probe
+                    # must be one that could have read the current version, as in the arm above.
+                    hold = too_old(root, authority, path, stamp, pid, p, hist)
+                    if hold:
+                        break
                 new[pid] = p["hash"]
                 lines.append(f"      + {pid}={p['hash']}  "
                              + ("its text matches the current version" if state == "current"
