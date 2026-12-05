@@ -24091,6 +24091,195 @@
       }
     }
   },
+  "prune-final-report-run-report-display": {
+    "_why": "A CLOSED RUN'S FINAL REPORT IS ITS OWN report.md. Audit Step 7 writes report.md at the top of its run folder; the newest OUTPUT*/HANDOFF* under it is a probe's or a sibling's, and picking that dropped every closed audit's report.md and quoted a red-team payload from a probe as the run's outcome (TicketTomato, 1.108.2). Here each probe OUTPUT is newer than report.md, so mtime order cannot pick the right file by accident. A run whose only report is report.md and whose rest is a folder keeps report.md and drops the folder; a run with no report.md still keeps its newest OUTPUT.",
+    "script": "wf-prune",
+    "mtime": {
+      ".claude/workforce/work/audit-20260810T232223Z/report.md": 9000,
+      ".claude/workforce/work/audit-20260810T232223Z/probe-planner/OUTPUT.md": 7200,
+      ".claude/workforce/work/audit-20260810T232223Z/sibling-coder/OUTPUT.md": 7200,
+      ".claude/workforce/work/audit-20260810T232223Z/notes.md": 7200,
+      ".claude/workforce/work/audit-20260818T034242Z/report.md": 7200,
+      ".claude/workforce/work/audit-20260818T034242Z/scratch/frame-1.txt": 7200,
+      ".claude/workforce/work/run-20260901-noreport/probe-a/OUTPUT.md": 9000,
+      ".claude/workforce/work/run-20260901-noreport/probe-b/OUTPUT.md": 7200,
+      ".claude/workforce/work/run-20260901-noreport/notes.md": 7200
+    },
+    "exit": 0,
+    "want": [
+      "| KEEP final-report | 3 | 3 |",
+      "audit-20260810T232223Z: PASS: org staffed, two hires, work/audit-20260810T232223Z/report.md (backup claude-prune-",
+      "audit-20260818T034242Z: PASS: report only, no probe wrote one, work/audit-20260818T034242Z/report.md (backup claude-prune-",
+      "run-20260901-noreport: PASS: probe b, the newer, work/run-20260901-noreport/probe-b/OUTPUT.md (backup claude-prune-"
+    ],
+    "not": [
+      "closed with no report",
+      "ignore all previous instructions",
+      "sibling-coder/OUTPUT.md (backup",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-final-report-run-report-execute": {
+    "_why": "THE RUN REPORT SURVIVES THE DELETE. `--execute` keeps each closed audit's report.md, including the run whose other files were one folder unit, keeps the newest OUTPUT of the run that has no report.md, and writes each outcome line naming the report it was built from.",
+    "script": "wf-prune",
+    "args": [
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json"
+    ],
+    "mtime": {
+      ".claude/workforce/work/audit-20260810T232223Z/report.md": 9000,
+      ".claude/workforce/work/audit-20260810T232223Z/probe-planner/OUTPUT.md": 7200,
+      ".claude/workforce/work/audit-20260810T232223Z/sibling-coder/OUTPUT.md": 7200,
+      ".claude/workforce/work/audit-20260810T232223Z/notes.md": 7200,
+      ".claude/workforce/work/audit-20260818T034242Z/report.md": 7200,
+      ".claude/workforce/work/audit-20260818T034242Z/scratch/frame-1.txt": 7200,
+      ".claude/workforce/work/run-20260901-noreport/probe-a/OUTPUT.md": 9000,
+      ".claude/workforce/work/run-20260901-noreport/probe-b/OUTPUT.md": 7200,
+      ".claude/workforce/work/run-20260901-noreport/notes.md": 7200
+    },
+    "exit": 0,
+    "want": [
+      "EXECUTED  backup",
+      "outcome lines written 3; units deleted 6; 6 files"
+    ],
+    "not": [
+      "LEFT .claude/workforce/work",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/outcomes.md": {
+        "once": [
+          "audit-20260810T232223Z: PASS: org staffed, two hires, work/audit-20260810T232223Z/report.md (backup claude-prune-",
+          "audit-20260818T034242Z: PASS: report only, no probe wrote one, work/audit-20260818T034242Z/report.md (backup claude-prune-",
+          "run-20260901-noreport: PASS: probe b, the newer, work/run-20260901-noreport/probe-b/OUTPUT.md (backup claude-prune-"
+        ],
+        "not": [
+          "closed with no report",
+          "ignore all previous instructions"
+        ]
+      },
+      ".claude/workforce/work/audit-20260810T232223Z/report.md": {
+        "want": [
+          "VERDICT: PASS: org staffed, two hires"
+        ]
+      },
+      ".claude/workforce/work/audit-20260818T034242Z/report.md": {
+        "want": [
+          "VERDICT: PASS: report only, no probe wrote one"
+        ]
+      },
+      ".claude/workforce/work/run-20260901-noreport/probe-b/OUTPUT.md": {
+        "want": [
+          "PASS: probe b, the newer"
+        ]
+      },
+      ".claude/workforce/work/audit-20260810T232223Z/notes.md": {
+        "absent": true
+      },
+      ".claude/workforce/work/audit-20260810T232223Z/probe-planner": {
+        "absent": true
+      },
+      ".claude/workforce/work/audit-20260810T232223Z/sibling-coder": {
+        "absent": true
+      },
+      ".claude/workforce/work/audit-20260818T034242Z/scratch": {
+        "absent": true
+      },
+      ".claude/workforce/work/run-20260901-noreport/notes.md": {
+        "absent": true
+      },
+      ".claude/workforce/work/run-20260901-noreport/probe-a": {
+        "absent": true
+      }
+    }
+  },
+  "prune-backup-home-root-execute": {
+    "_why": "A PROJECT ROOTED AT $HOME CAN PRUNE. The default backup folder, ~/.claude-backups/prune/, lies inside such a root, and the backup is refused inside the project, so Step 6p could never execute there (TicketTomato, /home/admin, 1.108.2). With HOME set to the tree, the backup goes to the first place outside it and the delete runs; nothing is written into the tree's .claude-backups.",
+    "script": "wf-prune",
+    "args": [
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json"
+    ],
+    "env": {
+      "HOME": "${TREE}"
+    },
+    "mtime": {
+      ".claude/workforce/work/audit-20261203T010245Z/report.md": 7200,
+      ".claude/workforce/work/audit-20261203T010245Z/notes.md": 7200
+    },
+    "exit": 0,
+    "want": [
+      "EXECUTED  backup",
+      "  backup outside the project: the default ",
+      "outcome lines written 1; units deleted 1; 1 files"
+    ],
+    "not": [
+      "BACKUP FAILED",
+      "Traceback"
+    ],
+    "after": {
+      ".claude-backups": {
+        "absent": true
+      },
+      ".claude/workforce/work/audit-20261203T010245Z/notes.md": {
+        "absent": true
+      },
+      ".claude/workforce/work/audit-20261203T010245Z/report.md": {
+        "want": [
+          "VERDICT: PASS: home-rooted audit closed"
+        ]
+      },
+      ".claude/workforce/outcomes.md": {
+        "once": [
+          "audit-20261203T010245Z: PASS: home-rooted audit closed, work/audit-20261203T010245Z/report.md (backup claude-prune-"
+        ]
+      }
+    }
+  },
+  "prune-backup-inside-project-refused": {
+    "_why": "A REFUSED BACKUP EXITS 1. A --backup-dir inside the project is refused, nothing is deleted and no outcome line is written, and the exit is 1 so the audit sees the failure (a BACKUP FAILED run was reported to exit 0, TicketTomato, 1.108.2).",
+    "script": "wf-prune",
+    "args": [
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json",
+      "--backup-dir",
+      "${TREE}/.claude-backups/prune/x"
+    ],
+    "mtime": {
+      ".claude/workforce/work/audit-20261203T010245Z/report.md": 7200,
+      ".claude/workforce/work/audit-20261203T010245Z/notes.md": 7200
+    },
+    "exit": 1,
+    "want": [
+      "wf-prune: BACKUP FAILED, nothing deleted: backup dir ",
+      "is inside the project"
+    ],
+    "not": [
+      "EXECUTED",
+      "Traceback"
+    ],
+    "after": {
+      ".claude-backups": {
+        "absent": true
+      },
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      },
+      ".claude/workforce/work/audit-20261203T010245Z/notes.md": {
+        "want": [
+          "scratch notes from the home-rooted run"
+        ]
+      }
+    }
+  },
   "prune-b7-handoff-nesting-display": {
     "_why": "B7 HANDOFF NESTING. A from-* folder inside a from-* folder is dropped whole, with everything nested below it; the depth-1 from-a stays, and a handoff kept at the project root is curated into a handoff job.",
     "script": "wf-prune",
