@@ -59,8 +59,9 @@ KEEP, and why each one stays:
   undo            `staging/` trees, the conversion undo `wf-conform` proves on disk
   gate-history    reports of an employee that owns records and has no eval set yet: audit
                   Step 5f counts them, and zero would read as "never ran"
-  final-report    the newest OUTPUT*/HANDOFF* report of a closed run, until a later prune
-                  finds its outcome line already written
+  final-report    a closed run's own report: the `report.md` at its top (audit Step 7 writes
+                  it), else its newest OUTPUT*/HANDOFF* report, until a later prune finds
+                  its outcome line already written
   link            a run or job folder that is itself a symlink
   name            a run or job folder whose name is not letters, digits, `.`, `_`, `-`
 
@@ -75,8 +76,12 @@ files lifted out of it first.
     or job name passes the name rule, no component is `.` or `..`, no directory on its path
     is a link, and the unit itself is not a link;
   * ONE backup of every unit, written OUTSIDE the project (default
-    `~/.claude-backups/prune/<project>-<hash>/`), temp file, verified, then renamed, the
-    `procedures/backup.md` Step 2 and 3 mechanism. It is refused if no backup can be made;
+    `~/.claude-backups/prune/<project>-<hash>/`; when that is inside the project, as for a
+    project rooted at $HOME, or cannot be made, the first of a `.claude-backups/` beside the
+    root, `/var/tmp`, the system temp that is outside the project and this user's own),
+    temp file, verified, then renamed, the
+    `procedures/backup.md` Step 2 and 3 mechanism. A `--backup-dir` inside the project is
+    refused. It exits 1 and deletes nothing if no backup can be made;
   * each closed run's outcome line is appended to `outcomes.md`, unless a line for that id
     is already there. The line is built from the run's report (a verdict line, else its
     first heading), never from a transcript;
@@ -117,6 +122,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 
@@ -134,6 +140,7 @@ GIT_WORK = ".claude/workforce/work/"
 NAME_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SID_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 REPORT_RX = re.compile(r"^(?:OUTPUT|HANDOFF)[^/]*\.md$")
+RUN_REPORT = "report.md"   # audit Step 7 writes it at the top of its run folder
 RECORD_RX = re.compile(r"(?:\.spawn|^probe-verdicts\.(?:tsv|md))$")
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff",
              ".mp4", ".webm", ".mov", ".mkv", ".avi", ".exr", ".psd"}
@@ -887,9 +894,14 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True, lif
                                   "files": len(files)})
                 continue
             closed_runs.append(name)
+            # The run's own report first: the `report.md` audit Step 7 writes at its top.
+            # Its probes' and siblings' OUTPUT*/HANDOFF* are the fallback for a run without
+            # one; taking the newest of those dropped every closed audit's report.md.
             reports = sorted(((m, r) for r, k, s, m in files
                               if k == "file" and REPORT_RX.match(os.path.basename(r))),
                              reverse=True)
+            if any(r == RUN_REPORT and k == "file" for r, k, _s, _m in files):
+                reports = [(0, RUN_REPORT)]
             final = reports[0][1] if reports and name not in already else None
 
             # Only a citation that is this run, inside it, or above it can protect a file of
@@ -1808,11 +1820,74 @@ def lift_file(root, unit, src_rel):
     return None
 
 
+def _inside(path, real_root):
+    p = os.path.realpath(path)
+    return p == real_root or p.startswith(real_root.rstrip(os.sep) + os.sep)
+
+
+def _private_top(top):
+    """Make `top`, or accept it, only as a real folder this user owns that no one else can
+    write into. The places past the default may be shared with other users: the folder
+    above a $HOME root, `/var/tmp`, the system temp."""
+    try:
+        os.mkdir(top, 0o700)
+    except FileExistsError:
+        pass
+    st = os.lstat(top)
+    uid = getattr(os, "getuid", None)
+    if not stat.S_ISDIR(st.st_mode):
+        raise RuntimeError(f"{top} is not a folder, or is a link")
+    if uid is not None and (st.st_uid != uid() or st.st_mode & 0o022):
+        raise RuntimeError(f"{top} is not this user's own private folder")
+
+
+def backup_location(root):
+    """(folder, note) for the one backup, outside the project, or raises naming every try.
+
+    The default is `~/.claude-backups/prune/<project>-<hash>/`. A project rooted at $HOME, or
+    above it, holds that folder, and the workforce has no backup home outside such a root:
+    `procedures/backup.md` (audit Step 0.2) writes `<root>/.claude-backups/` whatever the
+    root is. So when the default is inside the project or cannot be made, the next places
+    are tried, most durable first: a `.claude-backups/` beside the root, `/var/tmp` (kept
+    across reboots), then the system temp folder (a reboot may clear it)."""
+    real_root = os.path.realpath(root)
+    leaf = (f"{os.path.basename(real_root) or 'root'}-"
+            f"{hashlib.sha256(real_root.encode()).hexdigest()[:8]}")
+    uid = getattr(os, "getuid", lambda: "user")()
+    parent = os.path.dirname(real_root)
+    tops = [os.path.join(os.path.expanduser("~"), ".claude-backups")]
+    if parent != real_root:
+        tops.append(os.path.join(parent, ".claude-backups"))
+    if os.path.isdir("/var/tmp"):
+        tops.append(os.path.join("/var/tmp", f"claude-backups-{uid}"))
+    tops.append(os.path.join(tempfile.gettempdir(), f"claude-backups-{uid}"))
+    default = os.path.join(tops[0], "prune", leaf)
+    tried = []
+    for top in dict.fromkeys(tops):
+        where = os.path.join(top, "prune", leaf)
+        if _inside(where, real_root):
+            tried.append(f"{where}: inside the project")
+            continue
+        try:
+            # The default is the user's own, as it always was; may be a link to a drive.
+            if where != default:
+                _private_top(top)
+            os.makedirs(where, mode=0o700, exist_ok=True)
+        except (OSError, RuntimeError) as exc:
+            tried.append(f"{where}: {getattr(exc, 'strerror', None) or exc}")
+            continue
+        note = "" if where == default else (
+            f"the default could not be used ({tried[0]}), so the backup is at {where}")
+        return where, note
+    raise RuntimeError("no backup folder outside the project could be made ("
+                       + "; ".join(tried) + ")")
+
+
 def backup_units(root, units, backup_dir):
     """One verified zip of every unit, written outside the project. Its path, or raises."""
     real_root = os.path.realpath(root)
     bd = os.path.realpath(backup_dir)
-    if bd == real_root or bd.startswith(real_root + os.sep):
+    if _inside(bd, real_root):
         raise RuntimeError(f"backup dir {backup_dir} is inside the project")
     os.makedirs(bd, mode=0o700, exist_ok=True)
     need = sum(u["bytes"] for u in units)
@@ -2170,11 +2245,12 @@ def execute(root, args, now):
         for p in gone:
             print(f"  LEFT {p}: {left_reason(p)}")
         return 1 if refused or lift_refused else 0
-    bdir = args.backup_dir or os.path.join(
-        os.path.expanduser("~"), ".claude-backups", "prune",
-        f"{os.path.basename(os.path.realpath(root))}-"
-        f"{hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:8]}")
+    # A `--backup-dir` the caller names is used as named, and refused inside the project.
+    moved = ""
     try:
+        bdir = args.backup_dir
+        if not bdir:
+            bdir, moved = backup_location(root)
         archive = backup_units(root, units, bdir)
     except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
         print(f"wf-prune: BACKUP FAILED, nothing deleted: {exc}", file=sys.stderr)
@@ -2226,6 +2302,8 @@ def execute(root, args, now):
     bj, aj = before["inventory"]["jobs"], after["inventory"]["jobs"]
     bt, at = before["inventory"]["tracked"] or {}, after["inventory"]["tracked"] or {}
     print(f"EXECUTED  backup {archive}")
+    if moved:
+        print(f"  backup outside the project: {moved}")
     print(f"  outcome lines written {wrote}; units deleted {len(units) - len(refused)}; "
           f"{deleted_f:,} files, {_mb(deleted_b)}; files lifted to depth 1 {len(lifted)}")
     for src in lifted:
