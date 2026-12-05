@@ -567,7 +567,13 @@ def _subtree_units(top_rel, entries, keep_of, base_rel):
     return units, kept
 
 
-def classify(root, now, hold_s, current_run=None):
+def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
+    """The KEEP / DROP / PROPOSE plan. `wf-due` asks for its totals alone: `tracked=False`
+    skips the git subprocess that counts tracked files (it reads `.git/index` itself and runs
+    no git), and `detail=False` files each closed run's droppable files as ONE drop row with
+    no per-kind breakdown and no outcome line, the same files and bytes `_subtree_units`
+    would split into units. MEASURED 2026-12-04 on a 51,097-droppable-file tree: 15.9 s with
+    the detail, most of it `_subtree_units` and `file_kind`."""
     plan = Plan()
     work = os.path.join(root, WORK_REL)
     jobs = os.path.join(root, JOBS_REL)
@@ -660,7 +666,7 @@ def classify(root, now, hold_s, current_run=None):
             inv_work["bytes"] += b
             if now - newest > 7 * 86400:
                 inv_work["older_than_7d"] += 1
-            for r, k, s, _m in files:
+            for r, k, s, _m in (files if detail else ()):
                 kd = file_kind(r)
                 row = inv_work["kinds"].setdefault(kd, {"files": 0, "bytes": 0})
                 row["files"] += 1
@@ -686,11 +692,17 @@ def classify(root, now, hold_s, current_run=None):
                              reverse=True)
             final = reports[0][1] if reports and name not in already else None
 
-            def keep_of(r, name=name, final=final, p=p):
-                c = cited(os.path.join(name, r), cite_map)
+            # Only a citation that is this run, inside it, or above it can protect a file of
+            # it, so the rest are never tested per file; the links are known from the walk.
+            run_cites = {c: v for c, v in cite_map.items() if c == name
+                         or c.startswith(name + os.sep) or name.startswith(c + os.sep)}
+            links = {e[0] for e in entries if e[1] == "link"}
+
+            def keep_of(r, name=name, final=final, run_cites=run_cites, links=links):
+                c = cited(os.path.join(name, r), run_cites)
                 if c:
                     return "eval-cited"
-                if os.path.islink(os.path.join(p, r)):
+                if r in links:
                     return "link"
                 base = os.path.basename(r)
                 parts = r.split(os.sep)
@@ -703,6 +715,12 @@ def classify(root, now, hold_s, current_run=None):
                 if r == final:
                     return "final-report"
                 return None
+            if not detail:
+                gone = [e for e in files if not keep_of(e[0])]
+                if gone:
+                    plan.drop.append({"path": _posix(rel), "bytes": sum(e[2] for e in gone),
+                                      "files": len(gone), "kinds": {}, "owner": name})
+                continue
             units, kept = _subtree_units(name, entries, keep_of, rel)
             for r, reason in kept:
                 size = next((e[2] for e in entries if e[0] == r), 0)
@@ -793,7 +811,7 @@ def classify(root, now, hold_s, current_run=None):
         plan.propose.append({"path": n, "bytes": os.path.getsize(os.path.join(root, n)),
                              "reason": "root-level handoff: curate its open items into a "
                                        "handoff job, then the user removes it"})
-    plan.inventory["tracked"] = tracked_counts(root)
+    plan.inventory["tracked"] = tracked_counts(root) if tracked else None
     plan.inventory["eval_citations"] = cites
     return plan
 

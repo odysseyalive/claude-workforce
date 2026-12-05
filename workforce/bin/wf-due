@@ -79,6 +79,7 @@ import json
 import os
 import re
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 AUDIT_STATES = ("ABSENT", "INCOMPLETE", "MIGRATE", "SUPPLEMENT")
@@ -282,6 +283,135 @@ def passage_findings(pw, authored_bodies, unstamped):
     return fast, full, unsure
 
 
+# ── release state and bloat: what Step 5's probe wave and Step 6p clear ─────────────────
+
+# A HANDBOOK THE CHART DOES NOT CHART RELEASED IS AUDIT WORK, read through `wf-org-chart`
+# itself, so the two never disagree on one tree (MEASURED 2026-12-04: this said NO AUDIT NEEDED
+# while the chart charted 27 of 33 handbooks `probe pending`). Audit's probe wave probes each
+# (`audit/step-5d-doctrine-refresh.md` item 3).
+# IT CLEARS AT THE NEXT AUDIT. A handbook the latest audit run already settled is not named
+# again: one with a verdict recorded in that run (its waves included) stays charted as it is
+# until something new happens to it, and one that run marked DEGRADED (a host that cannot
+# spawn) waits for a run that can. So a FAIL the user has not fixed, or a host with no probes,
+# never holds the project due forever; a new hire, an amendment or a probe opened after that
+# audit does.
+NOT_RELEASED = ("NOT-RELEASED", "UNRELEASED", "NOT-PROBED")
+
+
+def latest_audit(root, chart):
+    """The newest `audit-*` run id under `work/` that is not a wave, or None."""
+    work = os.path.join(root, ".claude", "workforce", "work")
+    try:
+        runs = [d for d in os.listdir(work) if d.startswith("audit-")
+                and chart.parent_run(d) == d and os.path.isdir(os.path.join(work, d))]
+    except OSError:
+        return None
+    return max(runs, key=lambda d: (chart._run_start(d)[0], d)) if runs else None
+
+
+def release_reasons_of(root, unsure):
+    try:
+        chart = _sibling("wf-org-chart")
+        problems = []
+        emps = chart.employees(root, problems)
+        states = chart.release_states(root, problems, emps)
+        last = latest_audit(root, chart)
+        settled = set()
+        if last:
+            ledger = chart.STAMP.ledger_read(root)[0]
+            ran = chart.collect_verdicts(root, set(states), ledger, [], only_run=last)
+            settled = {n for n, evs in ran.items() if any(not e.get("open") for e in evs)}
+            settled |= {e["name"] for e in emps if e["body"] is not None
+                        and chart.STAMP.is_degraded(root, e["name"], e["body"], last)}
+    except Exception as exc:  # a reader failing is "could not tell", never "fine"
+        unsure.append(f"The handbooks' release state could not be read ({exc}).")
+        return []
+    unsure += [f"wf-org-chart: {p}" for p in problems]
+    out = {}
+    for name in sorted(states):
+        if name not in settled:
+            out.setdefault(states[name][1], []).append(name)
+    parts = [f"{k} {len(out[k])} ({', '.join(out[k])})" for k in NOT_RELEASED if out.get(k)]
+    if not parts:
+        return []
+    n = sum(len(out[k]) for k in NOT_RELEASED if out.get(k))
+    return [f"{n} handbook(s) are not released, as `wf-org-chart` charts them, and no audit "
+            f"has probed them since: " + "; ".join(parts) + ". Audit's probe wave probes each."]
+
+
+# BLOAT IS AUDIT WORK, because only audit Step 6p prunes it, and a project whose handbooks are
+# current was told NO AUDIT NEEDED and never reached 6p (MEASURED 2026-12-04: 2.2 GB in
+# `wf-prune`'s DROP set on such a project). The DROP set is `wf-prune`'s own classifier, so this
+# and the prune agree on what is droppable: what it KEEPS (records, gate history, final reports,
+# eval-cited captures, open jobs) never counts. Its text scans (B1-B8) and its git subprocess are
+# skipped; classifying took 1.8 s on that project, where the full scan took 159 s.
+# DROP_BYTES / DROP_FILES: the size at which the DROP set is worth an audit. A closed run's
+# droppable scratch is a few hundred KB to a few MB, so a project prunes after some dozens of
+# runs, not after every one, while one unpruned audit's probe wave is tens of MB and the
+# measured project held 13,385 droppable files.
+DROP_BYTES = 100 * 1024 * 1024
+DROP_FILES = 2000
+WORK_GIT_PREFIX = b".claude/workforce/work/"
+
+
+def bloat_reasons(root, unsure, notes):
+    """One BLOAT line per signal over its threshold, each with the measured number. The
+    per-spawn size ceilings are a note: their trims are proposals only the user accepts, so a
+    reason built on them would never clear."""
+    out = []
+    try:
+        prune = _sibling("wf-prune")
+        plan = prune.classify(root, time.time(), prune.DEFAULT_HOLD_MINUTES * 60,
+                              tracked=False, detail=False)
+    except Exception as exc:  # a reader failing is "could not tell", never "fine"
+        unsure.append(f"The run scratch could not be classified ({exc}).")
+        return out
+    size = sum(d["bytes"] for d in plan.drop)
+    files = sum(d["files"] for d in plan.drop)
+    if size > DROP_BYTES or files > DROP_FILES:
+        out.append(f"BLOAT  {files:,} file(s), {size / 1048576:,.0f} MB, under "
+                   f"`.claude/workforce/{{work,jobs}}` are in `wf-prune`'s DROP set; audit "
+                   f"Step 6p prunes them.")
+    depth = plan.inventory.get("jobs", {}).get("max_from_depth", 0)
+    if depth > 1:
+        out.append(f"BLOAT  a handoff job nests `from-*` folders {depth} deep; audit Step 6p "
+                   f"flattens them to one.")
+    # UNTRACKING IS THE USER'S SEPARATE YES at Step 6p P6, so once the latest audit has run 6p
+    # (its run dir holds `prune/`) the question has been asked and its answer stands.
+    git = os.path.join(root, ".git")
+    last = latest_audit(root, _sibling("wf-org-chart"))
+    asked = bool(last) and os.path.isdir(os.path.join(root, ".claude", "workforce", "work",
+                                                      last, "prune"))
+    if os.path.isdir(git) and not os.path.islink(git) and not asked:
+        heal = _sibling("wf-heal")
+        try:
+            with os.fdopen(heal._open_nofollow(os.path.join(git, "index"), os.O_RDONLY),
+                           "rb") as fh:
+                idx = fh.read(heal.INDEX_READ_CAP)
+        except OSError:
+            idx = b""
+        if heal._index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is True:
+            out.append("BLOAT  git tracks files under `.claude/workforce/work/`, run scratch "
+                       "the project commits; audit Step 6p offers to untrack them.")
+    try:
+        ctx = _sibling("wf-context")
+        lim = ctx.ceilings(root)
+        rows = ctx.measure(root, [])[2]
+    except Exception:  # a note, never a reason, so an unreadable ceiling changes nothing
+        rows, lim = [], {}
+    big =sorted(((r["handbook_bytes"], r["employee"]) for r in rows
+                  if r["handbook_bytes"] > lim["handbook"]), reverse=True)
+    pre = sorted({(b, n) for r in rows for n, b in r.get("preload_sizes", {}).items()
+                  if n.endswith("principles") and b > lim["principles"]}, reverse=True)
+    if big or pre:
+        said = ([f"{len(big)} handbook(s) over {lim['handbook']:,} B, largest {big[0][1]} at "
+                 f"{big[0][0]:,} B"] if big else []) + \
+               [f"preloaded {n} at {b:,} B, over {lim['principles']:,} B" for b, n in pre]
+        notes.append("Per-spawn size: " + "; ".join(said) + ". A trim is the user's choice; "
+                     "audit Step 6p proposes one, and it is no reason to run audit.")
+    return out
+
+
 def is_distribution(root):
     return (os.path.isfile(os.path.join(root, "workforce", "SKILL.md"))
             and os.path.isfile(os.path.join(root, "manifest.txt")))
@@ -362,10 +492,14 @@ def measure(root):
         elif state == "DRIFTED":
             notes.append(f"`{entry['name']}` is behind the release; it refreshes itself at "
                          "the next session start. Nothing to run.")
-    if reasons or full or (fast and unsure):
-        return "audit", fast + full + reasons, unsure + notes
+    reasons += release_reasons_of(root, unsure)
+    bloat = bloat_reasons(root, unsure, notes)
+    if reasons or full or ((fast or bloat) and unsure):
+        return "audit", fast + full + reasons + bloat, unsure + notes
     if fast:
-        return "fast", fast, notes
+        return "fast", fast + bloat, notes
+    if bloat:
+        return "prune", bloat, notes
     return ("unknown" if unsure else "none"), [], unsure + notes
 
 
@@ -374,7 +508,7 @@ def main():
     ap.add_argument("--root", default=os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     root = os.path.abspath(ap.parse_args().root)
     verdict, reasons, notes = measure(root)
-    if verdict in ("audit", "fast"):
+    if verdict in ("audit", "fast", "prune"):
         print(f"AUDIT NEEDED  {root}")
         print("Something this project holds a copy of changed. Run `/workforce audit` "
               "here to bring it up to date:")
@@ -384,6 +518,9 @@ def main():
             print("FAST PATH  Every finding is a passage a handbook holds an older version of "
                   "or lacks, so audit rewrites only those passages in only those handbooks "
                   "(`procedures/audit.md` § The fast path).")
+        if verdict == "prune":
+            print("PRUNE PATH  Every finding is BLOAT, so audit runs its setup and Step 6p "
+                  "alone (`procedures/audit.md` § The fast path).")
     elif verdict == "none":
         print(f"NO AUDIT NEEDED  {root}")
         print("The update is complete for this project.")
@@ -391,7 +528,7 @@ def main():
         print(f"COULD NOT TELL  {root}")
     for n in notes:
         print(f"  {n}")
-    return {"none": 0, "audit": 2, "fast": 2}.get(verdict, 1)
+    return {"none": 0, "audit": 2, "fast": 2, "prune": 2}.get(verdict, 1)
 
 
 if __name__ == "__main__":
