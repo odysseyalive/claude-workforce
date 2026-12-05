@@ -19225,6 +19225,31 @@
       }
     }
   },
+  "peer-reply-marker-on-a-list-still-open-continues-it-without-a-traceback": {
+    "_why": "ISSUE i7 2026-12-05: mutze-studio's session showed `UserPromptSubmit hook failed  TypeError: not enough arguments for format string` when a peer's `(no reply)` notice arrived carrying issue i5's marker while i5's list was still being written. `continue_checklist` filled CONTINUE_LIVE's five %s from a four-item tuple. Here the peer message carries `re=s1/i1` before any Stop has ended i1's turn, so i1's list is live: the hook exits 0, continues i1, opens no i2, and tells the session to add the reply to i1's open list. Fails on 359035fc with that TypeError.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"please reach out to pw-dev and find out what is causing the ebay bot wall issue and program around it.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"eBay bot wall\", \"items\": [{\"ask\": \"reach out to pw-dev\", \"status\": \"open\"}], \"carried\": []}"
+      }
+    ],
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"[agent-msg from=pw-dev 06:01Z re=s1/i1] (no reply) pw-dev finished its turn without answering.\"}",
+    "exit": 0,
+    "want": [
+      "continues i1 and opens no issue of its own. i1's list is still open in this turn: add this reply to it as an item"
+    ],
+    "not": [
+      "Traceback",
+      "TypeError",
+      "issue i2"
+    ]
+  },
   "peer-reply-foreign-marker-continues-the-issue-that-recorded-it": {
     "_why": "WORK ORDER 2026-11-23: under the rule a thread keeps its opener's marker, so tr-dev, which opened the thread with `re: b59b3de3/i3`, sends its next message with that same marker. It continues the issue that recorded it from tr-dev (i1), opens no i2, and the reply is again told to start with `re: b59b3de3/i3`. Fails on c934ef9, which opens i2 for it.",
     "before": [
