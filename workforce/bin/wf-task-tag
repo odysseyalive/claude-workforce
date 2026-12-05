@@ -1615,9 +1615,8 @@ def open_issues(led):
 def current_issue(led):
     """The issue a newly spawned agent belongs to when its order names none
     (`spawn_order`): the NEWEST open one that STILL HAS WORK OPEN, meaning an item not
-    `item_done` (`issue_items`, so the hook's fallback for the message counts) or an agent
-    `running`, the two counts `index.json` shows as `items_open` and `agents_running`. Only
-    when no open issue has work open is it the newest open one.
+    `item_done` (`issue_items`, so the hook's fallback for the message counts). Only when
+    no open issue has work open is it the newest open one.
 
     NEWEST, because an agent is dispatched by the turn that is running now, and that turn
     is working the issue its own message opened. Oldest-first would link a coder to work
@@ -1630,11 +1629,17 @@ def current_issue(led):
     turn's spawn carried no `Issue:` line, and agent `afc03bc486b2163fe`, doing i1's Senna
     work, was linked to i4. `judge_issue` then held finished i4 as PROCESSING on an agent
     doing other work, and i1 read KICKBACK while its work was in flight.
+
+    A RUNNING AGENT IS NOT WORK OPEN, because that agent may be the misfiled one. The first
+    version of this rule (5de390d5) counted an agent `running` too, and that let one wrong
+    link draw the next: an unlabeled spawn that lands on a finished issue is `running`
+    there, the issue then reads as having work open, and every later unlabeled spawn goes
+    there as well. The same `f69bd293` ledger showed it: finished i4 held a `running`
+    agent. Only the items say whether an issue is finished.
     """
     opened = open_issues(led)
     for iss in reversed(opened):
-        if (any(not item_done(i) for i in issue_items(iss))
-                or any(a.get("state") == "running" for a in issue_agents(iss))):
+        if any(not item_done(i) for i in issue_items(iss)):
             return iss
     return opened[-1] if opened else None
 

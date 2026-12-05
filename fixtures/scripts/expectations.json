@@ -17074,7 +17074,7 @@
     ]
   },
   "spawn-guard-cut-agent-on-an-older-issue-is-not-held": {
-    "_why": "A CUT AGENT ON AN OLDER ISSUE HOLDS DIFFERENT WORK. A spawn is linked to the newest open issue with work still open, and when none has an open item or a running agent, as here, to the newest open issue, so a fresh filer while i2 is current is a new order, not a replacement of i1's cut filer: allowed, and i1's mark is left for the main Stop to name. `spawn-guard-cut-agent-of-the-same-role-is-denied` is the same tree with i1 current, and it is still refused.",
+    "_why": "A CUT AGENT ON AN OLDER ISSUE HOLDS DIFFERENT WORK. A spawn is linked to the newest open issue with an item still open, and when none has one, as here, to the newest open issue, so a fresh filer while i2 is current is a new order, not a replacement of i1's cut filer: allowed, and i1's mark is left for the main Stop to name. `spawn-guard-cut-agent-of-the-same-role-is-denied` is the same tree with i1 current, and it is still refused.",
     "script": "wf-turn-budget",
     "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"tool_name\": \"Agent\", \"tool_input\": {\"subagent_type\": \"filer\", \"description\": \"Filer continues notes 09-20\", \"prompt\": \"Run id e2e3 (continuation).\"}}",
     "subst": [
@@ -18954,7 +18954,7 @@
     }
   },
   "work-list-unlabeled-spawn-with-no-work-open-goes-to-the-newest-issue": {
-    "_why": "THE FALLBACK of `work-list-unlabeled-spawn-goes-to-the-issue-with-work-open`: when no open issue has an item left open or an agent running, an unlabeled spawn still goes to the NEWEST open issue (i2), never the oldest and never nowhere.",
+    "_why": "THE FALLBACK of `work-list-unlabeled-spawn-goes-to-the-issue-with-work-open`: when no open issue has an item left open, an unlabeled spawn still goes to the NEWEST open issue (i2), never the oldest and never nowhere.",
     "script": "wf-task-tag",
     "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"agent_id\": \"a9\", \"agent_type\": \"first-assistant-director\"}",
     "exit": 0,
@@ -18987,6 +18987,25 @@
         ],
         "not": [
           "\"items\": [{\"ask\": \"first\", \"status\": \"open\"}], \"agents\": [{\"agent_id\": \"a9\""
+        ]
+      }
+    }
+  },
+  "work-list-unlabeled-spawn-skips-a-finished-issue-with-a-running-agent": {
+    "_why": "WORK ORDER 2026-12-05, the follow-up to 5de390d5, whose rule also counted an agent `running` as work open. An unlabeled spawn misfiled on a finished issue is `running` there, so that issue then drew every later unlabeled spawn, which is the defect `work-list-unlabeled-spawn-goes-to-the-issue-with-work-open` fixed, back through the second clause (seen in mutze-studio `f69bd293`: finished i4 held a `running` agent). Here newest i2 has its one item done and agent a2 running; older i1 has an open item. Agent a9 starts with no order and goes to i1, after a1. Fails on 5de390d5, which links a9 to i2 after a2.",
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"agent_id\": \"a9\", \"agent_type\": \"first-assistant-director\"}",
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "{\"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\", \"state\": \"returned\", \"judgment\": null}, {\"agent_id\": \"a9\""
+        ],
+        "not": [
+          "{\"agent_id\": \"a2\", \"agent_type\": \"first-assistant-director\", \"state\": \"running\", \"judgment\": null}, {\"agent_id\": \"a9\""
         ]
       }
     }
