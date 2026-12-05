@@ -18,7 +18,9 @@ things:
   3. the plan: the delete units, their bytes and files, and a digest `--execute` binds to;
   4. the outcome lines it would write to `.claude/workforce/outcomes.md`;
   5. the findings, each tagged with the bloat pattern (`B1`..`B8`, the step file's
-     destination map) whose mechanical signal it is.
+     destination map) whose mechanical signal it is. B1 is one finding per copy folder and
+     B3 one per home file, so thousands of copies read as a list a curation reader can
+     work through.
 
 KEEP, and why each one stays:
   eval-cited      a path an eval case under `.claude/workforce/evals/` names: ground truth.
@@ -109,8 +111,36 @@ TEXT_EXT = {".md", ".txt", ".json", ".jsonl", ".yml", ".yaml", ".toml", ".tsv", 
 # Folders whose copies are bloat when the same text or bytes live elsewhere (B1).
 COPY_DIRS = {"before", "backup", "backups", "staged", "scratch", "doc-run", "tmp", "old",
              "archive", "snapshot", "snapshots"}
-# A test fixture's copy is intended test input and is never flagged.
+# A folder name holding one of these words, split on `-`, `_` or `.`, is a copy too:
+# `job-backup`, `tree.staged-20261127`, `before-trim`.
+COPY_TOKENS = {"backup", "backups", "bak", "staged", "snapshot", "snapshots", "before"}
+STAGING_REL = os.path.join(WF_REL, "staging")
+ISSUE_INDEX_REL = os.path.join(ISSUES_REL, "index.json")
+# A test fixture's copy is intended test input and is never flagged. A handbook's Negative
+# check keeps its planted tree under `negatives/`, which is test input of the same kind.
 FIXTURE_DIRS = {"fixtures", "fixture", "tests", "test", "testdata", "__fixtures__"}
+NEGATIVES_REL = os.path.join(WF_REL, "negatives")
+# Text workforce writes into every handbook and principles file: the ORG-RECORD block, each
+# paired `<!-- WF-NAME START -->`..`<!-- WF-NAME END -->` region, and the shipped principles
+# above `WF-PRINCIPLES END`. The same text in 30 handbooks is one install, not duplication.
+# Found by a scan, not one regex: a lazy match with a backreference re-reads the rest of
+# the file for every unpaired START, and 20,000 of them ran past 120 s.
+MANAGED_START_RX = re.compile(r"<!--\s*(ORG-RECORD|WF-[A-Z0-9-]+)\s+START\b")
+MANAGED_MAX = 64
+# A PROSE QUOTE (B1, B3) is quoted text a person said or wrote. Measured 2026-12-04 on a
+# 14,624-file project: 10,463 quote findings, most of them shell one-liners, paths, hashes
+# and JSON string values. A quote counts only when it has no path or code character, no
+# file name, no long number or hash, at least PROSE_MIN_WORDS words, and words make up 80%
+# of its tokens. 40 characters (QUOTE_RX's floor) is about seven words; six words is the
+# shortest whole instruction ("never commit to a clone again"), and below that a quoted
+# string is a label, a title or a term two files may share by design.
+PROSE_CODE_RX = re.compile(r"[/\\{}<>=|$`_\[\]#@^~*]")
+PROSE_FILE_RX = re.compile(r"[A-Za-z0-9]\.[A-Za-z]")
+PROSE_ABBREV_RX = re.compile(r"\b(?:e\.g|i\.e|a\.m|p\.m|vs)\.", re.I)
+PROSE_NUMBER_RX = re.compile(r"\d{5,}|[0-9a-fA-F]{12,}")
+PROSE_WORD_RX = re.compile(r"^[(\"'‘“]*[A-Za-z][A-Za-z'’-]*"
+                           r"[)\"'’”.,;:!?]*$")
+PROSE_MIN_WORDS = 6
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build",
              "target", ".claude-backups", "worktrees", ".mypy_cache", ".pytest_cache"}
 GENERIC_NAMES = {"assets", "images", "image", "docs", "doc", "src", "data", "test", "tests",
@@ -793,19 +823,122 @@ def _fid(pattern, *keys):
 
 def _area(rel):
     """'fixture', 'copy' or 'live' for a project-relative path."""
-    parts = rel.split(os.sep)
-    low = [p.lower() for p in parts]
-    if any(p in FIXTURE_DIRS for p in low[:-1]):
+    low = [p.lower() for p in rel.split(os.sep)]
+    if any(p in FIXTURE_DIRS for p in low[:-1]) or rel.startswith(NEGATIVES_REL + os.sep):
         return "fixture"
-    if rel.startswith(WORK_REL + os.sep) or rel.startswith(JOBS_REL + os.sep):
-        return "copy"
-    if any(p in COPY_DIRS or p.startswith("doc-run") or p.startswith("before")
-           for p in low[:-1]):
-        return "copy"
-    base = low[-1]
+    return "copy" if _container(rel) else "live"
+
+
+def _copy_dir(name):
+    low = name.lower()
+    return (low in COPY_DIRS or low.startswith("doc-run") or low.startswith("before")
+            or bool(COPY_TOKENS.intersection(re.split(r"[-_.]", low))))
+
+
+def _container(rel):
+    """The copy folder a project-relative path lies in, or None for a live home.
+
+    A run, a job and a `staging/` tree are one folder each: `work/<run>`, `jobs/<job>`,
+    `staging/<tree>`. Elsewhere it is the outermost backup, before, staged or scratch folder
+    on the path, and a `.bak`, `.orig` or `.before-` file is its own container."""
+    parts = rel.split(os.sep)
+    for base in (WORK_REL, JOBS_REL, STAGING_REL):
+        bp = base.split(os.sep)
+        if parts[:len(bp)] == bp and len(parts) > len(bp):
+            return os.sep.join(parts[:len(bp) + 1])
+    for i, p in enumerate(parts[:-1]):
+        if _copy_dir(p):
+            return os.sep.join(parts[:i + 1])
+    base = parts[-1].lower()
     if base.endswith((".bak", ".orig")) or ".before-" in base or ".bak." in base:
-        return "copy"
-    return "live"
+        return rel
+    return None
+
+
+def _unmanaged(text):
+    """`text` with the regions workforce writes removed: everything above `WF-PRINCIPLES END`,
+    then each START marker (MANAGED_START_RX) through its own END. An unpaired START removes
+    nothing, and a name with no END is searched for once; past MANAGED_MAX markers the rest
+    of the file is left as it is."""
+    if "<!--" not in text:
+        return text
+    if PRINCIPLES_END in text:
+        text = text.split(PRINCIPLES_END, 1)[1]
+    out, pos, unpaired = [], 0, set()
+    for _ in range(MANAGED_MAX):
+        m = MANAGED_START_RX.search(text, pos)
+        if not m:
+            break
+        name = m.group(1)
+        end = None if name in unpaired else re.compile(
+            r"<!--\s*" + re.escape(name) + r"\s+END\b[^>]*-->").search(text, m.end())
+        if end is None:
+            unpaired.add(name)
+            out.append(text[pos:m.end()])
+            pos = m.end()
+            continue
+        out.append(text[pos:m.start()])
+        pos = end.end()
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _prose(q):
+    """True when quoted text `q` reads as something a person said: see PROSE_CODE_RX."""
+    if len(q) < 40 or PROSE_CODE_RX.search(q) or PROSE_NUMBER_RX.search(q):
+        return False
+    if PROSE_FILE_RX.search(PROSE_ABBREV_RX.sub(" ", q)):
+        return False
+    toks = q.split()
+    words = sum(1 for t in toks if PROSE_WORD_RX.match(t))
+    return words >= PROSE_MIN_WORDS and words >= 0.8 * len(toks)
+
+
+def _quote_segments(rel, text):
+    """(text, is_value) pairs a file's quotes are read from, managed regions removed
+    (_unmanaged). A JSON file is read value by value, decoded: a value's own delimiters are
+    never a quote, a quote stored inside a value is one, and a whole value is a candidate
+    too, because a ledger stores a person's words as the value itself."""
+    if os.path.splitext(rel)[1].lower() not in (".json", ".jsonl"):
+        return [(_unmanaged(text), False)]
+    try:
+        stack = [json.loads(text)]
+    except (ValueError, RecursionError):
+        stack = []
+        for ln in text.splitlines():
+            try:
+                stack.append(json.loads(ln))
+            except (ValueError, RecursionError):
+                continue
+        if not stack:
+            return [(_unmanaged(text), False)]
+    out = []
+    while stack:
+        v = stack.pop()
+        if isinstance(v, dict):
+            stack.extend(v.values())
+        elif isinstance(v, list):
+            stack.extend(v)
+        elif isinstance(v, str) and len(v) >= 40:
+            out.append((_unmanaged(v), True))
+    return out
+
+
+def _quotes(rel, text):
+    """Every distinct prose quote in a file, whitespace collapsed. The issue ledger's
+    `index.json` repeats each session file's asks by design, so it is never read."""
+    if rel == ISSUE_INDEX_REL:
+        return set()
+    seen = set()
+    for seg, is_value in _quote_segments(rel, text):
+        found = [m.group(1) or m.group(2) for m in QUOTE_RX.finditer(seg)]
+        if is_value and len(seg) <= 400:
+            found.append(seg)
+        for q in found:
+            q = re.sub(r"\s+", " ", q).strip()
+            if q not in seen and _prose(q):
+                seen.add(q)
+    return seen
 
 
 def text_files(root):
@@ -830,7 +963,8 @@ def text_files(root):
 
 
 def find_b1_files(root):
-    """Byte-identical copies: files under a copy area whose bytes also live elsewhere."""
+    """Byte-identical copies, as B1 items for `b1_findings`: one per copy file whose bytes
+    also live elsewhere, `live` False when no live file holds them."""
     copy_sizes = {}
     walked = 0
     sizes = {}
@@ -854,7 +988,7 @@ def find_b1_files(root):
             sizes.setdefault(st.st_size, []).append((rel, area))
             if area == "copy":
                 copy_sizes[st.st_size] = True
-    findings = []
+    items = []
     for size, members in sizes.items():
         if size not in copy_sizes or len(members) < 2:
             continue
@@ -869,57 +1003,117 @@ def find_b1_files(root):
                 continue
             groups.setdefault(h.hexdigest(), []).append((rel, area))
         for digest, group in groups.items():
-            copies = sorted(r for r, a in group if a == "copy")
             live = sorted(r for r, a in group if a == "live")
-            if len(group) < 2 or not copies:
+            if len(group) < 2:
                 continue
-            keep_one = live[:1] or copies[:1]
-            extra = [c for c in copies if c not in keep_one]
-            if not extra:
-                continue
-            findings.append({
-                "pattern": "B1", "id": _fid("B1", digest), "path": keep_one[0],
-                "paths": [_posix(c) for c in extra],
-                "signal": f"{len(group)} byte-identical files, {len(extra)} of them copies "
-                          f"under job, backup or staging folders",
-                "bytes": size * len(extra), "action": "drop",
-                "detail": {"live": [_posix(x) for x in live], "sha256": digest}})
-    return findings
+            for c in sorted(r for r, a in group if a == "copy"):
+                items.append({"copy": c, "kind": "file", "key": digest, "bytes": size,
+                              "live": live[:1]})
+    return items
+
+
+def b1_findings(items, plan):
+    """B1, one finding per copy folder (`_container`): its duplicated items counted, and the
+    action the plan already takes on that folder. `drop` when the plan deletes copies in it,
+    `keep` with the plan's reasons when it keeps them all (held, open job, eval-cited, this
+    run), `propose` when the folder lies outside the delete root. An item with no live copy
+    anywhere is counted apart: dropping every copy of it loses it."""
+    drop = {d["path"] for d in plan.drop}
+    keep = {k["path"]: k["reason"] for k in plan.keep}
+
+    def under(rel, paths):
+        parts = rel.split("/")
+        for i in range(len(parts), 0, -1):
+            p = "/".join(parts[:i])
+            if p in paths:
+                return p
+        return None
+
+    by = {}
+    for it in items:
+        cont = _posix(_container(it["copy"]) or it["copy"])
+        g = by.setdefault(cont, {"keys": {}, "copies": set(), "files": set()})
+        if it["kind"] == "quote" and it["copy"] in g["files"]:
+            continue  # the whole file is already counted as a byte-identical copy
+        if it["kind"] == "file":
+            g["files"].add(it["copy"])
+        g["copies"].add(it["copy"])
+        k = g["keys"].setdefault((it["kind"], it["key"]), {"bytes": 0, "live": it["live"]})
+        k["bytes"] += it["bytes"]
+    out = []
+    for cont, g in sorted(by.items()):
+        copies = sorted(_posix(c) for c in g["copies"])
+        nfile = sum(1 for kind, _k in g["keys"] if kind == "file")
+        nquote = len(g["keys"]) - nfile
+        copy_only = sum(1 for v in g["keys"].values() if not v["live"])
+        live = sorted({_posix(v["live"][0]) for v in g["keys"].values() if v["live"]})
+        kept = {}
+        if cont.startswith(_posix(WORK_REL) + "/") or cont.startswith(_posix(JOBS_REL) + "/"):
+            covered = [c for c in copies if under(c, drop)]
+            for c in copies:
+                if not under(c, drop):
+                    r = keep.get(under(c, keep) or "", "not in the plan")
+                    kept[r] = kept.get(r, 0) + 1
+            action = "drop" if covered else "keep"
+        else:
+            action = "propose"
+        n = len(g["keys"])
+        sig = (f"{n} duplicated item(s) ({nfile} byte-identical file(s), {nquote} quote(s)) "
+               f"in {len(copies)} file(s); {n - copy_only} also in a live file")
+        if copy_only:
+            sig += f", {copy_only} only in copy folders"
+        if kept:
+            sig += "; kept by the plan: " + ", ".join(f"{r} {c}" for r, c in sorted(kept.items()))
+        out.append({
+            "pattern": "B1", "id": _fid("B1", cont), "path": cont, "paths": copies[:20],
+            "signal": sig, "bytes": sum(v["bytes"] for v in g["keys"].values()),
+            "action": action,
+            "detail": {"items": n, "files": nfile, "quotes": nquote, "copy_only": copy_only,
+                       "copies": len(copies), "live": live[:5], "kept": kept}})
+    return out
 
 
 def find_text_patterns(root, texts):
-    findings = []
-    # B1 (quotes copied into copy areas) and B3 (one quote in several live files).
+    """(findings, B1 quote items): B2, B3, B4 and B5 findings, and one B1 item per copy
+    file holding a prose quote that a live file also holds."""
+    findings, b1_items = [], []
+    # B1 (prose quotes copied into copy folders) and B3 (one prose quote in several live
+    # files). Managed regions and JSON delimiters are never read as quotes (_quote_segments).
     quotes = {}
     for rel, text in texts + work_texts(root):
         if _area(rel) == "fixture":
             continue
-        seen = set()
-        for m in QUOTE_RX.finditer(text):
-            q = re.sub(r"\s+", " ", (m.group(1) or m.group(2))).strip()
-            if q not in seen:
-                seen.add(q)
-                quotes.setdefault(q, set()).add(rel)
+        for q in _quotes(rel, text):
+            quotes.setdefault(q, set()).add(rel)
+    # B3 groups by the file a quote's rule belongs in (_home_rank): one finding per home,
+    # counting its quotes that other live files repeat. Measured 2026-12-04: 637 shared
+    # prose quotes on one project came from 199 such files. A rule's home is prose; a quote
+    # only data files share (an index and its sidecars) is data, which B5 and B1 cover.
+    shared = {}
     for q, files in sorted(quotes.items()):
         if len(files) < 2:
             continue
         copies = sorted(f for f in files if _area(f) == "copy")
         live = sorted(f for f in files if _area(f) == "live")
-        if copies and live:
-            findings.append({
-                "pattern": "B1", "id": _fid("B1", q), "path": _posix(live[0]),
-                "paths": [_posix(c) for c in copies],
-                "signal": f"one quote in {len(files)} files, {len(copies)} of them copies",
-                "bytes": len(q) * len(copies), "action": "drop",
-                "detail": {"quote": _defang(q, 160), "live": [_posix(x) for x in live]}})
-        if len(live) >= 2:
-            findings.append({
-                "pattern": "B3", "id": _fid("B3", "quote", q), "path": _posix(live[0]),
-                "paths": [_posix(x) for x in live[1:]],
-                "signal": f"one quote in {len(live)} live files: one home, the others point "
-                          f"to it",
-                "bytes": len(q) * (len(live) - 1), "action": "curate",
-                "detail": {"quote": _defang(q, 160)}})
+        if live:
+            b1_items += [{"copy": c, "kind": "quote", "key": q, "bytes": len(q),
+                          "live": live[:1]} for c in copies]
+        live.sort(key=lambda f: (_home_rank(f), f))
+        if len(live) >= 2 and _home_rank(live[0]) < 3:
+            g = shared.setdefault(live[0], {"quotes": [], "others": set(), "bytes": 0})
+            g["quotes"].append(q)
+            g["others"].update(live[1:])
+            g["bytes"] += len(q) * (len(live) - 1)
+    for home, g in sorted(shared.items()):
+        others = sorted(_posix(x) for x in g["others"])
+        findings.append({
+            "pattern": "B3", "id": _fid("B3", "quotes", home), "path": _posix(home),
+            "paths": others[:20],
+            "signal": f"{len(g['quotes'])} prose quote(s) also in {len(others)} other live "
+                      f"file(s): one home, the others point to it",
+            "bytes": g["bytes"], "action": "curate",
+            "detail": {"quotes": [_defang(q, 160) for q in g["quotes"]],
+                       "quote_count": len(g["quotes"]), "other_files": len(others)}})
     for rel, text in texts:
         if _area(rel) != "live":
             continue
@@ -961,7 +1155,7 @@ def find_text_patterns(root, texts):
         if PRINCIPLES_END in text:
             findings += principle_findings(rel, text, quotes)
         elif _is_rule_file(rel):
-            for head, body in _units(text):
+            for head, body in _units(_unmanaged(text)):
                 dq = sum(1 for m in QUOTE_RX.finditer(body)
                          if DATE_RX.search(body[max(0, m.start() - 120):m.end() + 120]))
                 sup = len(SUPERSEDE_RX.findall(body))
@@ -974,7 +1168,7 @@ def find_text_patterns(root, texts):
                         "detail": {"section": _defang(head, 120), "dated_quotes": dq,
                                    "supersede_words": sup}})
     findings += find_b5(root, texts)
-    return findings
+    return findings, b1_items
 
 
 def work_texts(root):
@@ -1011,6 +1205,16 @@ def _prompt_bytes(text):
         elif isinstance(v, str) and key and PROMPT_KEY_RX.search(str(key)):
             total += len(v)
     return total
+
+
+def _home_rank(rel):
+    """Where a shared quote's rule belongs, lowest first: a rule file (`_is_rule_file`),
+    other Markdown under `.claude/`, other prose, then data."""
+    if _is_rule_file(rel):
+        return 0
+    if rel.startswith(".claude" + os.sep) and rel.endswith(".md"):
+        return 1
+    return 2 if rel.endswith((".md", ".txt")) else 3
 
 
 def _is_rule_file(rel):
@@ -1058,7 +1262,8 @@ def principle_findings(rel, text, quotes):
                            f"superseded-history words)")
         shared = sorted({f for m in QUOTE_RX.finditer(entry)
                          for f in quotes.get(re.sub(r"\s+", " ", m.group(1) or m.group(2))
-                                             .strip(), ()) if f != rel})
+                                             .strip(), ())
+                         if f != rel and _area(f) == "live"})
         if shared:
             reasons.append(f"quotes what {len(shared)} other file(s) already quote")
         if reasons:
@@ -1436,7 +1641,8 @@ def build(root, args, now):
     hold_s = args.hold_minutes * 60
     plan = classify(root, now, hold_s, args.current_run)
     texts = text_files(root)
-    findings = find_b1_files(root) + find_text_patterns(root, texts) \
+    text_found, quote_items = find_text_patterns(root, texts)
+    findings = b1_findings(find_b1_files(root) + quote_items, plan) + text_found \
         + find_b6_b7(root, plan)
     b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
                              "principles": args.principles_ceiling})
@@ -1524,7 +1730,7 @@ def print_report(doc):
         fs = by.get(pat, [])
         print(f"  {pat}  {len(fs)} finding(s), {_mb(sum(f['bytes'] for f in fs))}")
         for f in sorted(fs, key=lambda x: -x["bytes"])[:3]:
-            print(f"      {f['path']}: {f['signal']}")
+            print(f"      [{f['action']}] {f['path']}: {f['signal']}")
     ctx = doc.get("context")
     if ctx:
         lim = ctx["ceilings"]
