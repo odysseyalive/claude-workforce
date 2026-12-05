@@ -69,6 +69,9 @@ stale with nothing to say so, so every unreadable input — a missing root, a Co
 that does not decode, an agents directory that cannot be listed — makes the answer
 unknown unless a measured reason already makes it yes.
 
+THE SESSION START SHOWS ITS VERDICT as one counted line (`brief`), cached and refreshed by
+`wf-heal.due_line`, so the user sees an audit is due without running this.
+
 WRITES NOTHING. EXIT CODES: 0 = no audit needed · 2 = audit needed · 1 = could not tell.
 Runs on Python 3.6+, the floor the other shipped scripts hold.
 """
@@ -136,6 +139,18 @@ def _sibling(name):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+class Reason(str):
+    """A reason line that also carries what the session-start line says of it (`brief`):
+    its `kind`, the names it counts (handbooks, releases, skills), and a measured `size`
+    and `files` where the kind is a quantity. It prints as the line it is, so every caller
+    that joins or prints the reasons reads it unchanged."""
+
+    def __new__(cls, text, kind, names=(), size=0, files=0):
+        self = super().__new__(cls, text)
+        self.kind, self.names, self.size, self.files = kind, tuple(names), size, files
+        return self
 
 
 def handbooks(root):
@@ -215,8 +230,9 @@ def release_reasons(ch, rows, inst, floor, chart_stamp):
         subj, pre = r["subject"], f"Release {ver}: "
         subj = subj[len(pre):] if subj.startswith(pre) else subj
         if reach is None:
-            reasons.append(f"{ver} changed what this org's handbooks carry, and its record "
-                           f"names no section to check them against: {subj}")
+            reasons.append(Reason(f"{ver} changed what this org's handbooks carry, and its "
+                                  f"record names no section to check them against: {subj}",
+                                  "release", (ver,)))
             continue
         unplaced = []
         for kind, where in place(reach):
@@ -226,8 +242,9 @@ def release_reasons(ch, rows, inst, floor, chart_stamp):
                 if not chart_stamp or ch.vkey(chart_stamp) < ch.vkey(ver):
                     chart.append(ver)
         if unplaced:
-            reasons.append(f"{ver} changed " + ", ".join(unplaced) + ", which this cannot "
-                           f"match to a handbook, so audit checks it: {subj}")
+            reasons.append(Reason(f"{ver} changed " + ", ".join(unplaced) + ", which this "
+                                  f"cannot match to a handbook, so audit checks it: {subj}",
+                                  "release", (ver,)))
     return reasons, sorted(set(chart), key=ch.vkey)
 
 
@@ -279,7 +296,7 @@ def passage_findings(pw, authored_bodies, unstamped):
             line = (f"`{pid}`: could not tell which version these hold. It changed since their "
                     "stamp and their text matches none of its versions, so audit reads it: "
                     + who)
-        (fast if (state, kind) in FAST else full).append(line)
+        (fast if (state, kind) in FAST else full).append(Reason(line, "passage", names))
     return fast, full, unsure
 
 
@@ -334,9 +351,10 @@ def release_reasons_of(root, unsure):
     parts = [f"{k} {len(out[k])} ({', '.join(out[k])})" for k in NOT_RELEASED if out.get(k)]
     if not parts:
         return []
-    n = sum(len(out[k]) for k in NOT_RELEASED if out.get(k))
-    return [f"{n} handbook(s) are not released, as `wf-org-chart` charts them, and no audit "
-            f"has probed them since: " + "; ".join(parts) + ". Audit's probe wave probes each."]
+    names = [n for k in NOT_RELEASED for n in out.get(k, [])]
+    return [Reason(f"{len(names)} handbook(s) are not released, as `wf-org-chart` charts "
+                   f"them, and no audit has probed them since: " + "; ".join(parts) + ". "
+                   f"Audit's probe wave probes each.", "unreleased", names)]
 
 
 # BLOAT IS AUDIT WORK, because only audit Step 6p prunes it, and a project whose handbooks are
@@ -388,13 +406,13 @@ def bloat_reasons(root, unsure, notes):
     files = sum(d["files"] for d in plan.drop)
     max_bytes, max_files = drop_limits(root)
     if size > max_bytes or files > max_files:
-        out.append(f"BLOAT  {files:,} file(s), {size / 1048576:,.0f} MB, under "
-                   f"`.claude/workforce/{{work,jobs}}` are in `wf-prune`'s DROP set; audit "
-                   f"Step 6p prunes them.")
+        out.append(Reason(f"BLOAT  {files:,} file(s), {size / 1048576:,.0f} MB, under "
+                          f"`.claude/workforce/{{work,jobs}}` are in `wf-prune`'s DROP set; "
+                          f"audit Step 6p prunes them.", "scratch", size=size, files=files))
     depth = plan.inventory.get("jobs", {}).get("max_from_depth", 0)
     if depth > 1:
-        out.append(f"BLOAT  a handoff job nests `from-*` folders {depth} deep; audit Step 6p "
-                   f"flattens them to one.")
+        out.append(Reason(f"BLOAT  a handoff job nests `from-*` folders {depth} deep; audit "
+                          f"Step 6p flattens them to one.", "nested", size=depth))
     # UNTRACKING IS THE USER'S SEPARATE YES at Step 6p P6, so once the latest audit has run 6p
     # (its run dir holds `prune/`) the question has been asked and its answer stands.
     git = os.path.join(root, ".git")
@@ -410,8 +428,9 @@ def bloat_reasons(root, unsure, notes):
         except OSError:
             idx = b""
         if heal._index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is True:
-            out.append("BLOAT  git tracks files under `.claude/workforce/work/`, run scratch "
-                       "the project commits; audit Step 6p offers to untrack them.")
+            out.append(Reason("BLOAT  git tracks files under `.claude/workforce/work/`, run "
+                              "scratch the project commits; audit Step 6p offers to untrack "
+                              "them.", "tracked"))
     try:
         ctx = _sibling("wf-context")
         lim = ctx.ceilings(root)
@@ -464,20 +483,20 @@ def measure(root):
     if unreadable:
         unsure.append("These handbooks could not be read: " + ", ".join(unreadable) + ".")
     if unstamped:
-        reasons.append("These handbooks carry no `workforce-version:` stamp, so nothing "
-                       "records which release they were brought up to: "
-                       + ", ".join(unstamped) + ".")
+        reasons.append(Reason("These handbooks carry no `workforce-version:` stamp, so "
+                              "nothing records which release they were brought up to: "
+                              + ", ".join(unstamped) + ".", "unstamped", unstamped))
     if stamps:
         stamp = min(stamps, key=ch.vkey)
     else:
         stamp = ch.chart_stamp(root)
         if not stamp and not unstamped:
-            reasons.append("Neither the handbooks nor the org chart carry a "
-                           "`workforce-version:` stamp, so nothing records which release "
-                           "last brought this org up to date."
-                           if os.path.isfile(chart_path) else
-                           "There is no org chart and no handbook carries a "
-                           "`workforce-version:` stamp.")
+            reasons.append(Reason("Neither the handbooks nor the org chart carry a "
+                                  "`workforce-version:` stamp, so nothing records which "
+                                  "release last brought this org up to date."
+                                  if os.path.isfile(chart_path) else
+                                  "There is no org chart and no handbook carries a "
+                                  "`workforce-version:` stamp.", "unstamped"))
     if not stamp:
         pass
     elif ch.vkey(stamp) > ch.vkey(inst):
@@ -507,7 +526,8 @@ def measure(root):
         if state in UNKNOWN_STATES:
             unsure.append(f"`{entry['name']}` could not be read ({state}).")
         elif state in AUDIT_STATES:
-            reasons.append(f"The `{entry['name']}` skill is {state} — only audit writes it.")
+            reasons.append(Reason(f"The `{entry['name']}` skill is {state} — only audit "
+                                  "writes it.", "core", (entry["name"],)))
         elif state == "DRIFTED":
             notes.append(f"`{entry['name']}` is behind the release; it refreshes itself at "
                          "the next session start. Nothing to run.")
@@ -520,6 +540,43 @@ def measure(root):
     if bloat:
         return "prune", bloat, notes
     return ("unknown" if unsure else "none"), [], unsure + notes
+
+
+# WHAT THE SESSION-START LINE SAYS OF EACH KIND (`wf-heal.due_line`), counted over the names
+# a kind's reasons carry, so two passages stale in one handbook count it once. The line names
+# no handbook: the count is the user's cue, and `wf-due` itself lists them.
+def _count(n, what):
+    return f"{n:,} {what}" + ("" if n == 1 else "s")
+
+
+BRIEF = {
+    "unreleased": lambda n, r: _count(n, "unreleased handbook"),
+    "passage": lambda n, r: _count(n, "handbook") + " behind the current text",
+    "unstamped": lambda n, r: (_count(n, "handbook") + " with no version stamp" if n
+                               else "no version stamp on the org"),
+    "release": lambda n, r: _count(n, "release") + " to check against the handbooks",
+    "core": lambda n, r: _count(n, "core skill") + " to rewrite",
+    "scratch": lambda n, r: (f"{r.size / 1048576:,.0f} MB of run scratch to clean"
+                             if r.size >= 1048576
+                             else _count(r.files, "run scratch file") + " to clean"),
+    "nested": lambda n, r: f"handoff folders nested {r.size} deep to flatten",
+    "tracked": lambda n, r: "run scratch tracked by git",
+}
+
+
+def brief(reasons):
+    """The reasons as one short clause list, each kind once, in the order found. A reason of
+    no kind `BRIEF` knows is counted as an other finding, never dropped."""
+    seen, other = {}, 0
+    for r in reasons:
+        kind = getattr(r, "kind", None)
+        if kind not in BRIEF:
+            other += 1
+            continue
+        names, _first = seen.get(kind, (set(), r))
+        seen[kind] = (names | set(r.names), _first)
+    parts = [BRIEF[k](len(names), r) for k, (names, r) in seen.items()]
+    return "; ".join(parts + ([_count(other, "other finding")] if other else []))
 
 
 def main():
