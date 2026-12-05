@@ -28,16 +28,30 @@ KEEP, and why each one stays:
                   A citation that resolves to nothing keeps its whole run
   open-job        a `jobs/` folder not yet closed: its JOB.md's `handoff:` line does not
                   read `consumed` or `closed`
-  open-job-ref    a `work/` or `jobs/` folder an open job names in any of its JOB.md files,
-                  the ones nested in its `from-*` folders too: by path (`work/<name>`,
-                  `jobs/<name>`) or by bare name when the name holds a digit (a run id
-                  carries a date or stamp; `probe` is a word). Not matched by issue id: the
-                  ledger's ids (`i2`) are numbered per session, so one id names a different
-                  issue in each session, and a JOB.md line carries no session beside its id
+  open-job-ref    a `work/` or `jobs/` folder an open job names in a JOB.md the flatten
+                  keeps: its top JOB.md, one in a depth-1 `from-*` folder, or one it lifts.
+                  By path (`work/<name>`, `jobs/<name>`) or by bare name when the name holds
+                  a digit (a run id carries a date or stamp; `probe` is a word). Not matched
+                  by issue id: the ledger's ids (`i2`) are numbered per session, so one id
+                  names a different issue in each session, and a JOB.md line carries no
+                  session beside its id. A JOB.md inside a nested tree is the backstory the
+                  B7 reader curates; what is still open goes into the top JOB.md
+  open-job-lift   a file inside a nested `from-*` tree of an open job that the top JOB.md
+                  cites by path (`$H/<rel>`, `jobs/<job>/<rel>` or `<rel>`, a file and never
+                  a folder) or that `--lift` names (the B7 reader's KEEP items). `--execute`
+                  moves it to depth 1 before the tree goes, by the handoff skill's step 3
+                  rule: `from-<the innermost from-* folder on its path>/<the rest>`. It never
+                  overwrites, and never moves a link or through one
+  lift-refused    a nested tree holding a file that must be lifted and cannot be: its target
+                  exists, its fold-in name fails the name rule, or it is a link. The tree
+                  stays, and the plan says which file and why
   uncurated       a drop unit at, under or above a folder `--uncurated` names: audit Step 6p
                   P3 keeps it this run because its curation reader failed twice
   held            touched within --hold-minutes, or a job whose session's transcript was
-                  (the handoff skill's held test)
+                  (the handoff skill's held test). An open job with a JOB.md is held by the
+                  transcript test alone: the audit writes that JOB.md's open items and its
+                  readers' probes touch files in the nested trees, so a file's age there
+                  cannot tell a live session from the audit doing the flatten
   current-run     the run doing this prune, and the `.current-run` pointer's run
   queue-pending   a run an unfinished stamp or queue file still names
   record          `*.spawn` edges and `probe-verdicts.*`: the run's telemetry, re-read by
@@ -51,7 +65,8 @@ KEEP, and why each one stays:
   name            a run or job folder whose name is not letters, digits, `.`, `_`, `-`
 
 DROP is everything else in a closed run or closed job, every loose file at `work/`'s top
-level, and every `from-*` folder nested below depth 1 in a job (pattern B7).
+level, and every `from-*` folder nested below depth 1 in an open job (pattern B7), less the
+files lifted out of it first.
 
 `--execute --plan PLAN` deletes, and only after all of this:
   * the classification is computed again, and only units that are in PLAN and still DROP
@@ -64,7 +79,10 @@ level, and every `from-*` folder nested below depth 1 in a job (pattern B7).
     `procedures/backup.md` Step 2 and 3 mechanism. It is refused if no backup can be made;
   * each closed run's outcome line is appended to `outcomes.md`, unless a line for that id
     is already there. The line is built from the run's report (a verdict line, else its
-    first heading), never from a transcript.
+    first heading), never from a transcript;
+  * a nested tree's lifts (the ones shown and the ones found now) are moved to depth 1
+    after the backup and before the tree is deleted. A tree with any lift that fails is
+    not deleted and is named with the file and the reason.
 It then measures the tree again and prints before and after.
 
 `--untrack-work` (P6) shows what untracking would do: the tracked count, the eval-cited
@@ -79,9 +97,9 @@ Exit codes
 
 Usage
     wf-prune --root DIR [--json] [--plan-out PATH] [--current-run ID] [--hold-minutes N]
-             [--uncurated FILE]
+             [--uncurated FILE] [--lift FILE]
     wf-prune --root DIR --execute --plan PATH [--backup-dir DIR] [--current-run ID]
-             [--uncurated FILE]
+             [--uncurated FILE] [--lift FILE]
     wf-prune --root DIR --untrack-work [--execute]
     wf-prune --root DIR --history-command
 """
@@ -370,15 +388,16 @@ def job_closed(jm):
     return bool(jm) and str(jm.get("handoff", "")).startswith(("consumed", "closed"))
 
 
-def open_job_refs(job_dir):
+def open_job_refs(job_dir, entries, kept):
     """(paths, bare): the `work/<name>` and `jobs/<name>` paths, and the bare tokens, written in
-    every JOB.md of an open job, its nested `from-*` folders' included. The nested ones keep
-    their own `handoff: consumed` line, but the work they describe is the open job's
-    backstory. Only the caller's membership test against the names that exist turns a token
-    into a reference; nothing here builds a path from JOB.md text."""
+    the JOB.md files of an open job that survive its flatten (`kept(rel)`): the top one, those
+    in depth-1 `from-*` folders, and any it lifts. A JOB.md inside a nested tree is backstory
+    the B7 reader curates into the top one, and it goes with its tree, so a run it alone
+    named would outlive it by one audit. Only the caller's membership test against the names
+    that exist turns a token into a reference; nothing here builds a path from JOB.md text."""
     paths, bare = set(), set()
-    for rel, kind, _s, _m in walk_entries(job_dir):
-        if kind != "file" or os.path.basename(rel) != "JOB.md":
+    for rel, kind, _s, _m in entries:
+        if kind != "file" or os.path.basename(rel) != "JOB.md" or not kept(rel):
             continue
         text = _read(os.path.join(job_dir, rel), 65536) or ""
         for m in JOB_PATH_RX.finditer(text):
@@ -452,6 +471,99 @@ def from_depth(entries):
                 break
         deepest = max(deepest, chain)
     return deepest, nested
+
+
+# A JOB.md cites a file of its own job by a path token: `$H/<rel>`, `jobs/<job>/<rel>`,
+# `.claude/workforce/jobs/<job>/<rel>` (absolute or not) or `<rel>` alone. A token is only
+# ever tested for membership in the job's walked files, never opened.
+CITE_TOKEN_RX = re.compile(r"[A-Za-z0-9._${}~-]*/[A-Za-z0-9._${}~/-]*")
+FROM_NAME_RX = re.compile(r"^from-[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def nested_of(rel, nested):
+    """The nested `from-*` tree (one of `nested`) a job-relative path lies in, or None."""
+    for n in nested:
+        if rel.startswith(n + os.sep):
+            return n
+    return None
+
+
+def job_cites(name, text, files):
+    """The members of `files` (job-relative file paths) that a JOB.md's text names. A folder
+    named in the text cites nothing: only a file is lifted, so naming a nested tree never
+    keeps it whole."""
+    marks = (f"jobs/{name}/", "${H}/", "$H/")
+    out = set()
+    for m in CITE_TOKEN_RX.finditer(text or ""):
+        t = m.group(0).rstrip(".,:;")
+        for mk in marks:
+            i = t.find(mk)
+            if i >= 0:
+                t = t[i + len(mk):]
+                break
+        while t.startswith("./"):
+            t = t[2:]
+        t = t.replace("/", os.sep)
+        if t in files:
+            out.add(t)
+    return out
+
+
+def lift_target(rel):
+    """The handoff skill's step 3 rule for a file inside a nested fold-in: it goes to
+    `from-<the innermost from-* folder on its path>/<the rest of its path>`, one level under
+    the job. None when that folder's name fails the rule (`from-`, `from-.x`, odd bytes)."""
+    parts = rel.split(os.sep)
+    idx = [i for i, p in enumerate(parts[:-1]) if p.startswith("from-")]
+    if not idx or not FROM_NAME_RX.match(parts[idx[-1]]):
+        return None
+    return os.sep.join(parts[idx[-1]:])
+
+
+def plan_lifts(name, entries, nested, top_text, asked):
+    """One open job's lifts: ({tree: [(rel, bytes, target)]}, {tree: [(rel, why)]}, unmatched).
+
+    A file is lifted when it lies in a nested tree and the top JOB.md cites it or `asked`
+    holds it (the job-relative paths `--lift` names; a folder means every file in it). A link,
+    a failed fold-in name, a target that exists or has a non-folder on its way, and two lifts
+    to one target are refusals; the caller keeps a tree with a refusal whole."""
+    kinds = {e[0]: (e[1], e[2]) for e in entries}
+    in_nested = [r for r in kinds if nested_of(r, nested)]
+    files = {r for r in in_nested if kinds[r][0] == "file"}
+    want = job_cites(name, top_text, files)
+    unmatched = []
+    for a in asked:
+        under = [r for r in in_nested if r.startswith(a + os.sep) and kinds[r][0] != "dir"]
+        if a in kinds and kinds[a][0] != "dir":
+            if a in in_nested:
+                want.add(a)
+        elif under:
+            want.update(under)
+        elif a not in kinds:
+            unmatched.append(a)
+    lifts, refused, taken = {}, {}, set()
+    for r in sorted(want):
+        tree = nested_of(r, nested)
+        t = lift_target(r)
+        why = None
+        if kinds[r][0] != "file":
+            why = "a link: never moved"
+        elif t is None:
+            why = "its fold-in folder's name is not letters, digits, '.', '_', '-'"
+        elif t in kinds or t in taken:
+            why = f"{_posix(t)} already exists"
+        else:
+            up = t.split(os.sep)[:-1]
+            bad = [os.sep.join(up[:i + 1]) for i in range(len(up))
+                   if kinds.get(os.sep.join(up[:i + 1]), ("dir",))[0] != "dir"]
+            if bad:
+                why = f"{_posix(bad[0])} on its way is not a folder"
+        if why:
+            refused.setdefault(tree, []).append((r, why))
+            continue
+        taken.add(t)
+        lifts.setdefault(tree, []).append((r, kinds[r][1], t))
+    return lifts, refused, unmatched
 
 
 # ── Judgment roles with no eval set (Step 5f counts their reports) ──────────────
@@ -622,8 +734,9 @@ def _subtree_units(top_rel, entries, keep_of, base_rel):
     return units, kept
 
 
-def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
-    """The KEEP / DROP / PROPOSE plan. `wf-due` asks for its totals alone: `tracked=False`
+def classify(root, now, hold_s, current_run=None, tracked=True, detail=True, lift=()):
+    """The KEEP / DROP / PROPOSE plan. `lift` is the project-relative paths `--lift` names.
+    `wf-due` asks for its totals alone: `tracked=False`
     skips the git subprocess that counts tracked files (it reads `.git/index` itself and runs
     no git), and `detail=False` files each closed run's droppable files as ONE drop row with
     no per-kind breakdown and no outcome line, the same files and bytes `_subtree_units`
@@ -648,7 +761,14 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
 
     # Jobs first: an open job's JOB.md files can hold a run or another job.
     job_rows = []
+    job_info = {}
     refs = (set(), set())
+    jobs_pre = _posix(JOBS_REL) + "/"
+    asked = {}
+    for a in lift:
+        if a.startswith(jobs_pre) and "/" in a[len(jobs_pre):]:
+            n, r = a[len(jobs_pre):].split("/", 1)
+            asked.setdefault(n, []).append(r.replace("/", os.sep))
     if os.path.isdir(jobs) and not os.path.islink(jobs):
         for name in sorted(os.listdir(jobs)):
             p = os.path.join(jobs, name)
@@ -661,11 +781,35 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
             job_rows.append(name)
             if stat.S_ISLNK(st.st_mode):
                 continue
+            entries = walk_entries(p)
+            files = [e for e in entries if e[1] != "dir"]
             jm = read_job(os.path.join(p, "JOB.md"))
-            if jm and not job_closed(jm):
-                jp, jb = open_job_refs(p)
+            newest = last_write(st, files)
+            live = bool(jm) and session_live(jm.get("session", ""), now, hold_s)
+            is_open = bool(jm) and not job_closed(jm)
+            # An open job is held by its session alone: see `held` in the docstring.
+            held = live or (not is_open and now - newest < hold_s)
+            depth, nested = from_depth(entries)
+            info = {"entries": entries, "files": files, "jm": jm, "newest": newest,
+                    "held": held, "live": live, "depth": depth, "nested": nested, "lifts": {},
+                    "refused": {}, "unmatched": []}
+            if not held and nested and not job_closed(jm) and NAME_RX.match(name):
+                info["lifts"], info["refused"], info["unmatched"] = plan_lifts(
+                    name, entries, nested, jm.get("_text", "") if jm else "",
+                    asked.get(name, []))
+            job_info[name] = info
+            if is_open:
+                lifted = {r for v in info["lifts"].values() for r, _b, _t in v}
+                gone = [] if held else [n for n in nested if n not in info["refused"]]
+
+                def kept(rel, gone=gone, lifted=lifted):
+                    return rel in lifted or nested_of(rel, gone) is None
+                jp, jb = open_job_refs(p, entries, kept)
                 refs[0].update(jp)
                 refs[1].update(jb)
+    unmatched_lifts = sorted(set(lift) - {
+        jobs_pre + n + "/" + _posix(r) for n, i in job_info.items() for r in asked.get(n, [])
+        if r not in i["unmatched"]})
 
     pending_runs = set()
     for rel, size, finished, names, is_queue in stamps:
@@ -802,25 +946,24 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
         if stat.S_ISLNK(st.st_mode):
             plan.keep.append({"path": _posix(rel), "reason": "link", "bytes": 0, "files": 0})
             continue
-        entries = walk_entries(p)
-        files = [e for e in entries if e[1] != "dir"]
+        info = job_info[name]
+        files, nested, jm, newest = info["files"], info["nested"], info["jm"], info["newest"]
         b = sum(e[2] for e in files)
         inv_jobs["files"] += len(files)
         inv_jobs["bytes"] += b
-        depth, nested = from_depth(entries)
-        inv_jobs["max_from_depth"] = max(inv_jobs["max_from_depth"], depth)
-        jm = read_job(os.path.join(p, "JOB.md"))
-        newest = last_write(st, files)
-        held =(now - newest < hold_s) or (jm and session_live(jm.get("session", ""), now,
-                                                                 hold_s))
+        inv_jobs["max_from_depth"] = max(inv_jobs["max_from_depth"], info["depth"])
+        held = info["held"]
         consumed = job_closed(jm)
         if not NAME_RX.match(name):
             plan.keep.append({"path": _posix(rel), "reason": "name", "bytes": b,
                               "files": len(files)})
             continue
         if held:
-            plan.keep.append({"path": _posix(rel), "reason": "held", "bytes": b,
-                              "files": len(files)})
+            row = {"path": _posix(rel), "reason": "held", "bytes": b, "files": len(files)}
+            if nested and not consumed:
+                row["nested"] = [_posix(os.path.join(rel, n)) for n in nested]
+                row["session"] = _defang(jm.get("session", ""), 80) if info["live"] else ""
+            plan.keep.append(row)
             continue
         if consumed and job_ref("jobs", name, refs):
             plan.keep.append({"path": _posix(rel), "reason": "open-job-ref", "bytes": b,
@@ -835,16 +978,34 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
                     "_when": newest})
             continue
         inv_jobs["open"] += 1
+        # B7: each nested tree goes, after the files it must keep are lifted to depth 1.
+        kept_b, kept_f = b, len(files)
         for n in nested:
-            nb = sum(e[2] for e in files if e[0].startswith(n + os.sep))
-            nf = sum(1 for e in files if e[0].startswith(n + os.sep))
-            plan.drop.append({"path": _posix(os.path.join(rel, n)), "bytes": nb, "files": nf,
-                              "kinds": {"from-nested": [nf, nb]}, "owner": name})
-        kept_b = b - sum(sum(e[2] for e in files if e[0].startswith(n + os.sep))
-                         for n in nested)
+            inside = [e for e in files if e[0].startswith(n + os.sep)]
+            nb, nf = sum(e[2] for e in inside), len(inside)
+            npath = _posix(os.path.join(rel, n))
+            kept_b -= nb
+            kept_f -= nf
+            if n in info["refused"]:
+                plan.keep.append({"path": npath, "reason": "lift-refused", "bytes": nb,
+                                  "files": nf, "why": [
+                                      f"{_posix(os.path.join(rel, r))}: {why}"
+                                      for r, why in info["refused"][n]]})
+                continue
+            lifts = info["lifts"].get(n, [])
+            for r, lb, t in lifts:
+                plan.keep.append({"path": _posix(os.path.join(rel, r)), "reason": "open-job-lift",
+                                  "bytes": lb, "files": 1, "to": _posix(os.path.join(rel, t))})
+            lb = sum(x[1] for x in lifts)
+            plan.drop.append({"path": npath, "bytes": nb - lb, "files": nf - len(lifts),
+                              "kinds": {"from-nested": [nf - len(lifts), nb - lb]},
+                              "owner": name, "lift": [
+                                  {"from": _posix(os.path.join(rel, r)),
+                                   "to": _posix(os.path.join(rel, t))} for r, _b, t in lifts]})
         plan.keep.append({"path": _posix(rel), "reason": "open-job", "bytes": kept_b,
-                          "files": len(files)})
+                          "files": kept_f})
     plan.inventory["jobs"] = inv_jobs
+    plan.inventory["lift_unmatched"] = unmatched_lifts
 
     # ── issues/, stamps and queues, root handoffs (inventory; PROPOSE only) ──
     issues = os.path.join(root, ISSUES_REL)
@@ -1481,10 +1642,28 @@ def find_b6_b7(root, plan):
             "bytes": 0, "action": "untrack", "detail": {"tracked": tr["work"]}})
     for d in plan.drop:
         if "from-nested" in d["kinds"]:
+            lifts = d.get("lift") or []
             out.append({
                 "pattern": "B7", "id": _fid("B7", d["path"]), "path": d["path"], "paths": [],
-                "signal": "a from-* folder nested inside a from-* folder",
-                "bytes": d["bytes"], "action": "drop", "detail": {}})
+                "signal": "a from-* folder nested inside a from-* folder" + (
+                    f"; {len(lifts)} file(s) lifted to depth 1 first" if lifts else ""),
+                "bytes": d["bytes"], "action": "drop", "detail": {"lift": lifts}})
+    for k in plan.keep:
+        for n in k.get("nested") or []:
+            by = (f"session {k['session']} is live (the handoff skill's held test)"
+                  if k.get("session") else "a file in it was written within the hold")
+            out.append({
+                "pattern": "B7", "id": _fid("B7", n), "path": n, "paths": [],
+                "signal": f"a from-* folder nested inside a from-* folder, left whole: its "
+                          f"job is held, {by}",
+                "bytes": 0, "action": "held", "detail": {}})
+        if k["reason"] == "lift-refused":
+            out.append({
+                "pattern": "B7", "id": _fid("B7", k["path"]), "path": k["path"], "paths": [],
+                "signal": "a from-* folder nested inside a from-* folder, kept: a file it "
+                          "must keep cannot be lifted (" + _defang("; ".join(k["why"]), 400)
+                          + ")",
+                "bytes": k["bytes"], "action": "curate", "detail": {}})
     for p in plan.propose:
         if re.match(r"^HANDOFF.*\.md$", p["path"], re.I):
             out.append({
@@ -1573,6 +1752,60 @@ def remove_unit(root, rel):
         shutil.rmtree(p)
     else:
         os.unlink(p)
+
+
+def lift_file(root, unit, src_rel):
+    """Move one file out of the nested tree `unit` to depth 1 of its job, after the backup and
+    before the tree is deleted. None when it moved, else why it did not.
+
+    `src_rel` comes from the plan file as well as the walk, so it is trusted only after this
+    checks it: under `unit`, plain name parts, a regular file with no link on its way, and a
+    target (built here by `lift_target`, never read from the plan) whose folders are real.
+    It never overwrites: `os.link` refuses an existing target, and the fallback for a
+    filesystem without hard links renames only after the target was seen absent, within
+    `.claude/workforce`, the ceiling `remove_unit` states."""
+    if not src_rel.startswith(unit + "/") or "\0" in src_rel or "\n" in src_rel:
+        return "not inside its nested tree"
+    parts = src_rel.split("/")
+    if any(p in ("", ".", "..") for p in parts):
+        return "a path with an empty, `.` or `..` component"
+    real_root = os.path.realpath(root)
+    jdir = os.path.join(real_root, *parts[:4])
+    rel = os.sep.join(parts[4:])
+    d = jdir
+    for p in parts[4:-1]:
+        d = os.path.join(d, p)
+        if os.path.islink(d) or not os.path.isdir(d):
+            return "a link or a non-folder on its path"
+    src = os.path.join(jdir, rel)
+    try:
+        if not stat.S_ISREG(os.lstat(src).st_mode):
+            return "not a regular file"
+    except OSError:
+        return "gone"
+    t = lift_target(rel)
+    if t is None:
+        return "its fold-in folder's name is not letters, digits, '.', '_', '-'"
+    d = jdir
+    for p in t.split(os.sep)[:-1]:
+        d = os.path.join(d, p)
+        try:
+            if not stat.S_ISDIR(os.lstat(d).st_mode):
+                return f"{_posix(os.path.relpath(d, jdir))} on its way is not a folder"
+        except FileNotFoundError:
+            os.mkdir(d, 0o750)
+    dst = os.path.join(jdir, t)
+    try:
+        os.link(src, dst, follow_symlinks=False)
+    except FileExistsError:
+        return f"{_posix(t)} already exists"
+    except OSError:
+        if os.path.lexists(dst):
+            return f"{_posix(t)} already exists"
+        os.rename(src, dst)
+        return None
+    os.unlink(src)
+    return None
 
 
 def backup_units(root, units, backup_dir):
@@ -1782,7 +2015,7 @@ def keep_uncurated(plan, folders):
 
 def build(root, args, now):
     hold_s = args.hold_minutes * 60
-    plan = classify(root, now, hold_s, args.current_run)
+    plan = classify(root, now, hold_s, args.current_run, lift=args.lift_paths)
     if args.uncurated_folders:
         keep_uncurated(plan, args.uncurated_folders)
     texts = text_files(root)
@@ -1865,6 +2098,15 @@ def print_report(doc):
     print(f"  | PROPOSE (outside the delete root) | {len(doc['propose'])} | "
           f"{len(doc['propose'])} | {_mb(sum(x['bytes'] for x in doc['propose']))} |")
     print(f"  plan digest {p['digest']}")
+    lifts = [(x["from"], x["to"]) for d in doc["drop"] for x in d.get("lift") or []]
+    unmatched = inv.get("lift_unmatched") or []
+    if lifts or unmatched:
+        print(f"LIFT  {len(lifts)} file(s) move to depth 1 of their open job before its nested "
+              f"from-* trees go")
+        for a, b in lifts:
+            print(f"  {_defang(a, 300)} -> {_defang(b, 300)}")
+        for a in unmatched:
+            print(f"  NOT FOUND {_defang(a, 300)}: --lift names nothing under an open job")
     print(f"OUTCOME LINES  {len(doc['outcomes'])} to write to .claude/workforce/outcomes.md")
     for o in doc["outcomes"][:5]:
         print(f"  {o['line']}")
@@ -1915,9 +2157,19 @@ def execute(root, args, now):
         else:
             units.append(d)
     gone = sorted(shown_paths - {d["path"] for d in before["drop"]})
+    kept_now = {k["path"]: k["reason"] for k in before["keep"]}
+
+    def left_reason(p):
+        # A nested tree is kept by its job's row: the path itself or a folder above it.
+        up = [a for a in kept_now if p == a or p.startswith(a + "/")]
+        return (f"kept, {kept_now[max(up, key=len)]}" if up
+                else "no longer DROP (held, cited or gone since the plan)")
+    lift_refused = [p for p in gone if kept_now.get(p) == "lift-refused"]
     if not units:
         print("wf-prune: nothing in the plan is still DROP; nothing deleted")
-        return 1 if refused else 0
+        for p in gone:
+            print(f"  LEFT {p}: {left_reason(p)}")
+        return 1 if refused or lift_refused else 0
     bdir = args.backup_dir or os.path.join(
         os.path.expanduser("~"), ".claude-backups", "prune",
         f"{os.path.basename(os.path.realpath(root))}-"
@@ -1936,11 +2188,32 @@ def execute(root, args, now):
     except (OSError, RuntimeError) as exc:
         print(f"wf-prune: outcome lines not written, nothing deleted: {exc}", file=sys.stderr)
         return 1
+    shown_lifts = {d["path"]: [x.get("from") for x in d.get("lift") or []
+                               if isinstance(x, dict) and isinstance(x.get("from"), str)]
+                   for d in shown.get("drop", []) if isinstance(d, dict)}
     deleted_b = deleted_f = 0
+    lifted = []
     for d in units:
         why = guard(root, d["path"])
         if why:
             refused.append((d["path"], why))
+            continue
+        # The lifts shown and the lifts found now: a file either one keeps is lifted.
+        want = sorted({x["from"] for x in d.get("lift") or []}
+                      | set(shown_lifts.get(d["path"], [])))
+        failed = []
+        for src in want:
+            try:
+                w = lift_file(root, d["path"], src)
+            except OSError as exc:
+                w = f"move failed: {exc.strerror}"
+            if w and w != "gone":
+                failed.append(f"{src}: {w}")
+            elif not w:
+                lifted.append(src)
+        if failed:
+            refused.append((d["path"], "kept, a file it must keep was not lifted: "
+                            + _defang("; ".join(failed), 400)))
             continue
         try:
             remove_unit(root, d["path"])
@@ -1954,7 +2227,11 @@ def execute(root, args, now):
     bt, at = before["inventory"]["tracked"] or {}, after["inventory"]["tracked"] or {}
     print(f"EXECUTED  backup {archive}")
     print(f"  outcome lines written {wrote}; units deleted {len(units) - len(refused)}; "
-          f"{deleted_f:,} files, {_mb(deleted_b)}")
+          f"{deleted_f:,} files, {_mb(deleted_b)}; files lifted to depth 1 {len(lifted)}")
+    for src in lifted:
+        job, rel = src.split("/", 4)[3:]
+        to = f"{_posix(JOBS_REL)}/{job}/{_posix(lift_target(rel.replace('/', os.sep)))}"
+        print(f"  LIFTED {_defang(src, 300)} -> {_defang(to, 300)}")
     print("  | measure | before | after |")
     print("  |---|---|---|")
     print(f"  | work/ bytes | {_mb(bw['bytes'])} | {_mb(aw['bytes'])} |")
@@ -1970,10 +2247,8 @@ def execute(root, args, now):
         print(f"  LEFT {p}: {why}")
     for p in new:
         print(f"  LEFT {p}: new since the plan was shown")
-    kept_now = {k["path"]: k["reason"] for k in before["keep"]}
     for p in gone:
-        print(f"  LEFT {p}: " + (f"kept, {kept_now[p]}" if p in kept_now
-                                 else "no longer DROP (held, cited or gone since the plan)"))
+        print(f"  LEFT {p}: {left_reason(p)}")
     reasons = {}
     for k in after["keep"]:
         r = reasons.setdefault(k["reason"], [0, 0])
@@ -1983,7 +2258,7 @@ def execute(root, args, now):
         print(f"  KEPT {r}: {f:,} files, {_mb(b)}")
     for p in after["propose"]:
         print(f"  LEFT {p['path']}: {p['reason']}")
-    return 1 if refused else 0
+    return 1 if refused or lift_refused else 0
 
 
 def main():
@@ -1997,6 +2272,9 @@ def main():
     ap.add_argument("--current-run")
     ap.add_argument("--uncurated", help="a file naming, one a line, the folders kept as "
                                         "`uncurated` this run (Step 6p P3)")
+    ap.add_argument("--lift", help="a file naming, one a line, the files (or folders) inside "
+                                   "an open job's nested from-* trees to lift to depth 1 "
+                                   "before the trees go: the B7 reader's KEEP items")
     ap.add_argument("--hold-minutes", type=int, default=DEFAULT_HOLD_MINUTES)
     ap.add_argument("--handbook-ceiling", type=int)
     ap.add_argument("--principles-ceiling", type=int)
@@ -2025,6 +2303,13 @@ def main():
             args.uncurated_folders = read_uncurated(args.uncurated)
         except (OSError, UnicodeDecodeError) as exc:
             print(f"wf-prune: --uncurated unreadable: {exc}", file=sys.stderr)
+            return 2
+    args.lift_paths = []
+    if args.lift:
+        try:
+            args.lift_paths = read_uncurated(args.lift)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"wf-prune: --lift unreadable: {exc}", file=sys.stderr)
             return 2
     now = time.time()
     if args.execute:
