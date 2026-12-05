@@ -323,8 +323,11 @@ def _probe_target(callee, names):
 
 
 def _table_rows(text, path):
-    """`[(name, verdict)]` from a TSV or a markdown table, in file order."""
-    rows = []
+    """`[(name, verdict)]` from a TSV or a markdown table, in file order. The verdict is the
+    second cell, or the column a header row names `verdict`: a table laid out `handbook / round
+    / verdict / note` read its round as the verdict, so every row charted NOT RELEASED
+    (measured 2026-12-04 on a 33-handbook org, 27 of them)."""
+    rows, col = [], 1
     for line in text.splitlines():
         if path.endswith(".md"):
             if not line.lstrip().startswith("|"):
@@ -332,27 +335,87 @@ def _table_rows(text, path):
             cells = line.strip().strip("|").split("|")
         else:
             cells = line.split("\t")
-        if len(cells) >= 2:
-            rows.append((cells[0].strip().strip("`*").strip(), cells[1].strip().strip("`*").strip()))
+        cells = [c.strip().strip("`*").strip() for c in cells]
+        heads = [c.lower() for c in cells]
+        if "verdict" in heads[1:]:
+            col = heads.index("verdict", 1)
+            continue
+        if len(cells) > col:
+            rows.append((cells[0], cells[col]))
     return rows
 
 
-def _ev(lo, hi, verdict, date, where):
-    return {"lo": lo, "hi": max(lo, hi), "verdict": verdict, "date": date, "where": where}
+def _ev(lo, hi, verdict, date, where, runs=(), wrote=None):
+    return {"lo": lo, "hi": max(lo, hi), "verdict": verdict, "date": date, "where": where,
+            "runs": frozenset(runs), "wrote": lo if wrote is None else wrote}
 
 
-def collect_verdicts(root, names, ledger, problems, only_run=None):
+# A WAVE RUN ID IS ITS PARENT RUN. An audit that re-dispatches probes under `<run-id>-w<N>`
+# (MEASURED 2026-12-04: one audit, waves -w2 to -w11) is still that audit: its tables, edges and
+# reports count for the parent run, here and in `wf-stamp`'s restamp.
+WAVE_RX = re.compile(r"^(.+)-w\d+$")
+CITED_RUN_RX = re.compile(r"work/([A-Za-z0-9][A-Za-z0-9._+-]*)/")
+
+
+def parent_run(run_id):
+    m = WAVE_RX.match(run_id or "")
+    return m.group(1) if m else run_id
+
+
+def run_dirs(work, run):
+    """The run's own directory and each of its wave directories that exists, in order."""
+    try:
+        waves = sorted(d for d in os.listdir(work) if parent_run(d) == run and d != run)
+    except OSError:
+        waves = []
+    return [os.path.join(work, d) for d in [run] + waves]
+
+
+def _cited_runs(text):
+    return {parent_run(r) for r in CITED_RUN_RX.findall(text or "")}
+
+
+# AN OPEN EDGE IS SUPERSEDED BY A LATER RECORD OF ITS OWN RUN, and by nothing else (2026-12-04).
+# R210 keeps an open edge pending against every earlier verdict, but a run's table is timed from
+# the run's start and an EMP date from midnight, so neither could ever supersede an edge the same
+# run opened: an audit whose table recorded `PASS` hours after the edge charted 27 handbooks
+# `probe pending` while `wf-due` said nothing was due. A same-run table, `released` event or EMP
+# Release Record whose own write time (file mtime, `at:`) is at or after the edge's `opened`
+# closes it. A table must also hold at least as many rows for the handbook as the run has probe
+# edges to it, because its mtime is its last row's, and a re-probe still out has no row yet.
+def _close_superseded(out, edges, rows, superseded):
+    for name, evs in out.items():
+        keep = []
+        for e in evs:
+            run = next(iter(e["runs"]), None) if e.get("open") else None
+            if run and any(
+                    not o.get("open") and run in o["runs"] and o["wrote"] >= e["lo"]
+                    and (not o.get("table") or rows.get((name, run), 0) >= edges.get((name, run), 0))
+                    for o in evs):
+                if superseded is not None:
+                    superseded.setdefault(name, []).append(e["where"])
+                continue
+            keep.append(e)
+        evs[:] = keep
+
+
+def collect_verdicts(root, names, ledger, problems, only_run=None, superseded=None):
     """`{name: [evidence]}` from every record above, for the agents in `names`.
 
     `only_run`, a run id, keeps that one run's records and no others: the tables and edges
-    under its own directory, a `released` event whose probe report sits under it, and an EMP
-    Release Record line naming `work/<run-id>/`. `wf-stamp`'s audit restamp reads it so."""
+    under its own directory and its wave directories, a `released` event whose probe report
+    sits under one of them, and an EMP Release Record line naming `work/<run-id>/`. `wf-stamp`'s
+    audit restamp reads it so. `superseded`, a dict, receives `{name: [work/<edge>]}` for each
+    open edge a later record of its own run closed (`_close_superseded`)."""
     out = {n: [] for n in names}
+    edges, rows = {}, {}
     work = os.path.join(root, WORK_REL)
-    for dirpath, dirnames, filenames in os.walk(os.path.join(work, only_run) if only_run else work,
-                                                followlinks=False):
+    walks = [os.walk(d, followlinks=False)
+             for d in (run_dirs(work, only_run) if only_run else [work])]
+    for dirpath, dirnames, filenames in (step for w in walks for step in w):
         dirnames.sort()
         run_id = os.path.relpath(dirpath, work).split(os.sep)[0]
+        run = parent_run(run_id)
         for fn in sorted(filenames):
             path = os.path.join(dirpath, fn)
             is_table, is_edge = VERDICT_FILE_RX.match(fn), fn.endswith(".spawn")
@@ -372,17 +435,23 @@ def collect_verdicts(root, names, ledger, problems, only_run=None):
                 for name, verdict in _table_rows(text, fn):
                     if name in out:
                         last[name] = verdict      # a later row of one file supersedes it
+                        rows[(name, run)] = rows.get((name, run), 0) + 1
                 for name, verdict in last.items():
-                    out[name].append(_ev(start, _mtime(path) or start, verdict, date, f"work/{rel}"))
+                    ev = _ev(start, _mtime(path) or start, verdict, date, f"work/{rel}",
+                             [run], _mtime(path) or start)
+                    ev["table"] = True
+                    out[name].append(ev)
                 continue
             hit = CALLEE_RX.search(text)
             callee = (hit.group(1) or hit.group(2)) if hit else fn[:-6].partition("-to-")[2]
             name = _probe_target(callee or "", out)
+            if name:
+                edges[(name, run)] = edges.get((name, run), 0) + 1
             closed = CLOSED_RX.findall(text)
             when = _when(closed[-1][0]) if closed else None
             if name and when:
                 hi = when[1] if when[0] == when[1] else min(when[1], max(when[0], _mtime(path) or when[1]))
-                out[name].append(_ev(when[0], hi, closed[-1][1], when[2], f"work/{rel}"))
+                out[name].append(_ev(when[0], hi, closed[-1][1], when[2], f"work/{rel}", [run]))
             elif name and not CLOSED_ANY_RX.search(text):
                 # AN OPEN PROBE EDGE IS THE LATEST VERDICT (i2 round 7, R210). It contributed
                 # nothing, so the chart read an earlier PASS as the release while `wf-stamp`
@@ -391,18 +460,21 @@ def collect_verdicts(root, names, ledger, problems, only_run=None):
                 opened = OPENED_RX.search(text)
                 at = _when(opened.group(1)) if opened else None
                 t = at[0] if at and at[0] == at[1] else (_mtime(path) or start)
-                ev = _ev(t, t, PENDING, at[2] if at else date, f"work/{rel}")
+                ev = _ev(t, t, PENDING, at[2] if at else date, f"work/{rel}", [run])
                 ev["open"] = True
                 out[name].append(ev)
+    prefix = f"{WORK_REL.replace(os.sep, '/')}/"
     for rec in ledger:
         name = os.path.splitext(os.path.basename(rec.get("file", "")))[0]
         when = _when(str(rec.get("at", "")))
-        if only_run and not str(rec.get("authority") or "").startswith(
-                f"{WORK_REL.replace(os.sep, '/')}/{only_run}/"):
+        auth = str(rec.get("authority") or "")
+        head, sep, _ = auth[len(prefix):].partition("/") if auth.startswith(prefix) else ("", "", "")
+        runs = {parent_run(head)} if head and sep else set()
+        if only_run and only_run not in runs:
             continue
         if rec.get("event") == "released" and name in out and when:
             out[name].append(_ev(when[0], when[1], "PASS", when[2],
-                                 f"`wf-stamp --released` {rec.get('authority')}"))
+                                 f"`wf-stamp --released` {rec.get('authority')}", runs))
     for path in sorted(glob.glob(os.path.join(root, PERSONNEL_REL, "EMP-*.md"))):
         m = EMP_RX.match(os.path.basename(path))
         if not m or m.group(1) not in out or not _inside(root, path):
@@ -412,7 +484,8 @@ def collect_verdicts(root, names, ledger, problems, only_run=None):
         lead = LEAD_VERDICT_RX.match(line.group(1)) if line else None
         if not lead or PLACEHOLDER_RX.search(line.group(1)):
             continue          # the template's own `PASS — … YYYY-MM-DD` is never a verdict
-        if only_run and f"work/{only_run}/" not in line.group(1):
+        runs = _cited_runs(line.group(1))
+        if only_run and only_run not in runs:
             continue
         dates = ISO_DATE_RX.findall(line.group(1))
         run = RUN_DATE_RX.search(line.group(1))
@@ -422,7 +495,9 @@ def collect_verdicts(root, names, ledger, problems, only_run=None):
         when = _when(date)
         if when:
             out[m.group(1)].append(_ev(when[0], when[1], lead.group(1), date,
-                                       f"`{os.path.relpath(path, root).replace(os.sep, '/')}`"))
+                                       f"`{os.path.relpath(path, root).replace(os.sep, '/')}`",
+                                       runs, _mtime(path) or when[0]))
+    _close_superseded(out, edges, rows, superseded)
     return out
 
 
@@ -696,18 +771,26 @@ def _block_of(lines, name):
 
 # ── the run ───────────────────────────────────────────────────────────────────
 
+def release_states(root, problems, emps=None):
+    """`{name: (Release line, state)}` for each readable agent file. `wf-due` reads release
+    state through this, so the chart and the audit-due answer never disagree on one tree."""
+    emps = employees(root, problems) if emps is None else emps
+    ledger, bad = STAMP.ledger_read(root)
+    if bad:
+        problems.append(f"LEDGER       {bad} unreadable line(s) in the stamp ledger; not taken as evidence")
+    evidence = collect_verdicts(root, {e["name"] for e in emps}, ledger, problems)
+    return {e["name"]: release_line(e, evidence, ledger) for e in emps if e["body"] is not None}
+
+
 def transform(text, root, today, harness, version, problems):
     """`(new text, report)`. Pure over its inputs, so a second pass over its output is a no-op."""
     nl = "\r\n" if "\r\n" in text else "\n"
     lines = text.split(nl)
     emps = employees(root, problems)
-    ledger, bad = STAMP.ledger_read(root)
-    if bad:
-        problems.append(f"LEDGER       {bad} unreadable line(s) in the stamp ledger; not taken as evidence")
+    releases = release_states(root, problems, emps)
     report = {k: [] for k in ("new", "updated", "unchanged", "ghost", "duplicate", "drift",
                               "quarantined")}
     report["release"] = {}
-    evidence = collect_verdicts(root, {e["name"] for e in emps}, ledger, problems)
     rendered = {}
     for e in emps:
         if e["body"] is None:
@@ -716,7 +799,7 @@ def transform(text, root, today, harness, version, problems):
         stamp, drift = stamp_line(e, root)
         if drift:
             report["drift"].append(e["name"])
-        rel, state = release_line(e, evidence, ledger)
+        rel, state = releases[e["name"]]
         report["release"].setdefault(state, []).append(e["name"])
         rendered[e["name"]] = (stamp, rel)
     heads, depts, fan, orphans = fan_out([e for e in emps if e["body"] is not None])
