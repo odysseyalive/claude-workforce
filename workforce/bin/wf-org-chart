@@ -363,9 +363,11 @@ def parent_run(run_id):
 
 
 def run_dirs(work, run):
-    """The run's own directory and each of its wave directories that exists, in order."""
+    """The run's own directory and each of its wave directories that exists, in order. A wave
+    name that is a link is not a wave: it could lead a reader out of the project."""
     try:
-        waves = sorted(d for d in os.listdir(work) if parent_run(d) == run and d != run)
+        waves = sorted(d for d in os.listdir(work) if parent_run(d) == run and d != run
+                       and not os.path.islink(os.path.join(work, d)))
     except OSError:
         waves = []
     return [os.path.join(work, d) for d in [run] + waves]
