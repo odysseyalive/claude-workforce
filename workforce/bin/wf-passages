@@ -47,7 +47,9 @@ WHAT A HANDBOOK HOLDS, in order of evidence:
             that release is held. One that changed is matched: the units of text that tell its
             versions apart are searched for in the handbook. Current text found is current; an
             older version's text found is stale; nothing found is missing when the passage did
-            not exist at the stamp, and UNKNOWN otherwise. A rule passage that changed is
+            not exist at the stamp, and UNKNOWN otherwise. An older unit whose pattern also
+            matches a current unit's text (a placeholder is a wildcard) is evidence only while
+            that current unit is absent. A rule passage that changed is
             always UNKNOWN. Nothing is guessed current. This floor is the one place a
             stamp is still read, and it can overclaim: `wf-stamp --versions` moves every older
             stamp at audit Step 5d, reconciled or not. A recorded handbook's stamp is never
@@ -65,13 +67,20 @@ with one exception. AN ADD-ONLY CHANGE NAMED WITH `--passage` IS ACCEPTED IN OWN
 in the current one, which only added to it, and the text holds no unit any version has since
 removed or changed, a registered handbook named with `--passage` is recorded at the current
 hash. Its text cannot tell an untouched handbook from one that meets the added lines in its
-own words, so the authority's probe decides. `--all` gets no such exception: it names every
-passage whether or not anyone reconciled it, so it records the older hash and exits 1, and
-so does a staged draft, which no probe has passed yet. A registered handbook is refused
-without an authority that a probe passed it: an audit run directory is read through
-`wf-stamp`'s own release gate (`audit_gate`), and an AMD record must name the handbook and be
-released. A staged draft (hire T1, before its registration probe) needs no authority. The
-staged copy of a registered handbook is written too when it held the same bytes.
+own words, so the authority's probe decides, and only a probe that could have read the
+current version: the day it passed (an audit run id's stamp, or an AMD record's last
+`released` ledger event for the handbook) must not be before the day `changes/index.md`
+dates the release that shipped it. Earlier, or either day unreadable, and the handbook is
+held. `--all` gets no such exception: it names every passage whether or not anyone
+reconciled it, so it records the older hash and exits 1, and so does a staged draft, which
+no probe has passed yet. Except that `--all` never undoes such a record: a passage its line
+already records at the current hash, whose text passes the same add-only test, keeps it.
+Text that holds a removed or changed unit is recorded at the older hash whatever its line
+said. A registered handbook is refused without an authority that a probe passed it: an audit
+run directory is read through `wf-stamp`'s own release gate (`audit_gate`), and an AMD record
+must name the handbook and be released. A staged draft (hire T1, before its registration
+probe) needs no authority. The staged copy of a registered handbook is written too when it
+held the same bytes.
 
 EXIT CODES: 0 = done · 1 = something refused, unreadable, or (report mode) a handbook not
 current · 2 = bad arguments. Runs on Python 3.6+.
@@ -84,6 +93,7 @@ import json
 import os
 import re
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -115,6 +125,7 @@ PLACEHOLDER_RX = re.compile(r"<(?!!--)[^<>\n]{1,120}>")
 CODE_RX = re.compile(r"`[^`\n]*`")
 SENTENCE_RX = re.compile(r"(?:(?<=[.!?])|(?<=[.!?][)\"*])|(?<=[.!?]\*\*))\s+(?=[A-Z*`(\[\"])")
 WILD = ".{1,300}?"
+DAY_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _sibling(name):
@@ -381,6 +392,26 @@ def finder(body):
     return found
 
 
+def evidence(found, units_now):
+    """found(unit), except that a unit the current version no longer has is evidence of an
+    older version only where a current unit does not explain its match. A placeholder is a
+    wildcard, so `NEVER edit files outside <the scope paths>.` (1.0.0) also matches the 1.1.0
+    line that carved out the reporting directory (UP-passages-tailored-scope-false-stale): a
+    removed unit whose pattern matches a current unit's own template text is not found while
+    that current unit is."""
+    now = set(units_now)
+    subs = {}
+
+    def held(unit):
+        if unit in now or not found(unit):
+            return found(unit)
+        if unit not in subs:
+            rx = _regex(unit)[1]
+            subs[unit] = [c for c in units_now if rx.search(squash(c))]
+        return not any(found(c) for c in subs[unit])
+    return held
+
+
 def versions_for(pid, cur, hist, floor=None):
     """[(since, hash or None, units)] the handbook can hold, oldest first, current last.
     `floor` is its stamp: versions that ended before it are left out. None when the history
@@ -406,6 +437,7 @@ def match(pid, cur, hist, found, floor=None):
     if cur["kind"] == "rule":
         return "unknown", None             # changed, and never held verbatim
     units_now = cur["units"]
+    found = evidence(found, units_now)
     older = [v for v in vs[:-1] if v[1] is not None]
     if not older:                          # nothing earlier to tell it from
         if all(found(u) for u in units_now):
@@ -552,6 +584,7 @@ def show(root, agent, pid):
             if u not in p["units"]:
                 print(f"  - {u}")
         return 0
+    found = evidence(found, p["units"])
     for u in p["units"]:
         print(f"  {'=' if found(u) else '+'} {u}")
     old = {u for _s, _h, us in (hist or {}).get(pid, []) for u in us} - set(p["units"])
@@ -559,6 +592,45 @@ def show(root, agent, pid):
         if found(u):
             print(f"  - {u}")
     return 0
+
+
+def add_only(pid, p, hist, found, since):
+    """(the hash of version `since`, whether the current version only added to it and the
+    text holds no unit any version has since removed or changed). The subset test is the rule;
+    the removed-unit test keeps text that also holds a unit some version dropped on the strict
+    side."""
+    h_old, u_old = next((h, u) for s, h, u in hist[pid] if s == since)
+    found = evidence(found, p["units"])
+    gone = any(found(u) for _s, _h, us in hist[pid] for u in us if u not in p["units"])
+    return h_old, set(u_old) <= set(p["units"]) and not gone
+
+
+def too_old(root, authority, path, stamp, pid, p, hist):
+    """Why an own-words record of `pid` on this authority is held, or None. The day its probe
+    passed the handbook must be on or after the day the release that shipped the current
+    version is dated: an audit run's id stamp, or for an AMD record the `at` of the stamp
+    ledger's last `released` event for the handbook. Either date unreadable holds it."""
+    since = next((s for s, h, _u in reversed(hist.get(pid, [])) if h == p["hash"]), None)
+    shipped = next((r["date"] for r in _sibling("wf-changes").read_index() or []
+                    if r["version"] == since), None)
+    if authority[0] == "audit":
+        start = stamp.audit_run_start(authority[1])
+        probed = time.strftime("%Y-%m-%d", time.gmtime(start)) if start else None
+    else:
+        rel = stamp._rel(root, path)
+        ats = [r.get("at") for r in stamp.ledger_read(root)[0]
+               if r.get("file") == rel and r.get("event") == "released"]
+        probed = ats[-1][:10] if ats and isinstance(ats[-1], str) else None
+    if not (shipped and probed and DAY_RX.match(shipped) and DAY_RX.match(probed)):
+        return (f"the day its probe passed ({probed or 'unreadable'}) or the day "
+                f"{since or 'the release'} that shipped the current {pid} is dated "
+                f"({shipped or 'unreadable'}) cannot be read, so its own words are not recorded "
+                f"as current")
+    if probed < shipped:
+        return (f"its probe passed on {probed}, before {since} shipped the current {pid} on "
+                f"{shipped}, so that probe never read it; its own words are not recorded as "
+                f"current")
+    return None
 
 
 def record(root, args):
@@ -627,20 +699,24 @@ def record(root, args):
         if isinstance(held, str):
             held = {}
         found = finder(body)
-        new, lines = {}, []
+        new, lines, hold = {}, [], None
         for pid in want:
             p = cur[pid]
             if pid in named:
                 state, since = (match(pid, p, hist, found) if p["kind"] == "copied"
                                 else ("unknown", None))
                 if state == "stale":
-                    # An add-only change named with `--passage` on a passed probe (docstring): the
-                    # subset test is the rule; the removed-unit test keeps text that also holds a
-                    # unit some version dropped on the strict side.
-                    h_old, u_old = next((h, u) for s, h, u in hist[pid] if s == since)
-                    if not args.all and kind == "registered" and set(u_old) <= set(p["units"]) \
-                            and not any(found(u) for _s, _h, us in hist[pid] for u in us
-                                        if u not in p["units"]):
+                    h_old, only_added = add_only(pid, p, hist, found, since)
+                    if only_added and args.all and old.get(pid) == p["hash"]:
+                        new[pid] = p["hash"]
+                        lines.append(f"      = {pid}={p['hash']}  kept: its record already holds "
+                                     f"the current version, which only added to the {since} "
+                                     f"one its text holds verbatim")
+                        continue
+                    if only_added and not args.all and kind == "registered":
+                        hold = too_old(root, authority, path, stamp, pid, p, hist)
+                        if hold:
+                            break
                         new[pid] = p["hash"]
                         lines.append(f"      + {pid}={p['hash']}  reconciled in its own words: "
                                      f"the current version only added to the {since} one its "
@@ -667,11 +743,16 @@ def record(root, args):
                 elif state == "unknown":
                     new[pid] = "?"
                 lines.append(f"      . {pid}={new.get(pid, '(missing)')}  {state}, from its text")
+        if hold:
+            failed += 1
+            print(f"  ~ held {name}  {hold}")
+            continue
         updated = write_record(body, new)
         if updated == body:
-            # The older hash it already records is still a refusal, so say which.
+            # An older hash it already records is still a refusal, and a current one kept against
+            # its text is still a decision, so say which.
             print("\n".join([f"  = {name}  already records this"]
-                            + [ln for ln in lines if ln.startswith("      ! ")]))
+                            + [ln for ln in lines if ln.startswith(("      ! ", "      = "))]))
             continue
         if not args.execute:
             print(f"  ~ would record {name}")
