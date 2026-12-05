@@ -41,12 +41,17 @@ run.
    <name> --show <id>` and change only the lines it marks `+` and `-`. Keep the handbook's own
    wording where it has one, and fill placeholders from what the handbook already says. Rewrite
    `org-chain` from `procedures/org.md` § Mode: `embed`. Change nothing else in any handbook.
-3. Probe each handbook step 2 changed, one probe each (`staging.md` § Phase B, edges as § Who
-   runs what states). A handbook step 2 did not change is not probed.
+   A `+` line the handbook already meets in its own words is left as it is, and that passage
+   counts as met for steps 3 and 4.
+3. Probe each handbook step 2 changed or found already meeting its `+` lines, one probe each
+   (`staging.md` § Phase B, edges as § Who runs what states). Any other handbook is not probed.
 4. For each handbook whose probe returned PASS, run `"$WF/bin/wf-passages" --root <root> --record
    --agent <name> --passage <id> [--passage <id> ...] --authority .claude/workforce/work/<run-id>
-   --execute`. It refuses a handbook `wf-stamp`'s release gate holds. If any probe does not
-   PASS, the fast path ends there and the run goes on as the full audit, from Step 0.
+   --execute`, one `--passage` for each passage step 2 changed or found met. A passage the current
+   template only added to is recorded current when it is named this way, even though its text
+   holds the older version verbatim; `--all` never does that. It refuses a handbook `wf-stamp`'s
+   release gate holds. If any probe does not PASS, the fast path ends there and the run goes on
+   as the full audit, from Step 0.
    4a. When `wf-due` printed a `BLOAT` line, run Step 6p (`audit/step-6p-prune.md`). Its curation
    readers are the spawns step 1's 0.9 measured, and Step 0.2's backup excludes `work/`, so 6p's
    own backup is the only copy of what it deletes. The full run reaches 6p in its own order.

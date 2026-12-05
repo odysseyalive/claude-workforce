@@ -22210,6 +22210,278 @@
           }
       }
   },
+  "passages-record-own-words-passage": {
+      "_why": "TicketTomato admin--DEF-Q-018: pricing-ic is recorded at the `ic.probe` hash 1.0.0 shipped, whose one unit (the Task/Correct-result line) 1.1.0 keeps while adding the two BLOCKING rules. Its probe meets both rules in its own words, so none of the added units is found verbatim and `match()` calls it stale at 1.0.0. Named with `--passage` on an audit run whose probe of it closed PASS, the add-only change is accepted in its own words: the current hash is recorded and the run exits 0.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.probe",
+          "--authority",
+          ".claude/workforce/work/audit-20261205T090000Z",
+          "--execute"
+      ],
+      "exit": 0,
+      "want": [
+          "+ recorded pricing-ic",
+          "+ ic.probe=5968127ea384  reconciled in its own words: the current version only added to the 1.0.0 one"
+      ],
+      "reject": [
+          "~ held",
+          "! ic.probe=e6f0a3c3a697",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "want": [
+                  "ic.probe=5968127ea384"
+              ],
+              "reject": [
+                  "ic.probe=e6f0a3c3a697"
+              ]
+          }
+      }
+  },
+  "passages-record-own-words-all": {
+      "_why": "TicketTomato admin--DEF-Q-018: pricing-ic is recorded at the `ic.probe` hash 1.0.0 shipped, whose one unit (the Task/Correct-result line) 1.1.0 keeps while adding the two BLOCKING rules. Its probe meets both rules in its own words, so none of the added units is found verbatim and `match()` calls it stale at 1.0.0. The control: `--all` names every passage whether or not anyone reconciled it (hire T1, audit Step 5-STAMP), so it keeps the older hash, says so, and exits 1.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--all",
+          "--authority",
+          ".claude/workforce/work/audit-20261205T090000Z",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "! ic.probe=e6f0a3c3a697  its text holds the version first shipped in 1.0.0"
+      ],
+      "reject": [
+          "ic.probe=5968127ea384",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "want": [
+                  "ic.probe=e6f0a3c3a697"
+              ],
+              "reject": [
+                  "ic.probe=5968127ea384"
+              ]
+          }
+      }
+  },
+  "passages-record-own-words-legacy-report": {
+      "_why": "TicketTomato admin--DEF-Q-018: pricing-ic has no `passages:` line and is stamped 1.0.0, whose one unit (the Task/Correct-result line) 1.1.0 keeps while adding the two BLOCKING rules. Its probe meets both rules in its own words, so none of the added units is found verbatim and `match()` calls it stale at 1.0.0. Report mode is unchanged by the fix: text alone cannot tell an untouched handbook from a reconciled one, so it still says stale.",
+      "script": "wf-passages",
+      "args": [],
+      "exit": 1,
+      "want": [
+          "stale    ic.probe  (holds the 1.0.0 text)"
+      ],
+      "reject": [
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "unchanged": true
+          }
+      }
+  },
+  "passages-record-own-words-legacy": {
+      "_why": "The same legacy handbook, no `passages:` line, stamped 1.0.0, named with `--passage ic.probe` on a passed probe: the current hash is recorded, exit 0. Its other passages are worked out from its text as before.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.probe",
+          "--authority",
+          ".claude/workforce/work/audit-20261205T090000Z",
+          "--execute"
+      ],
+      "exit": 0,
+      "want": [
+          "+ recorded pricing-ic",
+          "+ ic.probe=5968127ea384  reconciled in its own words"
+      ],
+      "reject": [
+          "ic.probe=e6f0a3c3a697",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "want": [
+                  "<!-- passages: ",
+                  "ic.probe=5968127ea384"
+              ]
+          }
+      }
+  },
+  "passages-record-changed-text-stays-stale": {
+      "_why": "eng-lead holds the Lead guardrails as 1.97.0 shipped them, whose carve-out sentence 1.99.0 changed. That is not an add-only change: the text plainly holds a unit since changed, so `--passage` with a passing authority still records the 1.97.0 hash and exits 1.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "eng-lead",
+          "--passage",
+          "lead.guardrails",
+          "--authority",
+          ".claude/workforce/work/audit-20261201T090000Z",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "! lead.guardrails=d47df2bb1c8e  its text holds the version first shipped in 1.97.0"
+      ],
+      "reject": [
+          "lead.guardrails=81bce3014d4b",
+          "reconciled in its own words",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/eng-lead.md": {
+              "want": [
+                  "lead.guardrails=d47df2bb1c8e"
+              ]
+          }
+      }
+  },
+  "passages-record-add-only-holds-removed": {
+      "_why": "eng-lead holds the Lead guardrails as 1.68.0 shipped them, which the current version only added to, AND the `wf-handoff` phase-boundary sentence an earlier version had and a later one removed. Text that plainly holds a removed unit is not accepted in its own words, so `--passage` still records the 1.68.0 hash and exits 1.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "eng-lead",
+          "--passage",
+          "lead.guardrails",
+          "--authority",
+          ".claude/workforce/work/audit-20261201T090000Z",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "! lead.guardrails=1006fa523818  its text holds the version first shipped in 1.68.0"
+      ],
+      "reject": [
+          "lead.guardrails=81bce3014d4b",
+          "reconciled in its own words",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/eng-lead.md": {
+              "want": [
+                  "lead.guardrails=1006fa523818"
+              ]
+          }
+      }
+  },
+  "passages-record-own-words-needs-authority": {
+      "_why": "TicketTomato admin--DEF-Q-018: pricing-ic is recorded at the `ic.probe` hash 1.0.0 shipped, whose one unit (the Task/Correct-result line) 1.1.0 keeps while adding the two BLOCKING rules. Its probe meets both rules in its own words, so none of the added units is found verbatim and `match()` calls it stale at 1.0.0. With no authority, the registered handbook is still held and its bytes do not move.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.probe",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "~ held pricing-ic  a registered handbook is recorded only on an authority a probe passed"
+      ],
+      "reject": [
+          "+ recorded",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "unchanged": true
+          }
+      }
+  },
+  "passages-record-own-words-staged": {
+      "_why": "The same text as a staged draft (hire T1), which needs no authority and so has passed no probe. It is kept strict: `--passage ic.probe` records the 1.0.0 hash and exits 1.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.probe",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "+ recorded pricing-ic",
+          "! ic.probe=e6f0a3c3a697  its text holds the version first shipped in 1.0.0"
+      ],
+      "reject": [
+          "ic.probe=5968127ea384",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/workforce/staging/agents/pricing-ic.md": {
+              "want": [
+                  "ic.probe=e6f0a3c3a697"
+              ]
+          }
+      }
+  },
+  "due-passages-own-words-unrecorded": {
+      "_why": "TicketTomato admin--DEF-Q-018: pricing-ic is recorded at the `ic.probe` hash 1.0.0 shipped, whose one unit (the Task/Correct-result line) 1.1.0 keeps while adding the two BLOCKING rules. Its probe meets both rules in its own words, so none of the added units is found verbatim and `match()` calls it stale at 1.0.0. The control for the next row: before it is recorded, `wf-due` names `ic.probe` stale in pricing-ic.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "AUDIT NEEDED",
+          "`ic.probe` is stale by its record, holding the text first shipped in 1.0.0: pricing-ic."
+      ],
+      "reject": [
+          "NO AUDIT NEEDED",
+          "Traceback"
+      ]
+  },
+  "due-passages-own-words-recorded": {
+      "_why": "TicketTomato admin--DEF-Q-018: pricing-ic is recorded at the `ic.probe` hash 1.0.0 shipped, whose one unit (the Task/Correct-result line) 1.1.0 keeps while adding the two BLOCKING rules. Its probe meets both rules in its own words, so none of the added units is found verbatim and `match()` calls it stale at 1.0.0. Once `--passage ic.probe` records it on the passed probe, `wf-due` no longer flags it, so audit stops sending this handbook back on every run.",
+      "script": "wf-due",
+      "args": [],
+      "before": [
+          {
+              "script": "wf-passages",
+              "args": [
+                  "--record",
+                  "--agent",
+                  "pricing-ic",
+                  "--passage",
+                  "ic.probe",
+                  "--authority",
+                  ".claude/workforce/work/audit-20261205T090000Z",
+                  "--execute"
+              ],
+              "want": [
+                  "+ ic.probe=5968127ea384"
+              ]
+          }
+      ],
+      "exit": 0,
+      "want": [
+          "NO AUDIT NEEDED"
+      ],
+      "reject": [
+          "ic.probe",
+          "Run `/workforce audit`",
+          "Traceback"
+      ]
+  },
   "scenario-refused-stop-keeps-the-agent-running": {
     "_why": "MULTI-EVENT, mutze-studio session `ceef9b72` (2026-12-02): i1 and i2 vanished from the WORK block while their agents ran. wf-widen BLOCKED the agent's SubagentStop (\"You are stopping with a background shell you started still open\"), so the agent kept running, but the same stop called `agent_returned` and the ledger said `returned`; the next main Stop judged the issue closed and dropped it. Sequence: submit -> SubagentStart -> blocked SubagentStop (the entry must stay `running`) -> main Stop (must say PROCESSING) -> the agent stops its shell and hands back again -> its continuation SubagentStop (`returned`) -> main Stop (the issue closes and leaves the block).",
     "env": {

@@ -59,10 +59,18 @@ in its own words or the template's. A tailored handbook, which is the usual one,
 as precisely as a verbatim one once it has the line. `--record` names the passages the step
 reconciled (`--passage`, or `--all` for a whole handbook, as audit Step 5-STAMP and hire T1
 do) at their current hash, and keeps or works out the rest. A named passage whose text
-plainly holds an older version is recorded at that older hash instead, and the run exits 1.
-A registered handbook is refused without an authority that a probe passed it: an audit run
-directory is read through `wf-stamp`'s own release gate (`audit_gate`), and an AMD record
-must name the handbook and be released. A staged draft (hire T1, before its registration probe) needs no authority. The
+plainly holds an older version is recorded at that older hash instead, and the run exits 1,
+with one exception. AN ADD-ONLY CHANGE NAMED WITH `--passage` IS ACCEPTED IN OWN WORDS
+(TicketTomato admin--DEF-Q-018, 2026-12-05): when the version the text holds is wholly kept
+in the current one, which only added to it, and the text holds no unit any version has since
+removed or changed, a registered handbook named with `--passage` is recorded at the current
+hash. Its text cannot tell an untouched handbook from one that meets the added lines in its
+own words, so the authority's probe decides. `--all` gets no such exception: it names every
+passage whether or not anyone reconciled it, so it records the older hash and exits 1, and
+so does a staged draft, which no probe has passed yet. A registered handbook is refused
+without an authority that a probe passed it: an audit run directory is read through
+`wf-stamp`'s own release gate (`audit_gate`), and an AMD record must name the handbook and be
+released. A staged draft (hire T1, before its registration probe) needs no authority. The
 staged copy of a registered handbook is written too when it held the same bytes.
 
 EXIT CODES: 0 = done · 1 = something refused, unreadable, or (report mode) a handbook not
@@ -626,8 +634,21 @@ def record(root, args):
                 state, since = (match(pid, p, hist, found) if p["kind"] == "copied"
                                 else ("unknown", None))
                 if state == "stale":
+                    # An add-only change named with `--passage` on a passed probe (docstring): the
+                    # subset test is the rule; the removed-unit test keeps text that also holds a
+                    # unit some version dropped on the strict side.
+                    h_old, u_old = next((h, u) for s, h, u in hist[pid] if s == since)
+                    if not args.all and kind == "registered" and set(u_old) <= set(p["units"]) \
+                            and not any(found(u) for _s, _h, us in hist[pid] for u in us
+                                        if u not in p["units"]):
+                        new[pid] = p["hash"]
+                        lines.append(f"      + {pid}={p['hash']}  reconciled in its own words: "
+                                     f"the current version only added to the {since} one its "
+                                     f"text holds verbatim, and the probe of the authority "
+                                     f"passed it")
+                        continue
                     failed += 1
-                    new[pid] = next(h for s, h, _u in hist[pid] if s == since)
+                    new[pid] = h_old
                     lines.append(f"      ! {pid}={new[pid]}  its text holds the version first "
                                  f"shipped in {since}, not the current one, so that is recorded")
                     continue
@@ -648,7 +669,9 @@ def record(root, args):
                 lines.append(f"      . {pid}={new.get(pid, '(missing)')}  {state}, from its text")
         updated = write_record(body, new)
         if updated == body:
-            print(f"  = {name}  already records this")
+            # The older hash it already records is still a refusal, so say which.
+            print("\n".join([f"  = {name}  already records this"]
+                            + [ln for ln in lines if ln.startswith("      ! ")]))
             continue
         if not args.execute:
             print(f"  ~ would record {name}")
