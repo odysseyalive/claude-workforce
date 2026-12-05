@@ -23060,5 +23060,296 @@
       "PROCESSING",
       "Traceback"
     ]
+  },
+  "prune-b1-copies-one-finding-per-folder": {
+    "_why": "B1 COPY MULTIPLICATION, ONE FINDING PER COPY FOLDER. Measured 2026-12-04 on a 14,624-file project: B1 gave 6,360 findings, one per duplicated file pair or quote, which no curation reader can work through. A run holding the same guide twice and a person's quote once is ONE finding with its items counted, and two copies with no live home are counted apart, because dropping both loses the text. Never counted: a test fixture's copy, even in a folder named like a copy (tests/data/before), a shell one-liner in quotes, and the ORG-RECORD block workforce writes into every handbook. Any of those counted changes the item count in the run-x line. Display mode writes nothing.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0"
+    ],
+    "exit": 0,
+    "want": [
+      "B1  2 finding(s)",
+      "[drop] .claude/workforce/work/run-x: 2 duplicated item(s) (1 byte-identical file(s), 1 quote(s)) in 3 file(s); 2 also in a live file",
+      "[drop] .claude/workforce/work/run-y: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 2 file(s); 0 also in a live file, 1 only in copy folders"
+    ],
+    "not": [
+      "tests/data",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-b1-kept-and-outside-folders": {
+    "_why": "B1'S ACTION IS THE PLAN'S. A copy folder the plan keeps (here the run an open job names) carries `keep` with the plan's reason, never `drop`; a `.claude/workforce/staging/` tree lies outside the delete root, so it is `propose`. An ordinary project folder named `staging` (config/staging) is a live home, not a copy container.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0"
+    ],
+    "exit": 0,
+    "want": [
+      "B1  2 finding(s)",
+      "[keep] .claude/workforce/work/run-k: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 1 file(s); 1 also in a live file; kept by the plan: open-job 1",
+      "[propose] .claude/workforce/staging/tree-a: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 1 file(s); 1 also in a live file"
+    ],
+    "not": [
+      "config/staging",
+      "[drop] .claude/workforce/work/run-k",
+      "Traceback"
+    ]
+  },
+  "prune-b2-self-history": {
+    "_why": "B2 SELF-HISTORY IN RECORDS. A note that keeps its old values as nested `[edited <date>: note was ...]` brackets is curated to its current value; a note that only mentions a date is not self-history.",
+    "script": "wf-prune",
+    "exit": 0,
+    "want": [
+      "B2  1 finding(s)",
+      "[curate] records/asset-1/record.md: 1 bracketed history markers, 2 'was' clauses"
+    ],
+    "not": [
+      "records/asset-2",
+      "Traceback"
+    ]
+  },
+  "prune-b3-prose-quote-and-backstory": {
+    "_why": "B3 RULE BURIED IN ITS BACKSTORY, PROSE QUOTES ONLY. Measured 2026-12-04 on a 14,624-file project: B3 gave 5,623 findings, nearly all of them shell one-liners, paths and JSON values read as quotes, and staging copies listed as live homes. Here a person's quote in two live handbooks is one finding, filed under the handbook that is its home, a quote role-b shares with the issue ledger, where the person's words are the stored value itself, is a second, and a section carrying three dated quotes and two superseded words is a third. Not counted: the one-liner and the `${...}` path both handbooks quote, the ORG-RECORD block they share, the ledger's own index.json, and the staging copy of role-a (either would read `in 2 other live file(s)`). Not a rule: a note only two data files share (data/asset-1.json and its index). Not flagged: a rarely used rule that is still true.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0"
+    ],
+    "exit": 0,
+    "want": [
+      "B3  3 finding(s)",
+      "[curate] .claude/agents/role-a.md: 1 prose quote(s) also in 1 other live file(s): one home, the others point to it",
+      "[curate] .claude/agents/role-b.md: 1 prose quote(s) also in 1 other live file(s): one home, the others point to it",
+      "[curate] .claude/agents/role-a.md: '## Naming': 3 dated quotes, 2 superseded-history words"
+    ],
+    "not": [
+      "Restoring the archive",
+      "in 2 other live file(s)",
+      "data/asset-1.json",
+      "Traceback"
+    ]
+  },
+  "prune-b4-conversation-log": {
+    "_why": "B4 CONVERSATION LOGGED AS RECORD. Twenty-two speaker turns with no decision, and a ledger storing 400 prompts in full, are each curated to outcome lines; a decision log with timestamps is a record and is not flagged.",
+    "script": "wf-prune",
+    "exit": 0,
+    "want": [
+      "B4  2 finding(s)",
+      "[curate] logs/review-log.md: 22 timestamped or speaker turns, 0 decision words",
+      "[curate] .claude/workforce/issues/i1.json: 43,784 B of stored prompts or messages"
+    ],
+    "not": [
+      "logs/decisions.md",
+      "Traceback"
+    ]
+  },
+  "prune-b5-entity-scattered": {
+    "_why": "B5 ENTITY DATA SCATTERED. An item whose name appears in five files outside its home record is a candidate to fold back into that record; one named in four files is under the threshold.",
+    "script": "wf-prune",
+    "exit": 0,
+    "want": [
+      "B5  1 finding(s)",
+      "[curate] cast/person-a: 'person-a' named in 5 files outside its home record"
+    ],
+    "not": [
+      "'person-b'",
+      "Traceback"
+    ]
+  },
+  "prune-b6-closed-run-display": {
+    "_why": "B6 CLOSED JOBS NEVER CLOSED, THE PLAN. With the default hold, the two runs aged two hours are closed and dropped (run-x keeps its final report, run-c its eval-cited capture). The run an open job names and the run written just now are not B6. Display mode writes nothing.",
+    "script": "wf-prune",
+    "mtime": {
+      ".claude/workforce/work/run-x/OUTPUT.md": 7200,
+      ".claude/workforce/work/run-x/notes.md": 7200,
+      ".claude/workforce/work/run-x/scratch/frame-1.png": 7200,
+      ".claude/workforce/work/run-c/capture.md": 7200,
+      ".claude/workforce/work/run-c/other.md": 7200,
+      ".claude/workforce/work/run-open/notes.md": 7200,
+      ".claude/workforce/jobs/job-x/JOB.md": 7200
+    },
+    "exit": 0,
+    "want": [
+      "B6  2 finding(s)",
+      "[drop] .claude/workforce/work/run-x: closed, 2 files to drop",
+      "[drop] .claude/workforce/work/run-c: closed, 1 files to drop"
+    ],
+    "not": [
+      ".claude/workforce/work/run-h:",
+      ".claude/workforce/work/run-open:",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-b6-closed-run-execute": {
+    "_why": "B6 ON THE USER'S YES. `--execute` against the plan the user saw deletes only the closed runs' scratch and writes one outcome line per closed run, built from its report's verdict line. What survives, by name: run-x's final report, run-c's eval-cited capture, the open job's run, the held run, and the job itself.",
+    "script": "wf-prune",
+    "args": [
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json"
+    ],
+    "mtime": {
+      ".claude/workforce/work/run-x/OUTPUT.md": 7200,
+      ".claude/workforce/work/run-x/notes.md": 7200,
+      ".claude/workforce/work/run-x/scratch/frame-1.png": 7200,
+      ".claude/workforce/work/run-c/capture.md": 7200,
+      ".claude/workforce/work/run-c/other.md": 7200,
+      ".claude/workforce/work/run-open/notes.md": 7200,
+      ".claude/workforce/jobs/job-x/JOB.md": 7200
+    },
+    "exit": 0,
+    "want": [
+      "EXECUTED  backup",
+      "outcome lines written 2; units deleted 3; 3 files"
+    ],
+    "not": [
+      "LEFT .claude/workforce/work",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/outcomes.md": {
+        "once": [
+          "run-x: PASS: asset-1 record trimmed, work/run-x/OUTPUT.md (backup claude-prune-",
+          "run-c: closed with no report, work/run-c (backup claude-prune-"
+        ],
+        "not": [
+          "run-h",
+          "run-open"
+        ]
+      },
+      ".claude/workforce/work/run-x/notes.md": {
+        "absent": true
+      },
+      ".claude/workforce/work/run-x/scratch": {
+        "absent": true
+      },
+      ".claude/workforce/work/run-c/other.md": {
+        "absent": true
+      },
+      ".claude/workforce/work/run-x/OUTPUT.md": {
+        "want": [
+          "PASS: asset-1 record trimmed"
+        ]
+      },
+      ".claude/workforce/work/run-c/capture.md": {
+        "want": [
+          "asset-1 has one record"
+        ]
+      },
+      ".claude/workforce/work/run-open/notes.md": {
+        "want": [
+          "the open job still needs"
+        ]
+      },
+      ".claude/workforce/work/run-h/notes.md": {
+        "want": [
+          "another session is writing"
+        ]
+      },
+      ".claude/workforce/jobs/job-x/JOB.md": {
+        "want": [
+          "handoff: open"
+        ]
+      }
+    }
+  },
+  "prune-b7-handoff-nesting-display": {
+    "_why": "B7 HANDOFF NESTING. A from-* folder inside a from-* folder is dropped whole, with everything nested below it; the depth-1 from-a stays, and a handoff kept at the project root is curated into a handoff job.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0"
+    ],
+    "exit": 0,
+    "want": [
+      "B7  2 finding(s)",
+      "[drop] .claude/workforce/jobs/job-y/from-a/from-b: a from-* folder nested inside a from-* folder",
+      "[curate] HANDOFF.md: a handoff kept as a root-level file, outside the jobs folder"
+    ],
+    "not": [
+      "job-y/from-a: ",
+      "[drop] .claude/workforce/jobs/job-y:",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-b7-handoff-nesting-execute": {
+    "_why": "B7 ON THE USER'S YES. The nested from-a/from-b tree goes; the open job, its depth-1 from-a and the root HANDOFF.md (outside the delete root) stay. An open job writes no outcome line, so no outcomes.md is created.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0",
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json"
+    ],
+    "exit": 0,
+    "want": [
+      "EXECUTED  backup",
+      "outcome lines written 0; units deleted 1"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/job-y/from-a/from-b/JOB.md": {
+        "absent": true
+      },
+      ".claude/workforce/jobs/job-y/from-a/from-b/from-c/JOB.md": {
+        "absent": true
+      },
+      ".claude/workforce/jobs/job-y/from-a/JOB.md": {
+        "want": [
+          "earlier pass"
+        ]
+      },
+      ".claude/workforce/jobs/job-y/JOB.md": {
+        "want": [
+          "## Open items"
+        ]
+      },
+      "HANDOFF.md": {
+        "want": [
+          "move asset-3"
+        ]
+      },
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-b8-preload-growth": {
+    "_why": "B8 PRELOAD GROWTH. A handbook over its ceiling whose quotes are most of its bytes is a curate finding with a trimmed draft, never an automatic cut; a small handbook whose one rule is rarely used is not flagged, because what to trim is decided by form, never by how often a rule fires.",
+    "script": "wf-prune",
+    "args": [
+      "--handbook-ceiling",
+      "3000"
+    ],
+    "exit": 0,
+    "want": [
+      "B8  1 finding(s)",
+      "[curate] .claude/agents/role-a.md: handbook 3,392 B is 392 B over the 3,000 B ceiling; quotes are 79% of the handbook"
+    ],
+    "not": [
+      ".claude/agents/role-b.md",
+      "Traceback"
+    ]
   }
 }
