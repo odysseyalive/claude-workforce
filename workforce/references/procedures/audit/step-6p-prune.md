@@ -60,8 +60,9 @@ reader keeps (`open-job-lift`, moved to depth 1 before the tree goes), anything 
 session (the handoff skill's held test: for an open handoff, its session's transcript alone,
 because this step itself writes its JOB.md), this run, runs an unfinished queue entry names,
 `*.spawn` edges and `probe-verdicts.*`, `staging/` undo trees, reports of an employee that owns
-records and has no eval set yet (Step 5f counts them), the newest final report of each closed run
-until a later prune finds its outcome line, and the folders P3 could not curate (`uncurated`).
+records and has no eval set yet (Step 5f counts them), each closed run's final report until a later
+prune finds its outcome line (the `report.md` at the run's top that Step 7 writes, else its newest
+`OUTPUT*`/`HANDOFF*`), and the folders P3 could not curate (`uncurated`).
 **DROP:** everything else in a closed run or closed job, loose files at `work/`'s top level, and
 an open job's `from-*` folders nested below depth 1, less its lifts. A nested tree is never kept
 whole because a JOB.md names it: a folder named is not a file cited. **PROPOSE:** finished stamp
@@ -183,13 +184,17 @@ then:
 
 It classifies again and deletes only units that are in the plan the user saw and are still DROP. It
 writes one verified backup outside the project first (`~/.claude-backups/prune/`, the
-`procedures/backup.md` temp-verify-rename mechanism) and deletes nothing if the backup fails. It
+`procedures/backup.md` temp-verify-rename mechanism; when that folder is inside the project, as
+for a project rooted at `$HOME`, or cannot be made, the first of a `.claude-backups/` beside the
+root, `/var/tmp` and the system temp that lies outside it, named on the line after `EXECUTED`) and
+deletes nothing if the backup fails. It
 appends the outcome lines, lifts each nested tree's kept files to depth 1 (never overwriting,
 never a link or through one, never outside the job), then deletes behind its guard: only under
 `.claude/workforce/{work,jobs}`, never a link, never a path with a link on it, never an odd name.
 A tree with a lift that failed is not deleted. It prints the before-and-after table, each lift, and
 every leftover with its reason. After it, `jobs/ deepest from-*` reads 1 unless a held or
-`lift-refused` tree is named.
+`lift-refused` tree is named. A nonzero exit is a step that did not finish: report its exit code and
+its printed reason, never the delete as done.
 
 ### P6 — Untrack, and print the rewrite
 
