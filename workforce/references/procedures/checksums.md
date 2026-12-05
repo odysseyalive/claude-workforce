@@ -153,6 +153,16 @@ erase the only evidence that something changed.
 
 Report the target, the section, and both hashes. Resolution is a human or `amend` decision.
 
+**One row moves without a human: a project-scope install's own copy, on the release's word.** An
+`update` rewrites `.claude/skills/workforce/`, and a release that rewords a shipped block left that
+file's row stamping the old text, so `verify` failed until someone restamped by hand (customer
+DEF-Q-019, 1.108.2). `wf-stamp.refresh_shipped` rewrites the rows of a file under
+`.claude/skills/workforce/` only when the digests of the blocks it holds are **exactly** the set the
+installed `.immutable.sha` stamps for it. A hand edit there matches no shipped digest and stays `DRIFT`;
+nothing outside the installed skill is touched. It runs from `wf-heal` at `SessionStart`, prints
+`REFRESHED`, and writes the ledger. The distribution's own `workforce/.immutable.sha` is checked by `bin/gen-changes` at every
+release, which writes nothing while it disagrees with the shipped blocks.
+
 ## Where it runs
 
 `verify` calls this, and `audit` refreshes stamps after any authorized change. **The sidecar path is

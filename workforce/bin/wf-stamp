@@ -867,6 +867,145 @@ def migrate_sidecar(root, execute=True, progress=None):
     return out
 
 
+# THE INSTALLED SKILL, as `install` lays it out at project scope: `workforce/<p>` lands at
+# `.claude/skills/workforce/<p>`, and the release's own stamp of its shipped blocks with it.
+INSTALLED_REL = ".claude/skills/workforce/"
+SHIPPED_STAMP = ".immutable.sha"
+SHIPPED_ROW_RX = re.compile(r"^([0-9a-f]{64})  workforce/(\S+)(?:  .*)?$")
+
+
+def shipped_stamps(root):
+    """{installed project-relative path: {sha256}} from the installed release's
+    `.immutable.sha`, or None when it cannot be read as the release's word.
+
+    Its rows are `<sha256>  workforce/<path>  <label>`, three fields, which `ROW_RX` reads as
+    malformed, so they are parsed here. A link at the stamp's name, or a skill directory that
+    resolves outside the project, is refused: the authority must be the file the installer
+    wrote into this tree."""
+    skill = os.path.join(root, *INSTALLED_REL.rstrip("/").split("/"))
+    path = os.path.join(skill, SHIPPED_STAMP)
+    if os.path.islink(path):
+        return None
+    if not os.path.realpath(path).startswith(os.path.realpath(root) + os.sep):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+    out = {}
+    for line in text.splitlines():
+        m = SHIPPED_ROW_RX.match(line)
+        if m:
+            out.setdefault(INSTALLED_REL + m.group(2), set()).add(m.group(1))
+    return out
+
+
+def refresh_shipped(root, progress=None):
+    """Bring the rows of the project's INSTALLED copy of workforce to the release it now holds.
+
+    {"refreshed": [rel], "line": what to tell the user ("" when there was nothing to do),
+    "rc"}.
+
+    THE DEFECT (customer DEF-Q-019, 1.108.2). A project-scope install puts the shipped
+    references under `.claude/`, so their sacred blocks get rows here like any other. An
+    `update` that ships a reworded block rewrote the file, and the row still stamped the old
+    text: `wf-conform` failed `stamped sha256:99b22ab04999 is gone` on every verify, and the
+    only remedy was a hand restamp the customer had no authority to make. Neither audit path
+    reached it: its run authority covers what the run moved, and the update moved it before.
+
+    THE ONE EXCEPTION TO `checksums.md` § On mismatch, AND WHY IT IS NOT A REPAIR. A row moves
+    only when the release vouches for the result: the file sits inside the installed skill
+    directory, which is the installer's and not the user's, and the digests of the blocks it
+    holds now are EXACTLY the set the installed `.immutable.sha` stamps for that path. A block
+    edited by hand matches no shipped digest, so it stays DRIFT, and nothing outside
+    `.claude/skills/workforce/` is ever touched. Every move is printed and goes to the ledger.
+
+    Runs from `wf-heal` at `SessionStart`, the first session after the `update`, which gates it
+    on two reads so a project with nothing to refresh never imports this file."""
+    out = {"refreshed": [], "line": "", "rc": 0}
+    path = os.path.join(root, DIRECTIVES_REL)
+    rel_side = DIRECTIVES_REL.replace(os.sep, "/")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return out
+    shipped = shipped_stamps(root)
+    if shipped is None:
+        return out
+    malformed, legacy = [], []
+    rows = parse_sidecar(text, malformed, legacy)
+    candidates = {r for r in rows if r.startswith(INSTALLED_REL)} | set(shipped)
+    moves = {}
+    for rel in sorted(candidates):
+        want = shipped.get(rel, set())
+        if rows.get(rel, set()) == want:
+            continue
+        fpath = os.path.join(root, *rel.split("/"))
+        if os.path.islink(fpath) or not os.path.isfile(fpath):
+            continue
+        try:
+            with open(fpath, encoding="utf-8") as fh:
+                held = set(block_digests(fh.read()))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if held == want:
+            moves[rel] = want
+    if not moves:
+        return out
+    scope = {os.path.relpath(p, root).replace(os.sep, "/")
+             for p in _load_sibling("wf-census").sacred_scope(root)[0]}
+    moves = {rel: want for rel, want in moves.items() if rel in scope}
+    if not moves:
+        return out
+    names = ", ".join(sorted(moves))
+    refusal = None if not malformed else (
+        f"{len(malformed)} malformed line(s) the rewrite would drop; "
+        f"`wf-stamp --directives` reports them")
+    refusal = refusal or _load_sibling("wf-settings-apply").write_refusal(root, path)
+    if refusal:
+        out["rc"] = 1
+        out["line"] = (f"NOT REFRESHED  {rel_side}: the installed release changed the shipped "
+                       f"block(s) of {names}, and their rows still stamp the old text. "
+                       f"{refusal}.")
+        return out
+    new_rows = {r: set(d) for r, d in rows.items()}
+    for rel, want in moves.items():
+        if want:
+            new_rows[rel] = set(want)
+        else:
+            new_rows.pop(rel, None)
+    open(path, "w", encoding="utf-8").write(sidecar_body(new_rows))
+    back_bad, back_legacy = [], []
+    if read_sidecar(path, back_bad, back_legacy) != new_rows or back_bad or back_legacy:
+        out["rc"] = 1
+        out["line"] = (f"REFRESH FAILED  {rel_side}: read back rows that do not match what was "
+                       f"written. Run /workforce checksums.")
+        return out
+    if progress is not None:
+        progress.setdefault("wrote", []).append(rel_side)
+    out["refreshed"] = sorted(moves)
+    try:
+        ledger_append(root, [{
+            "event": "sidecar", "file": rel_side,
+            "from": f"{sum(len(v) for v in rows.values())} row(s)",
+            "to": f"{sum(len(v) for v in new_rows.values())} row(s)",
+            "authority": f"release: {INSTALLED_REL}{SHIPPED_STAMP} stamps these blocks",
+            "restamped": sorted(moves),
+            "retired": {rel: sorted(rows.get(rel, set()) - want) for rel, want in moves.items()},
+            "migrated": len(legacy)}])
+    except OSError as exc:
+        out["rc"] = 1
+        out["line"] = (f"REFRESHED  {rel_side} for {names}, but the stamp ledger was NOT "
+                       f"written: {exc.strerror}.")
+        return out
+    out["line"] = (f"REFRESHED  {rel_side}: the installed release changed the shipped block(s) "
+                   f"of {names}, and their rows now stamp the text it ships "
+                   f"({INSTALLED_REL}{SHIPPED_STAMP}). No other row moved.")
+    return out
+
+
 def symlink_census(agents):
     """{basename: resolved target} for every symlinked handbook in `.claude/agents`.
 

@@ -5,9 +5,10 @@ WHAT IT HEALS (`heal_settings`): the retired workforce hook ROWS in the project'
 settings, the retired pin guard's GIT hook, the machine-owned REGIONS a release moved on,
 the retired commitments ledger (`_retired_ledger`), every recorded choice of a model the
 pool SUPERSEDED (`_heal_superseded`), a `.directives.sha` still keyed by position
-(`_heal_directive_keys`), and a page-fetching handbook missing e2e-proof-mcp, its `WebFetch`
-fallback, or the rule choosing between them, and any grant still naming the server's retired
-name playwright-mcp (`_heal_web_fetch`). One pass is not the project's: the USER-SCOPE
+(`_heal_directive_keys`), the rows of a project-scope install's own files after an update
+changed a shipped block (`_heal_shipped_rows`), and a page-fetching handbook missing
+e2e-proof-mcp, its `WebFetch` fallback, or the rule choosing between them, and any grant
+still naming the server's retired name playwright-mcp (`_heal_web_fetch`). One pass is not the project's: the USER-SCOPE
 `advisorModel`, moved off a superseded model once per config root (`_heal_superseded_user`).
 
 WHAT IT LISTS (`jobs_context`): the `working-files` job folders under `.claude/workforce/jobs/`
@@ -160,6 +161,7 @@ def heal_settings(root):
                             _retired_ledger(root, progress),
                             _heal_superseded(root, progress),
                             _heal_directive_keys(root, progress),
+                            _heal_shipped_rows(root, progress),
                             _heal_web_fetch(root, progress)) if x]
         return "\n".join(said)
     except Exception as exc:                             # noqa: BLE001 — see docstring
@@ -738,6 +740,46 @@ def _heal_directive_keys(root, progress):
     if ":directive:" not in text:
         return ""
     return _sibling("wf-stamp").migrate_sidecar(root, True, progress)["line"]
+
+
+# The installed release's stamp of its shipped blocks, and where its paths land, spelled here
+# so the gate below runs with nothing imported. The decision is `wf-stamp.refresh_shipped`'s.
+SHIPPED_STAMP_REL = ".claude/skills/workforce/.immutable.sha"
+INSTALLED_PREFIX = ".claude/skills/workforce/"
+_SHIPPED_ROW = re.compile(r"^([0-9a-f]{64})  workforce/(\S+)(?:  .*)?$", re.M)
+_SIDECAR_ROW = re.compile(r"^\s*([0-9a-f]{64})\s+(\S+?)(?::directive:\d+)?\s*$", re.M | re.I)
+
+
+def _heal_shipped_rows(root, progress):
+    """Restamp the rows of a project-scope install's own files to the release now installed,
+    once, after an `update` changed a shipped block. The line to show, or "".
+
+    THE DEFECT (customer DEF-Q-019, 1.108.2): the update rewrote the installed
+    `references/directives.md`, its row still stamped the old text, and `wf-conform` failed
+    until someone restamped by hand. `wf-stamp.refresh_shipped` decides and writes, and moves
+    a row only where the file holds exactly what the release stamps.
+
+    NEAR ZERO WHEN THERE IS NOTHING TO DO, since importing `wf-stamp` costs 170-540 ms: a
+    personal-scope install or no sidecar ends it at a failed open, and a sidecar whose rows
+    for the installed files already equal the release's stamp ends it after two reads.
+    """
+    texts = []
+    for rel in (DIRECTIVES_REL, SHIPPED_STAMP_REL):
+        try:
+            with os.fdopen(_open_nofollow(os.path.join(root, *rel.split("/")), os.O_RDONLY),
+                           "r", encoding="utf-8", errors="replace") as fh:
+                texts.append(fh.read())
+        except OSError:
+            return ""
+    shipped, rows = {}, {}
+    for d, p in _SHIPPED_ROW.findall(texts[1]):
+        shipped.setdefault(INSTALLED_PREFIX + p, set()).add(d.lower())
+    for d, p in _SIDECAR_ROW.findall(texts[0]):
+        if p.startswith(INSTALLED_PREFIX):
+            rows.setdefault(p, set()).add(d.lower())
+    if rows == shipped:
+        return ""
+    return _sibling("wf-stamp").refresh_shipped(root, progress)["line"]
 
 
 def _heal_web_fetch(root, progress):
