@@ -20,12 +20,22 @@ things:
   5. the findings, each tagged with the bloat pattern (`B1`..`B8`, the step file's
      destination map) whose mechanical signal it is. B1 is one finding per copy folder and
      B3 one per home file, so thousands of copies read as a list a curation reader can
-     work through.
+     work through. A B1 folder whose newest file is under RECENT_DAYS old is marked
+     `recent` and listed first.
 
 KEEP, and why each one stays:
   eval-cited      a path an eval case under `.claude/workforce/evals/` names: ground truth.
                   A citation that resolves to nothing keeps its whole run
-  open-job        a `jobs/` folder not yet closed, and any run its JOB.md names
+  open-job        a `jobs/` folder not yet closed: its JOB.md's `handoff:` line does not
+                  read `consumed` or `closed`
+  open-job-ref    a `work/` or `jobs/` folder an open job names in any of its JOB.md files,
+                  the ones nested in its `from-*` folders too: by path (`work/<name>`,
+                  `jobs/<name>`) or by bare name when the name holds a digit (a run id
+                  carries a date or stamp; `probe` is a word). Not matched by issue id: the
+                  ledger's ids (`i2`) are numbered per session, so one id names a different
+                  issue in each session, and a JOB.md line carries no session beside its id
+  uncurated       a drop unit at, under or above a folder `--uncurated` names: audit Step 6p
+                  P3 keeps it this run because its curation reader failed twice
   held            touched within --hold-minutes, or a job whose session's transcript was
                   (the handoff skill's held test)
   current-run     the run doing this prune, and the `.current-run` pointer's run
@@ -69,7 +79,9 @@ Exit codes
 
 Usage
     wf-prune --root DIR [--json] [--plan-out PATH] [--current-run ID] [--hold-minutes N]
+             [--uncurated FILE]
     wf-prune --root DIR --execute --plan PATH [--backup-dir DIR] [--current-run ID]
+             [--uncurated FILE]
     wf-prune --root DIR --untrack-work [--execute]
     wf-prune --root DIR --history-command
 """
@@ -167,6 +179,19 @@ VERDICT_LINE_RX = re.compile(
 VOCAB_RX = re.compile(r"^\s*((?:PASS|FAIL|BLOCKED|QUESTION|AMBIGUOUS)\b.*)$")
 WORD_RX = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z][A-Za-z0-9_-]+")
 OUTCOME_ID_RX = re.compile(r"^- \d{4}-\d{2}-\d{2} (\S+?):")
+
+# An open job's JOB.md names a folder by path (`work/<name>`, `jobs/<name>`, with or without
+# `.claude/workforce/`) or by its bare name. A bare name counts only when it holds a digit:
+# a run id carries a date or a stamp (`i4-asset-review-20261204`), while a folder named
+# `probe` or `tool-checks` is a word an ordinary sentence holds.
+JOB_PATH_RX = re.compile(r"(?<![A-Za-z0-9._-])(?:\.claude/workforce/)?(work|jobs)/"
+                         r"([A-Za-z0-9][A-Za-z0-9._-]*)")
+JOB_TOKEN_RX = re.compile(r"(?<![A-Za-z0-9._-])[A-Za-z0-9][A-Za-z0-9._-]*")
+RUN_ID_RX = re.compile(r"\d")
+# A copy folder whose newest file is younger than this is flagged `recent` in its B1 finding
+# and read first: it may be work behind an open handoff. The same age splits the inventory's
+# "untouched 7+ days" count.
+RECENT_DAYS = 7
 
 DEFAULT_HOLD_MINUTES = 60
 MAX_TEXT = 1 << 20
@@ -338,6 +363,36 @@ def read_job(path):
             job[m.group(1)] = m.group(2).strip()
     job["_text"] = text
     return job
+
+
+def job_closed(jm):
+    """A JOB.md whose `handoff:` line reads `consumed …` (picked up) or `closed …`."""
+    return bool(jm) and str(jm.get("handoff", "")).startswith(("consumed", "closed"))
+
+
+def open_job_refs(job_dir):
+    """(paths, bare): the `work/<name>` and `jobs/<name>` paths, and the bare tokens, written in
+    every JOB.md of an open job, its nested `from-*` folders' included. The nested ones keep
+    their own `handoff: consumed` line, but the work they describe is the open job's
+    backstory. Only the caller's membership test against the names that exist turns a token
+    into a reference; nothing here builds a path from JOB.md text."""
+    paths, bare = set(), set()
+    for rel, kind, _s, _m in walk_entries(job_dir):
+        if kind != "file" or os.path.basename(rel) != "JOB.md":
+            continue
+        text = _read(os.path.join(job_dir, rel), 65536) or ""
+        for m in JOB_PATH_RX.finditer(text):
+            paths.add((m.group(1), m.group(2).rstrip(".")))
+        for m in JOB_TOKEN_RX.finditer(text):
+            bare.add(m.group(0).rstrip("."))
+    return paths, bare
+
+
+def job_ref(kind, name, refs):
+    """True when an open job's JOB.md names this `work/` or `jobs/` folder: by its path, or
+    by its bare name when that name holds a digit (see RUN_ID_RX)."""
+    paths, bare = refs
+    return (kind, name) in paths or (name in bare and bool(RUN_ID_RX.search(name)))
 
 
 def config_roots():
@@ -591,9 +646,9 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
     if current_run:
         pointer_runs.add(current_run)
 
-    # Jobs first: an open job's JOB.md can hold a run.
+    # Jobs first: an open job's JOB.md files can hold a run or another job.
     job_rows = []
-    job_named_runs = set()
+    refs = (set(), set())
     if os.path.isdir(jobs) and not os.path.islink(jobs):
         for name in sorted(os.listdir(jobs)):
             p = os.path.join(jobs, name)
@@ -604,12 +659,13 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
             if not stat.S_ISDIR(st.st_mode) and not stat.S_ISLNK(st.st_mode):
                 continue
             job_rows.append(name)
-            jm = read_job(os.path.join(p, "JOB.md")) if not stat.S_ISLNK(st.st_mode) else None
-            if jm:
-                for m in re.finditer(r"(?:\.claude/workforce/)?work/([A-Za-z0-9][A-Za-z0-9._-]*)",
-                                     jm["_text"]):
-                    if not str(jm.get("handoff", "")).startswith("consumed"):
-                        job_named_runs.add(m.group(1))
+            if stat.S_ISLNK(st.st_mode):
+                continue
+            jm = read_job(os.path.join(p, "JOB.md"))
+            if jm and not job_closed(jm):
+                jp, jb = open_job_refs(p)
+                refs[0].update(jp)
+                refs[1].update(jb)
 
     pending_runs = set()
     for rel, size, finished, names, is_queue in stamps:
@@ -664,7 +720,7 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
             newest = last_write(st, files)
             inv_work["files"] += len(files)
             inv_work["bytes"] += b
-            if now - newest > 7 * 86400:
+            if now - newest > RECENT_DAYS * 86400:
                 inv_work["older_than_7d"] += 1
             for r, k, s, _m in (files if detail else ()):
                 kd = file_kind(r)
@@ -678,8 +734,8 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
                 whole = "current-run"
             elif now - newest < hold_s:
                 whole = "held"
-            elif name in job_named_runs:
-                whole = "open-job"
+            elif job_ref("work", name, refs):
+                whole = "open-job-ref"
             elif name in pending_runs:
                 whole = "queue-pending"
             if whole:
@@ -757,13 +813,17 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True):
         newest = last_write(st, files)
         held =(now - newest < hold_s) or (jm and session_live(jm.get("session", ""), now,
                                                                  hold_s))
-        consumed = bool(jm) and str(jm.get("handoff", "")).startswith("consumed")
+        consumed = job_closed(jm)
         if not NAME_RX.match(name):
             plan.keep.append({"path": _posix(rel), "reason": "name", "bytes": b,
                               "files": len(files)})
             continue
         if held:
             plan.keep.append({"path": _posix(rel), "reason": "held", "bytes": b,
+                              "files": len(files)})
+            continue
+        if consumed and job_ref("jobs", name, refs):
+            plan.keep.append({"path": _posix(rel), "reason": "open-job-ref", "bytes": b,
                               "files": len(files)})
             continue
         if consumed:
@@ -1030,7 +1090,23 @@ def find_b1_files(root):
     return items
 
 
-def b1_findings(items, plan):
+def newest_write(root, rel):
+    """The newest mtime of the files at or under a project-relative path, links not followed,
+    or None when it holds none."""
+    p = os.path.join(root, rel)
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return None
+    if stat.S_ISREG(st.st_mode):
+        return st.st_mtime
+    if not stat.S_ISDIR(st.st_mode):
+        return None
+    times = [e[3] for e in walk_entries(p) if e[1] == "file"]
+    return max(times) if times else None
+
+
+def b1_findings(items, plan, root, now):
     """(findings, summary): B1 per copy folder (`_container`), its duplicated items counted,
     and the action the plan already takes on that folder: `drop` when the plan deletes copies
     in it, `keep` when it keeps them all (held, open job, eval-cited, this run), `propose`
@@ -1040,7 +1116,11 @@ def b1_findings(items, plan):
     Only a drop or propose folder holding such an item is a finding, because only it gives a
     curation reader something to read. The rest are counted in `summary`: `kept`, folders
     per keep reason, and `live_copied`, drop and propose folders whose every item is in a
-    live file. Measured 2026-12-04: 773 copy folders on one project, 259 of them a finding."""
+    live file. Measured 2026-12-04: 773 copy folders on one project, 259 of them a finding.
+
+    A finding whose folder's newest file is under RECENT_DAYS old carries `recent: true` and
+    says so in its signal; `build` lists it first. It is still a finding, never kept on age
+    alone: a reader decides what it holds."""
     drop = {d["path"] for d in plan.drop}
     keep = {k["path"]: k["reason"] for k in plan.keep}
 
@@ -1097,10 +1177,14 @@ def b1_findings(items, plan):
             sig += f", {copy_only} only in copy folders"
         if kept:
             sig += "; kept by the plan: " + ", ".join(f"{r} {c}" for r, c in sorted(kept.items()))
+        newest = newest_write(root, cont)
+        recent = newest is not None and now - newest < RECENT_DAYS * 86400
+        if recent:
+            sig += f"; recent: newest file {int((now - newest) // 86400)} day(s) old"
         out.append({
             "pattern": "B1", "id": _fid("B1", cont), "path": cont, "paths": copies[:20],
             "signal": sig, "bytes": sum(v["bytes"] for v in g["keys"].values()),
-            "action": action,
+            "action": action, "recent": recent,
             "detail": {"items": n, "files": nfile, "quotes": nquote, "copy_only": copy_only,
                        "copies": len(copies), "live": live[:5], "kept": kept}})
     return out, summary
@@ -1670,17 +1754,46 @@ def digest(units):
     return h.hexdigest()
 
 
+def read_uncurated(path):
+    """The folders a `--uncurated` file names, one project-relative path a line; blank lines
+    and `#` comments skipped. Raises OSError when it cannot be read."""
+    with open(path, encoding="utf-8") as fh:
+        rows = [ln.strip().rstrip("/") for ln in fh]
+    return [_posix(r) for r in rows if r and not r.startswith("#")]
+
+
+def keep_uncurated(plan, folders):
+    """Step 6p P3: a folder whose curation reader failed twice stays this run. Every drop
+    unit at, under or above one of `folders` becomes KEEP `uncurated`, and a run left with
+    no drop unit loses its outcome line."""
+    def hit(path):
+        return any(path == f or path.startswith(f + "/") or f.startswith(path + "/")
+                   for f in folders)
+    stay = [d for d in plan.drop if hit(d["path"])]
+    if not stay:
+        return
+    plan.drop = [d for d in plan.drop if not hit(d["path"])]
+    for d in stay:
+        plan.keep.append({"path": d["path"], "reason": "uncurated", "bytes": d["bytes"],
+                          "files": d["files"]})
+    owners = {d["owner"] for d in plan.drop}
+    plan.outcomes = [o for o in plan.outcomes if o["id"] in owners]
+
+
 def build(root, args, now):
     hold_s = args.hold_minutes * 60
     plan = classify(root, now, hold_s, args.current_run)
+    if args.uncurated_folders:
+        keep_uncurated(plan, args.uncurated_folders)
     texts = text_files(root)
     text_found, quote_items = find_text_patterns(root, texts)
-    b1, b1_summary = b1_findings(find_b1_files(root) + quote_items, plan)
+    b1, b1_summary = b1_findings(find_b1_files(root) + quote_items, plan, root, now)
     findings = b1 + text_found + find_b6_b7(root, plan)
     b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
                              "principles": args.principles_ceiling})
     findings += b8
-    findings.sort(key=lambda f: (f["pattern"], f["path"], f["id"]))
+    # A recent B1 folder is listed first, so its curation reader reads it first.
+    findings.sort(key=lambda f: (f["pattern"], not f.get("recent"), f["path"], f["id"]))
     pointer = "backup claude-prune-<ts>.zip"
     for o in plan.outcomes:
         if o.get("_kind") == "run":
@@ -1764,9 +1877,13 @@ def print_report(doc):
     for pat in ("B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8"):
         fs = by.get(pat, [])
         print(f"  {pat}  {len(fs)} finding(s), {_mb(sum(f['bytes'] for f in fs))}")
-        for f in sorted(fs, key=lambda x: -x["bytes"])[:3]:
+        for f in sorted(fs, key=lambda x: (not x.get("recent"), -x["bytes"]))[:3]:
             print(f"      [{f['action']}] {f['path']}: {f['signal']}")
         if pat == "B1":
+            nr = sum(1 for f in fs if f.get("recent"))
+            if nr:
+                print(f"      recent: {nr} folder(s) with a file under {RECENT_DAYS} days old, "
+                      f"listed first")
             lc, kc = doc["b1_live_copied"], doc["b1_kept"]
             print(f"      not listed: {lc['drop']} folder(s) to drop and {lc['propose']} to "
                   f"propose whose every item is in a live file; kept by the plan: "
@@ -1853,8 +1970,10 @@ def execute(root, args, now):
         print(f"  LEFT {p}: {why}")
     for p in new:
         print(f"  LEFT {p}: new since the plan was shown")
+    kept_now = {k["path"]: k["reason"] for k in before["keep"]}
     for p in gone:
-        print(f"  LEFT {p}: no longer DROP (held, cited or gone since the plan)")
+        print(f"  LEFT {p}: " + (f"kept, {kept_now[p]}" if p in kept_now
+                                 else "no longer DROP (held, cited or gone since the plan)"))
     reasons = {}
     for k in after["keep"]:
         r = reasons.setdefault(k["reason"], [0, 0])
@@ -1876,6 +1995,8 @@ def main():
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--backup-dir")
     ap.add_argument("--current-run")
+    ap.add_argument("--uncurated", help="a file naming, one a line, the folders kept as "
+                                        "`uncurated` this run (Step 6p P3)")
     ap.add_argument("--hold-minutes", type=int, default=DEFAULT_HOLD_MINUTES)
     ap.add_argument("--handbook-ceiling", type=int)
     ap.add_argument("--principles-ceiling", type=int)
@@ -1898,6 +2019,13 @@ def main():
         return 0
     if args.untrack_work:
         return untrack(root, args.execute)
+    args.uncurated_folders = []
+    if args.uncurated:
+        try:
+            args.uncurated_folders = read_uncurated(args.uncurated)
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"wf-prune: --uncurated unreadable: {exc}", file=sys.stderr)
+            return 2
     now = time.time()
     if args.execute:
         if not args.plan:
