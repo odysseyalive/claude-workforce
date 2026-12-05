@@ -74,7 +74,6 @@ Usage
 
 import argparse
 import datetime
-import fnmatch
 import glob
 import hashlib
 import importlib.machinery
@@ -474,7 +473,6 @@ class Plan:
         self.keep = []       # {"path","reason","bytes","files"}
         self.drop = []       # {"path","bytes","files","kinds","owner"}
         self.propose = []    # {"path","bytes","reason"}
-        self.leftovers = []  # {"path","reason"}
         self.outcomes = []   # {"id","line"}
         self.findings = []
         self.inventory = {}
@@ -766,9 +764,6 @@ def classify(root, now, hold_s, current_run=None):
                                        "handoff job, then the user removes it"})
     plan.inventory["tracked"] = tracked_counts(root)
     plan.inventory["eval_citations"] = cites
-    plan._closed_runs = closed_runs
-    plan._stamps = stamps
-    plan._cite_map = cite_map
     return plan
 
 
@@ -792,7 +787,7 @@ def tracked_counts(root):
 # ── Findings B1..B8 ───────────────────────────────────────────────────────────
 
 def _fid(pattern, *keys):
-    return pattern + "-" + hashlib.sha1("\0".join(keys).encode()).hexdigest()[:10]
+    return pattern + "-" + hashlib.sha256("\0".join(keys).encode()).hexdigest()[:10]
 
 
 def _area(rel):
@@ -833,7 +828,7 @@ def text_files(root):
     return out
 
 
-def find_b1_files(root, plan):
+def find_b1_files(root):
     """Byte-identical copies: files under a copy area whose bytes also live elsewhere."""
     copy_sizes = {}
     walked = 0
@@ -891,7 +886,7 @@ def find_b1_files(root, plan):
     return findings
 
 
-def find_text_patterns(root, texts, plan):
+def find_text_patterns(root, texts):
     findings = []
     # B1 (quotes copied into copy areas) and B3 (one quote in several live files).
     quotes = {}
@@ -1099,7 +1094,7 @@ def find_b5(root, texts):
     Heuristic, candidates only. A collection is a folder outside `.claude/` holding three or
     more subfolders that each hold a text file; each subfolder is one item's home record."""
     homes = {}
-    for dp, dns, fns in os.walk(root, followlinks=False):
+    for dp, dns, _fns in os.walk(root, followlinks=False):
         rel_dp = os.path.relpath(dp, root)
         depth = 0 if rel_dp == "." else rel_dp.count(os.sep) + 1
         dns[:] = [d for d in dns if d not in SKIP_DIRS and not d.startswith(".")]
@@ -1242,9 +1237,17 @@ def guard(root, rel):
 
 
 def remove_unit(root, rel):
+    """Delete one unit that `guard` passed just before this call.
+
+    sec-eval: guard-then-delete is two resolutions of one path (CWE-367). Swapping a parent for
+    a link in that window needs write access to `.claude/workforce`, where the link could be
+    planted in advance instead, which the guard refuses. This is the ceiling `wf-heal` states.
+    Inside a unit, `rmtree` never follows a link, and this refuses a platform where it might."""
     p = os.path.join(os.path.realpath(root), *rel.split("/"))
     st = os.lstat(p)
     if stat.S_ISDIR(st.st_mode):
+        if not shutil.rmtree.avoids_symlink_attacks:
+            raise OSError(0, "rmtree on this platform can follow links; refused")
         shutil.rmtree(p)
     else:
         os.unlink(p)
@@ -1390,7 +1393,9 @@ def untrack(root, execute):
     if os.path.islink(ign):
         print("wf-prune: work/.gitignore is a link; refused", file=sys.stderr)
         return 1
-    with open(ign, "w", encoding="utf-8") as fh:
+    # The open refuses a link planted after the test above (CWE-59, CWE-367).
+    fd = os.open(ign, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(text)
     if drop:
         r = subprocess.run(["git", "-c", "core.fsmonitor=false", "--literal-pathspecs", "-C",
@@ -1431,7 +1436,7 @@ def build(root, args, now):
     hold_s = args.hold_minutes * 60
     plan = classify(root, now, hold_s, args.current_run)
     texts = text_files(root)
-    findings = find_b1_files(root, plan) + find_text_patterns(root, texts, plan) \
+    findings = find_b1_files(root) + find_text_patterns(root, texts) \
         + find_b6_b7(root, plan)
     b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
                              "principles": args.principles_ceiling})
@@ -1553,7 +1558,7 @@ def execute(root, args, now):
     bdir = args.backup_dir or os.path.join(
         os.path.expanduser("~"), ".claude-backups", "prune",
         f"{os.path.basename(os.path.realpath(root))}-"
-        f"{hashlib.sha1(os.path.realpath(root).encode()).hexdigest()[:8]}")
+        f"{hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:8]}")
     try:
         archive = backup_units(root, units, bdir)
     except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
