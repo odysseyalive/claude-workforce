@@ -67,7 +67,7 @@ ROW_KEYS = {"script", "exit", "args", "env", "want", "after", "chmod", "concurre
             "stdin_file", "stdin_raw", "_why", "xfail", *NEGATIVE_KEYS}
 AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_KEYS}
 GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index"}
-STEP_KEYS = {"script", "stdin_raw", "want", "after", *NEGATIVE_KEYS}
+STEP_KEYS = {"script", "args", "stdin_raw", "want", "after", *NEGATIVE_KEYS}
 WRITE_STEP_KEYS = {"write", "path_from", "path_rx", "path"}
 COPY_STEP_KEYS = {"copy", "path"}
 AGE_STEP_KEYS = {"age", "key", "seconds"}
@@ -524,7 +524,11 @@ def _run_in(tree, script, spec):
         _bad = _unknown_keys(_step, STEP_KEYS, f"before[{_i}]")
         if _bad:
             return False, "; ".join(_bad)
-        _sp = subprocess.run([sys.executable, os.path.join(BIN, _step["script"])],
+        # A STEP'S `args`, added 2026-12-05 for the AUDIT DUE cache: the hook's foreground
+        # refresh (`wf-heal --due-refresh --root ${TREE}`) is how a case fills the cache the
+        # next event reads, since the hook itself refreshes it detached and nothing waits.
+        _sp = subprocess.run([sys.executable, os.path.join(BIN, _step["script"])]
+                             + [_sub_tree(_sub_version(a), tree) for a in _step.get("args", [])],
                              input=_sub_tree(_step.get("stdin_raw") or "", tree), text=True,
                              capture_output=True, env=env, cwd=tree, timeout=CASE_TIMEOUT)
         if _sp.returncode != 0:
