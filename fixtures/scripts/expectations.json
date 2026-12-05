@@ -17074,7 +17074,7 @@
     ]
   },
   "spawn-guard-cut-agent-on-an-older-issue-is-not-held": {
-    "_why": "A CUT AGENT ON AN OLDER ISSUE HOLDS DIFFERENT WORK. A spawn is linked to the newest open issue, so a fresh filer while i2 is current is a new order, not a replacement of i1's cut filer: allowed, and i1's mark is left for the main Stop to name. `spawn-guard-cut-agent-of-the-same-role-is-denied` is the same tree with i1 current, and it is still refused.",
+    "_why": "A CUT AGENT ON AN OLDER ISSUE HOLDS DIFFERENT WORK. A spawn is linked to the newest open issue with work still open, and when none has an open item or a running agent, as here, to the newest open issue, so a fresh filer while i2 is current is a new order, not a replacement of i1's cut filer: allowed, and i1's mark is left for the main Stop to name. `spawn-guard-cut-agent-of-the-same-role-is-denied` is the same tree with i1 current, and it is still refused.",
     "script": "wf-turn-budget",
     "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"tool_name\": \"Agent\", \"tool_input\": {\"subagent_type\": \"filer\", \"description\": \"Filer continues notes 09-20\", \"prompt\": \"Run id e2e3 (continuation).\"}}",
     "subst": [
@@ -18922,6 +18922,74 @@
       "working (engineering-coder)  first item",
       "working (engineering-coder)  second ask"
     ]
+  },
+  "work-list-unlabeled-spawn-goes-to-the-issue-with-work-open": {
+    "_why": "WORK ORDER 2026-12-05, MEASURED in mutze-studio session f69bd293: the WORK line read `i1  KICKBACK` over `i4  PROCESSING` though i4's one item was done, because a hand-back turn's spawn carried no `Issue:` line and `current_issue` gave it the NEWEST open issue. Here i3 is that finished issue and i1 still has an open item; agent a9 starts with no order, so it is linked to i1, and the Stop shows i1 PROCESSING with no i3 line and no KICKBACK. The `after` ties a9 to i1 by the agent entry it follows. Fails on 7b46f62f, which prints `i1  KICKBACK` and `i3  PROCESSING`.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"agent_id\": \"a9\", \"agent_type\": \"first-assistant-director\"}"
+      }
+    ],
+    "script": "wf-widen",
+    "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"stop_hook_active\": false}",
+    "exit": 0,
+    "want": [
+      "WORK\\n  i1  PROCESSING  Senna try-on, knitted outfit, SB-06\"}"
+    ],
+    "not": [
+      "Traceback",
+      "KICKBACK",
+      "i3  PROCESSING"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "{\"agent_id\": \"a1\", \"agent_type\": \"workflow-engineer\", \"state\": \"returned\", \"judgment\": null}, {\"agent_id\": \"a9\""
+        ],
+        "not": [
+          "{\"agent_id\": \"a2\", \"agent_type\": \"workflow-engineer\", \"state\": \"returned\", \"judgment\": null}, {\"agent_id\": \"a9\""
+        ]
+      }
+    }
+  },
+  "work-list-unlabeled-spawn-with-no-work-open-goes-to-the-newest-issue": {
+    "_why": "THE FALLBACK of `work-list-unlabeled-spawn-goes-to-the-issue-with-work-open`: when no open issue has an item left open or an agent running, an unlabeled spawn still goes to the NEWEST open issue (i2), never the oldest and never nowhere.",
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"agent_id\": \"a9\", \"agent_type\": \"first-assistant-director\"}",
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"items\": [{\"ask\": \"second\", \"status\": \"done\"}], \"agents\": [{\"agent_id\": \"a9\""
+        ],
+        "not": [
+          "\"items\": [{\"ask\": \"first\", \"status\": \"done\"}], \"agents\": [{\"agent_id\": \"a9\""
+        ]
+      }
+    }
+  },
+  "work-list-unlabeled-spawn-counts-the-message-fallback-as-work-open": {
+    "_why": "THE NORMAL TURN is unchanged by `work-list-unlabeled-spawn-goes-to-the-issue-with-work-open`: a user message's issue holds only the hook's fallback item until the session writes its list, and that fallback is open work (`issue_items`, not `session_items`). So an unlabeled spawn in that turn goes to the message's own issue i2, not to the older i1 whose item is still open. Fails if `current_issue` reads `session_items`.",
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"agent_id\": \"a9\", \"agent_type\": \"first-assistant-director\"}",
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"fallback\": true}], \"agents\": [{\"agent_id\": \"a9\""
+        ],
+        "not": [
+          "\"items\": [{\"ask\": \"first\", \"status\": \"open\"}], \"agents\": [{\"agent_id\": \"a9\""
+        ]
+      }
+    }
   },
   "work-list-mid-turn-list-reaches-the-ledger": {
     "_why": "WORK ORDER 2026-11-23, MEASURED in odyssey-alive 6d306850: i15's title and split items reached the ledger only at the Stop, so until then index.json and the ledger held the hook's unsplit fallback, which other sessions read under OPEN FROM EARLIER SESSIONS. The display that echoes the list now lands it: after the PostToolUse display, and with no Stop, s1's ledger holds the title and both items and the index counts 2 open. Fails on b000dce (items_open 1, the fallback alone).",
