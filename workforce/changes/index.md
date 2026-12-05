@@ -8,7 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
-| 1.108.1 | 2026-12-05 | docs | no | (pending — message lands on the next regeneration) |
+| 1.108.1 | 2026-12-05 | changes, scripts | no | Release 1.108.1: wf-task-tag no longer crashes when a peer's message continues an issue whose list is still open; CONTINUE_LIVE was filled with four values for its five slots |
 | 1.108.0 | 2026-12-05 | audit, changes, scripts | no | Release 1.108.0: an open handoff's nested from-* trees are flattened in Step 6p, its cited files and the B7 reader's kept files lifted to depth 1 before the trees go, and a handoff counts as held only while a live session's transcript changes, so the audit's own JOB.md write no longer blocks the cleanup and wf-due's nesting reason clears in one audit |
 | 1.107.0 | 2026-12-04 | audit, changes, hooks, scripts, installer | no | Release 1.107.0: an audit cleans up in one run. Step 6p's curate readers finish before the delete question, which offers only back-up-and-delete (recommended) or don't-delete and never a deferral; wf-prune keeps what an open job names and lists recent copies first; a shipped curate brief; and session start shows one AUDIT DUE line when the last wf-due found work |
 | 1.106.0 | 2026-12-04 | chart, audit, changes, scripts, installer | **yes** | Release 1.106.0: an audit now reaches the bloat. wf-due reports wf-prune's DROP set, nested handoffs and tracked run scratch as reasons and routes them to Step 6p; it names unreleased handbooks through the chart's own reader; and a run's later verdict closes its own open probe edge, so the chart no longer holds released handbooks pending |
