@@ -11,7 +11,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   project's text files; `wf-context` per spawn.
 - **Writes:** on the user's yes only: one backup outside the project, outcome lines in
   `.claude/workforce/outcomes.md`, the deletions under `.claude/workforce/{work,jobs}`, each
-  curated text in its home, and, on a separate yes, `.claude/workforce/work/.gitignore` with the
+  curated text in its home, an open handoff's still-open items in its top JOB.md and its kept
+  files lifted to depth 1, and, on a separate yes, `.claude/workforce/work/.gitignore` with the
   index untracked.
 - **Waits for:** Step 6c, the sweep. By then Step 5f and Step 6b have written every eval set this
   run seeds, so every eval-cited capture is already cited.
@@ -52,14 +53,19 @@ Execution Summary as they are.
 ### P2 — Classify
 
 `wf-prune` decides it and its docstring names every reason. **KEEP:** eval-cited captures (a
-citation that resolves to nothing keeps its whole run), open jobs, the runs and jobs any JOB.md of
-an open job names, its nested `from-*` ones included (`open-job-ref`), anything held by a live session (the handoff skill's held test), this run, runs an unfinished
-queue entry names, `*.spawn` edges and `probe-verdicts.*`, `staging/` undo trees, reports of an
-employee that owns records and has no eval set yet (Step 5f counts them), and the newest final
-report of each closed run until a later prune finds its outcome line, and the folders P3 could
-not curate (`uncurated`). **DROP:** everything else in
-a closed run or closed job, loose files at `work/`'s top level, and `from-*` folders nested below
-depth 1. **PROPOSE:** finished stamp and queue files, and root-level handoffs. These lie outside
+citation that resolves to nothing keeps its whole run), an open job's top level (its JOB.md and
+its depth-1 `from-*` folders), the runs and jobs a JOB.md of that top level names
+(`open-job-ref`), the files inside its nested `from-*` trees that its top JOB.md cites or the B7
+reader keeps (`open-job-lift`, moved to depth 1 before the tree goes), anything held by a live
+session (the handoff skill's held test: for an open handoff, its session's transcript alone,
+because this step itself writes its JOB.md), this run, runs an unfinished queue entry names,
+`*.spawn` edges and `probe-verdicts.*`, `staging/` undo trees, reports of an employee that owns
+records and has no eval set yet (Step 5f counts them), the newest final report of each closed run
+until a later prune finds its outcome line, and the folders P3 could not curate (`uncurated`).
+**DROP:** everything else in a closed run or closed job, loose files at `work/`'s top level, and
+an open job's `from-*` folders nested below depth 1, less its lifts. A nested tree is never kept
+whole because a JOB.md names it: a folder named is not a file cited. **PROPOSE:** finished stamp
+and queue files, and root-level handoffs. These lie outside
 the delete root, so the tool or the user that owns them removes them. Each closed run's outcome
 line is built from its report's verdict line or first heading, never from a transcript, in the
 format `- YYYY-MM-DD <job-id>: <what changed>, <where> (<decision pointer>)`.
@@ -90,9 +96,13 @@ audit: the cleanup finishes in the run that found it.
    cd "$ROOT" && find . \( -path ./.git -o -path ./.claude/workforce/work -o -path ./.claude/workforce/jobs \) -prune -o -type f -print0 | xargs -0 sha256sum > <run-dir>/prune/live-sha256.txt
    ```
 
-   Then build the destination list (`step-6p-curate-brief.md` § Destinations). Each reader's
-   order is that brief with its per-run fields filled: root, run id, the REQUEST, its input and
-   output paths, the index and the destinations.
+   Then build the destination list (`step-6p-curate-brief.md` § Destinations). A B7 reader's
+   list starts with two more, above the brief's: **the open handoff, lifted to depth 1**, for a
+   file its remaining work needs, and **the top JOB.md's `## Open items`**, for an item still
+   open there and not yet in it. Each reader's order is that brief with its per-run fields
+   filled: root, run id, the REQUEST, its input and output paths, the index and the
+   destinations. A B7 finding whose action is `held` goes to no reader: its job's session is
+   live, so its tree stays whole this run and P5's table names it with that session.
 3. **Dispatch in waves.** Plain subagents, as many at once as the concurrent cap allows
    (`references/platform.md` fact 8). The cap sizes a wave and never defers a reader: the next
    reader goes out as one returns, until every slice has gone.
@@ -104,14 +114,19 @@ audit: the cleanup finishes in the run that found it.
    it failed named in P5's table. An uncurated folder is never deleted, and never offered for
    deletion at a later audit as a choice. A failed reader of a non-folder pattern (B2-B5, B8)
    leaves its findings unproposed this run, named the same way; nothing of theirs is deleted.
-5. **Re-plan.** Once every reader has reported or been named uncurated:
+5. **Re-plan.** Once every reader has reported or been named uncurated, write each B7 KEEP-HOME
+   file whose destination is the open handoff to `<run-dir>/prune/lift.txt`, one
+   project-relative path a line, then:
 
    ```bash
-   touch <run-dir>/prune/uncurated.txt
-   "$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --uncurated <run-dir>/prune/uncurated.txt --plan-out <run-dir>/prune/plan.json
+   touch <run-dir>/prune/uncurated.txt <run-dir>/prune/lift.txt
+   "$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --uncurated <run-dir>/prune/uncurated.txt --lift <run-dir>/prune/lift.txt --plan-out <run-dir>/prune/plan.json
    ```
 
-   This is the plan P5 shows and executes.
+   This is the plan P5 shows and executes. Its LIFT block lists each lift beside its depth-1
+   target and each `--lift` line that names nothing (`NOT FOUND`, a reader's path to correct
+   before P5). A tree with a file that cannot be lifted is KEEP `lift-refused`, with the file and
+   why.
 
 A proposal reaches its destination only on the user's yes in P5.
 
@@ -123,7 +138,7 @@ A proposal reaches its destination only on the user's yes in P5.
 | B4 conversation logged as record | 20+ timestamped or speaker turns with few decision words; 32 KB+ of stored prompts in a JSON ledger | per closed item, one outcome line; any lasting rule or item data | `outcomes.md`; the rule's or item's home (B3, B5) | the transcript |
 | B5 entity data scattered | an item's name found in 5+ files outside its home record (a heuristic: candidates only) | any fact the home record lacks | the item's home record (#one-home-per-entity) | the outside copies, replaced by the item's id |
 | B6 closed jobs never closed | closed run or job folders with DROP bytes; files under `work/` tracked by git | the outcome line; a reusable procedure; an asset a library lacks | `outcomes.md`; its skill or script; its library | the rest of the folder |
-| B7 handoff nesting | `from-*` inside `from-*`; a handoff kept as a root-level file | the still-open items | the newest handoff's `## Open items` | the nested trees and the root file |
+| B7 handoff nesting | `from-*` inside `from-*` in an open job, with the files its top JOB.md cites; a handoff kept as a root-level file | the still-open items; the files the remaining work needs | the items into the top JOB.md's `## Open items` where missing; the files lifted to `$H/from-<name>/` (the handoff skill's step 3 rule), and a later home for one is an open item | the nested trees and the root file |
 | B8 preload growth | `wf-context` over a ceiling (handbook 40 KB, preloaded principles 15 KB, overridable in `org-config.md`); quotes 25%+ of a handbook | the working procedure, kept whole | the handbook, trimmed by B3; reference and case history to a file read on demand | narrative and case history in the preload |
 
 ### P4 — Budget
@@ -159,18 +174,22 @@ and each KEEP-HOME item **beside the path it comes from**, with its destination.
    every commit hash; the command is printed, never run." Options: no (default) · print the command.
 
 On **delete**: file each KEEP-HOME item in its home (a handbook through `procedures/amend.md`),
+write each B7 open item into its handoff's top JOB.md under `## Open items` where it is missing,
 then:
 
 ```bash
-"$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --uncurated <run-dir>/prune/uncurated.txt --execute --plan <run-dir>/prune/plan.json
+"$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --uncurated <run-dir>/prune/uncurated.txt --lift <run-dir>/prune/lift.txt --execute --plan <run-dir>/prune/plan.json
 ```
 
 It classifies again and deletes only units that are in the plan the user saw and are still DROP. It
 writes one verified backup outside the project first (`~/.claude-backups/prune/`, the
 `procedures/backup.md` temp-verify-rename mechanism) and deletes nothing if the backup fails. It
-appends the outcome lines, then deletes behind its guard: only under `.claude/workforce/{work,jobs}`,
-never a link, never a path with a link on it, never an odd name. It prints the before-and-after
-table and names every leftover with its reason.
+appends the outcome lines, lifts each nested tree's kept files to depth 1 (never overwriting,
+never a link or through one, never outside the job), then deletes behind its guard: only under
+`.claude/workforce/{work,jobs}`, never a link, never a path with a link on it, never an odd name.
+A tree with a lift that failed is not deleted. It prints the before-and-after table, each lift, and
+every leftover with its reason. After it, `jobs/ deepest from-*` reads 1 unless a held or
+`lift-refused` tree is named.
 
 ### P6 — Untrack, and print the rewrite
 

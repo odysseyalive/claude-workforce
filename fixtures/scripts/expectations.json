@@ -23339,6 +23339,133 @@
       }
     }
   },
+  "prune-b7-open-handoff-lift-display": {
+    "_why": "AN OPEN HANDOFF IS FLATTENED, NEVER KEPT WHOLE (mutze-studio audit on 1.107.0, 2026-12-04). The audit wrote 31 open items into the open handoff's top JOB.md, and that write made the whole job KEEP `held` by file age, so its 13-deep tree outlived the audit and wf-due's nesting reason could not clear. An open handoff is held by its session's transcript alone (the handoff skill's held test). Its nested tree is DROP less the files it must keep, each shown with its depth-1 target: the file the top JOB.md cites at depth 3, and the file `--lift` names (the B7 reader's KEEP item). The JOB.md naming the nested folder itself keeps nothing, and a `--lift` line naming nothing is printed. On dad2ecc3 the fresh JOB.md made the job KEEP held, with no B7 finding.",
+    "script": "wf-prune",
+    "args": [
+      "--lift",
+      "${TREE}/.claude/lift.txt"
+    ],
+    "exit": 0,
+    "mtime": {
+      ".claude/workforce/jobs/handoff-20261201-0900/JOB.md": 0,
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/scratch.log": 0
+    },
+    "want": [
+      "| DROP (reclaimable) | 1 | 4 | 150 B |",
+      "| KEEP open-job-lift | 2 | 2 | 90 B |",
+      "  .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/from-handoff-1128/notes/keep-me.md -> .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1128/notes/keep-me.md",
+      "  .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/reader-keep.png -> .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1129/reader-keep.png",
+      "NOT FOUND .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/gone.md",
+      "[drop] .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129: a from-* folder nested inside a from-* folder; 2 file(s) lifted to depth 1 first"
+    ],
+    "not": [
+      "KEEP held",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/from-handoff-1128/notes/keep-me.md": {
+        "unchanged": true
+      },
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1128": {
+        "absent": true
+      },
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-b7-open-handoff-lift-execute": {
+    "_why": "THE FLATTEN ON THE USER'S YES (mutze-studio audit on 1.107.0, 2026-12-04). After the backup, the cited depth-3 file and the reader's KEEP file move to depth 1 by the handoff skill's step 3 rule, then the nested tree goes: deepest from-* nesting 3 becomes 1 for this job, the top JOB.md (freshly written by the audit) is untouched, and the depth-1 fold-in stays. The plan the user saw carried one lift and `--lift` the other; execute lifts both. A second open handoff whose session's transcript is live is the handoff skill's held job, left whole and named, which is the 2 in the after column. On dad2ecc3 the fresh JOB.md made the first job held, so nothing was lifted or deleted.",
+    "script": "wf-prune",
+    "args": [
+      "--lift",
+      "${TREE}/.claude/lift.txt",
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/acct"
+    },
+    "exit": 0,
+    "mtime": {
+      ".claude/workforce/jobs/handoff-20261201-0900/JOB.md": 0,
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/scratch.log": 0,
+      "acct/projects/-proj/sess-live-1.jsonl": 0,
+      ".claude/workforce/jobs/handoff-20261202-0900/JOB.md": 7200,
+      ".claude/workforce/jobs/handoff-20261202-0900/from-x/JOB.md": 7200,
+      ".claude/workforce/jobs/handoff-20261202-0900/from-x/from-y/notes.md": 7200
+    },
+    "want": [
+      "EXECUTED  backup",
+      "units deleted 1; 4 files, 150 B; files lifted to depth 1 2",
+      "LIFTED .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/from-handoff-1128/notes/keep-me.md -> .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1128/notes/keep-me.md",
+      "LIFTED .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129/reader-keep.png -> .claude/workforce/jobs/handoff-20261201-0900/from-handoff-1129/reader-keep.png",
+      "LEFT .claude/workforce/jobs/handoff-20261202-0900/from-x/from-y: kept, held",
+      "| jobs/ deepest from-* | 3 | 2 |"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129": {
+        "absent": true
+      },
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1128/notes/keep-me.md": {
+        "want": [
+          "x=12 y=40"
+        ]
+      },
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1129/reader-keep.png": {
+        "want": [
+          "the producer approved this frame"
+        ]
+      },
+      ".claude/workforce/jobs/handoff-20261201-0900/JOB.md": {
+        "unchanged": true
+      },
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/JOB.md": {
+        "want": [
+          "start the asset-3 move"
+        ]
+      },
+      ".claude/workforce/jobs/handoff-20261202-0900/from-x/from-y/notes.md": {
+        "unchanged": true
+      },
+      ".claude/workforce/outcomes.md": {
+        "absent": true
+      }
+    }
+  },
+  "prune-b7-open-handoff-held-display": {
+    "_why": "A HELD OPEN HANDOFF IS LEFT ALONE, AND SAYS SO. Its session's transcript changed within the hold (the handoff skill's held test), though every file of the job is two hours old, so its nested tree is not flattened and its B7 finding names the live session instead of being silent. On dad2ecc3 the job was KEEP held with no B7 finding at all.",
+    "script": "wf-prune",
+    "args": [],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/acct"
+    },
+    "exit": 0,
+    "mtime": {
+      "acct/projects/-proj/sess-live-1.jsonl": 0,
+      ".claude/workforce/jobs/handoff-20261202-0900/JOB.md": 7200,
+      ".claude/workforce/jobs/handoff-20261202-0900/from-x/JOB.md": 7200,
+      ".claude/workforce/jobs/handoff-20261202-0900/from-x/from-y/notes.md": 7200
+    },
+    "want": [
+      "[held] .claude/workforce/jobs/handoff-20261202-0900/from-x/from-y: a from-* folder nested inside a from-* folder, left whole: its job is held, session sess-live-1 is live (the handoff skill's held test)",
+      "| KEEP held | 1 | 3 |"
+    ],
+    "not": [
+      "| DROP (reclaimable) | 1",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/handoff-20261202-0900/from-x/from-y/notes.md": {
+        "unchanged": true
+      }
+    }
+  },
   "prune-b8-preload-growth": {
     "_why": "B8 PRELOAD GROWTH. A handbook over its ceiling whose quotes are most of its bytes is a curate finding with a trimmed draft, never an automatic cut; a small handbook whose one rule is rarely used is not flagged, because what to trim is decided by form, never by how often a rule fires.",
     "script": "wf-prune",
@@ -23583,6 +23710,57 @@
       "BLOAT",
       "Traceback"
     ]
+  },
+  "due-b7-flattened-handoff-clears-nesting": {
+    "_why": "ONE AUDIT CLEARS THE NESTING REASON (user: \"we shouldn't have to run two audits to audit all our projects\"; mutze-studio on 1.107.0, 2026-12-04). The quiet flat org plus an open handoff nested 3 deep. Audit Step 6p's real order runs first: the main session writes the carried open item into the top JOB.md, then `wf-prune --execute` lifts the cited file and drops the nested tree. wf-due then has no nesting reason and nothing else, so NO AUDIT NEEDED. On dad2ecc3 the JOB.md write made the job held, the execute deleted nothing, and wf-due still said the handoff nests 3 deep.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 0,
+    "before": [
+      {
+        "path": ".claude/workforce/jobs/handoff-20261201-0900/JOB.md",
+        "write": "goal: continue the asset-3 move\nsession: sess-gone-1\ncreated: 2026-12-01 09:00\nnext: move asset-3 using the measured offsets\nhandoff: open\n\n## Open items\n- move asset-3; the measured offsets are in $H/from-handoff-1130/from-handoff-1129/from-handoff-1128/notes/keep-me.md\n- (carried by audit Step 6p B7 from from-handoff-1129/JOB.md) plan the asset-3 move\n"
+      },
+      {
+        "script": "wf-prune",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--lift",
+          "${TREE}/.claude/lift.txt",
+          "--execute",
+          "--plan",
+          "${TREE}/.claude/prune-plan.json"
+        ],
+        "want": [
+          "files lifted to depth 1 2",
+          "| jobs/ deepest from-* | 3 | 1 |"
+        ]
+      }
+    ],
+    "mtime": {
+      ".claude/workforce/work/audit-20261101T090000Z/audit-to-probe-eng-tester.spawn": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-verdicts.tsv": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-eng-tester/OUTPUT.md": 864000
+    },
+    "want": [
+      "NO AUDIT NEEDED"
+    ],
+    "not": [
+      "nests `from-*`",
+      "BLOAT",
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1128/notes/keep-me.md": {
+        "want": [
+          "x=12 y=40"
+        ]
+      },
+      ".claude/workforce/jobs/handoff-20261201-0900/from-handoff-1130/from-handoff-1129": {
+        "absent": true
+      }
+    }
   },
   "heal-due-line-due-org": {
     "_why": "THE SESSION START SAYS AN AUDIT IS DUE (user, 2026-12-04: \"There is no indication any audit is ever going to happen\"). The org whose eng-writer probe was opened and never closed, which `wf-due` says AUDIT NEEDED for. The refresh the hook starts detached is run here in the foreground, then the session start reads its verdict from the cache under the personal config root and shows the user one line, counting rather than naming. On 1.106.0 `wf-heal` took no arguments and said nothing about audits.",
