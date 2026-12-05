@@ -39,9 +39,13 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
 - **Step 6b's one `DECIDED` prompt**, asked only when at least one row is `DECIDED`. It holds every
   row that no evidence in the project can settle (`procedures/discharge.md` § Classification). Among
   them are a question a Lead hands back that no step settles (`procedures/audit.md` § Handing a unit
-  to a Lead) and Step 5h's run-directory retention. It is asked once the discharge loop holds
+  to a Lead). It is asked once the discharge loop holds
   nothing open but survivors and `DECIDED` rows (`procedures/discharge.md` § Classification), and
   its answers are applied before the loop's closing re-scan.
+- **Step 6p's one prune call**, asked only when its plan has anything to drop or untrack: up to
+  three objects in one `AskUserQuestion`: delete with one backup, untrack `work/` where git tracks
+  it, and print the history rewrite (default no) (`procedures/audit/step-6p-prune.md`). Headless,
+  `--review` and `--quick` print the plan and ask nothing.
 - **The `!` hand-backs.** Step 0.05 hands over one `! wf-settings-apply …` command for each write
   the harness's classifier would refuse. Any later step whose settings write the classifier refuses
   surfaces the same command in Step 0.05's form: Step 1b, Step 5h, Step 6-H, Step 6-F and a Step 6b repair. A hand-back that surfaces while Step 6b applies the prompt's answers gets

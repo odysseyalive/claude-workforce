@@ -160,7 +160,7 @@ states, and every other edge as `procedures/org.md` clause 6g states.
 
 ```
 Steps 0–0.9 → 1 → 1a → 1b → 1c → 2 → 3 → 3a → 3b → 4 → 4b → 5 → 5c → 5d → 5-IFACE → 5e → 5f → 5g → 5h
-  → Step 5's probe wave → 5-STAMP → Step 6 (its own order is below) → 6d → 7
+  → Step 5's probe wave → 5-STAMP → Step 6 (its own order is below) → 6p → 6d → 7
 ```
 
 Steps 3 and 3a run in BROWNFIELD only; a CHARTER-FIRST or GREENFIELD run skips them
@@ -219,6 +219,9 @@ wait they state: `org index`'s. These are the arrows that are dependencies, with
   (`audit/step-6-f-evaluator-retire.md`).
 - **`verify` → discharge → the sweep**, for the reason given under **Discharge sits between `verify`
   and the sweep** (`audit/step-6-execute.md`).
+- **The sweep → Step 6p.** The prune reads the eval sets Step 5f and Step 6b seed, so a capture
+  cited this run is already protected, and handbooks are final when `wf-context` measures them
+  (`audit/step-6p-prune.md`).
 
 **The work the main session dispatches runs beside the dispatching slot's own work, and goes out
 the moment its arrows allow.** The main session is one context, so the steps it performs itself run
@@ -271,6 +274,7 @@ re-dispatch is still Step 1's early dispatch.
 | Step 6a canary re-attempt | `step-6a-canary-reattempt.md` |
 | Step 6b discharge | `step-6b-discharge.md` |
 | Step 6c the sweep | `step-6c-sweep.md` |
+| Step 6p curate, then prune the run scratch | `step-6p-prune.md` |
 | Step 6d reap this run's teammates | `step-6d-reap.md` |
 | Step 7 close | `step-7-close.md` |
 | `--quick` and `--review` | `modes.md` |
