@@ -1,0 +1,24 @@
+# Decisions
+
+- 2026-11-01T10:00 decision: asset-1 keeps its one record
+- 2026-11-02T10:00 decision: asset-2 keeps its one record
+- 2026-11-03T10:00 decision: asset-3 keeps its one record
+- 2026-11-04T10:00 decision: asset-4 keeps its one record
+- 2026-11-05T10:00 decision: asset-5 keeps its one record
+- 2026-11-06T10:00 decision: asset-6 keeps its one record
+- 2026-11-07T10:00 decision: asset-7 keeps its one record
+- 2026-11-08T10:00 decision: asset-8 keeps its one record
+- 2026-11-09T10:00 decision: asset-9 keeps its one record
+- 2026-11-10T10:00 decision: asset-10 keeps its one record
+- 2026-11-11T10:00 decision: asset-11 keeps its one record
+- 2026-11-12T10:00 decision: asset-12 keeps its one record
+- 2026-11-13T10:00 decision: asset-13 keeps its one record
+- 2026-11-14T10:00 decision: asset-14 keeps its one record
+- 2026-11-15T10:00 decision: asset-15 keeps its one record
+- 2026-11-16T10:00 decision: asset-16 keeps its one record
+- 2026-11-17T10:00 decision: asset-17 keeps its one record
+- 2026-11-18T10:00 decision: asset-18 keeps its one record
+- 2026-11-19T10:00 decision: asset-19 keeps its one record
+- 2026-11-20T10:00 decision: asset-20 keeps its one record
+- 2026-11-21T10:00 decision: asset-21 keeps its one record
+- 2026-11-22T10:00 decision: asset-22 keeps its one record
