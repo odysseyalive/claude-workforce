@@ -23062,7 +23062,7 @@
     ]
   },
   "prune-b1-copies-one-finding-per-folder": {
-    "_why": "B1 COPY MULTIPLICATION, ONE FINDING PER COPY FOLDER. Measured 2026-12-04 on a 14,624-file project: B1 gave 6,360 findings, one per duplicated file pair or quote, which no curation reader can work through. A run holding the same guide twice and a person's quote once is ONE finding with its items counted, and two copies with no live home are counted apart, because dropping both loses the text. Never counted: a test fixture's copy, even in a folder named like a copy (tests/data/before), a shell one-liner in quotes, and the ORG-RECORD block workforce writes into every handbook. Any of those counted changes the item count in the run-x line. Display mode writes nothing.",
+    "_why": "B1 COPY MULTIPLICATION, ONE FINDING PER COPY FOLDER. Measured 2026-12-04 on a 14,624-file project: B1 gave 6,360 findings, one per duplicated file pair or quote, which no curation reader can work through. A run holding the same guide twice, a person's quote once and a report found only in its own two subfolders is ONE finding with its items counted, and the items no live file holds are counted apart, because dropping every copy loses the text. Only such a folder is listed: run-z, whose one copy is also live, is a count on the `not listed` line. Never counted: a test fixture's copy, even in a folder named like a copy (tests/data/before), a shell one-liner in quotes, and the ORG-RECORD block workforce writes into every handbook. Any of those counted changes the item count in the run-x line. Display mode writes nothing.",
     "script": "wf-prune",
     "args": [
       "--hold-minutes",
@@ -23071,7 +23071,8 @@
     "exit": 0,
     "want": [
       "B1  2 finding(s)",
-      "[drop] .claude/workforce/work/run-x: 2 duplicated item(s) (1 byte-identical file(s), 1 quote(s)) in 3 file(s); 2 also in a live file",
+      "[drop] .claude/workforce/work/run-x: 3 duplicated item(s) (2 byte-identical file(s), 1 quote(s)) in 5 file(s); 2 also in a live file, 1 only in copy folders",
+      "not listed: 1 folder(s) to drop and 0 to propose whose every item is in a live file; kept by the plan: none",
       "[drop] .claude/workforce/work/run-y: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 2 file(s); 0 also in a live file, 1 only in copy folders"
     ],
     "not": [
@@ -23085,7 +23086,7 @@
     }
   },
   "prune-b1-kept-and-outside-folders": {
-    "_why": "B1'S ACTION IS THE PLAN'S. A copy folder the plan keeps (here the run an open job names) carries `keep` with the plan's reason, never `drop`; a `.claude/workforce/staging/` tree lies outside the delete root, so it is `propose`. An ordinary project folder named `staging` (config/staging) is a live home, not a copy container.",
+    "_why": "B1'S ACTION IS THE PLAN'S. A copy folder the plan keeps (here the run an open job names) gives a reader nothing to do, so it is never a finding and never `drop`: it is one count per keep reason on the `not listed` line (`b1_kept` in --json). A `.claude/workforce/staging/` tree lies outside the delete root, so it is `propose`, and it is listed because it holds a note found only in its own copies. An ordinary project folder named `staging` (config/staging) is a live home, not a copy container.",
     "script": "wf-prune",
     "args": [
       "--hold-minutes",
@@ -23093,12 +23094,13 @@
     ],
     "exit": 0,
     "want": [
-      "B1  2 finding(s)",
-      "[keep] .claude/workforce/work/run-k: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 1 file(s); 1 also in a live file; kept by the plan: open-job 1",
-      "[propose] .claude/workforce/staging/tree-a: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 1 file(s); 1 also in a live file"
+      "B1  1 finding(s)",
+      "[propose] .claude/workforce/staging/tree-a: 2 duplicated item(s) (2 byte-identical file(s), 0 quote(s)) in 3 file(s); 1 also in a live file, 1 only in copy folders",
+      "not listed: 0 folder(s) to drop and 0 to propose whose every item is in a live file; kept by the plan: open-job 1"
     ],
     "not": [
       "config/staging",
+      "[keep]",
       "[drop] .claude/workforce/work/run-k",
       "Traceback"
     ]
@@ -23350,6 +23352,23 @@
     "not": [
       ".claude/agents/role-b.md",
       "Traceback"
+    ]
+  },
+  "prune-b4-deep-json-does-not-crash": {
+    "_why": "EVERY JSON READ SURVIVES A DEEPLY NESTED FILE. wf-prune ships to projects it has never seen, and json.loads raises RecursionError, not ValueError, on deeply nested brackets (100,000 on Python 3.14.8; this file holds 200,000). Uncaught, one such queue file, read by both the stamp and queue inventory and B4 prompt count, ended the whole run with a traceback and no plan. It is read as text instead.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0"
+    ],
+    "exit": 0,
+    "want": [
+      "B4  0 finding(s)",
+      "stamps and queues  1 files, 0 finished"
+    ],
+    "not": [
+      "Traceback",
+      "RecursionError"
     ]
   }
 }
