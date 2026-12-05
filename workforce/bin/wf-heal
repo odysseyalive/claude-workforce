@@ -15,6 +15,10 @@ that other sessions left, for the model to offer the user resume or delete, this
 own job after a resume, and the newest `handoff` not yet picked up, on one line of its own.
 It is model context, never a heal, and it deletes nothing.
 
+WHAT IT SAYS (`due_line`): in a project with an org chart, one `AUDIT DUE` line for the user
+when `wf-due` last found audit work, read from a cache under the personal config root and
+refreshed in a detached `wf-heal --due-refresh --root <dir>`, which can also be run by hand.
+
 WHERE IT CAME FROM. This is the `SessionStart` half of `wf-commitments`, which kept a
 per-project list of what a turn said it would do and read it back at the next session.
 User, 2026-10-14: "Retire it, fold in". The list never closed an item and filled with
@@ -23,7 +27,7 @@ moved to `wf-widen`, where a stated intention lands on its issue as a `noted` li
 never judged, and the ASKS reply-shape check moved with it. What was left here is the heal,
 which rode that registration only because it fires once per session in every project.
 
-EXIT CODES: 0 always.
+EXIT CODES: 0 always. `--due-refresh` prints `DUE <verdict>` and the line it cached.
 """
 
 import importlib.machinery
@@ -1006,7 +1010,234 @@ def work_ignore(root):
         return
 
 
+# ── AUDIT DUE: `wf-due`'s verdict as one line at session start ─────────────────────────────
+# User, 2026-12-04: "There is no indication any audit is ever going to happen", and asked
+# for a one-line "audit due" at session start when `wf-due` finds work. `wf-due` takes 1-2 s
+# on an idle machine and was measured at 4-12 s under load, so it never runs in this hook.
+# Its verdict is cached under the personal config root, NEVER in the project (the
+# `wf-turn-budget` docstring says why project-local state is wrong), keyed on cheap stamps.
+# A hit costs a few `lstat`s and one small read. A miss prints the last verdict and starts a
+# detached refresh (`_due_spawn`), so the line is at most one session behind: a run folder
+# lands in `work/` with most dispatches, so in an active org a miss is the normal case, and a
+# miss that printed nothing would almost never print.
+DUE_CACHE_REL = ("workforce", "due-cache.json")
+# What the verdict depends on and a session can change without running `wf-due`: each
+# one's mtime, plus the installed release. A file written INSIDE a run folder does not move
+# `work/`'s mtime; DUE_TTL bounds how long that goes unseen.
+DUE_STAMPS = (".claude/workforce/org-chart.md", ".claude/workforce/org-config.md",
+              ".claude/workforce/work", ".claude/workforce/jobs",
+              ".claude/workforce/personnel", ".claude/agents")
+DUE_TTL = 24 * 3600
+# A refresh started for the same key less than this long ago is in flight, so no second one
+# starts. Longer than DUE_REFRESH_LIMIT, the refresh's own hard stop.
+DUE_REFRESH_TTL = 180
+DUE_REFRESH_LIMIT = 120
+DUE_PREFIX = "AUDIT DUE  "
+DUE_LINE_CAP = 300
+
+
+def _due_cache_path():
+    """The cache file, or None when the personal config root does not exist: a host with no
+    config root is one this hook must not create one on."""
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    return os.path.join(cfg, *DUE_CACHE_REL) if os.path.isdir(cfg) else None
+
+
+def _org_chart(root):
+    """True when the project holds an org chart that is a regular file, not a link."""
+    import stat
+    try:
+        return stat.S_ISREG(os.lstat(os.path.join(root, ".claude", "workforce",
+                                                  "org-chart.md")).st_mode)
+    except OSError:
+        return False
+
+
+def due_key(root):
+    """[installed release, mtime_ns of each DUE_STAMPS path or None]. The release is read
+    from `version.md` here, as `wf-changes.installed_version` reads it, so a hit imports
+    nothing."""
+    try:
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, "references", "version.md"), encoding="utf-8") as fh:
+            m = re.search(r"^WORKFORCE-VERSION:\s*(\S+)\s*$", fh.read(8192), re.M)
+        version = m.group(1) if m else ""
+    except (OSError, UnicodeDecodeError):
+        version = ""
+    key = [version]
+    for rel in DUE_STAMPS:
+        try:
+            key.append(os.lstat(os.path.join(root, *rel.split("/"))).st_mtime_ns)
+        except OSError:
+            key.append(None)
+    return key
+
+
+def _due_records(path):
+    """{project realpath: record} from the cache, {} when there is none to believe."""
+    data = TT.read_json_nofollow(path) if path else None
+    projects = data.get("projects") if isinstance(data, dict) else None
+    return projects if isinstance(projects, dict) else {}
+
+
+def _due_write(path, projects):
+    """Replace the cache whole: a private temp file beside it, then `os.replace`, so a
+    reader never sees half a file. True when it landed."""
+    folder = os.path.dirname(path)
+    try:
+        os.mkdir(folder, 0o700)
+    except OSError:
+        pass
+    # sec-eval: check-then-use (CWE-367), the `jobs_context` ceiling: swapping `folder` for a
+    # link after this test needs write access to the user's own config root. Upgrade: dir_fd.
+    if os.path.islink(folder) or not os.path.isdir(folder):
+        return False
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        fd = _open_nofollow(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except OSError:
+        return False
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "projects": projects}, fh)
+        os.replace(tmp, path)
+        return True
+    except (OSError, TypeError, ValueError):
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return False
+
+
+def _due_said(line):
+    """A cached line as printable text, or "": one line, ours by its prefix, capped."""
+    if not isinstance(line, str) or not line.startswith(DUE_PREFIX):
+        return ""
+    line = _UNPRINTABLE.sub(" ", line)
+    return line if len(line) <= DUE_LINE_CAP else line[:DUE_LINE_CAP - 1] + "…"
+
+
+def _audited_since(root, when):
+    """True when an `audit-*` run folder changed after `when`: the cached verdict predates
+    an audit, so the line it holds is not shown while the refresh measures again."""
+    work = os.path.join(root, ".claude", "workforce", "work")
+    try:
+        names = [n for n in os.listdir(work) if n.startswith("audit-")]
+    except OSError:
+        return False
+    for name in names:
+        try:
+            if os.lstat(os.path.join(work, name)).st_mtime > when:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _due_spawn(root):
+    """Start `wf-heal --due-refresh` detached, with nothing to wait on; it ends itself
+    within DUE_REFRESH_LIMIT. `wf-bg-watch`'s spawn shape."""
+    import subprocess
+    kw = ({"start_new_session": True} if os.name == "posix" else
+          {"creationflags": getattr(subprocess, "DETACHED_PROCESS", 0)
+           | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)})
+    try:
+        # Absolute, because the child runs from `/`; one `=` argument, so a root that starts
+        # with `-` is still read as the value.
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--due-refresh",
+                          "--root=" + os.path.abspath(root)], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                         cwd=os.path.abspath(os.sep), **kw)
+    except OSError:
+        pass
+
+
+def due_line(root):
+    """The `AUDIT DUE` line for this project, or "". Never raises.
+
+    Only in a project with an org chart. A hit is a record whose key matches and is younger
+    than DUE_TTL. On a miss the record is marked `refreshing` for this key and one detached
+    refresh starts, unless one for this key is already in flight; the last verdict is still
+    shown, except after an audit newer than it (`_audited_since`)."""
+    import time
+    try:
+        if not _org_chart(root):
+            return ""
+        path = _due_cache_path()
+        if not path:
+            return ""
+        real, key, now = os.path.realpath(root), due_key(root), time.time()
+        projects = _due_records(path)
+        rec = projects.get(real) if isinstance(projects.get(real), dict) else {}
+        at = rec.get("at") if isinstance(rec.get("at"), (int, float)) else 0
+        line = _due_said(rec.get("line"))
+        if rec.get("key") == key and 0 <= now - at < DUE_TTL:
+            return line
+        busy = rec.get("refreshing") if isinstance(rec.get("refreshing"), dict) else {}
+        started = busy.get("at") if isinstance(busy.get("at"), (int, float)) else 0
+        if not (busy.get("key") == key and 0 <= now - started < DUE_REFRESH_TTL):
+            projects[real] = dict(rec, refreshing={"key": key, "at": now})
+            if _due_write(path, projects):
+                _due_spawn(root)
+        return "" if _audited_since(root, at) else line
+    except Exception:                                    # noqa: BLE001 — see docstring
+        return ""
+
+
+def due_refresh(root):
+    """Measure with `wf-due` now and record it: (verdict, line). What the detached refresh
+    runs, and `--due-refresh` by hand. The key is taken BEFORE measuring, so a change made
+    while it runs is a miss next time rather than lost. A hard stop at DUE_REFRESH_LIMIT
+    ends it whatever `wf-due` is doing, so nothing it started outlives it.
+
+    Only AUDIT NEEDED (`audit`, `fast`, `prune`) gets a line. COULD NOT TELL gets none: what
+    it names is an install to repair or an input it could not read, and audit fixes neither."""
+    import threading
+    import time
+    stop = threading.Timer(DUE_REFRESH_LIMIT, os._exit, (0,))
+    stop.daemon = True
+    stop.start()
+    if not _org_chart(root):
+        return "no org", ""
+    key, at = due_key(root), time.time()
+    try:
+        due = _sibling("wf-due")
+        verdict, reasons, _notes = due.measure(root)
+        line = (f"{DUE_PREFIX}{due.brief(reasons)}. Run /workforce audit."
+                if verdict in ("audit", "fast", "prune") else "")
+    except Exception:                                    # noqa: BLE001 — could not tell
+        verdict, line = "unknown", ""
+    path = _due_cache_path()
+    if path:
+        projects = _due_records(path)
+        projects[os.path.realpath(root)] = {"key": key, "at": at, "verdict": verdict,
+                                            "line": line}
+        _due_write(path, projects)
+    return verdict, line
+
+
+def _due_cli(argv):
+    """`wf-heal --due-refresh --root <dir>`: refresh and print what the session start shows."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="wf-heal")
+    ap.add_argument("--due-refresh", action="store_true", required=True)
+    ap.add_argument("--root", required=True)
+    root = os.path.abspath(ap.parse_args(argv).root)
+    verdict, line = due_refresh(root)
+    print(f"DUE {verdict}")
+    print(line or "(the session start shows no line)")
+    return 0
+
+
 def main():
+    # The refresh CLI only when asked for by name: any other argument is the hook as before,
+    # which exits 0 whatever it is given.
+    if "--due-refresh" in sys.argv[1:]:
+        try:
+            return _due_cli(sys.argv[1:])
+        except SystemExit:
+            return 0
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
@@ -1022,12 +1253,15 @@ def main():
     if root:
         work_ignore(root)
     jobs = jobs_context(root, payload.get("session_id")) if root else ""
-    # ONE OBJECT, `systemMessage` FIRST: the heal is the user's to read, the jobs listing
-    # the model's, and every row asserting the heal's `{"systemMessage": "HEALED` prefix
-    # still holds when both are present.
+    # After every write above, so the key it stamps is the state this session starts in.
+    due = due_line(root) if root else ""
+    # ONE OBJECT, `systemMessage` FIRST: the heal and the AUDIT DUE line are the user's to
+    # read, the jobs listing the model's. The heal leads, so every row asserting the heal's
+    # `{"systemMessage": "HEALED` prefix still holds when all are present.
     out = {}
-    if healed:
-        out["systemMessage"] = healed
+    said = "\n".join(x for x in (healed, due) if x)
+    if said:
+        out["systemMessage"] = said
     if jobs:
         out["hookSpecificOutput"] = {"hookEventName": "SessionStart",
                                      "additionalContext": jobs}

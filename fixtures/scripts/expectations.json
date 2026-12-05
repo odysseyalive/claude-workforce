@@ -23583,5 +23583,135 @@
       "BLOAT",
       "Traceback"
     ]
+  },
+  "heal-due-line-due-org": {
+    "_why": "THE SESSION START SAYS AN AUDIT IS DUE (user, 2026-12-04: \"There is no indication any audit is ever going to happen\"). The org whose eng-writer probe was opened and never closed, which `wf-due` says AUDIT NEEDED for. The refresh the hook starts detached is run here in the foreground, then the session start reads its verdict from the cache under the personal config root and shows the user one line, counting rather than naming. On 1.106.0 `wf-heal` took no arguments and said nothing about audits.",
+    "script": "wf-heal",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-heal",
+        "args": [
+          "--due-refresh",
+          "--root",
+          "${TREE}"
+        ],
+        "want": [
+          "DUE audit",
+          "AUDIT DUE  1 unreleased handbook. Run /workforce audit."
+        ]
+      }
+    ],
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "exit": 0,
+    "want": [
+      "\"systemMessage\"",
+      "AUDIT DUE  1 unreleased handbook. Run /workforce audit."
+    ],
+    "not": [
+      "eng-writer",
+      "Traceback"
+    ]
+  },
+  "heal-due-silent-clean-org": {
+    "_why": "NO LINE WHEN NO AUDIT IS DUE. The flat org `wf-due` says NO AUDIT NEEDED for: the refresh records `none` and the session start shows nothing about audits. Planted defect: printing the line for every verdict.",
+    "script": "wf-heal",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-heal",
+        "args": [
+          "--due-refresh",
+          "--root",
+          "${TREE}"
+        ],
+        "want": [
+          "DUE none",
+          "(the session start shows no line)"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "exit": 0,
+    "want": [],
+    "not": [
+      "AUDIT DUE",
+      "Traceback"
+    ]
+  },
+  "heal-due-silent-no-org": {
+    "_why": "NO LINE AND NO CACHE WITHOUT AN ORG CHART. The flat org with `org-chart.md` removed and eng-writer's stamp dropped, so `wf-due` itself would say AUDIT NEEDED (an unstamped handbook): only the chart gate keeps this project silent. Neither the refresh nor the session start writes a cache entry. Planted defect: dropping the chart gate from `due_line`.",
+    "script": "wf-heal",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-heal",
+        "args": [
+          "--due-refresh",
+          "--root",
+          "${TREE}"
+        ],
+        "want": [
+          "DUE no org",
+          "(the session start shows no line)"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "exit": 0,
+    "want": [],
+    "not": [
+      "AUDIT DUE",
+      "Traceback"
+    ],
+    "after": {
+      "cfg/workforce/due-cache.json": {
+        "absent": true
+      }
+    }
+  },
+  "heal-due-cache-hit-no-rerun": {
+    "_why": "A CACHE HIT DOES NOT RE-RUN `wf-due`, which takes 1-2 s idle and was measured at 4-12 s under load. The due org is refreshed, then eng-writer's PASS is written inside its existing run folder, which moves none of the stamps the cache is keyed on, so `wf-due` run now would say NO AUDIT NEEDED. The session start still shows the cached line and leaves the cache file untouched. Planted defects: measuring at every session start (the line goes), and treating every start as a miss (the `refreshing` mark rewrites the cache).",
+    "script": "wf-heal",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-heal",
+        "args": [
+          "--due-refresh",
+          "--root",
+          "${TREE}"
+        ],
+        "want": [
+          "DUE audit",
+          "AUDIT DUE  1 unreleased handbook. Run /workforce audit."
+        ]
+      },
+      {
+        "write": "eng-writer\tPASS\n",
+        "path": ".claude/workforce/work/hire-20261201-eng-writer/probe-verdicts.tsv"
+      }
+    ],
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "exit": 0,
+    "want": [
+      "AUDIT DUE  1 unreleased handbook. Run /workforce audit."
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "cfg/workforce/due-cache.json": {
+        "unchanged": true
+      }
+    }
   }
 }
