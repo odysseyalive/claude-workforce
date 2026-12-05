@@ -1610,16 +1610,20 @@ def release_state(ledger, rel):
 # no `closed:` line contributes nothing to `collect_verdicts`, so a PASS earlier in the run
 # stamped text whose later probe was still out: `~ would stamp c2` with `_2` open, the routine
 # shape of Step 5d's re-probe. Each open probe edge is listed per handbook, and the handbook is
-# `held:pending` whatever the earlier verdicts say.
+# `held:pending` whatever the earlier verdicts say, unless a later record of the same run closed
+# it (`wf-org-chart._close_superseded`), so the restamp and the chart read one release state.
+# The run's wave directories, `<run-id>-w<N>`, are read as the run.
 def run_probe_records(root, run, names, ledger):
     """({name: [verdict evidence]}, {name: [probe OUTPUT.md]}, [problem], {name: [open edge]})
     for one audit run."""
     chart = _load_sibling("wf-org-chart")
-    problems = []
-    verdicts = chart.collect_verdicts(root, names, ledger, problems, only_run=run)
+    problems, superseded = [], {}
+    verdicts = chart.collect_verdicts(root, names, ledger, problems, only_run=run,
+                                      superseded=superseded)
     outputs, open_edges = {}, {}
-    top = os.path.join(root, ".claude", "workforce", "work", run)
-    for dirpath, dirnames, filenames in os.walk(top, followlinks=False):
+    work = os.path.join(root, ".claude", "workforce", "work")
+    walks = [os.walk(d, followlinks=False) for d in chart.run_dirs(work, run)]
+    for dirpath, dirnames, filenames in (step for w in walks for step in w):
         dirnames.sort()
         name = chart._probe_target(os.path.basename(dirpath), names)
         if name and "OUTPUT.md" in filenames:
@@ -1635,7 +1639,9 @@ def run_probe_records(root, run, names, ledger):
             hit = chart.CALLEE_RX.search(text)
             callee = (hit.group(1) or hit.group(2)) if hit else fn[:-6].partition("-to-")[2]
             target = chart._probe_target(callee or "", names)
-            if target and not chart.CLOSED_RX.search(text):
+            closed_by_run = ("work/" + os.path.relpath(path, work).replace(os.sep, "/")
+                             in superseded.get(target, ()))
+            if target and not chart.CLOSED_RX.search(text) and not closed_by_run:
                 open_edges.setdefault(target, []).append(_rel(root, path))
     return verdicts, outputs, problems, open_edges
 
