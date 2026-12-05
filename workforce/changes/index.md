@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.109.0 | 2026-12-05 | audit, verify, changes, scripts | no | Release 1.109.0: a handbook that meets a newer template passage in its own words can be recorded current, the shipped directive stamps match their blocks and refresh on the host, and wf-prune keeps each run's report.md and can back up a $HOME-rooted project |
 | 1.108.2 | 2026-12-05 | changes, scripts | no | Release 1.108.2: an agent spawned without an Issue line is filed under the newest issue with an item still open, so a finished issue no longer reads PROCESSING over another issue's work |
 | 1.108.1 | 2026-12-05 | changes, scripts | no | Release 1.108.1: wf-task-tag no longer crashes when a peer's message continues an issue whose list is still open; CONTINUE_LIVE was filled with four values for its five slots |
 | 1.108.0 | 2026-12-05 | audit, changes, scripts | no | Release 1.108.0: an open handoff's nested from-* trees are flattened in Step 6p, its cited files and the B7 reader's kept files lifted to depth 1 before the trees go, and a handoff counts as held only while a live session's transcript changes, so the audit's own JOB.md write no longer blocks the cleanup and wf-due's nesting reason clears in one audit |
