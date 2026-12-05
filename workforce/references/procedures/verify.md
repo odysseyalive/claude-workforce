@@ -420,7 +420,9 @@ system prompt, so without this row an org can report every finding as an open pr
 nothing says so. `audit` Step 5d is its fix. **The stamp is what makes staleness a finding instead of an unknown**:
 where it is present and older than the installed `WORKFORCE-VERSION` (`references/version.md`), report
 the handbook as authored under superseded doctrine — the state two contract releases sat in,
-template-only across every deployed org, with nothing anywhere able to say so.
+template-only across every deployed org, with nothing anywhere able to say so. **A handbook with a
+`<!-- passages: ... -->` line is read by its passages instead**, never by its stamp, which the audit
+fast path does not move: `wf-conform` names each passage `wf-passages` does not read as current.
 
 ### BLOCKING — a failure is not discounted by naming a class
 
