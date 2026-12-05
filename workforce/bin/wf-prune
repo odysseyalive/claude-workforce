@@ -448,7 +448,7 @@ def stamp_queue_files(root):
             finished, names = False, []
             try:
                 data = json.loads(text)
-            except ValueError:
+            except (ValueError, RecursionError):
                 data = None
             if isinstance(data, dict):
                 st_ = str(data.get("status") or data.get("result") or "").lower()
@@ -1013,11 +1013,16 @@ def find_b1_files(root):
 
 
 def b1_findings(items, plan):
-    """B1, one finding per copy folder (`_container`): its duplicated items counted, and the
-    action the plan already takes on that folder. `drop` when the plan deletes copies in it,
-    `keep` with the plan's reasons when it keeps them all (held, open job, eval-cited, this
-    run), `propose` when the folder lies outside the delete root. An item with no live copy
-    anywhere is counted apart: dropping every copy of it loses it."""
+    """(findings, summary): B1 per copy folder (`_container`), its duplicated items counted,
+    and the action the plan already takes on that folder: `drop` when the plan deletes copies
+    in it, `keep` when it keeps them all (held, open job, eval-cited, this run), `propose`
+    when the folder lies outside the delete root. An item with no live copy anywhere is
+    counted apart (`copy_only`): dropping every copy of it loses it.
+
+    Only a drop or propose folder holding such an item is a finding, because only it gives a
+    curation reader something to read. The rest are counted in `summary`: `kept`, folders
+    per keep reason, and `live_copied`, drop and propose folders whose every item is in a
+    live file. Measured 2026-12-04: 773 copy folders on one project, 259 of them a finding."""
     drop = {d["path"] for d in plan.drop}
     keep = {k["path"]: k["reason"] for k in plan.keep}
 
@@ -1041,6 +1046,7 @@ def b1_findings(items, plan):
         k = g["keys"].setdefault((it["kind"], it["key"]), {"bytes": 0, "live": it["live"]})
         k["bytes"] += it["bytes"]
     out = []
+    summary = {"kept": {}, "live_copied": {"drop": 0, "propose": 0}}
     for cont, g in sorted(by.items()):
         copies = sorted(_posix(c) for c in g["copies"])
         nfile = sum(1 for kind, _k in g["keys"] if kind == "file")
@@ -1049,14 +1055,23 @@ def b1_findings(items, plan):
         live = sorted({_posix(v["live"][0]) for v in g["keys"].values() if v["live"]})
         kept = {}
         if cont.startswith(_posix(WORK_REL) + "/") or cont.startswith(_posix(JOBS_REL) + "/"):
-            covered = [c for c in copies if under(c, drop)]
+            covered = False
             for c in copies:
-                if not under(c, drop):
+                if under(c, drop):
+                    covered = True
+                else:
                     r = keep.get(under(c, keep) or "", "not in the plan")
                     kept[r] = kept.get(r, 0) + 1
             action = "drop" if covered else "keep"
         else:
             action = "propose"
+        if action == "keep":
+            for r in kept:
+                summary["kept"][r] = summary["kept"].get(r, 0) + 1
+            continue
+        if not copy_only:
+            summary["live_copied"][action] += 1
+            continue
         n = len(g["keys"])
         sig = (f"{n} duplicated item(s) ({nfile} byte-identical file(s), {nquote} quote(s)) "
                f"in {len(copies)} file(s); {n - copy_only} also in a live file")
@@ -1070,7 +1085,7 @@ def b1_findings(items, plan):
             "action": action,
             "detail": {"items": n, "files": nfile, "quotes": nquote, "copy_only": copy_only,
                        "copies": len(copies), "live": live[:5], "kept": kept}})
-    return out
+    return out, summary
 
 
 def find_text_patterns(root, texts):
@@ -1192,7 +1207,7 @@ def work_texts(root):
 def _prompt_bytes(text):
     try:
         data = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return 0
     total = 0
     stack = [(None, data)]
@@ -1642,8 +1657,8 @@ def build(root, args, now):
     plan = classify(root, now, hold_s, args.current_run)
     texts = text_files(root)
     text_found, quote_items = find_text_patterns(root, texts)
-    findings = b1_findings(find_b1_files(root) + quote_items, plan) + text_found \
-        + find_b6_b7(root, plan)
+    b1, b1_summary = b1_findings(find_b1_files(root) + quote_items, plan)
+    findings = b1 + text_found + find_b6_b7(root, plan)
     b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
                              "principles": args.principles_ceiling})
     findings += b8
@@ -1667,6 +1682,8 @@ def build(root, args, now):
         "outcomes": [{"id": o["id"], "report": o["report"], "line": o["line"]}
                      for o in sorted(plan.outcomes, key=lambda o: o["id"])],
         "findings": findings,
+        "b1_kept": b1_summary["kept"],
+        "b1_live_copied": b1_summary["live_copied"],
         "context": ctx,
     }
     doc["plan"] = {"digest": digest(plan.drop), "units": len(plan.drop),
@@ -1731,6 +1748,11 @@ def print_report(doc):
         print(f"  {pat}  {len(fs)} finding(s), {_mb(sum(f['bytes'] for f in fs))}")
         for f in sorted(fs, key=lambda x: -x["bytes"])[:3]:
             print(f"      [{f['action']}] {f['path']}: {f['signal']}")
+        if pat == "B1":
+            lc, kc = doc["b1_live_copied"], doc["b1_kept"]
+            print(f"      not listed: {lc['drop']} folder(s) to drop and {lc['propose']} to "
+                  f"propose whose every item is in a live file; kept by the plan: "
+                  + (", ".join(f"{r} {n}" for r, n in sorted(kc.items())) or "none"))
     ctx = doc.get("context")
     if ctx:
         lim = ctx["ceilings"]
@@ -1742,7 +1764,7 @@ def execute(root, args, now):
     try:
         with open(args.plan, encoding="utf-8") as fh:
             shown = json.load(fh)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         print(f"wf-prune: --plan unreadable: {exc}", file=sys.stderr)
         return 2
     before = build(root, args, now)
