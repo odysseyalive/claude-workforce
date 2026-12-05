@@ -4,7 +4,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 
 ## Contract
 - **Runs it:** the main session. Curation readers are plain subagents it dispatches, one per
-  source kind (§ P3), each writing `<run-dir>/prune-<kind>/OUTPUT.md`.
+  slice of at most 25 findings of one pattern (§ P3), each writing
+  `<run-dir>/prune-<pattern>-<k>/OUTPUT.md` from the brief in `step-6p-curate-brief.md`.
 - **Reads:** `wf-prune --root <root> --json`, which reads `.claude/workforce/{work,jobs,issues,evals}`,
   stamp and queue folders under `.claude/`, root-level `HANDOFF*.md`, the git index, and the
   project's text files; `wf-context` per spawn.
@@ -14,11 +15,11 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   index untracked.
 - **Waits for:** Step 6c, the sweep. By then Step 5f and Step 6b have written every eval set this
   run seeds, so every eval-cited capture is already cited.
-- **Runs beside it:** its curation readers.
+- **Runs beside it:** nothing. Its curation readers are P3, and P5 waits for every one of them.
 - **Asks the user:** one call with up to three objects (`audit-setup.md` § The question budget):
-  delete, untrack, rewrite history. Headless, `--review` and `--quick` ask nothing and write
-  nothing: the step runs display-only and prints the plan. A run the user does not answer is
-  display-only too.
+  delete, untrack, rewrite history, asked only once P3's gate has passed. Headless, `--review` and
+  `--quick` dispatch no reader, ask nothing and write nothing: the step runs display-only and
+  prints the plan. A run the user does not answer is display-only too.
 - **Owes the release gate:** a curated rule written into a handbook is an amendment through
   `procedures/amend.md`, probed like any other. A principles rewrite is restamped with `wf-stamp
   --directives --execute --restamp --file .claude/skills/operating-principles/SKILL.md --authority
@@ -51,26 +52,68 @@ Execution Summary as they are.
 ### P2 — Classify
 
 `wf-prune` decides it and its docstring names every reason. **KEEP:** eval-cited captures (a
-citation that resolves to nothing keeps its whole run), open jobs and the runs their JOB.md names,
-anything held by a live session (the handoff skill's held test), this run, runs an unfinished
+citation that resolves to nothing keeps its whole run), open jobs, the runs and jobs any JOB.md of
+an open job names, its nested `from-*` ones included (`open-job-ref`), anything held by a live session (the handoff skill's held test), this run, runs an unfinished
 queue entry names, `*.spawn` edges and `probe-verdicts.*`, `staging/` undo trees, reports of an
 employee that owns records and has no eval set yet (Step 5f counts them), and the newest final
-report of each closed run until a later prune finds its outcome line. **DROP:** everything else in
+report of each closed run until a later prune finds its outcome line, and the folders P3 could
+not curate (`uncurated`). **DROP:** everything else in
 a closed run or closed job, loose files at `work/`'s top level, and `from-*` folders nested below
 depth 1. **PROPOSE:** finished stamp and queue files, and root-level handoffs. These lie outside
 the delete root, so the tool or the user that owns them removes them. Each closed run's outcome
 line is built from its report's verdict line or first heading, never from a transcript, in the
 format `- YYYY-MM-DD <job-id>: <what changed>, <where> (<decision pointer>)`.
 
-### P3 — Curate before anything is deleted
+### P3 — Curate before anything is deleted: a gate P5 waits on
 
 **Nothing of value is lost, and nothing is filed twice.** The script enumerates and tags. Deciding
-what is still worth keeping is judgement, and readers make it. Dispatch one plain subagent per
-source kind present in `findings.json`. Each reads only its findings' paths and writes
-`<run-dir>/prune-<kind>/OUTPUT.md`. For each item it lists the text to keep, its destination, a
-check that the destination does not already hold that text, and the path that will be dropped.
-The main session reads every proposal. A proposal reaches its destination only on the user's yes
-in P5.
+what is still worth keeping is judgement, and readers make it. **Curation finishes in this run,
+before P5 renders.** Never offer, recommend or plan deferring the curation or the delete to a later
+audit: the cleanup finishes in the run that found it.
+
+1. **Slice `findings.json`.** Group its findings by pattern. B1, B6 and B7 findings are folders,
+   and a folder listed under more than one of them is read once, in the first of B1, B6, B7 that
+   lists it, with every pattern's signal. Within a pattern put the `recent: true` findings first,
+   then the rest by path. Cut each pattern into slices of at most **25** findings. Each slice is
+   one reader: input `<run-dir>/prune/<pattern>-<k>.json`, output
+   `<run-dir>/prune-<pattern>-<k>/OUTPUT.md`. *Why 25:* a folder reader checks every item by hash
+   and by name. One project measured 1,461 copy-only items in 228 B1 folders (2026-12-05), about
+   6.4 a folder, so 25 folders is about 160 items, a list one reader finishes in one context.
+   Those 228 folders are 10 readers, and that run's 1,034 distinct findings are 47. When the
+   session's remaining spawns (`references/platform.md` fact 8, the session total less the spawns
+   this session has made) cannot hold every reader twice, raise the slice size until they can. A
+   reader is never dropped to fit.
+2. **Fill the brief.** Build the live hash index once, every file outside `work/`, `jobs/` and
+   `.git/`:
+
+   ```bash
+   cd "$ROOT" && find . \( -path ./.git -o -path ./.claude/workforce/work -o -path ./.claude/workforce/jobs \) -prune -o -type f -print0 | xargs -0 sha256sum > <run-dir>/prune/live-sha256.txt
+   ```
+
+   Then build the destination list (`step-6p-curate-brief.md` § Destinations). Each reader's
+   order is that brief with its per-run fields filled: root, run id, the REQUEST, its input and
+   output paths, the index and the destinations.
+3. **Dispatch in waves.** Plain subagents, as many at once as the concurrent cap allows
+   (`references/platform.md` fact 8). The cap sizes a wave and never defers a reader: the next
+   reader goes out as one returns, until every slice has gone.
+4. **The gate.** A reader has reported when its OUTPUT.md is on disk and its summary line reads
+   `read <m> of <m>`, its whole input. The main session reads every OUTPUT.md. A reader that
+   returns without one, or with fewer read than its input, is dispatched once more with the same
+   order. If it fails again, every folder of its slice is written, one path a line, to
+   `<run-dir>/prune/uncurated.txt` and stays this run as KEEP `uncurated`, with the reader and how
+   it failed named in P5's table. An uncurated folder is never deleted, and never offered for
+   deletion at a later audit as a choice. A failed reader of a non-folder pattern (B2-B5, B8)
+   leaves its findings unproposed this run, named the same way; nothing of theirs is deleted.
+5. **Re-plan.** Once every reader has reported or been named uncurated:
+
+   ```bash
+   touch <run-dir>/prune/uncurated.txt
+   "$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --uncurated <run-dir>/prune/uncurated.txt --plan-out <run-dir>/prune/plan.json
+   ```
+
+   This is the plan P5 shows and executes.
+
+A proposal reaches its destination only on the user's yes in P5.
 
 | Pattern | Detect signal (`wf-prune`) | Curate: extract | Destination | Dropped |
 |---|---|---|---|---|
@@ -94,22 +137,32 @@ draft, names the sections it moves out, and says where each one goes.
 
 ### P5 — Show, back up once, delete on the yes
 
-Show the producer one table: the bytes and files reclaimable, what survives and why (the PLAN block),
-and each curated text **beside the path it comes from**. Then ask, in one `AskUserQuestion` call
-whose question text carries the numbers:
+P5 renders only after P3's gate has passed: every reader's OUTPUT.md is on disk and read, or its
+slice is named uncurated. Show the producer one table: the bytes and files reclaimable, what
+survives and why (the PLAN block of P3's re-plan, `uncurated` rows with their reader and reason),
+and each KEEP-HOME item **beside the path it comes from**, with its destination. Then ask, in one
+`AskUserQuestion` call whose question text carries the numbers:
 
-1. **Delete** — "Back up and delete <units> entries, <files> files, <MB> under work/ and jobs/;
-   <keep> files stay. Curated texts are filed first." Options: delete with backup · don't delete.
+1. **Delete** — "Curation is done: <h> items will be filed in their homes first. Back up and
+   delete <units> entries, <files> files, <MB> under work/ and jobs/; <keep> files stay." Exactly
+   two options, in this order:
+   - **Back up, file the curated items, and delete** (recommended: the user asked for the
+     cleanup)
+   - **Don't delete**
+
+   The session adds no other option. In particular it never offers or recommends deferring the
+   curation or the delete to a later audit: the cleanup finishes in this run.
 2. **Untrack** — only where git tracks files under `work/`: "Stop tracking <n> files under
    .claude/workforce/work/ (<k> eval-cited captures stay tracked)." Options: untrack · keep
    tracked.
 3. **History rewrite** — only with object 2: "Also remove them from git history? This rewrites
    every commit hash; the command is printed, never run." Options: no (default) · print the command.
 
-On **delete**: file each curated text in its home (a handbook through `procedures/amend.md`), then:
+On **delete**: file each KEEP-HOME item in its home (a handbook through `procedures/amend.md`),
+then:
 
 ```bash
-"$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --execute --plan <run-dir>/prune/plan.json
+"$WF/bin/wf-prune" --root "$ROOT" --current-run <run-id> --uncurated <run-dir>/prune/uncurated.txt --execute --plan <run-dir>/prune/plan.json
 ```
 
 It classifies again and deletes only units that are in the plan the user saw and are still DROP. It

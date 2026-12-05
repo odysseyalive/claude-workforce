@@ -23096,7 +23096,7 @@
     "want": [
       "B1  1 finding(s)",
       "[propose] .claude/workforce/staging/tree-a: 2 duplicated item(s) (2 byte-identical file(s), 0 quote(s)) in 3 file(s); 1 also in a live file, 1 only in copy folders",
-      "not listed: 0 folder(s) to drop and 0 to propose whose every item is in a live file; kept by the plan: open-job 1"
+      "not listed: 0 folder(s) to drop and 0 to propose whose every item is in a live file; kept by the plan: open-job-ref 1"
     ],
     "not": [
       "config/staging",
@@ -23370,6 +23370,92 @@
       "Traceback",
       "RecursionError"
     ]
+  },
+  "prune-open-job-ref-nested-and-bare": {
+    "_why": "WORK BEHIND AN OPEN HANDOFF IS NOT DROPPED (audit run of 2026-12-05, 1.106.0). The open handoff named its mask run only in the JOB.md of a `from-*` folder it had folded in, and named another run by its bare id; the plan read only the top JOB.md, by `work/` path, so both runs were DROP. Every JOB.md under an open job counts, the nested ones too, by path or by a bare name that holds a digit: run-mask-20261203 (path, nested JOB.md), run-bare-20261202 (bare id, top JOB.md) and the consumed job handoff-20261101-0900 (`jobs/` path) are KEEP open-job-ref. Still DROP: `work/probe`, whose name the JOB.md holds only as an ordinary word, and run-old-20261001, which only a consumed job names.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0",
+      "--json"
+    ],
+    "exit": 0,
+    "want": [
+      "\"path\": \".claude/workforce/work/run-mask-20261203\",\n   \"reason\": \"open-job-ref\"",
+      "\"path\": \".claude/workforce/work/run-bare-20261202\",\n   \"reason\": \"open-job-ref\"",
+      "\"path\": \".claude/workforce/jobs/handoff-20261101-0900\",\n   \"reason\": \"open-job-ref\"",
+      "\"owner\": \"probe\",\n   \"path\": \".claude/workforce/work/probe\"",
+      "\"owner\": \"run-old-20261001\",\n   \"path\": \".claude/workforce/work/run-old-20261001\"",
+      "\"owner\": \"handoff-20261001-0900\",\n   \"path\": \".claude/workforce/jobs/handoff-20261001-0900\""
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "prune-b1-recent-copy-folder": {
+    "_why": "A RECENT COPY FOLDER IS FLAGGED AND READ FIRST, NOT KEPT (audit run of 2026-12-05, 1.106.0). Its curate pass had 228 copy folders and no order, and runs from the two days before sat among months-old ones. A drop folder whose newest file is under RECENT_DAYS (7) old says `recent` and is listed ahead of larger, older ones; run-aged, every file 10 days old, holds more bytes and sorts first by name, and carries no flag. Both stay DROP: a reader decides, never the age.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0"
+    ],
+    "mtime": {
+      ".claude/workforce/work/run-new/proof/mask.dat": 7200,
+      ".claude/workforce/work/run-new/proof/before/mask.dat": 7200,
+      ".claude/workforce/work/run-aged/proof/pic.dat": 864000,
+      ".claude/workforce/work/run-aged/proof/before/pic.dat": 864000
+    },
+    "exit": 0,
+    "want": [
+      "B1  2 finding(s)",
+      "1 only in copy folders; recent: newest file 0 day(s) old\n      [drop] .claude/workforce/work/run-aged: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 2 file(s); 0 also in a live file, 1 only in copy folders\n",
+      "recent: 1 folder(s) with a file under 7 days old, listed first",
+      "| DROP (reclaimable) | 2 |"
+    ],
+    "not": [
+      "run-aged: 1 duplicated item(s) (1 byte-identical file(s), 0 quote(s)) in 2 file(s); 0 also in a live file, 1 only in copy folders; recent",
+      "Traceback"
+    ]
+  },
+  "prune-uncurated-folder-stays": {
+    "_why": "A FOLDER NO READER CURATED IS NEVER DELETED (audit Step 6p P3). A curation reader that fails twice leaves its folders uncurated, and they stay this run: `--uncurated` names them, the plan keeps every unit at, under or above them as KEEP uncurated, and `--execute` against a plan that still lists them deletes only the rest, says why it left each one, and writes no outcome line for a run it kept.",
+    "script": "wf-prune",
+    "args": [
+      "--hold-minutes",
+      "0",
+      "--execute",
+      "--plan",
+      "${TREE}/.claude/prune-plan.json",
+      "--uncurated",
+      "${TREE}/.claude/uncurated.txt"
+    ],
+    "exit": 0,
+    "want": [
+      "EXECUTED  backup",
+      "outcome lines written 1; units deleted 1; 1 files",
+      "LEFT .claude/workforce/work/run-b: kept, uncurated"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/work/run-a": {
+        "absent": true
+      },
+      ".claude/workforce/work/run-b/notes.txt": {
+        "want": [
+          "run-b scratch"
+        ]
+      },
+      ".claude/workforce/outcomes.md": {
+        "once": [
+          "run-a: closed with no report"
+        ],
+        "not": [
+          "run-b"
+        ]
+      }
+    }
   },
   "orgchart-open-edge-wave-table-pass": {
     "_why": "AN OPEN EDGE IS CLOSED BY A LATER TABLE OF ITS OWN RUN (2026-12-04). m-second's `_2` probe edge opened at 11:00 and never got a `closed:` line; the run's wave `-w2` recorded both probes PASS in a table laid out `handbook / round / verdict / note`. The table is timed from the run's start, so on 1.105.0 it could never supersede the edge, its round column was read as the verdict, and the wave dir was a run of its own: m-second charted `probe pending`. Fixed, the wave is the run, the header names the verdict column, and the table (written after the edge, two rows for two edges) closes the edge.",
