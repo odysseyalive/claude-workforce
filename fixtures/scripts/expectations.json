@@ -23370,5 +23370,130 @@
       "Traceback",
       "RecursionError"
     ]
+  },
+  "orgchart-open-edge-wave-table-pass": {
+    "_why": "AN OPEN EDGE IS CLOSED BY A LATER TABLE OF ITS OWN RUN (2026-12-04). m-second's `_2` probe edge opened at 11:00 and never got a `closed:` line; the run's wave `-w2` recorded both probes PASS in a table laid out `handbook / round / verdict / note`. The table is timed from the run's start, so on 1.105.0 it could never supersede the edge, its round column was read as the verdict, and the wave dir was a run of its own: m-second charted `probe pending`. Fixed, the wave is the run, the header names the verdict column, and the table (written after the edge, two rows for two edges) closes the edge.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 1 · NOT-RELEASED 0"
+    ],
+    "not": [
+      "probe pending",
+      "Traceback"
+    ]
+  },
+  "orgchart-open-edge-emp-day-pass": {
+    "_why": "AN EMP RELEASE RECORD OF THE SAME RUN CLOSES AN OPEN EDGE (2026-12-04). m-second's `_2` edge is open since 11:00; its EMP Release Record cites `work/audit-20261129T090000Z/` and is dated by day only, so its time started before the edge and on 1.105.0 it never superseded it (`probe pending`). Fixed, the EMP file, written after the edge opened and citing the edge's run, closes it.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 1 · NOT-RELEASED 0"
+    ],
+    "not": [
+      "probe pending",
+      "Traceback"
+    ]
+  },
+  "orgchart-open-edge-other-run-pass-pending": {
+    "_why": "THE CONTROL: A PASS FROM ANOTHER, EARLIER RUN NEVER CLOSES AN OPEN EDGE (R210 kept, 2026-12-04). m-second's `_2` edge in audit-20261129T090000Z is open; its EMP Release Record, a file written after the edge (checkout time), says PASS for audit-20261101T090000Z. It is another run, so the edge stays pending. Passes on 1.105.0 by design; the planted defect is the same-run test dropped from `_close_superseded`, which charts PASS.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 0 · NOT-RELEASED 1",
+      "NOT-RELEASED: m-second"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "orgchart-open-edge-table-row-missing-pending": {
+    "_why": "THE STALE-ROW CONTROL (2026-12-04). The run's table holds one PASS row for m-second, the first probe's, and the run has two probe edges to it, the second still open. The file's mtime is its last write, which can follow the open edge while no row records that probe, so a table closes an open edge only when it holds as many rows for the handbook as the run has probe edges. Planted defect: the row count dropped, which charts PASS with the re-probe still out.",
+    "script": "wf-org-chart",
+    "args": [
+      "--date",
+      "2026-11-29",
+      "--harness",
+      "2.1.0"
+    ],
+    "exit": 0,
+    "want": [
+      "release     PASS 0 · NOT-RELEASED 1",
+      "NOT-RELEASED: m-second"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "due-unreleased-handbook-named": {
+    "_why": "WF-DUE READS RELEASE STATE FROM THE CHART'S OWN READER (2026-12-04). The flat org that says NO AUDIT NEEDED, plus a probe of eng-writer opened on 2026-12-01 and never closed, later than its EMP PASS. wf-org-chart charts it `probe pending`; 1.105.0's wf-due had no release reading at all and said NO AUDIT NEEDED. Fixed, it names the handbook and its state.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 2,
+    "want": [
+      "AUDIT NEEDED",
+      "NOT-RELEASED 1 (eng-writer)"
+    ],
+    "not": [
+      "NO AUDIT NEEDED",
+      "eng-tester",
+      "Traceback"
+    ]
+  },
+  "due-bloat-drop-set": {
+    "_why": "BLOAT IS A REASON AN AUDIT IS DUE (2026-12-04). The flat org that says NO AUDIT NEEDED, plus a closed run ten days old holding three scratch files wf-prune's classifier puts in its DROP set, over the project's own `bloat-due-files: 2`. 1.105.0's wf-due never looked, so audit Step 6p never ran on a project with current handbooks. Fixed, it prints the BLOAT line with the count and routes to the prune path.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 2,
+    "mtime": {
+      ".claude/workforce/work/audit-20261101T090000Z/audit-to-probe-eng-tester.spawn": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-eng-tester/scratch.txt": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-eng-tester/notes.txt": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-eng-tester/render.log": 864000
+    },
+    "want": [
+      "BLOAT  3 file(s)",
+      "PRUNE PATH"
+    ],
+    "not": [
+      "NO AUDIT NEEDED",
+      "Traceback"
+    ]
+  },
+  "due-bloat-keep-only-quiet": {
+    "_why": "THE CONTROL: WHAT A PRUNE KEEPS IS NEVER BLOAT (2026-12-04). The same old closed run after a prune: its edge, its verdict table and its final report, all KEEP in wf-prune's classifier, three files over the same `bloat-due-files: 2`. A count of old folders or their files would fire here forever; the DROP set is empty, so NO AUDIT NEEDED. Planted defect: counting every file of a folder older than the latest audit.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 0,
+    "mtime": {
+      ".claude/workforce/work/audit-20261101T090000Z/audit-to-probe-eng-tester.spawn": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-verdicts.tsv": 864000,
+      ".claude/workforce/work/audit-20261101T090000Z/probe-eng-tester/OUTPUT.md": 864000
+    },
+    "want": [
+      "NO AUDIT NEEDED"
+    ],
+    "not": [
+      "BLOAT",
+      "Traceback"
+    ]
   }
 }
