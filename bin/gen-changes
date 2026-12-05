@@ -46,6 +46,7 @@ Regenerating from history rather than appending means the record cannot rot: it 
 projection of the commits, and a maintainer who forgets to write an entry has not
 created a gap, because there is no entry to write.
 """
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
@@ -533,8 +534,78 @@ def working_version():
         return None
 
 
+IMMUTABLE_REL = "workforce/.immutable.sha"
+
+
+def immutable_drift():
+    """Every way `workforce/.immutable.sha` disagrees with the shipped blocks, as lines.
+
+    THE SIDECAR HAD NO CHECKER after `bin/check` was retired (2026-10-14), and it went stale
+    for a release. 1df01df9 and 02a23466 (2026-11-29/30) reworded the `## Directives` block
+    of `references/directives.md` on purpose and nobody restamped it, so 1.108.2 shipped a
+    stamp of text it no longer held. A host that keeps the shipped copy in its own sidecar
+    then failed `wf-conform` with `stamped sha256:99b22ab04999 is gone` (customer DEF-Q-019).
+    This runs at every release, because `wrap` Step 3 runs this generator every time.
+
+    THE SHIPPED SET IS `manifest.txt`'s, and the hashing is `wf-conform`'s own `BLOCK_RX`
+    and `normalize`, imported, so the stamp is checked the way a host reads it. Both
+    directions: a stamped text a file no longer holds, and a shipped block with no row."""
+    conform = _sibling("wf-conform")
+    stamped, problems = {}, []
+    try:
+        with open(os.path.join(ROOT, IMMUTABLE_REL), encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        return [f"{IMMUTABLE_REL} cannot be read ({exc})"]
+    for line in lines:
+        if not line.strip() or line.startswith("#"):
+            continue
+        m = re.match(r"^([0-9a-f]{64})  (\S+)(?:  .*)?$", line)
+        if not m:
+            problems.append(f"malformed row {line[:70]!r}: <sha256>  <path>  <label>")
+            continue
+        stamped.setdefault(m.group(2), set()).add(m.group(1))
+    shipped = set()
+    with open(os.path.join(ROOT, "manifest.txt"), encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            # A `retired` row names a file the installers delete, not one they ship.
+            if (line and not line.startswith("#") and line.split()[0] != "retired"
+                    and line.split()[-1].endswith(".md")):
+                shipped.add(line.split()[-1])
+    for rel in sorted(shipped | set(stamped)):
+        try:
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            problems.append(f"{rel}: {'stamped' if rel in stamped else 'shipped'}, and cannot "
+                            f"be read ({exc.__class__.__name__})")
+            continue
+        found = {hashlib.sha256(conform.normalize(m.group(1)).encode("utf-8")).hexdigest()
+                 for m in conform.BLOCK_RX.finditer(text)}
+        want = stamped.get(rel, set())
+        for d in sorted(want - found):
+            problems.append(f"{rel}: stamped sha256:{d[:12]}… is no longer in the file")
+        for d in sorted(found - want):
+            problems.append(f"{rel}: block sha256:{d} has no row")
+        if rel not in shipped:
+            problems.append(f"{rel}: stamped, and manifest.txt does not ship it")
+    return problems
+
+
 def main():
     execute = "--execute" in sys.argv
+    # BEFORE ANYTHING IS READ OR WRITTEN, in both modes: a release must not ship a stamp of
+    # text it does not hold. Restamp a row only after `git log` shows the edit was meant.
+    drift = immutable_drift()
+    if drift:
+        print(f"gen-changes: {IMMUTABLE_REL} disagrees with the shipped blocks — nothing "
+              f"written. A host's sidecar compares against this file:")
+        for p in drift:
+            print(f"  ✗ {p}")
+        print("  Recompute a row with wf-conform's BLOCK_RX and normalize, after `git log` "
+              "on the file shows the change was intended.")
+        return 1
     rels = releases()
     if not rels:
         print("no releases found — is this a git checkout?")
