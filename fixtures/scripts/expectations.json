@@ -25009,5 +25009,179 @@
         "unchanged": true
       }
     }
+  },
+  "due-size-handbook-over-ceiling": {
+    "_why": "A SIZE OVER ITS CEILING IS A REASON (user, of 1.105.0-1.109.0: workforce was \"adding a bunch of content verbatim to index files via skills, etc that weren't being maintained and optimized ... so that they were context hogs\"). The quiet flat org with eng-writer grown by a dated case history to 1,636 B over the project's `context-ceiling-handbook: 1 KB`. On 1.109.0 this was a note and the answer NO AUDIT NEEDED, so Step 6p never proposed the trim. Fixed, it is a BLOAT line on the prune path.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 2,
+    "want": [
+      "AUDIT NEEDED",
+      "BLOAT  1 context size(s) over their ceiling",
+      "handbook eng-writer at 1,636 B, over 1,024 B",
+      "PRUNE PATH"
+    ],
+    "not": [
+      "NO AUDIT NEEDED",
+      "Traceback"
+    ]
+  },
+  "due-size-answered-quiet": {
+    "_why": "THE SIZE REASON CLEARS ON THE USER'S ANSWER. The same tree after Step 6p recorded `wf-context --json` as `prune/context.json` once the user answered P5, with no size changed since: NO AUDIT NEEDED, and a note names the size kept by that answer. Planted defect: no record read, so it asks forever.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 0,
+    "before": [
+      {
+        "script": "wf-context",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--json",
+          "${TREE}/.claude/workforce/work/audit-20261205T090000Z/prune/context.json",
+          "--quiet"
+        ]
+      }
+    ],
+    "want": [
+      "NO AUDIT NEEDED",
+      "handbook eng-writer at 1,636 B, over 1,024 B. Kept at the user's answer in audit-20261205T090000Z"
+    ],
+    "not": [
+      "BLOAT",
+      "Traceback"
+    ]
+  },
+  "due-size-answered-then-fast-path-quiet": {
+    "_why": "A LATER AUDIT THAT NEVER REACHED 6P DOES NOT RE-ASK. The answered tree plus a newer fast-path audit run with no `prune/`. Reading only the latest audit, as the `tracked` reason does, would find no record and fire again with nothing grown. The record is read from the newest audit that holds one.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 0,
+    "before": [
+      {
+        "script": "wf-context",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--json",
+          "${TREE}/.claude/workforce/work/audit-20261205T090000Z/prune/context.json",
+          "--quiet"
+        ]
+      }
+    ],
+    "want": [
+      "NO AUDIT NEEDED",
+      "Kept at the user's answer in audit-20261205T090000Z"
+    ],
+    "not": [
+      "BLOAT",
+      "Traceback"
+    ]
+  },
+  "due-size-grown-fires": {
+    "_why": "A SIZE THAT GROWS AFTER THE ANSWER IS A REASON AGAIN. The answered tree, then eng-writer gains six more dated lines (1,636 B to 2,086 B): BLOAT again, naming the new size.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 2,
+    "before": [
+      {
+        "script": "wf-context",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--json",
+          "${TREE}/.claude/workforce/work/audit-20261205T090000Z/prune/context.json",
+          "--quiet"
+        ]
+      },
+      {
+        "copy": "stage/eng-writer-grown.md",
+        "path": ".claude/agents/eng-writer.md"
+      }
+    ],
+    "want": [
+      "AUDIT NEEDED",
+      "handbook eng-writer at 2,086 B, over 1,024 B",
+      "PRUNE PATH"
+    ],
+    "not": [
+      "NO AUDIT NEEDED",
+      "Kept at the user's answer",
+      "Traceback"
+    ]
+  },
+  "due-size-claude-md-over": {
+    "_why": "THE PROJECT CLAUDE.md HAS A CEILING. Every spawn pays it with no opt-out. The quiet flat org with an 18,481 B CLAUDE.md, most of it a dated history, over the 16,384 B default: BLOAT on the prune path.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 2,
+    "want": [
+      "AUDIT NEEDED",
+      "project CLAUDE.md at 18,481 B, over 16,384 B",
+      "PRUNE PATH"
+    ],
+    "not": [
+      "NO AUDIT NEEDED",
+      "Traceback"
+    ]
+  },
+  "due-size-under-ceiling-quiet": {
+    "_why": "THE CONTROL: UNDER EVERY CEILING, NO REASON. The 1,636 B handbook under the project's `context-ceiling-handbook: 4 KB`: NO AUDIT NEEDED and no size note, as before.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 0,
+    "want": [
+      "NO AUDIT NEEDED"
+    ],
+    "not": [
+      "BLOAT",
+      "Per-spawn size",
+      "Traceback"
+    ]
+  },
+  "due-size-shipped-skill-workforce-side": {
+    "_why": "tt-dev's shape (1.109.0, root=$HOME): operating-principles preloaded at 21.8 KB over 15 KB, security-evaluator preloaded at 69,199 B, and that spawn's standing total far over. wf-due said NO AUDIT NEEDED with a note. Now the principles, a project skill (triage-playbook) and the spawn total are BLOAT, while the shipped security-evaluator is a workforce-side size defect note, never a reason no audit could clear.",
+    "script": "wf-due",
+    "args": [],
+    "exit": 2,
+    "want": [
+      "BLOAT  3 context size(s)",
+      "preloaded skill operating-principles at 21,789 B, over 15,360 B; preloaded skill triage-playbook at 17,572 B, over 16,384 B; eng-writer's standing total at",
+      "WORKFORCE-SIDE SIZE DEFECT  preloaded skill security-evaluator at 69,199 B, over 16,384 B, preloaded by eng-writer",
+      "PRUNE PATH"
+    ],
+    "not": [
+      "NO AUDIT NEEDED",
+      "Traceback"
+    ]
+  },
+  "prune-b8-claude-md": {
+    "_why": "B8 CARRIES THE PROJECT CLAUDE.md, so Step 6p dispatches a reader to propose its trim. The 18,481 B CLAUDE.md over the 16,384 B default is a curate finding; the small handbooks are not.",
+    "script": "wf-prune",
+    "args": [],
+    "exit": 0,
+    "want": [
+      "B8  1 finding(s)",
+      "[curate] CLAUDE.md: project CLAUDE.md 18,481 B is 2,097 B over the 16,384 B ceiling"
+    ],
+    "not": [
+      ".claude/agents/eng-writer.md",
+      "Traceback"
+    ]
+  },
+  "prune-b8-shipped-skill-no-finding": {
+    "_why": "A SHIPPED PRELOAD IS NO B8 SIZE FINDING. In tt-dev's shape the principles and project-skill preloads and eng-writer's spawn total are findings on the handbooks; security-evaluator's own size is not, because the project cannot trim it.",
+    "script": "wf-prune",
+    "args": [],
+    "exit": 0,
+    "want": [
+      "B8  2 finding(s)",
+      "preloaded operating-principles 21,789 B",
+      "preloaded triage-playbook 17,572 B"
+    ],
+    "not": [
+      "preloaded security-evaluator",
+      "Traceback"
+    ]
   }
 }

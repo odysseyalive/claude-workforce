@@ -1686,17 +1686,32 @@ def find_b6_b7(root, plan):
 
 
 def find_b8(root, ceilings):
-    """Preload growth: wf-context's per-spawn bytes against the ceilings, plus quote share."""
+    """Preload growth: wf-context's per-spawn bytes against the ceilings, plus quote share.
+    A preloaded skill workforce ships is not the project's to trim, so its size alone makes no
+    finding (`wf-due` names it as a workforce-side size defect); the spawn total it swells
+    still does, since the handbook's `skills:` line is the project's. The project's own
+    `CLAUDE.md` over its ceiling is a finding of its own."""
     try:
         ctx = _sibling("wf-context")
     except Exception:  # noqa: BLE001 — a missing sibling is reported, not raised
         return [], None
     errs = []
     _ident, ident_bytes, rows = ctx.measure(root, errs)
-    lim = ctx.ceilings(root, ceilings.get("handbook"), ceilings.get("principles"))
+    lim = ctx.ceilings(root, *(ceilings.get(k) for k in ctx.CEILING_KINDS))
+    shipped = ctx.shipped_skills()
     out = []
+    for o in ctx.oversized([], ctx.project_claude_md(root, errs), lim):
+        text = _read(os.path.join(root, "CLAUDE.md")) or ""
+        qshare = sum(len(m.group(0)) for m in QUOTE_RX.finditer(text)) / max(1, len(text))
+        out.append({
+            "pattern": "B8", "id": _fid("B8", "CLAUDE.md"), "path": "CLAUDE.md", "paths": [],
+            "signal": f"project CLAUDE.md {o['bytes']:,} B is {o['bytes'] - o['ceiling']:,} B "
+                      f"over the {o['ceiling']:,} B ceiling, paid by every spawn",
+            "bytes": o["bytes"], "action": "curate",
+            "detail": {"claude_md_bytes": o["bytes"], "quote_share": round(qshare, 3),
+                       "ceilings": lim}})
     for r in rows:
-        over = ctx.over_budget(r, lim)
+        over = ctx.over_budget(r, lim, shipped, project_only=True)
         path = r.get("path") or r["employee"]
         text = _read(os.path.join(root, path)) if r.get("path") else None
         qshare = dshare = 0.0
@@ -2098,7 +2113,9 @@ def build(root, args, now):
     b1, b1_summary = b1_findings(find_b1_files(root) + quote_items, plan, root, now)
     findings = b1 + text_found + find_b6_b7(root, plan)
     b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
-                             "principles": args.principles_ceiling})
+                             "principles": args.principles_ceiling,
+                             "skill": args.skill_ceiling, "spawn": args.spawn_ceiling,
+                             "claude_md": args.claude_md_ceiling})
     findings += b8
     # A recent B1 folder is listed first, so its curation reader reads it first.
     findings.sort(key=lambda f: (f["pattern"], not f.get("recent"), f["path"], f["id"]))
@@ -2209,7 +2226,9 @@ def print_report(doc):
     if ctx:
         lim = ctx["ceilings"]
         print(f"CONTEXT  ceilings: handbook {lim['handbook']:,} B, preloaded principles "
-              f"{lim['principles']:,} B ({lim['source']})")
+              f"{lim['principles']:,} B, other preloaded skill {lim['skill']:,} B, standing "
+              f"total {lim['spawn']:,} B, project CLAUDE.md {lim['claude_md']:,} B "
+              f"({lim['source']})")
 
 
 def execute(root, args, now):
@@ -2355,6 +2374,9 @@ def main():
                                    "before the trees go: the B7 reader's KEEP items")
     ap.add_argument("--hold-minutes", type=int, default=DEFAULT_HOLD_MINUTES)
     ap.add_argument("--handbook-ceiling", type=int)
+    ap.add_argument("--skill-ceiling", type=int)
+    ap.add_argument("--spawn-ceiling", type=int)
+    ap.add_argument("--claude-md-ceiling", type=int)
     ap.add_argument("--principles-ceiling", type=int)
     ap.add_argument("--untrack-work", action="store_true")
     ap.add_argument("--history-command", action="store_true")

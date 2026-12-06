@@ -39,6 +39,8 @@ WHAT IT READS, all of it already produced by a shipped script, none of it restat
     `bin/gen-changes` writes into its record, for what a release changed OUTSIDE the
     handbook text: the org config, the record formats, the chart
   - each Core skill's state from `wf-companion.evaluate`
+  - run scratch through `wf-prune.classify`, and the per-spawn sizes and their ceilings
+    through `wf-context`, against the `prune/context.json` Step 6p records after its answer
 
 WHY THE HANDBOOK STAMPS AND NOT THE CHART'S. The chart's stamp moves on other events: `org
 index` rewrites it on every `hire`, `handbook` and `amend` without healing a handbook, and
@@ -58,7 +60,15 @@ WHAT COUNTS AS AUDIT WORK, and what does not:
            record that cannot be read, or a section REACH does not name); a handbook or chart
            with no stamp; a Core skill ABSENT, INCOMPLETE, MIGRATE or SUPPLEMENT, the states
            only `wf-companion --execute`, which audit runs, writes.
-  no       a DRIFTED region: `wf-heal` refreshes it at the next session start
+  prune    a `BLOAT` line, work only audit Step 6p does: run scratch in `wf-prune`'s DROP set,
+           a nested handoff, run scratch git tracks, and a size every spawn pays over its
+           `wf-context` ceiling (a handbook, a preloaded skill, one spawn's standing total,
+           the project's CLAUDE.md). A size the user answered for at Step 6p P5 is a note
+           until it grows past what 6p recorded then (`size_reasons`). Alone, these are the
+           prune path; beside fast-path findings, the fast path with Step 6p (its step 4a).
+  no       a preloaded skill workforce ships over its ceiling: a note naming a workforce-side
+           size defect, since the project cannot trim it and no audit could clear it.
+           A DRIFTED region: `wf-heal` refreshes it at the next session start
            (`refresh_drifted`), so nothing has to be run. UNMANAGED / NO-REGION are reported
            states audit does not change either. A record format (new records take it, filed
            ones are history), and the chart's format, which `org index` rewrites on every
@@ -315,15 +325,21 @@ def passage_findings(pw, authored_bodies, unstamped):
 NOT_RELEASED = ("NOT-RELEASED", "UNRELEASED", "NOT-PROBED")
 
 
-def latest_audit(root, chart):
-    """The newest `audit-*` run id under `work/` that is not a wave, or None."""
+def audit_runs(root, chart):
+    """The `audit-*` run ids under `work/` that are not waves, newest first."""
     work = os.path.join(root, ".claude", "workforce", "work")
     try:
         runs = [d for d in os.listdir(work) if d.startswith("audit-")
                 and chart.parent_run(d) == d and os.path.isdir(os.path.join(work, d))]
     except OSError:
-        return None
-    return max(runs, key=lambda d: (chart._run_start(d)[0], d)) if runs else None
+        return []
+    return sorted(runs, key=lambda d: (chart._run_start(d)[0], d), reverse=True)
+
+
+def latest_audit(root, chart):
+    """The newest `audit-*` run id under `work/` that is not a wave, or None."""
+    runs = audit_runs(root, chart)
+    return runs[0] if runs else None
 
 
 def release_reasons_of(root, unsure):
@@ -391,9 +407,10 @@ WORK_GIT_PREFIX = b".claude/workforce/work/"
 
 
 def bloat_reasons(root, unsure, notes):
-    """One BLOAT line per signal over its threshold, each with the measured number. The
-    per-spawn size ceilings are a note: their trims are proposals only the user accepts, so a
-    reason built on them would never clear."""
+    """One BLOAT line per signal over its threshold, each with the measured number: the DROP
+    set, nested handoffs, tracked run scratch, and the per-spawn sizes over their ceilings
+    (`size_reasons`). Each clears once Step 6p has run: the DROP set and the nesting by the
+    prune itself, the tracking and the sizes by the user's recorded answer there."""
     out = []
     try:
         prune = _sibling("wf-prune")
@@ -401,7 +418,7 @@ def bloat_reasons(root, unsure, notes):
                               tracked=False, detail=False)
     except Exception as exc:  # a reader failing is "could not tell", never "fine"
         unsure.append(f"The run scratch could not be classified ({exc}).")
-        return out
+        return out + size_reasons(root, unsure, notes)
     size = sum(d["bytes"] for d in plan.drop)
     files = sum(d["files"] for d in plan.drop)
     max_bytes, max_files = drop_limits(root)
@@ -431,23 +448,88 @@ def bloat_reasons(root, unsure, notes):
             out.append(Reason("BLOAT  git tracks files under `.claude/workforce/work/`, run "
                               "scratch the project commits; audit Step 6p offers to untrack "
                               "them.", "tracked"))
+    return out + size_reasons(root, unsure, notes)
+
+
+# A SIZE EVERY SPAWN PAYS IS AUDIT WORK TOO, for the same reason as the DROP set: only Step 6p
+# proposes its trim, and a project with current handbooks never reached 6p (user, of 1.105.0 to
+# 1.109.0: workforce was "adding a bunch of content verbatim to index files via skills, etc
+# that weren't being maintained and optimized ... so that they were context hogs"). The sizes
+# and their ceilings are `wf-context`'s (`oversized`).
+# IT CLEARS ON THE USER'S ANSWER. The trim is the user's yes or no at Step 6p P5, so once 6p
+# has recorded `wf-context --json` as `prune/context.json` after that answer, a size it
+# recorded over its ceiling is not a reason again until it grows past what it measured then.
+# The record is read from the newest audit run that holds one, not only the latest audit: a
+# fast-path run with no BLOAT line never reaches 6p, and must not re-ask a question answered.
+# A PRELOADED SKILL WORKFORCE SHIPS is not the project's to trim: `update` overwrites its copy.
+# Its size is a note naming a workforce-side defect, never a reason no audit could clear.
+SIZE_RECORD = ("prune", "context.json")
+SIZE_WHAT = {"handbook": "handbook {key}", "preload": "preloaded skill {key}",
+             "spawn": "{key}'s standing total", "claude_md": "project CLAUDE.md"}
+
+
+def size_record(root, chart):
+    """(run id, `wf-context` payload) from the newest audit run whose Step 6p recorded one,
+    or (None, None). A record that cannot be read is no record: the question is asked again."""
+    work = os.path.join(root, ".claude", "workforce", "work")
+    for run in audit_runs(root, chart):
+        path = os.path.join(work, run, *SIZE_RECORD)
+        if os.path.isfile(path) and not os.path.islink(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+                if isinstance(data, dict) and isinstance(data.get("employees"), list):
+                    return run, data
+            except (OSError, UnicodeDecodeError, ValueError, RecursionError):
+                pass
+    return None, None
+
+
+def said(o):
+    """One size as a reason or note names it."""
+    return (SIZE_WHAT[o["kind"]].format(key=o["key"])
+            + f" at {o['bytes']:,} B, over {o['ceiling']:,} B")
+
+
+def size_reasons(root, unsure, notes):
+    """One BLOAT line naming every size over its ceiling that the user has not answered for
+    at that size; a note for the ones answered, and one per shipped skill over its ceiling."""
     try:
         ctx = _sibling("wf-context")
         lim = ctx.ceilings(root)
-        rows = ctx.measure(root, [])[2]
-    except Exception:  # a note, never a reason, so an unreadable ceiling changes nothing
-        rows, lim = [], {}
-    big =sorted(((r["handbook_bytes"], r["employee"]) for r in rows
-                  if r["handbook_bytes"] > lim["handbook"]), reverse=True)
-    pre = sorted({(b, n) for r in rows for n, b in r.get("preload_sizes", {}).items()
-                  if n.endswith("principles") and b > lim["principles"]}, reverse=True)
-    if big or pre:
-        said = ([f"{len(big)} handbook(s) over {lim['handbook']:,} B, largest {big[0][1]} at "
-                 f"{big[0][0]:,} B"] if big else []) + \
-               [f"preloaded {n} at {b:,} B, over {lim['principles']:,} B" for b, n in pre]
-        notes.append("Per-spawn size: " + "; ".join(said) + ". A trim is the user's choice; "
-                     "audit Step 6p proposes one, and it is no reason to run audit.")
-    return out
+        _ident, _ib, rows = ctx.measure(root, [])
+        now = ctx.oversized(rows, ctx.project_claude_md(root, []), lim, ctx.shipped_skills())
+        run, rec = size_record(root, _sibling("wf-org-chart"))
+    except Exception as exc:  # a reader failing is "could not tell", never "fine"
+        unsure.append(f"The per-spawn sizes could not be measured ({exc}).")
+        return []
+    answered = {}
+    try:
+        for o in ctx.oversized([r for r in rec["employees"] if isinstance(r, dict)],
+                               rec.get("claude_md"), dict(rec.get("ceilings") or {})):
+            answered[(o["kind"], o["key"])] = o["bytes"]
+    except Exception:  # no record, or one this cannot read: no answer, so the question stands
+        answered = {}
+    due, kept = [], []
+    for o in now:
+        if o["shipped"]:
+            notes.append(f"WORKFORCE-SIDE SIZE DEFECT  {said(o)}, preloaded by "
+                         f"{', '.join(o['who'])}: a skill workforce ships, which the project "
+                         "cannot trim and `update` would overwrite. Workforce must shrink it; "
+                         "it is no reason to run audit.")
+        elif answered.get((o["kind"], o["key"]), -1) >= o["bytes"]:
+            kept.append(o)
+        else:
+            due.append(o)
+    if kept:
+        notes.append("Per-spawn size: " + "; ".join(said(o) for o in kept) + f". Kept at the "
+                     f"user's answer in {run}; a reason again once it grows.")
+    if not due:
+        return []
+    return [Reason(f"BLOAT  {len(due)} context size(s) over their ceiling, with no Step 6p "
+                   "answer recorded at this size: " + "; ".join(map(said, due))
+                   + ". Audit Step 6p proposes a trim.", "size",
+                   [f"{o['kind']}:{o['key']}" for o in due])]
 
 
 def is_distribution(root):
@@ -561,6 +643,8 @@ BRIEF = {
                              else _count(r.files, "run scratch file") + " to clean"),
     "nested": lambda n, r: f"handoff folders nested {r.size} deep to flatten",
     "tracked": lambda n, r: "run scratch tracked by git",
+    "size": lambda n, r: f"{n} context size{'' if n == 1 else 's'} over "
+                         f"{'its' if n == 1 else 'their'} ceiling",
 }
 
 

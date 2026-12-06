@@ -34,14 +34,22 @@ Token figures are bytes/4 and are LABELLED APPROXIMATE. This project does not sh
 a tokenizer and will not guess precisely; the ratio between layers is the finding,
 not the absolute number.
 
-CEILINGS (audit Step 6p, B8 preload growth). A handbook over 40 KB, or a preloaded
-principles skill (a `skills:` entry whose name ends in `principles`) over 15 KB, is printed
-`OVER BUDGET` with the bytes over. They are named defaults, a starting proposal rather than a
-measured optimum. A project overrides them with `context-ceiling-handbook:` and
-`context-ceiling-principles:` lines in its `.claude/workforce/org-config.md`, and one run with
-`--handbook-ceiling` / `--principles-ceiling`. Over budget is a finding with a trimmed draft
-proposed (`procedures/audit/step-6p-prune.md`), never a cut this script makes, and it changes
-no exit code.
+CEILINGS (audit Step 6p, B8 preload growth). Five sizes, each printed `OVER BUDGET` with the
+bytes over: a handbook over 40 KB; a preloaded principles skill (a `skills:` entry whose name
+ends in `principles`) over 15 KB; any other preloaded skill over 16 KB; one spawn's standing
+total (identity, routing and reference, the line printed per employee) over 64 KB; and the
+project's own `CLAUDE.md` over 16 KB. The first two are named defaults, a starting proposal
+rather than a measured optimum. The last three were MEASURED 2026-12-05 on one machine: 31
+CLAUDE.md files had a median of 4.5 KB, 28 of them at most 12.1 KB and the other three at
+18.9, 20.4 and 70.1 KB; 17 preloaded non-principles skills in 23 orgs were at most 14.4 KB or
+at least 23.1 KB; 243 spawns in those orgs were 94 under 20 KB, 55 at 40-60 KB and 13 at
+60-80 KB, with 49 over 64 KB. Each ceiling sits where its sample's bulk ends. A project
+overrides them with `context-ceiling-handbook:`, `-principles:`, `-skill:`, `-spawn:` and
+`-claude-md:` lines in its `.claude/workforce/org-config.md`, and one run with the matching
+`--*-ceiling` flag. Over budget is a finding with a trimmed draft proposed
+(`procedures/audit/step-6p-prune.md`), never a cut this script makes, and it changes no exit
+code. A preloaded skill workforce ships (`shipped_skills`) is the one size a project cannot
+trim: it is printed as a workforce-side size defect, and `oversized` marks it `shipped`.
 
 Exit codes
     0  measured
@@ -49,6 +57,7 @@ Exit codes
 
 Usage
     wf-context [--root DIR] [--json PATH] [--quiet] [--handbook-ceiling B] [--principles-ceiling B]
+               [--skill-ceiling B] [--spawn-ceiling B] [--claude-md-ceiling B]
 """
 
 import argparse
@@ -61,8 +70,13 @@ FM_RX = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 # The R7 starting proposal, named so a project can override each one by name.
 HANDBOOK_CEILING = 40 * 1024
 PRINCIPLES_CEILING = 15 * 1024
-CEILING_RX = re.compile(r"^\s*[-*]?\s*`?context-ceiling-(handbook|principles)`?\s*:\s*`?"
-                        r"(\d+)\s*(KB|KiB|B)?`?\s*$", re.M | re.I)
+# Measured 2026-12-05 (the CEILINGS paragraph above names the samples).
+SKILL_CEILING = 16 * 1024
+SPAWN_CEILING = 64 * 1024
+CLAUDE_MD_CEILING = 16 * 1024
+CEILING_KINDS = ("handbook", "principles", "skill", "spawn", "claude_md")
+CEILING_RX = re.compile(r"^\s*[-*]?\s*`?context-ceiling-"
+                        r"(handbook|principles|skill|spawn|claude-md)`?\s*:\s*`?(\d+)\s*(KB|KiB|B)?`?\s*$", re.M | re.I)
 SKILLS_RX = re.compile(r"^skills:\s*(.+)$", re.M)
 ORG_CHAIN_RX = re.compile(
     r"^[ \t]*<!-- ORG-CHAIN START.*?^[ \t]*<!-- ORG-CHAIN END -->", re.S | re.M)
@@ -138,33 +152,98 @@ def split_sections(body):
     return parts
 
 
-def ceilings(root, handbook=None, principles=None):
-    """{"handbook", "principles", "source"}: a flag, else the project's org-config.md
-    `context-ceiling-*:` line, else the named default."""
-    lim = {"handbook": HANDBOOK_CEILING, "principles": PRINCIPLES_CEILING, "source": "default"}
+def ceilings(root, handbook=None, principles=None, skill=None, spawn=None, claude_md=None):
+    """{kind: bytes for each of CEILING_KINDS, "source"}: a flag, else the project's
+    org-config.md `context-ceiling-*:` line, else the named default."""
+    lim = {"handbook": HANDBOOK_CEILING, "principles": PRINCIPLES_CEILING,
+           "skill": SKILL_CEILING, "spawn": SPAWN_CEILING, "claude_md": CLAUDE_MD_CEILING,
+           "source": "default"}
     text = read(os.path.join(root, ".claude", "workforce", "org-config.md"), []) or ""
     for kind, num, unit in CEILING_RX.findall(text):
-        lim[kind.lower()] = int(num) * (1024 if (unit or "").lower() in ("kb", "kib") else 1)
+        lim[kind.lower().replace("-", "_")] = int(num) * (
+            1024 if (unit or "").lower() in ("kb", "kib") else 1)
         lim["source"] = "org-config.md"
-    for kind, val in (("handbook", handbook), ("principles", principles)):
+    for kind, val in zip(CEILING_KINDS, (handbook, principles, skill, spawn, claude_md)):
         if val:
             lim[kind] = val
             lim["source"] = "flag"
     return lim
 
 
-def over_budget(row, lim):
-    """The ceiling lines a row breaks, each naming the bytes over. Empty when within."""
+def shipped_skills():
+    """The skill names this workforce install ships beside itself: the ones its installer
+    recorded in `.installed-external`, and, in the distribution checkout, `workforce/skills/*`.
+    A project's copy of one is overwritten by `update`, so its size is not the project's to
+    trim."""
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    names = set()
+    try:
+        names.update(n for n in os.listdir(os.path.join(base, "skills"))
+                     if os.path.isdir(os.path.join(base, "skills", n)))
+    except OSError:
+        pass
+    for line in (read(os.path.join(base, ".installed-external"), []) or "").splitlines():
+        m = re.search(r"/skills/([^/]+)/", line)
+        if m:
+            names.add(m.group(1))
+    names.discard("workforce")
+    return names
+
+
+def standing(row):
+    """What one spawn carries before its work order: identity, routing and reference."""
+    return row["identity"] + row["routing"] + row["reference"]
+
+
+def oversized(rows, claude_md, lim, shipped=frozenset()):
+    """Every size over its ceiling, one dict per (kind, key): `bytes`, `ceiling`, `who` (the
+    spawns it reaches) and `shipped` (a preloaded skill workforce ships). `claude_md` is the
+    project CLAUDE.md's bytes or None. A kind `lim` has no ceiling for, as in a record written
+    before that ceiling existed, is not measured."""
+    out = {}
+
+    def add(kind, key, size, who):
+        ceiling = lim.get("principles" if kind == "preload" and key.endswith("principles")
+                          else "skill" if kind == "preload" else kind)
+        if ceiling and size > ceiling:
+            item = out.setdefault((kind, key), {
+                "kind": kind, "key": key, "bytes": size, "ceiling": ceiling, "who": [],
+                "shipped": kind == "preload" and key in shipped})
+            item["who"] += [who] if who else []
+
+    for r in rows:
+        add("handbook", r["employee"], r["handbook_bytes"], r["employee"])
+        for name, b in sorted(r.get("preload_sizes", {}).items()):
+            add("preload", name, b, r["employee"])
+        add("spawn", r["employee"], standing(r), r["employee"])
+    if claude_md is not None:
+        add("claude_md", "CLAUDE.md", claude_md, None)
+    return list(out.values())
+
+
+def over_budget(row, lim, shipped=frozenset(), project_only=False):
+    """The ceiling lines a row breaks, each naming the bytes over. Empty when within.
+    `project_only` leaves out a shipped skill's size, which the project cannot trim."""
     out = []
-    hb = row["handbook_bytes"]
-    if hb > lim["handbook"]:
-        out.append(f"handbook {hb:,} B is {hb - lim['handbook']:,} B over the "
-                   f"{lim['handbook']:,} B ceiling")
-    for name, b in sorted(row.get("preload_sizes", {}).items()):
-        if name.endswith("principles") and b > lim["principles"]:
-            out.append(f"preloaded {name} {b:,} B is {b - lim['principles']:,} B over the "
-                       f"{lim['principles']:,} B ceiling")
+    for o in oversized([row], None, lim, shipped):
+        if project_only and o["shipped"]:
+            continue
+        what = {"handbook": "handbook", "preload": f"preloaded {o['key']}",
+                "spawn": "standing total"}[o["kind"]]
+        out.append(f"{what} {o['bytes']:,} B is {o['bytes'] - o['ceiling']:,} B over the "
+                   f"{o['ceiling']:,} B ceiling"
+                   + (", a skill workforce ships: a workforce-side size defect the project "
+                      "cannot trim" if o["shipped"] else ""))
     return out
+
+
+def project_claude_md(root, errs):
+    """The bytes of the project's own `CLAUDE.md`, or None when it has none. Its ancestors'
+    and the user's are in IDENTITY too, and are not this project's to trim."""
+    p = os.path.join(root, "CLAUDE.md")
+    if not os.path.isfile(p):
+        return None
+    return len(read(p, errs) or "")
 
 
 def preload_bytes(root, fm_line, errs, sizes=None):
@@ -259,6 +338,9 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--handbook-ceiling", type=int)
     ap.add_argument("--principles-ceiling", type=int)
+    ap.add_argument("--skill-ceiling", type=int)
+    ap.add_argument("--spawn-ceiling", type=int)
+    ap.add_argument("--claude-md-ceiling", type=int)
     args = ap.parse_args()
 
     # AN EMPTY --root IS A CALLER ERROR, NEVER A SILENT RETARGET TO CWD.
@@ -282,11 +364,16 @@ def main():
 
     errs = []
     identity, identity_bytes, rows = measure(root, errs)
-    lim = ceilings(root, args.handbook_ceiling, args.principles_ceiling)
+    claude_md = project_claude_md(root, errs)
+    lim = ceilings(root, args.handbook_ceiling, args.principles_ceiling, args.skill_ceiling,
+                   args.spawn_ceiling, args.claude_md_ceiling)
+    shipped = shipped_skills()
     for r in rows:
-        r["over_budget"] = over_budget(r, lim)
+        r["over_budget"] = over_budget(r, lim, shipped)
+    # `claude_md` and `ceilings` are what `wf-due` compares a later measurement against when
+    # audit Step 6p records this payload as the user's answer (`prune/context.json`).
     payload = {"root": root, "identity_files": [{"path": p, "bytes": b} for p, b in identity],
-               "employees": rows, "ceilings": lim, "unreadable": errs}
+               "claude_md": claude_md, "employees": rows, "ceilings": lim, "unreadable": errs}
 
     if args.json_path:
         with open(args.json_path, "w", encoding="utf-8") as fh:
@@ -301,6 +388,9 @@ def main():
               f"size is working-tree dependent and is NOT measured here)")
         for p, b in identity:
             print(f"            {b:>7,} B  {p}")
+        for o in oversized([], claude_md, lim):
+            print(f"  OVER BUDGET  project CLAUDE.md {o['bytes']:,} B is "
+                  f"{o['bytes'] - o['ceiling']:,} B over the {o['ceiling']:,} B ceiling")
         if not rows:
             # A zero is a measurement. An org with no employees still reports.
             print("  0 employees — nothing else to measure")
@@ -326,7 +416,9 @@ def main():
         if rows:
             over = sum(1 for r in rows if r["over_budget"])
             print(f"\n  CEILINGS  handbook {lim['handbook']:,} B · preloaded principles "
-                  f"{lim['principles']:,} B ({lim['source']}) · {over} of {len(rows)} over budget")
+                  f"{lim['principles']:,} B · other preloaded skill {lim['skill']:,} B · "
+                  f"standing total {lim['spawn']:,} B · project CLAUDE.md "
+                  f"{lim['claude_md']:,} B ({lim['source']}) · {over} of {len(rows)} over budget")
         for u in errs:
             print(f"  ! unreadable {u}")
     return 2 if errs else 0
