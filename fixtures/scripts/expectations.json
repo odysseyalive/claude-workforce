@@ -24047,6 +24047,108 @@
       "Traceback"
     ]
   },
+  "prune-scan-stays-in-project-home-root": {
+    "_why": "THE FINDINGS SCAN READS THE PROJECT, NEVER THE MACHINE (tt-dev, /home/admin, 1.109.0). A project rooted at $HOME got 824 B2 findings, 22.5 MB, mostly other tools' data: `.local/share/opencode/storage`, `go/pkg/mod`, `.claude/plugins/synced`, `.claude/projects/*/tool-results`, `.claude/security/log.txt`, `application/third_party`. Here every one of those trees, plus `node_modules`, the account's `.claude.json` and `.claude/history.jsonl` and another project's checkout (`lab/other-project`, whose `.git` the `before` step writes because git cannot track one in a fixture), holds B1-, B2-, B3-, B4- or B5-shaped text, and HOME is the tree. Under `.claude/` the scan reads only workforce's homes; elsewhere it skips hidden entries, nested repositories and dependency stores. A skill the workforce install wrote (`text-eval`, named in its `.installed-external`) is the distribution's, not the project's, and is not read either. The one finding left is the project's own record, so the scan still runs; `person-a` is named in eight files, but only one of them is the project's, so B5 is silent. On 1.109.0 this read B1 2, B2 8, B3 1, B4 4, B5 1.",
+    "script": "wf-prune",
+    "args": ["--hold-minutes", "0"],
+    "before": [{"write": "gitdir: ../../.git/modules/other-project\n", "path": "lab/other-project/.git"}],
+    "env": {"HOME": "${TREE}"},
+    "subst": [".claude/skills/workforce/.installed-external"],
+    "exit": 0,
+    "want": [
+      "B1  0 finding(s)",
+      "B2  1 finding(s)",
+      "[curate] records/asset-1/record.md: 1 bracketed history markers, 2 'was' clauses",
+      "B3  0 finding(s)",
+      "B4  0 finding(s)",
+      "B5  0 finding(s)",
+      "stamps and queues  0 files"
+    ],
+    "not": [
+      ".local/",
+      "go/pkg",
+      ".claude/projects",
+      ".claude/plugins",
+      ".claude/security",
+      "third_party",
+      "node_modules",
+      ".claude.json",
+      "history.jsonl",
+      "'person-a' named",
+      "lab/other-project",
+      "skills/text-eval",
+      "Traceback"
+    ]
+  },
+  "prune-scan-git-tracked-only": {
+    "_why": "IN A GIT WORK TREE THE PROJECT IS WHAT GIT TRACKS (tt-dev, /home/admin, 1.109.0). A $HOME root's visible folders, `Downloads/` and `snap/`, are no hidden tree and no dependency store, and are still not the project's. Here the root is a repository and HOME, `records/x/record.md` is committed, and the `before` step writes `Downloads/notes.md` after the commit, untracked. Both are B2-shaped; only the tracked one is a finding, and the scope line says why.",
+    "script": "wf-prune",
+    "args": ["--hold-minutes", "0"],
+    "env": {"HOME": "${TREE}"},
+    "git": {"init": true, "commit": true},
+    "before": [{"write": "# notes\n\nnote: Green jug. [edited 2026-11-03: note was \"Blue jug\"] and the value was \"old\"\n", "path": "Downloads/notes.md"}],
+    "exit": 0,
+    "want": [
+      "scope  git work tree: outside .claude/, only the",
+      "B2  1 finding(s)",
+      "[curate] records/x/record.md: 1 bracketed history markers, 2 'was' clauses"
+    ],
+    "not": [
+      "Downloads",
+      "UNSURE",
+      "Traceback"
+    ]
+  },
+  "prune-scan-git-failed-unsure": {
+    "_why": "A FAILED git ls-files IS UNSURE, NEVER FINE. The same tree with an index git refuses to read: the scan falls back to the visible tree, so the untracked `Downloads/notes.md` is listed again, and the scope line says the scan is unsure and why, instead of reading like a clean run.",
+    "script": "wf-prune",
+    "args": ["--hold-minutes", "0"],
+    "env": {"HOME": "${TREE}"},
+    "git": {"init": true, "commit": true, "corrupt_index": true},
+    "before": [{"write": "# notes\n\nnote: Green jug. [edited 2026-11-03: note was \"Blue jug\"] and the value was \"old\"\n", "path": "Downloads/notes.md"}],
+    "exit": 0,
+    "want": [
+      "scope  UNSURE: git ls-files failed (exit ",
+      "files git does not track may be listed",
+      "B2  2 finding(s)",
+      "[curate] Downloads/notes.md:",
+      "[curate] records/x/record.md:"
+    ],
+    "not": [
+      "only the",
+      "Traceback"
+    ]
+  },
+  "prune-scan-stays-in-project": {
+    "_why": "THE SAME TREE WITH HOME ELSEWHERE. A walk outside the project's own trees is a defect whether or not the root is $HOME, so the scope never keys on HOME: the same decoys, an empty HOME, the same one finding.",
+    "script": "wf-prune",
+    "args": ["--hold-minutes", "0"],
+    "before": [{"write": "gitdir: ../../.git/modules/other-project\n", "path": "lab/other-project/.git"}],
+    "exit": 0,
+    "want": [
+      "B1  0 finding(s)",
+      "B2  1 finding(s)",
+      "[curate] records/asset-1/record.md: 1 bracketed history markers, 2 'was' clauses",
+      "B3  0 finding(s)",
+      "B4  0 finding(s)",
+      "B5  0 finding(s)",
+      "stamps and queues  0 files"
+    ],
+    "not": [
+      ".local/",
+      "go/pkg",
+      ".claude/projects",
+      ".claude/plugins",
+      ".claude/security",
+      "third_party",
+      "node_modules",
+      ".claude.json",
+      "history.jsonl",
+      "'person-a' named",
+      "lab/other-project",
+      "Traceback"
+    ]
+  },
   "prune-b3-prose-quote-and-backstory": {
     "_why": "B3 RULE BURIED IN ITS BACKSTORY, PROSE QUOTES ONLY. Measured 2026-12-04 on a 14,624-file project: B3 gave 5,623 findings, nearly all of them shell one-liners, paths and JSON values read as quotes, and staging copies listed as live homes. Here a person's quote in two live handbooks is one finding, filed under the handbook that is its home, a quote role-b shares with the issue ledger, where the person's words are the stored value itself, is a second, and a section carrying three dated quotes and two superseded words is a third. Not counted: the one-liner and the `${...}` path both handbooks quote, the ORG-RECORD block they share, the ledger's own index.json, and the staging copy of role-a (either would read `in 2 other live file(s)`). Not a rule: a note only two data files share (data/asset-1.json and its index). Not flagged: a rarely used rule that is still true.",
     "script": "wf-prune",
