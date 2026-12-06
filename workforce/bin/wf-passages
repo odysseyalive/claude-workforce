@@ -49,11 +49,13 @@ WHAT A HANDBOOK HOLDS, in order of evidence:
             older version's text found is stale; nothing found is missing when the passage did
             not exist at the stamp, and UNKNOWN otherwise. An older unit whose pattern also
             matches a current unit's text (a placeholder is a wildcard) is evidence only while
-            that current unit is absent. A rule passage that changed is
-            always UNKNOWN. Nothing is guessed current. This floor is the one place a
-            stamp is still read, and it can overclaim: `wf-stamp --versions` moves every older
-            stamp at audit Step 5d, reconciled or not. A recorded handbook's stamp is never
-            read; its line is the evidence and the stamp only a summary.
+            that current unit is absent, and an older version whose text a later release
+            dropped is held only while nothing that release brought in is found: text holding
+            both matches no version. A rule passage that changed is always UNKNOWN. Nothing is
+            guessed current. This floor is the one place a stamp is still read, and it can
+            overclaim: `wf-stamp --versions` moves every older stamp at audit Step 5d,
+            reconciled or not. A recorded handbook's stamp is never read; its line is the
+            evidence and the stamp only a summary.
 
 A RECORD MEANS RECONCILED, NOT VERBATIM (operator, 2026-12-01). `<id>=<hash>` says the
 handbook was brought into line with that version of the passage and a probe then passed it,
@@ -77,12 +79,12 @@ no probe date. `--all` gets no such exception: it names every passage whether or
 reconciled it, so it records the older hash and exits 1, and so does a staged draft, which
 no probe has passed yet. Except that `--all` never undoes such a record: a passage its line
 already records at the current hash, whose text passes the same add-only test, keeps it.
-Text that holds a removed or changed unit is recorded at the older hash whatever its line
-said. A registered handbook is refused without an authority that a probe passed it: an audit
-run directory is read through `wf-stamp`'s own release gate (`audit_gate`), and an AMD record
-must name the handbook and be released. A staged draft (hire T1, before its registration
-probe) needs no authority. The staged copy of a registered handbook is written too when it
-held the same bytes.
+Text that holds a version whose units were since removed or changed is recorded at that
+version's hash whatever its line said. A registered handbook is refused without an authority
+that a probe passed it: an audit run directory is read through `wf-stamp`'s own release gate
+(`audit_gate`), and an AMD record must name the handbook and be released. A staged draft (hire
+T1, before its registration probe) needs no authority. The staged copy of a registered handbook
+is written too when it held the same bytes.
 
 EXIT CODES: 0 = done · 1 = something refused, unreadable, or (report mode) a handbook not
 current · 2 = bad arguments. Runs on Python 3.6+.
@@ -395,12 +397,12 @@ def finder(body):
 
 
 def evidence(found, units_now):
-    """found(unit), except that a unit the current version no longer has is evidence of an
-    older version only where a current unit does not explain its match. A placeholder is a
-    wildcard, so `NEVER edit files outside <the scope paths>.` (1.0.0) also matches the 1.1.0
-    line that carved out the reporting directory (UP-passages-tailored-scope-false-stale): a
-    removed unit whose pattern matches a current unit's own template text is not found while
-    that current unit is."""
+    """found(unit), except that a unit the current version no longer has counts only where no
+    current unit explains its match. A placeholder is a wildcard, so a removed unit's pattern
+    can match a current unit's own template text, as `NEVER edit files outside <the scope
+    paths>.` (1.0.0) matches the current line that also carves out the reporting directory.
+    Such a removed unit is not found while that current unit is. Whether the text holds the
+    older VERSION is `match()`'s question, not this one's."""
     now = set(units_now)
     subs = {}
 
@@ -428,9 +430,33 @@ def versions_for(pid, cur, hist, floor=None):
     return out + [("current", cur["hash"], cur["units"])]
 
 
+def introduced_with(chain, since, gone):
+    """The units brought in by each release that dropped one of `gone` from version `since`
+    of a passage. `chain` is its [(since, hash or None, units)] oldest first, current last."""
+    i = next(k for k, v in enumerate(chain) if v[0] == since)
+    out = set()
+    for u in gone:
+        j = next((k for k in range(i + 1, len(chain)) if u not in chain[k][2]), None)
+        if j is not None:
+            out |= set(chain[j][2]) - set(chain[j - 1][2])
+    return out
+
+
 def match(pid, cur, hist, found, floor=None):
     """(state, since): which version of a passage the handbook's text holds. state is
-    current | stale | missing | unknown; `since` names the version found or the floor."""
+    current | stale | missing | unknown; `since` names the version found or the floor.
+
+    When every unit the current version adds is found, it is current. Otherwise the newest older
+    version v the text holds is stale v, where it holds v when it holds what v said:
+      - v had units the current version no longer has (`dv`): all of them are found, and
+        none of the units the release that dropped them brought in is. Text holding a
+        replacement holds that release's change, so a `dv` match beside it is the
+        handbook's own wording of the replacement, not v. A unit some unrelated release
+        added is no such sign: a v scope line beside a later, unrelated line is still v.
+      - the current version only added to v: all of v's units are found and none of the
+        units added since is.
+    Text that holds no version reads unknown, or missing when the passage did not exist at
+    the oldest version and none of its text is found."""
     vs = versions_for(pid, cur, hist, floor)
     if vs is None:
         return "unknown", None
@@ -454,13 +480,14 @@ def match(pid, cur, hist, found, floor=None):
         return "current", None
     if not mine and not any(found(u) for u in gone):
         return "current", None             # the change only removed text, and none is left
+    chain = hist.get(pid, [])
+    if not chain or chain[-1][1] != cur["hash"]:
+        chain = chain + [("current", cur["hash"], units_now)]
     for v in reversed(older):
         dv = [u for u in v[2] if u not in units_now]
-        added = [u for u in units_now if u not in v[2]]
-        # Its own text all there; or, for a version the current one only added to, all of
-        # its text there and none of what was added since.
-        if (dv and all(found(u) for u in dv)) or (
-                not dv and all(found(u) for u in v[2]) and not any(found(u) for u in added)):
+        unlike = (introduced_with(chain, v[0], dv) if dv
+                  else [u for u in units_now if u not in v[2]])
+        if all(found(u) for u in (dv or v[2])) and not any(found(u) for u in unlike):
             return "stale", v[0]
     if vs[0][1] is None and not any(found(u) for u in mine or units_now):
         return "missing", None

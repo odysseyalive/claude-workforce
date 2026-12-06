@@ -22565,6 +22565,52 @@
           "Traceback"
       ]
   },
+  "due-passages-tailored-carve-out-recorded": {
+      "_why": "UP-passages-tailored-scope-false-stale, tt-live check-red-teamer: recorded at the 1.0.0 `ic.guardrails` hash, its text a carve-out scope line in its own words plus 1.1.0's carve-out sentence verbatim. wf-due printed AUDIT NEEDED for it on every run because `--passage` re-recorded 1.0.0. Once `--passage ic.guardrails` records it on a probe dated after 1.94.0, wf-due no longer lists it.",
+      "script": "wf-due",
+      "args": [],
+      "before": [
+          {
+              "script": "wf-passages",
+              "args": [
+                  "--record",
+                  "--agent",
+                  "pricing-ic",
+                  "--passage",
+                  "ic.guardrails",
+                  "--authority",
+                  ".claude/workforce/work/audit-20261205T090000Z",
+                  "--execute"
+              ],
+              "want": [
+                  "+ ic.guardrails=dbbb734a1cab"
+              ]
+          }
+      ],
+      "exit": 0,
+      "want": [
+          "NO AUDIT NEEDED"
+      ],
+      "reject": [
+          "ic.guardrails",
+          "Run `/workforce audit`",
+          "Traceback"
+      ]
+  },
+  "due-passages-bare-scope-line-stale": {
+      "_why": "The negative of UP-passages-tailored-scope-false-stale in wf-due. pricing-ic, stamped 1.0.0 with no `passages:` line, holds the bare `NEVER edit files outside src/pricing/**.` and none of the carve-out 1.1.0 brought in, so its text still holds 1.0.0 and wf-due names `ic.guardrails` stale at 1.0.0.",
+      "script": "wf-due",
+      "args": [],
+      "exit": 2,
+      "want": [
+          "AUDIT NEEDED",
+          "`ic.guardrails` is stale, holding the text first shipped in 1.0.0: pricing-ic."
+      ],
+      "reject": [
+          "NO AUDIT NEEDED",
+          "Traceback"
+      ]
+  },
   "passages-record-own-words-all-keeps-record": {
       "_why": "--all must not undo an authorized record. pricing-ic meets the two rules 1.1.0 added to `ic.probe` in its own words; `--passage ic.probe` on a passed probe recorded 5968127ea384. A later `--all` (audit Step 5-STAMP) re-matches its text and finds the 1.0.0 version, which the current one only added to; its line already holds the current hash, so it keeps it, says so, and exits 0.",
       "script": "wf-passages",
@@ -22905,6 +22951,68 @@
               "reject": [
                   "ic.guardrails=261a0fd16276"
               ]
+          }
+      }
+  },
+  "passages-guardrails-tailored-carve-out-record": {
+      "_why": "UP-passages-tailored-scope-false-stale, tt-live check-red-teamer at 1.109.0, its guardrails verbatim: a carve-out scope line with no scope paths and no `**`, so the current scope unit is not found, and 1.1.0's `The carve-out is not optional` sentence verbatim. The removed 1.0.0 scope line matches the scope line through its placeholder, but the text holds a unit 1.1.0 brought in when it dropped that line, so it does not hold 1.0.0: it matches no version, and `--passage ic.guardrails` on a probe dated after 1.94.0 records the current hash, exit 0, where it recorded 58e113e69f40 again and exited 1.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.guardrails",
+          "--authority",
+          ".claude/workforce/work/audit-20261205T090000Z",
+          "--execute"
+      ],
+      "exit": 0,
+      "want": [
+          "+ recorded pricing-ic",
+          "+ ic.guardrails=dbbb734a1cab  reconciled against the current template; its wording is its own"
+      ],
+      "reject": [
+          "! ic.guardrails=58e113e69f40",
+          "already records this",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "want": [
+                  "ic.guardrails=dbbb734a1cab"
+              ],
+              "reject": [
+                  "ic.guardrails=58e113e69f40"
+              ]
+          }
+      }
+  },
+  "passages-guardrails-scope-line-later-line-record": {
+      "_why": "The bound on the UP-passages-tailored-scope-false-stale rule. pricing-ic holds the bare 1.0.0 scope line `NEVER edit files outside src/pricing/**.` with no carve-out, beside `NEVER leave a background shell` that 1.68.0 added. Only a unit brought in by the release that dropped the 1.0.0 line (1.1.0's carve-out) says the text moved past it; an unrelated later addition does not, so it still holds 1.0.0 and `--passage` records 58e113e69f40 and exits 1. Read against every unit added since, it would have been credited current on the probe with its scope line still forbidding its own report.",
+      "script": "wf-passages",
+      "args": [
+          "--record",
+          "--agent",
+          "pricing-ic",
+          "--passage",
+          "ic.guardrails",
+          "--authority",
+          ".claude/workforce/work/audit-20261205T090000Z",
+          "--execute"
+      ],
+      "exit": 1,
+      "want": [
+          "! ic.guardrails=58e113e69f40  its text holds the version first shipped in 1.0.0"
+      ],
+      "reject": [
+          "+ recorded",
+          "ic.guardrails=dbbb734a1cab",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/agents/pricing-ic.md": {
+              "unchanged": true
           }
       }
   },
