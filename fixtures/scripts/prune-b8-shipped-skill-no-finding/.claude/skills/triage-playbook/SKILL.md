@@ -1,0 +1,153 @@
+---
+name: triage-playbook
+description: How this project triages a support ticket.
+---
+
+# Triage playbook
+
+## Steps
+
+1. Read the ticket and its account.
+2. Tag it by product area.
+
+## Past tickets
+
+- T-0001 2026-11-02: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0002 2026-11-03: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0003 2026-11-04: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0004 2026-11-05: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0005 2026-11-06: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0006 2026-11-07: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0007 2026-11-08: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0008 2026-11-09: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0009 2026-11-10: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0010 2026-11-11: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0011 2026-11-12: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0012 2026-11-13: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0013 2026-11-14: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0014 2026-11-15: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0015 2026-11-16: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0016 2026-11-17: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0017 2026-11-18: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0018 2026-11-19: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0019 2026-11-20: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0020 2026-11-21: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0021 2026-11-22: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0022 2026-11-23: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0023 2026-11-24: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0024 2026-11-25: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0025 2026-11-26: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0026 2026-11-27: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0027 2026-11-28: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0028 2026-11-01: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0029 2026-11-02: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0030 2026-11-03: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0031 2026-11-04: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0032 2026-11-05: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0033 2026-11-06: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0034 2026-11-07: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0035 2026-11-08: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0036 2026-11-09: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0037 2026-11-10: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0038 2026-11-11: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0039 2026-11-12: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0040 2026-11-13: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0041 2026-11-14: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0042 2026-11-15: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0043 2026-11-16: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0044 2026-11-17: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0045 2026-11-18: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0046 2026-11-19: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0047 2026-11-20: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0048 2026-11-21: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0049 2026-11-22: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0050 2026-11-23: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0051 2026-11-24: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0052 2026-11-25: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0053 2026-11-26: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0054 2026-11-27: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0055 2026-11-28: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0056 2026-11-01: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0057 2026-11-02: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0058 2026-11-03: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0059 2026-11-04: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0060 2026-11-05: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0061 2026-11-06: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0062 2026-11-07: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0063 2026-11-08: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0064 2026-11-09: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0065 2026-11-10: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0066 2026-11-11: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0067 2026-11-12: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0068 2026-11-13: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0069 2026-11-14: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0070 2026-11-15: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0071 2026-11-16: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0072 2026-11-17: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0073 2026-11-18: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0074 2026-11-19: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0075 2026-11-20: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0076 2026-11-21: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0077 2026-11-22: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0078 2026-11-23: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0079 2026-11-24: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0080 2026-11-25: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0081 2026-11-26: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0082 2026-11-27: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0083 2026-11-28: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0084 2026-11-01: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0085 2026-11-02: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0086 2026-11-03: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0087 2026-11-04: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0088 2026-11-05: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0089 2026-11-06: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0090 2026-11-07: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0091 2026-11-08: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0092 2026-11-09: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0093 2026-11-10: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0094 2026-11-11: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0095 2026-11-12: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0096 2026-11-13: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0097 2026-11-14: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0098 2026-11-15: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0099 2026-11-16: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0100 2026-11-17: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0101 2026-11-18: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0102 2026-11-19: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0103 2026-11-20: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0104 2026-11-21: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0105 2026-11-22: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0106 2026-11-23: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0107 2026-11-24: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0108 2026-11-25: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0109 2026-11-26: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0110 2026-11-27: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0111 2026-11-28: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0112 2026-11-01: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0113 2026-11-02: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0114 2026-11-03: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0115 2026-11-04: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0116 2026-11-05: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0117 2026-11-06: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0118 2026-11-07: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0119 2026-11-08: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0120 2026-11-09: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0121 2026-11-10: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0122 2026-11-11: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0123 2026-11-12: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0124 2026-11-13: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0125 2026-11-14: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0126 2026-11-15: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0127 2026-11-16: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0128 2026-11-17: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0129 2026-11-18: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0130 2026-11-19: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0131 2026-11-20: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0132 2026-11-21: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0133 2026-11-22: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0134 2026-11-23: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0135 2026-11-24: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0136 2026-11-25: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0137 2026-11-26: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0138 2026-11-27: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.
+- T-0139 2026-11-28: a customer wrote in about a refund that did not arrive; the reply is quoted here in full for reference.

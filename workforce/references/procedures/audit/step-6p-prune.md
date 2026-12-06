@@ -13,7 +13,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
   `.claude/workforce/outcomes.md`, the deletions under `.claude/workforce/{work,jobs}`, each
   curated text in its home, an open handoff's still-open items in its top JOB.md and its kept
   files lifted to depth 1, and, on a separate yes, `.claude/workforce/work/.gitignore` with the
-  index untracked.
+  index untracked. Once the user has answered, yes or no: `<run-dir>/prune/context.json`, the
+  sizes `wf-due` reads that answer from.
 - **Waits for:** Step 6c, the sweep. By then Step 5f and Step 6b have written every eval set this
   run seeds, so every eval-cited capture is already cited.
 - **Runs beside it:** nothing. Its curation readers are P3, and P5 waits for every one of them.
@@ -140,12 +141,13 @@ A proposal reaches its destination only on the user's yes in P5.
 | B5 entity data scattered | an item's name found in 5+ files outside its home record (a heuristic: candidates only) | any fact the home record lacks | the item's home record (#one-home-per-entity) | the outside copies, replaced by the item's id |
 | B6 closed jobs never closed | closed run or job folders with DROP bytes; files under `work/` tracked by git | the outcome line; a reusable procedure; an asset a library lacks | `outcomes.md`; its skill or script; its library | the rest of the folder |
 | B7 handoff nesting | `from-*` inside `from-*` in an open job, with the files its top JOB.md cites; a handoff kept as a root-level file | the still-open items; the files the remaining work needs | the items into the top JOB.md's `## Open items` where missing; the files lifted to `$H/from-<name>/` (the handoff skill's step 3 rule), and a later home for one is an open item | the nested trees and the root file |
-| B8 preload growth | `wf-context` over a ceiling (handbook 40 KB, preloaded principles 15 KB, overridable in `org-config.md`); quotes 25%+ of a handbook | the working procedure, kept whole | the handbook, trimmed by B3; reference and case history to a file read on demand | narrative and case history in the preload |
+| B8 preload growth | `wf-context` over a ceiling (handbook 40 KB, preloaded principles 15 KB, any other preloaded skill 16 KB, one spawn's standing total 64 KB, the project's `CLAUDE.md` 16 KB; each overridable in `org-config.md`); quotes 25%+ of a handbook. A preloaded skill workforce ships is no finding: the project cannot trim it, and `wf-due` names it a workforce-side size defect | the working procedure, kept whole | the handbook, the principles skill, the project's own preloaded skill or its `CLAUDE.md`, each trimmed in place by B3, managed regions kept as they are; a spawn's total by trimming those or by moving a preload to a file read on demand; reference and case history to a file read on demand | narrative and case history in the preload |
 
 ### P4 — Budget
 
-`wf-context` prints `OVER BUDGET` per spawn against the named ceilings, and `wf-prune` carries each
-breach as a B8 finding. **What to trim is decided by form, never by how often a rule fires.** Remove narrative, dated
+`wf-context` prints `OVER BUDGET` per spawn and for the project's `CLAUDE.md` against the named
+ceilings, and `wf-prune` carries each breach as a B8 finding. The project's `CLAUDE.md` is the
+user's file, so its trim is a proposal on the user's yes like every other. **What to trim is decided by form, never by how often a rule fires.** Remove narrative, dated
 back-and-forth, superseded versions still described, and case names and quotes that other files
 already hold. Never remove working procedure, and never remove a true rule because it rarely fires.
 **Over budget is a finding with a trimmed draft, never an automatic cut.** The B8 reader writes the
@@ -206,7 +208,16 @@ on the rest. It commits nothing: the user commits it. On **print the command**: 
 
 ### Re-measure and report
 
+Once the user has answered P5, yes or no, record the sizes that answer leaves:
+
+```bash
+"$WF/bin/wf-context" --root "$ROOT" --json <run-dir>/prune/context.json
+```
+
+`wf-due` reads it as the answer: a size it records over its ceiling is no reason to audit until it
+grows past what it records. A display-only run writes no record, so its sizes stay a reason.
+
 Quote `--execute`'s before-and-after table (work/ bytes, files, run folders, jobs/ bytes, deepest
-`from-*`, tracked files, per-spawn bytes) in the Execution Summary, with `wf-context` run again.
+`from-*`, tracked files, per-spawn bytes) in the Execution Summary, with that `wf-context` run.
 Name every leftover with its reason. A step the user declined reports the plan and what it would have
 reclaimed. It is never reported as clean.

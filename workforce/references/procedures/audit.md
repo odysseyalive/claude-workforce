@@ -33,7 +33,9 @@ land as ✗ in the Execution Summary with the step they failed at, never as "run
 line and stop, with nothing written. `FAST PATH`: every finding is a template passage a handbook
 holds an older version of or lacks, or a `BLOAT` line, and the run is only these five steps.
 `PRUNE PATH`: every finding is a `BLOAT` line, and the run is steps 1, 4a and 5, never the full
-run.
+run. A `BLOAT` line names run scratch, a nested handoff, tracked scratch, or a size every spawn
+pays over its `wf-context` ceiling; a size the user answered for at Step 6p is not one again until
+it grows.
 
 1. Steps 0.01, 0.2 and 0.9 (`audit-setup.md`): the run id, the backup, the spawn measurement.
    Nothing is hired, so no budget question is asked.
@@ -56,7 +58,8 @@ run.
    run goes on as the full audit, from Step 0.
    4a. When `wf-due` printed a `BLOAT` line, run Step 6p (`audit/step-6p-prune.md`). Its curation
    readers are the spawns step 1's 0.9 measured, and Step 0.2's backup excludes `work/`, so 6p's
-   own backup is the only copy of what it deletes. The full run reaches 6p in its own order.
+   own backup is the only copy of what it deletes. Its record of the sizes after the user's
+   answer is what quiets a size line at step 5. The full run reaches 6p in its own order.
 5. Run `wf-due` again and quote it. Step 7's report (`audit/step-7-close.md`) lists each passage
    rewritten, in which handbook, with its probe verdict, and names every other step as skipped
    by the fast path. `workforce-version:` stamps are not moved: the `passages:` line is the
