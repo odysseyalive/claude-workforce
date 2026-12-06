@@ -180,6 +180,30 @@ PROSE_WORD_RX = re.compile(r"^[(\"'‘“]*[A-Za-z][A-Za-z'’-]*"
 PROSE_MIN_WORDS = 6
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build",
              "target", ".claude-backups", "worktrees", ".mypy_cache", ".pytest_cache"}
+# THE FINDINGS SCAN READS THE PROJECT, NEVER THE MACHINE IT SITS ON (tt-dev, 1.109.0). A
+# project rooted at /home/admin, its $HOME and its git repo, got 824 B2 findings, 22.5 MB,
+# mostly from other tools' data: `.local/share/opencode/storage`, `go/pkg/mod`,
+# `.claude/plugins/synced`, `.claude/projects/*/tool-results`, `.claude/security/log.txt` and
+# `application/third_party`. Step 6p would have put files workforce never wrote in front of
+# the user. So `scan_enters` decides every folder a scan walks into, by what the project owns:
+#   * under `.claude/`, an allowlist. Workforce owns that namespace and knows its homes: the
+#     org's records (`workforce/`), the handbooks (`agents/`), the project's skills (`skills/`)
+#     and the design record the shipped ui-design skill writes (`design/`); of its loose files,
+#     only CLAUDE.md. Everything else there is the user's or the harness's (`projects/`,
+#     `plugins/`, `security/`, `history.jsonl`, ...), whether or not the root is $HOME;
+#   * elsewhere, the project's own visible tree. A project keeps its records in folders it
+#     names itself (`records/`, `cast/`, `logs/`, `docs/`), so no allowlist can be written
+#     there. What is never the project's is skipped: a hidden entry (tool state and config:
+#     `.local`, `.cache`, `.claude.json`), a folder holding its own `.git` (another project),
+#     and a dependency store (`DEP_DIRS`, a Go module cache `pkg/mod`). When the root is a
+#     git work tree, the project is what git tracks there (`scan_scope`): a $HOME root's
+#     `Downloads/` or `snap/` is visible and is still not the project's. A root that is not
+#     a repository, or whose `git ls-files` fails, keeps the visible-tree rule, and a failure
+#     says the scan is unsure.
+CLAUDE_HOMES = {"workforce", "agents", "skills", "design"}
+CLAUDE_FILES = {"CLAUDE.md"}
+DEP_DIRS = {"third_party", "third-party", "vendor", "bower_components", "jspm_packages",
+            "site-packages"}
 GENERIC_NAMES = {"assets", "images", "image", "docs", "doc", "src", "data", "test", "tests",
                  "scripts", "script", "references", "reference", "templates", "template",
                  "output", "outputs", "input", "inputs", "notes", "examples", "example",
@@ -259,6 +283,75 @@ def _defang(text, cap=200):
 
 
 # ── Walking ───────────────────────────────────────────────────────────────────
+
+def scan_scope(root):
+    """(tracked, note) for the findings scan outside `.claude/`. `tracked` is (files, folders)
+    git tracks, project-relative, or None when the visible-tree rule applies: the root is not
+    a git work tree, or `git ls-files` failed or listed more than MAX_WALK paths. `note` says
+    which, and a failure says the scan is unsure, never that it is fine."""
+    if not os.path.exists(os.path.join(root, ".git")):
+        return None, "not a git work tree: outside .claude/, the visible tree is read"
+    why = None
+    try:
+        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", root, "ls-files", "-z"],
+                           capture_output=True, timeout=120)
+        if r.returncode != 0:
+            why = (r.stderr.decode(errors="replace").strip().splitlines() or ["no message"])[0]
+            why = f"exit {r.returncode}: {_defang(why, 160)}"
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        why = _defang(str(exc), 160)
+    names = [] if why else [x for x in r.stdout.split(b"\0") if x]
+    if not why and len(names) > MAX_WALK:
+        why = f"{len(names):,} tracked paths, over {MAX_WALK:,}"
+    if why:
+        return None, (f"UNSURE: git ls-files failed ({why}), so outside .claude/ the visible "
+                      f"tree is read and files git does not track may be listed")
+    files, dirs = set(), set()
+    for b in names:
+        rel = os.path.normpath(os.fsdecode(b))
+        files.add(rel)
+        up = os.path.dirname(rel)
+        while up and up not in dirs:
+            dirs.add(up)
+            up = os.path.dirname(up)
+    return (files, dirs), (f"git work tree: outside .claude/, only the {len(files):,} "
+                           f"file(s) git tracks are read")
+
+
+def scan_enters(root, rel_dp, d, tracked=None):
+    """True when a findings scan walks into folder `d` of project-relative `rel_dp`: the
+    rule above CLAUDE_HOMES. `tracked` is `scan_scope`'s."""
+    if d in SKIP_DIRS:
+        return False
+    if rel_dp == ".claude":
+        return d in CLAUDE_HOMES
+    if rel_dp.startswith(".claude" + os.sep) or (rel_dp == "." and d == ".claude"):
+        return True
+    if d.startswith(".") or d in DEP_DIRS or (d == "mod" and os.path.basename(rel_dp) == "pkg"):
+        return False
+    if os.path.lexists(os.path.join(root, rel_dp, d, ".git")):
+        return False
+    return tracked is None or os.path.normpath(os.path.join(rel_dp, d)) in tracked[1]
+
+
+def scan_reads(rel_dp, fn, tracked=None):
+    """True when a findings scan reads loose file `fn` of a folder it entered."""
+    if rel_dp == ".claude":
+        return fn in CLAUDE_FILES
+    if rel_dp.startswith(".claude" + os.sep):
+        return True
+    if fn.startswith("."):
+        return False
+    return tracked is None or os.path.normpath(os.path.join(rel_dp, fn)) in tracked[0]
+
+
+def shipped_files(root):
+    """Real paths of the files a workforce install wrote into this project, from its record.
+    They are the distribution's, and `update` overwrites an edit there."""
+    rec = os.path.join(root, ".claude", "skills", "workforce", ".installed-external")
+    return {os.path.realpath(ln.strip()) for ln in (_read(rec) or "").splitlines()
+            if ln.strip()}
+
 
 def walk_entries(top):
     """Every entry under `top`, never following a link: (rel, kind, size, mtime).
@@ -611,7 +704,9 @@ def stamp_queue_files(root):
         if dp in skip:
             dns[:] = []
             continue
-        dns[:] = [d for d in dns if d not in SKIP_DIRS and os.path.join(dp, d) not in skip]
+        rel_dp = os.path.relpath(dp, root)
+        dns[:] = [d for d in dns if scan_enters(root, rel_dp, d)
+                  and os.path.join(dp, d) not in skip]
         if os.path.basename(dp).lower() not in ("stamps", "queue", "queues"):
             continue
         for fn in sorted(fns):
@@ -1192,19 +1287,24 @@ def _quotes(rel, text):
     return seen
 
 
-def text_files(root):
-    """Project text files a record scan reads: (rel, text). Shipped workforce files skipped."""
+def text_files(root, tracked):
+    """Project text files a record scan reads (`scan_enters`): (rel, text). Shipped workforce
+    files skipped: the workforce skill and every file its install record names."""
     out = []
     count = 0
+    shipped = shipped_files(root)
     for dp, dns, fns in os.walk(root, followlinks=False):
         rel_dp = os.path.relpath(dp, root)
-        dns[:] = sorted(d for d in dns if d not in SKIP_DIRS and not (
+        dns[:] = sorted(d for d in dns if scan_enters(root, rel_dp, d, tracked) and not (
             rel_dp == os.path.join(".claude", "skills") and d == "workforce"))
         for fn in sorted(fns):
             count += 1
             if count > MAX_WALK:
                 return out
-            if os.path.splitext(fn)[1].lower() not in TEXT_EXT:
+            if (os.path.splitext(fn)[1].lower() not in TEXT_EXT
+                    or not scan_reads(rel_dp, fn, tracked)):
+                continue
+            if shipped and os.path.realpath(os.path.join(dp, fn)) in shipped:
                 continue
             rel = os.path.normpath(os.path.join(rel_dp, fn))
             text = _read(os.path.join(dp, fn))
@@ -1213,18 +1313,21 @@ def text_files(root):
     return out
 
 
-def find_b1_files(root):
+def find_b1_files(root, tracked):
     """Byte-identical copies, as B1 items for `b1_findings`: one per copy file whose bytes
     also live elsewhere, `live` False when no live file holds them."""
     copy_sizes = {}
     walked = 0
     sizes = {}
     for dp, dns, fns in os.walk(root, followlinks=False):
-        dns[:] = [d for d in dns if d not in SKIP_DIRS]
+        rel_dp = os.path.relpath(dp, root)
+        dns[:] = [d for d in dns if scan_enters(root, rel_dp, d, tracked)]
         for fn in fns:
             walked += 1
             if walked > MAX_WALK:
                 break
+            if not scan_reads(rel_dp, fn, tracked):
+                continue
             p = os.path.join(dp, fn)
             try:
                 st = os.lstat(p)
@@ -1363,7 +1466,7 @@ def b1_findings(items, plan, root, now):
     return out, summary
 
 
-def find_text_patterns(root, texts):
+def find_text_patterns(root, texts, tracked):
     """(findings, B1 quote items): B2, B3, B4 and B5 findings, and one B1 item per copy
     file holding a prose quote that a live file also holds."""
     findings, b1_items = [], []
@@ -1457,7 +1560,7 @@ def find_text_patterns(root, texts):
                         "bytes": len(body), "action": "curate",
                         "detail": {"section": _defang(head, 120), "dated_quotes": dq,
                                    "supersede_words": sup}})
-    findings += find_b5(root, texts)
+    findings += find_b5(root, texts, tracked)
     return findings, b1_items
 
 
@@ -1584,7 +1687,7 @@ def _units(text):
     return units
 
 
-def find_b5(root, texts):
+def find_b5(root, texts, tracked):
     """Entity data scattered: a collection member's name found in many files outside it.
 
     Heuristic, candidates only. A collection is a folder outside `.claude/` holding three or
@@ -1593,7 +1696,8 @@ def find_b5(root, texts):
     for dp, dns, _fns in os.walk(root, followlinks=False):
         rel_dp = os.path.relpath(dp, root)
         depth = 0 if rel_dp == "." else rel_dp.count(os.sep) + 1
-        dns[:] = [d for d in dns if d not in SKIP_DIRS and not d.startswith(".")]
+        dns[:] = [d for d in dns if scan_enters(root, rel_dp, d, tracked)
+                  and not d.startswith(".")]
         if depth >= 4:
             dns[:] = []
         members = []
@@ -2093,9 +2197,10 @@ def build(root, args, now):
     plan = classify(root, now, hold_s, args.current_run, lift=args.lift_paths)
     if args.uncurated_folders:
         keep_uncurated(plan, args.uncurated_folders)
-    texts = text_files(root)
-    text_found, quote_items = find_text_patterns(root, texts)
-    b1, b1_summary = b1_findings(find_b1_files(root) + quote_items, plan, root, now)
+    tracked, scope_note = scan_scope(root)
+    texts = text_files(root, tracked)
+    text_found, quote_items = find_text_patterns(root, texts, tracked)
+    b1, b1_summary = b1_findings(find_b1_files(root, tracked) + quote_items, plan, root, now)
     findings = b1 + text_found + find_b6_b7(root, plan)
     b8, ctx = find_b8(root, {"handbook": args.handbook_ceiling,
                              "principles": args.principles_ceiling})
@@ -2124,6 +2229,7 @@ def build(root, args, now):
         "b1_kept": b1_summary["kept"],
         "b1_live_copied": b1_summary["live_copied"],
         "context": ctx,
+        "scope": scope_note,
     }
     doc["plan"] = {"digest": digest(plan.drop), "units": len(plan.drop),
                    "bytes": sum(d["bytes"] for d in plan.drop),
@@ -2188,6 +2294,7 @@ def print_report(doc):
     if len(doc["outcomes"]) > 5:
         print(f"  ... and {len(doc['outcomes']) - 5} more (--json lists all)")
     print("FINDINGS")
+    print(f"  scope  {doc['scope']}")
     by = {}
     for f in doc["findings"]:
         by.setdefault(f["pattern"], []).append(f)
