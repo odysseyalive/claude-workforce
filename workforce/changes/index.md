@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.110.0 | 2026-12-05 | audit, changes, scripts, installer | no | Release 1.110.0: an oversized preload (principles, any other preloaded skill, a project CLAUDE.md, a spawn's standing total) is an audit reason that routes to Step 6p's trim and stays quiet once the user has answered until it grows; wf-prune's scan stays inside the project, even one rooted at $HOME; and a tailored carve-out scope line no longer reads as the 1.0.0 guardrails |
 | 1.109.0 | 2026-12-05 | audit, verify, changes, scripts | no | Release 1.109.0: a handbook that meets a newer template passage in its own words can be recorded current, the shipped directive stamps match their blocks and refresh on the host, and wf-prune keeps each run's report.md and can back up a $HOME-rooted project |
 | 1.108.2 | 2026-12-05 | changes, scripts | no | Release 1.108.2: an agent spawned without an Issue line is filed under the newest issue with an item still open, so a finished issue no longer reads PROCESSING over another issue's work |
 | 1.108.1 | 2026-12-05 | changes, scripts | no | Release 1.108.1: wf-task-tag no longer crashes when a peer's message continues an issue whose list is still open; CONTINUE_LIVE was filled with four values for its five slots |
