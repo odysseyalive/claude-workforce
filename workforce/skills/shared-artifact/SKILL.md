@@ -64,6 +64,9 @@ tell which is current.
    delete the blocks the page does not need. It is a fragment starting at `<title>`, which is
    the shape every published artifact page measured on this machine has — the publisher
    supplies the document wrapper.
+   The image viewer stays on every page. Wrap each picture in a `button.zoomable` and say the
+   template's "Click any picture to enlarge it" line once; a page without pictures drops only
+   those (`references/house-style.md` § Pictures).
 4. **Write one self-contained HTML file.** No build step, no external CSS, images inline or
    carried in the call's `files` map.
 5. **Request no runtime capabilities for a read-only page.** A page nobody writes to needs no

@@ -42,6 +42,7 @@ A hard-coded hex anywhere is a value that will not follow the theme.
   --ok: #2d6a3e;     --ok-soft: #e5f2e8;
   --info: #3b4f8f;   --info-soft: #e8ecf8;
   --code-bg: #eef1f4;
+  --shade: rgba(10, 14, 18, .94);  --shade-ink: #eef2f6;   /* the image viewer's backdrop and its ink */
   --f-display: "Archivo", "Arial Narrow", Arial, sans-serif;
   --f-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -133,6 +134,26 @@ not a bigger font:
    accent colour, which belongs to the page's own structure.
 6. **Tables live in an `overflow-x: auto` wrapper**, with `tabular-nums` and uppercase muted
    headers.
+
+## Pictures
+
+Every page carries the template's image viewer: its CSS, the `#viewer` dialog and its script.
+It stays even on a page with no pictures, where the script does nothing.
+
+- Wrap each picture in
+  `<button type="button" class="zoomable" data-full="FULL-SIZE URL" data-title="CAPTION">`
+  around its `<img src="..." alt="...">`. Without `data-full` the viewer shows the `img`'s own
+  `src`; without `data-title` it uses the `alt`.
+- Put the template's instruction line ("Click any picture to enlarge it...") once, near the
+  first picture. A reader has no other way to learn the controls.
+- `--shade` and `--shade-ink` are the viewer's backdrop and ink. They stay dark in both themes,
+  and every theme block sets them.
+
+In the viewer, a click on the picture switches between fit and actual size. Zoom in and
+Zoom out, with the percentage between them, the wheel and a pinch all zoom; a drag pans.
+Previous, Next and the arrow keys step through the page's pictures; with one picture, Previous
+and Next are hidden. `+` and `-` zoom, `0` fits, and Esc or a click on the empty backdrop
+closes. Open in new tab is hidden for a `data:` picture, because Chrome opens a blank tab for one.
 
 ## Sharing hygiene
 
