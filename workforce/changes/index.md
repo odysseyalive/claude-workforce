@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.112.0 | 2026-12-15 | changes, scripts | no | Release 1.112.0: app-demo is rebuilt on Francis's building blocks, each with its own check (a demo that looks and works exactly like the app, every control inside it, a presentation header that stays page chrome, light and dark as app states, overlays inside the app), and its template is reworked to them with the review's fixes |
 | 1.111.0 | 2026-12-15 | update, changes, scripts, installer | no | Release 1.111.0: app-demo, a sibling skill for a clickable product demo or prototype published as an artifact, with wf-artifact-style routing demo requests to it and keeping the publish floor for marked demo pages; and shared-artifact pages carry a stock click-to-enlarge image viewer |
 | 1.110.0 | 2026-12-05 | audit, changes, scripts, installer | no | Release 1.110.0: an oversized preload (principles, any other preloaded skill, a project CLAUDE.md, a spawn's standing total) is an audit reason that routes to Step 6p's trim and stays quiet once the user has answered until it grows; wf-prune's scan stays inside the project, even one rooted at $HOME; and a tailored carve-out scope line no longer reads as the 1.0.0 guardrails |
 | 1.109.0 | 2026-12-05 | audit, verify, changes, scripts | no | Release 1.109.0: a handbook that meets a newer template passage in its own words can be recorded current, the shipped directive stamps match their blocks and refresh on the host, and wf-prune keeps each run's report.md and can back up a $HOME-rooted project |
