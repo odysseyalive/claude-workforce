@@ -224,9 +224,9 @@ makes the working directory the project is step 4's rule — run it from the roo
 with a bootstrap prompt. Both installers dropped that check with the evacuation directive; the prose
 outlived it by six weeks.*
 
-### The four evaluators come with it, and so do `blueprint`, `shared-artifact`, `records-code-map`, `timezone`, `notebooklm-prep`, `working-files`, `handoff` and `build-as-you-go`
+### The four evaluators come with it, and so do `blueprint`, `shared-artifact`, `records-code-map`, `timezone`, `notebooklm-prep`, `working-files`, `handoff`, `build-as-you-go` and `app-demo`
 
-**`update` installs thirteen skills, not one.** `text-eval`, `code-evaluator`, `security-evaluator`
+**`update` installs fourteen skills, not one.** `text-eval`, `code-evaluator`, `security-evaluator`
 and `ui-design` ship as SIBLINGS of `skills/workforce/` — each complete, carrying the
 corpus it grades against and the agents it runs — and the same rows register those agents where the
 host reads them. That is the whole of the 2026-09-10 directive: *"All I have to do is update
@@ -281,6 +281,12 @@ dialogue: one change per turn on the same link, the order the page grows in, a r
 brief, the privacy rules and the checks before each publish. The page's style stays
 `shared-artifact`'s. It ships no script; its browser check is a snippet in the skill
 (`manifest.txt` § build-as-you-go). It is not an evaluator or a catalog.
+
+**`app-demo` rides them too.** It is the style for a clickable demo of a program: an app shell
+with a home screen, navigation, sample data and working states, on `shared-artifact`'s tokens and
+held to the same floor. `wf-artifact-style` names it on a quickstart for a demo and on the publish
+of a page carrying its `wf-playbook` marker (`manifest.txt` § app-demo). It is not an evaluator or
+a catalog.
 
 **A skill this installer did not write is never overwritten.** Ownership is decided once per skill,
 on its `SKILL.md`, against `.installed-external` as that record stood BEFORE the run — a project's

@@ -8973,6 +8973,113 @@
         "Load the `build-as-you-go` skill along with `shared-artifact`"
       ]
     },
+    "artifact-style-quickstart-demo-asked": {
+      "_why": "A DEMO OF A PROGRAM IS NOT A DOCUMENT (issue i1, 2026-12-15). The user asked for a live, clickable mock-up of the Lead Pad app that feels like the real app, and every quickstart named shared-artifact, whose briefing binder reformatted the demo into a brief. The user's newest message names the demo, so the quickstart names app-demo and not the shared-artifact instruction. Advisory: a quickstart never denies.",
+      "exit": 0,
+      "not": [
+        "permissionDecision",
+        "Load it now and build the page to it",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_raw": "{\"tool_name\": \"Artifact\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_input\": {\"action\": \"quickstart\", \"intent\": \"other\"}}",
+      "want": [
+        "additionalContext",
+        "This is an interactive product demo",
+        "`app-demo` skill"
+      ]
+    },
+    "artifact-style-quickstart-demo-intent": {
+      "_why": "The call's own intent routes it too, with no transcript at all: an employee spawned to build a prototype may call quickstart with that intent before anything the user typed is readable.",
+      "exit": 0,
+      "not": [
+        "permissionDecision",
+        "Load it now and build the page to it",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_raw": "{\"tool_name\": \"Artifact\", \"tool_input\": {\"action\": \"quickstart\", \"intent\": \"prototype\"}}",
+      "want": [
+        "This is an interactive product demo",
+        "`app-demo` skill"
+      ]
+    },
+    "artifact-style-quickstart-report-asked": {
+      "_why": "THE NEWEST REQUEST DECIDES. Earlier in the session the user asked for a clickable prototype; the newest message asks for a one-page brief. That quickstart still names shared-artifact with its routing rule, and names app-demo only in the one-sentence hint for a page that turns out to be a demo.",
+      "exit": 0,
+      "not": [
+        "permissionDecision",
+        "This is an interactive product demo",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_raw": "{\"tool_name\": \"Artifact\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_input\": {\"action\": \"quickstart\", \"intent\": \"other\"}}",
+      "want": [
+        "ships the house style for shareable online artifacts as the `shared-artifact` skill. Load it now",
+        "Claude Docs is the right",
+        "load the `app-demo` skill in place of `shared-artifact`"
+      ]
+    },
+    "artifact-style-quickstart-report-click-rates": {
+      "_why": "\"Click-through rates\" is said of a report. A demo needs a program noun or a mock-up word after the click, so this report request names shared-artifact.",
+      "exit": 0,
+      "not": [
+        "permissionDecision",
+        "This is an interactive product demo",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_raw": "{\"tool_name\": \"Artifact\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"PreToolUse\", \"tool_input\": {\"action\": \"quickstart\", \"intent\": \"other\"}}",
+      "want": [
+        "as the `shared-artifact` skill. Load it now"
+      ]
+    },
+    "artifact-style-demo-floor-met": {
+      "_why": "A page carrying the app-demo marker that meets the floor is never denied and never asked for the binder: its width advisory names the phone tab bar, not the contents rail, and the context names app-demo rather than the shared-artifact instruction. The floor itself is unchanged.",
+      "exit": 0,
+      "not": [
+        "permissionDecision",
+        "contents rail",
+        "Load it now and build the page to it",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_file": "page.html",
+      "want": [
+        "additionalContext",
+        "bottom tab bar",
+        "Its style is the `app-demo` skill"
+      ]
+    },
+    "artifact-style-demo-no-dark-block": {
+      "_why": "The marker changes which skill is named, never the floor. A demo with no prefers-color-scheme block is light for every viewer whose system is dark, exactly as a brief would be, so it is denied, and the denial names app-demo.",
+      "exit": 0,
+      "not": [
+        "Load it now and build the page to it",
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_file": "page.html",
+      "want": [
+        "\"permissionDecision\": \"deny\"",
+        "prefers-color-scheme",
+        "Its style is the `app-demo` skill"
+      ]
+    },
+    "artifact-style-demo-head-no-viewport": {
+      "_why": "A demo that declares its own <head> owns its viewport like any page, and a demo's phone layout is half its point. Missing the viewport meta there is denied.",
+      "exit": 0,
+      "not": [
+        "Traceback"
+      ],
+      "script": "wf-artifact-style",
+      "stdin_file": "page.html",
+      "want": [
+        "\"permissionDecision\": \"deny\"",
+        "viewport",
+        "Its style is the `app-demo` skill"
+      ]
+    },
     "bayg-check-clean": {
       "_why": "build-as-you-go's shipped checker passes a page that follows the playbook: q-NN entries with a status, qm markers that agree with it, a sourced ref-NN entry listed in REFERENCES.md, a README with a Draft history and a draft backup in the folder, and the terms list outside the folder. The page holds grid-template and platform while the terms list holds PLAT: whole-word matching must not report them (MEASURED 2026-12-02: 22 substring hits on a clean live bid page, 0 whole-word).",
       "script": "../skills/build-as-you-go/scripts/check.py",
