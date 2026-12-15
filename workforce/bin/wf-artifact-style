@@ -144,8 +144,10 @@ doors now route it to the `app-demo` skill, ADVISORY on both, and no verdict cha
                      to the SAME floor, because a demo is unreadable in the other theme for
                      the same reasons a brief is. Its denial names `app-demo` rather than
                      `shared-artifact`, its pass carries DEMO_NOTE, and its width advisory
-                     names the phone tab bar rather than the binder's contents rail, which is
-                     the one binder-specific line this script ever emitted.
+                     names the phone frame and the app's tray rather than the binder's
+                     contents rail, which is the one binder-specific line this script ever
+                     emitted. Issue i4, 2026-12-15: a demo has no side nav to turn into a tab
+                     bar; its menu is a tray opened from the app's own header at every width.
 
 FAIL-OPEN, ALWAYS. Exit 0 on unparseable input, a path it cannot read, a payload shape it
 does not recognise, or any exception — the same contract `wf-code-origin` states one file
@@ -468,8 +470,9 @@ def floor_failures(text, demo=False):
                    "`<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">`")
     soft = []
     if not any(WIDTH_PRELUDE_RX.search(_p) for _p in preludes):
-        soft.append("no width media query — check the demo at about 390px and turn its side "
-                    "nav into a bottom tab bar there" if demo else
+        soft.append("no width media query — check the demo in its phone frame and at about "
+                    "390px: its screens fit the width, its menu stays the tray opened from the "
+                    "app's own header, and a real phone gets no frame" if demo else
                     "no width media query — check the page at about 390px and collapse the "
                     "contents rail to a static grid at the top there")
     return bad, soft
