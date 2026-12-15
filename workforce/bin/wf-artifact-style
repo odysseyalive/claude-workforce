@@ -28,7 +28,8 @@ implicit publish — no `action` at all, just `file_path` — which is 59 of the
 
   quickstart         the mandated first call for any new artifact. Emits the style
                      instruction and the routing rule, so the recipe is in hand BEFORE a
-                     line of the page exists.
+                     line of the page exists. Names `app-demo` instead of `shared-artifact`
+                     when the page is a clickable demo of a program (§ Demos below).
   publish/type_url   a Claude Docs birth through the Artifact tool. DENIED unless the user
                      asked for Docs — § Claude Docs births below.
   implicit publish   a local file. A `.html` file is checked against the floor below.
@@ -127,6 +128,24 @@ MEASURED 2026-12-02: a session that picked up a handoff for a live bid page load
 `shared-artifact`, because nothing the user typed matched the playbook's triggers, and the
 page drifted from it (refs shown R1, questions with no status or markers, no rebuild kit). The
 skill name in the context is a constant; the meta's value is only compared, never echoed.
+
+A DEMO OF A PROGRAM IS NOT A DOCUMENT, AND THE HOOK STOPS SAYING IT IS. Issue i1, 2026-12-15,
+relayed from the slp-pad session: a live, clickable mock-up of an app (home screen, navigation,
+app chrome, sample data, interactive states) as its own shareable artifact. Every quickstart
+named `shared-artifact`, whose briefing binder then reformatted the demo into a brief. Two
+doors now route it to the `app-demo` skill, ADVISORY on both, and no verdict changes:
+  quickstart         DEMO_ASKED on the call's own strings, an `intent` in DEMO_INTENTS, or
+                     the user's NEWEST message that names either kind of page (DEMO_ASKED or
+                     READ_ASKED; demo words win inside one message, because "a clickable
+                     mock-up, not a document" names both). A demo gets DEMO_APPLY; anything
+                     else gets the shared-artifact text plus DEMO_HINT, so a missed demo
+                     still sees the other skill named. Whose words: `_row_text`, as for Docs.
+  publish            a page carrying `<meta name="wf-playbook" content="app-demo">` is held
+                     to the SAME floor, because a demo is unreadable in the other theme for
+                     the same reasons a brief is. Its denial names `app-demo` rather than
+                     `shared-artifact`, its pass carries DEMO_NOTE, and its width advisory
+                     names the phone tab bar rather than the binder's contents rail, which is
+                     the one binder-specific line this script ever emitted.
 
 FAIL-OPEN, ALWAYS. Exit 0 on unparseable input, a path it cannot read, a payload shape it
 does not recognise, or any exception — the same contract `wf-code-origin` states one file
@@ -261,10 +280,54 @@ VIEWPORT_RX = re.compile(r"name\s*=\s*[\"']viewport[\"']", re.I)
 META_TAG_RX = re.compile(r"<meta\b[^<>]{0,400}>", re.I)
 PLAYBOOK_NAME_RX = re.compile(r"\bname\s*=\s*[\"']wf-playbook[\"']", re.I)
 PLAYBOOK_BAYG_RX = re.compile(r"\bcontent\s*=\s*[\"']build-as-you-go[\"']", re.I)
+PLAYBOOK_DEMO_RX = re.compile(r"\bcontent\s*=\s*[\"']app-demo[\"']", re.I)
 PLAYBOOK = (
     "This page follows the `build-as-you-go` playbook: its `wf-playbook` meta says so. Load "
     "the `build-as-you-go` skill along with `shared-artifact` if this session has not, and "
     "follow its loop, its rebuild-kit folder and its checks before every publish."
+)
+
+# THE DEMO SKILL AND THE WORDS THAT ASK FOR ONE (module header § Demos). Each alternative needs
+# a program noun or a mock-up word, never "clickable" or "click through" alone: "make the links
+# clickable" and "click-through rates" are said of reports.
+DEMO_SKILL = "app-demo"
+DEMO_INTENTS = frozenset({"app", "application", "prototype", "demo", "mockup", "mock-up"})
+DEMO_ASKED = re.compile(
+    r"\bclick(?:able|[\s-]?through)\s+(?:\w+\s+){0,2}?(?:demos?|apps?|application|program"
+    r"|version|walk-?through|screens|ui|interface|mock)\b"
+    r"|\bprototyp\w*"
+    r"|\bmock[\s-]?ups?\b"
+    r"|\bwireframe\w*"
+    r"|\b(?:app|product|ui|interactive)\s+demos?\b"
+    r"|\bdemo\s+(?:of|for)\s+(?:\w+\s+){0,4}?(?:apps?|application|program|portal|tool|product"
+    r"|software|system)\b"
+    r"|\bfeels?\s+like\s+(?:the|a|an|our)\s+real\s+(?:app|application|program|product)\b",
+    re.I)
+READ_ASKED = re.compile(
+    r"\b(?:report|brief|briefing|proposal|write-?up|one-pager|summary|memo|newsletter"
+    r"|orientation|status\s+page)s?\b", re.I)
+# The transcript prefilter for the two above: every alternative of each holds one of these.
+MAY_NAME_KIND_RX = re.compile(r"click|prototyp|mock|wirefram|demo|feel|report|brief|proposal"
+                              r"|write|one-pager|summar|memo|newsletter|orientation|status", re.I)
+DEMO_APPLY = (
+    "This is an interactive product demo: a mock-up of a program someone will CLICK THROUGH, "
+    "not a page they read. This project ships its style as the `%s` skill. Load it now and "
+    "build from its starter shell before writing any markup: it replaces `%s`'s "
+    "briefing-binder layout for this page and keeps the same colour tokens and dark-mode "
+    "floor. Publish it as one self-contained `.html` file; a demo never goes to Claude Docs. "
+    "If the page is in fact a report, brief or proposal to read, load `%s` instead."
+    % (DEMO_SKILL, SKILL, SKILL)
+)
+DEMO_HINT = (
+    "If what is being built is instead an interactive demo of a program (screens someone "
+    "clicks through, with navigation and sample data), load the `%s` skill in place of `%s`."
+    % (DEMO_SKILL, SKILL)
+)
+DEMO_NOTE = (
+    "This page is an interactive demo: its `wf-playbook` meta says so. Its style is the `%s` "
+    "skill, an app shell with screens, not `%s`'s briefing-binder layout, so do not "
+    "restructure it into a report. Load `%s` if this session has not." % (DEMO_SKILL, SKILL,
+                                                                          DEMO_SKILL)
 )
 
 # The style instruction, in one place. It names the skill rather than restating the recipe:
@@ -370,8 +433,11 @@ def any_rule(sels, decls, sel_rx, decl_rx=None):
     return False
 
 
-def floor_failures(text):
-    """(denials, advisories). Each entry already reads as an instruction."""
+def floor_failures(text, demo=False):
+    """(denials, advisories). Each entry already reads as an instruction.
+
+    `demo` changes only the width advisory's wording: the floor is the same for every page.
+    """
     bad = []
     sels, decls, preludes = css_blocks(stylesheets(text))
     if not any_rule(sels, decls, ROOT_SEL_RX, TOKEN_DECL_RX):
@@ -402,15 +468,25 @@ def floor_failures(text):
                    "`<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">`")
     soft = []
     if not any(WIDTH_PRELUDE_RX.search(_p) for _p in preludes):
-        soft.append("no width media query — check the page at about 390px and collapse the "
+        soft.append("no width media query — check the demo at about 390px and turn its side "
+                    "nav into a bottom tab bar there" if demo else
+                    "no width media query — check the page at about 390px and collapse the "
                     "contents rail to a static grid at the top there")
     return bad, soft
 
 
-def follows_playbook(text):
-    """True when the page carries `<meta name="wf-playbook" content="build-as-you-go">`."""
-    return any(PLAYBOOK_NAME_RX.search(m.group(0)) and PLAYBOOK_BAYG_RX.search(m.group(0))
-               for m in META_TAG_RX.finditer(text))
+def playbooks(text):
+    """The known `wf-playbook` values the page's metas carry, as constants: `build-as-you-go`
+    and `app-demo`. Any other value is ignored, and no value is ever echoed."""
+    found = set()
+    for m in META_TAG_RX.finditer(text):
+        tag = m.group(0)
+        if PLAYBOOK_NAME_RX.search(tag):
+            if PLAYBOOK_BAYG_RX.search(tag):
+                found.add("build-as-you-go")
+            if PLAYBOOK_DEMO_RX.search(tag):
+                found.add(DEMO_SKILL)
+    return found
 
 
 # THE REASON IS AN INSTRUCTION CHANNEL, AND ONLY FIXED TEXT GOES INTO IT. A PreToolUse
@@ -501,8 +577,11 @@ def _row_text(d):
     return c
 
 
-def user_words(lines):
-    """The messages the USER typed in this transcript that could name Docs, oldest first.
+def user_words(lines, may=MAY_ASK_RX):
+    """The messages the USER typed in this transcript whose raw row passes `may`, oldest first.
+
+    `may` is a cheap prefilter on the JSON line: MAY_ASK_RX for Docs, MAY_NAME_KIND_RX for the
+    demo routing. It must hold a substring of every pattern its caller then applies.
 
     `_row_text` decides which rows are a person's. Harness text that still arrives in one of
     those shapes is dropped by `INJECTED`, and the output of a `!` or local command by
@@ -512,7 +591,7 @@ def user_words(lines):
     out = []
     for line in lines:
         if ('"user"' not in line and "queued_command" not in line) \
-                or not MAY_ASK_RX.search(line):
+                or not may.search(line):
             continue
         try:
             d = json.loads(line)
@@ -564,18 +643,43 @@ def asks_for_docs(text):
     return False
 
 
-def user_asked_for_docs(payload):
-    """True when the user's own words in this session make Docs the destination."""
+def session_words(payload, may):
+    """The user's own messages in this session that pass `may`, oldest first. A transcript
+    that cannot be read yields none, so it opens nothing and routes nothing."""
     path = payload.get("transcript_path")
     if not isinstance(path, str) or not path:
-        return False
+        return []
     if not os.path.isabs(path):
         path = os.path.join(payload.get("cwd") or os.getcwd(), path)
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
-            return any(asks_for_docs(w) for w in user_words(fh))
+            return user_words(fh, may)
     except OSError:
-        return False
+        return []
+
+
+def user_asked_for_docs(payload):
+    """True when the user's own words in this session make Docs the destination."""
+    return any(asks_for_docs(w) for w in session_words(payload, MAY_ASK_RX))
+
+
+def demo_requested(payload, ti):
+    """True when this quickstart is for a clickable demo of a program (module header § Demos).
+
+    The call's own words first, then the user's newest message naming either kind of page.
+    """
+    intent = ti.get("intent")
+    if isinstance(intent, str) and intent.strip().lower() in DEMO_INTENTS:
+        return True
+    own = " ".join(v for k, v in ti.items() if k != "action" and isinstance(v, str))
+    if DEMO_ASKED.search(own):
+        return True
+    for text in reversed(session_words(payload, MAY_NAME_KIND_RX)):
+        if DEMO_ASKED.search(text):
+            return True
+        if READ_ASKED.search(text):
+            return False
+    return False
 
 
 def docs_birth(tool, ti):
@@ -639,7 +743,10 @@ def main():
         return 0
 
     if action == "quickstart":
-        context(APPLY + " " + ROUTING)
+        if demo_requested(payload, ti):
+            context(DEMO_APPLY)
+        else:
+            context(APPLY + " " + ROUTING + " " + DEMO_HINT)
         return 0
 
     # An uploaded asset is a file being carried, not a page being styled.
@@ -665,8 +772,10 @@ def main():
     if not text.strip():
         return 0
 
-    bad, soft = floor_failures(text)
-    playbook = ("\n\n" + PLAYBOOK) if follows_playbook(text) else ""
+    marks = playbooks(text)
+    demo = DEMO_SKILL in marks
+    bad, soft = floor_failures(text, demo)
+    playbook = ("\n\n" + PLAYBOOK) if "build-as-you-go" in marks else ""
     if bad:
         deny("This page is about to be published without the house style for shareable "
              "artifacts, and %d item(s) of its floor are missing:\n%s\n\n%s Then rewrite "
@@ -674,15 +783,17 @@ def main():
              "a reader LOSES THE PAGE OVER, not a preference: unguarded dark mode renders "
              "dark text on a dark background for every viewer in dark mode, and you are "
              "publishing from a light session and will not see it.%s"
-             % (len(bad), "\n".join("  - " + b for b in bad), APPLY, safe_name(path),
-                playbook))
+             % (len(bad), "\n".join("  - " + b for b in bad), DEMO_NOTE if demo else APPLY,
+                safe_name(path), playbook))
         return 0
+    # A demo's pass is never silent: DEMO_NOTE is what stops a session holding
+    # `shared-artifact` from restructuring the app into a brief.
+    note = playbook + ("\n\n" + DEMO_NOTE if demo else "")
     if soft:
         context("The page meets the shareable-artifact floor. Still open, and worth fixing "
-                "before this is shared:\n%s%s" % ("\n".join("  - " + s for s in soft),
-                                                    playbook))
-    elif playbook:
-        context(PLAYBOOK)
+                "before this is shared:\n%s%s" % ("\n".join("  - " + s for s in soft), note))
+    elif note:
+        context(note.strip())
     return 0
 
 

@@ -1,6 +1,6 @@
 ---
 name: shared-artifact
-description: The house style for any shareable online artifact — a claude.ai Artifact, a published HTML page, a report or brief someone will be sent a link to. Use before writing or republishing any artifact page, when asked to create, share, publish or clean up an online artifact, and when deciding between an HTML page and a Claude Docs document. Carries the token set, the dark-mode contract, the briefing-binder layout, a starter template, and the sharing hygiene rules.
+description: The house style for a shareable page someone READS — a report, brief, proposal, review or status page published as a claude.ai Artifact or an HTML link. Use before writing or republishing one, when asked to create, share, publish or clean up an online document, and when deciding between an HTML page and a Claude Docs document. Carries the token set, the dark-mode contract, the briefing-binder layout, a starter template, and the sharing hygiene rules. Not for a clickable mock-up, prototype or demo of an app or program, with screens, navigation and sample data someone CLICKS THROUGH; that is `app-demo`.
 lane: writing
 allowed-tools: Read, Bash, Write, Edit
 strictness: standard
@@ -19,9 +19,9 @@ a suggestion.
 
 | Row | Contract |
 |---|---|
-| `Invoke` | Loaded automatically by `wf-artifact-style` on every `Artifact` call that creates or publishes a page, and on every Claude Docs doc birth the user did not ask for. Also usable by name when styling a page by hand. |
+| `Invoke` | Loaded automatically by `wf-artifact-style` on every `Artifact` call that creates or publishes a page, except a demo (`app-demo`, § Routing), and on every Claude Docs doc birth the user did not ask for. Also usable by name when styling a page by hand. |
 | `Returns` | One self-contained HTML page in the briefing-binder layout, published, plus the note that the link is private until the user shares it. |
-| `Fails` | It ships no script of its own. `wf-artifact-style` (`PreToolUse`, `Artifact` and the Claude Docs `batch` tool) DENIES a publish whose page is missing an item of the floor in § The floor, and its reason names each one. It also DENIES a Claude Docs birth unless the user's own words asked for Docs, co-editing or comments (§ Routing). A page carrying `<meta name="wf-playbook" content="build-as-you-go">` is never denied for it; its publish adds context to load the `build-as-you-go` skill too. |
+| `Fails` | It ships no script of its own. `wf-artifact-style` (`PreToolUse`, `Artifact` and the Claude Docs `batch` tool) DENIES a publish whose page is missing an item of the floor in § The floor, and its reason names each one. It also DENIES a Claude Docs birth unless the user's own words asked for Docs, co-editing or comments (§ Routing). A page carrying `<meta name="wf-playbook" content="build-as-you-go">` is never denied for it; its publish adds context to load the `build-as-you-go` skill too. A page carrying `content="app-demo"` is held to the same floor and named to `app-demo`, never to this layout. |
 
 ## Routing: HTML or Claude Docs
 
@@ -48,6 +48,10 @@ comments on a doc that already exists are never refused.
 Docs version drew *"the formatting of that shared artifact is a bit hard on the eyes"*; the
 HTML version of the same content drew *"The new layout is wonderful"*. Both the user's own
 words. `references/house-style.md` § Where it came from carries them in full.
+
+**A clickable demo of a program is neither.** Screens someone clicks through, with navigation
+and sample data, are the `app-demo` skill: an app shell on the same tokens and the same floor, and
+none of this file's binder. A write-up ABOUT that app is still this skill, as a page of its own.
 
 **Never both.** One source of truth; two copies of one document drift and the reader cannot
 tell which is current.

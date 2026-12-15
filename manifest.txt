@@ -508,6 +508,28 @@ sibling workforce/skills/build-as-you-go/SKILL.md
 # it is code with a shebang; the skill runs it as `python3 -I check.py`.
 exec-sibling workforce/skills/build-as-you-go/scripts/check.py
 
+# ── app-demo — the SIBLING for a clickable demo of a program ─────────────────
+#
+# Issue i1, 2026-12-15, relayed from the slp-pad session: a live, clickable mock-up of a
+# program (a "Lead Pad" app) as its own shareable artifact that feels like the real app, with a
+# home screen, navigation, app chrome, sample data and interactive states, and not a document
+# about the app. Every `Artifact` quickstart named `shared-artifact`, whose briefing binder
+# reformatted such a demo into a brief. Same install mechanism as the siblings above.
+# Its `description` is one trigger; the other is `wf-artifact-style`, which names this skill on
+# a quickstart whose call or newest user request asks for a demo, and on the publish of a page
+# carrying `<meta name="wf-playbook" content="app-demo">`. The floor stays the same for a demo.
+#
+# Its tokens and dark blocks are `shared-artifact`'s, copied unchanged: one palette. Its
+# `references/template.html` is DATA the skill tells its reader to copy, not executable, so
+# plain `sibling`, and like `shared-artifact`'s it must pass the floor it is held to. Check it
+# by hand: pipe `{"tool_input":{"file_path":"<path to template.html>"}}` into
+# `wf-artifact-style` and expect only the `app-demo` context line, never a deny. Not an
+# evaluator and not a catalog: its `app-demo-ref-version` anchor is internal, and it is
+# registered in neither `wf-catalog` nor `wf-conform`.
+sibling workforce/skills/app-demo/SKILL.md
+sibling workforce/skills/app-demo/references/demo-style.md
+sibling workforce/skills/app-demo/references/template.html
+
 # ── Procedures ────────────────────────────────────────────────────────────────
 workforce/references/procedures/audit.md
 # audit's steps, one file each with its contract; audit.md above is their index
