@@ -4219,6 +4219,26 @@ DISPATCH_LEADS = (" The chain of command in %s names Leads, so an employee's job
                   "sequenced inside it.")
 
 
+# THE TWO SHIPPED AGENTS THE LINE NAMES, each only when its file is there: a project or a user
+# can have deleted either (`install` § lane_agent_kept).
+DISPATCH_DESIGN = (" Visual design work (CSS, themes, layout, SVG), small tweaks included, goes to "
+                   "`workforce-designer`, whatever model this session runs on.")
+# FOR HARD DECISIONS ONLY, because its model is the dearest in the pool (user, 2026-12-21:
+# "Fable advisor agent"). A spawn can fail on an account without that model, and the work must
+# not stop there.
+ADVISOR_LINE = (" Before a decision that is hard and costly to reverse, or once a problem has "
+                "beaten two attempts, ask `workforce-advisor` for a second opinion, giving it the "
+                "question, the paths, the options considered and the evidence; if that spawn "
+                "fails, carry on without it.")
+
+
+def agent_installed(root, name):
+    """True when the project or the user has an agent file of this name."""
+    user = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    return any(os.path.isfile(os.path.join(d, "agents", name + ".md"))
+               for d in (os.path.join(root, ".claude"), user))
+
+
 def dispatch_line(payload, issue_id):
     """`DISPATCH_LINE` (and `DISPATCH_LEADS` when the chart names a Lead), `DISPATCH_NO_ORG`
     when the project has no org, or "" when the hook was given no project at all.
@@ -4234,9 +4254,13 @@ def dispatch_line(payload, issue_id):
         return ""
     body = _read_capped(os.path.join(root, ORG_CHART), MAX_HANDBOOK_BYTES)
     if body is None or ORG_MARKER not in body[:1024]:
-        return DISPATCH_NO_ORG % issue_id
-    return (DISPATCH_LINE % issue_id
-            + (DISPATCH_LEADS % ORG_CHART if ORG_LEAD.search(body) else ""))
+        line = DISPATCH_NO_ORG % issue_id
+        if agent_installed(root, "workforce-designer"):
+            line += DISPATCH_DESIGN
+    else:
+        line = (DISPATCH_LINE % issue_id
+                + (DISPATCH_LEADS % ORG_CHART if ORG_LEAD.search(body) else ""))
+    return line + (ADVISOR_LINE if agent_installed(root, "workforce-advisor") else "")
 
 
 def checklist_head(p, untitled):

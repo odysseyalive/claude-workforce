@@ -230,6 +230,49 @@ which `verify` § Hook wiring and `audit` Step 6-G already run. `wf-model-lanes 
 
 Use the full official model ID. Never an alias, never a date suffix on the IDs above.
 
+### Short names — what the Agent tool's `model` argument accepts
+
+**The one place a full ID is not used.** A spawn's own `model` argument takes only these four short
+names; a full ID there is refused by the host's schema check (`references/platform.md` fact 12e). The
+spawn hook (`procedures/hooks.md` § Models at the spawn) reads this table to turn a lane's model into
+the name it may set. **A short name runs one model and no other**, so a lane recorded on an ID that is
+not in the `Runs` column, such as `claude-opus-4-8`, has no short name and its spawns are left alone:
+`opus` would run Opus 5.6 there. Re-measure every row when the pool changes.
+
+| Short name | Runs | Measured |
+|---|---|---|
+| `sonnet` | `claude-sonnet-5-6` | 2026-12-21, Claude Code 2.1.354 |
+| `opus` | `claude-opus-5-6` | 2026-12-21, Claude Code 2.1.354 |
+| `fable` | `claude-fable-5-2` | 2026-12-21, Claude Code 2.1.354 |
+| `haiku` | `claude-haiku-5-5` | 2026-12-21, Claude Code 2.1.354 |
+
+### Shipped agents — each one's lane
+
+**Every shipped agent that pins a model, and the lane its pin follows** (`advisor` is the seat in
+§ Session advisor). The `workforce-*` agents are
+the generic employee for a lane in a project that has not hired one: `install` and `update` register
+them in the `agents/` directory of the scope they install to, so a personal install puts them in every
+project with no audit. A project's own employee wins wherever its description fits. The pins are full
+IDs in each file's frontmatter, and `wf-model-lanes --shipped-pins` exits 1 when one differs from its
+lane above, when a file is missing, or when a shipped agent pins a model and has no row here
+(`version.md` § Release checklist).
+
+**Two kinds of file are never written over.** An agent of the same name that the installer did not
+write stays as it is. And deleting a `workforce-*` agent file declines that agent: the install record
+still names it, so `update` leaves it deleted. To take one back, create an empty file of that name
+(`touch ~/.claude/agents/workforce-designer.md`) and run `/workforce update`.
+
+| Agent | Lane | Definition |
+|---|---|---|
+| `workforce-lead` | analytical-lead | `agents/workforce-lead/AGENT.md` |
+| `workforce-worker` | analytical-ic | `agents/workforce-worker/AGENT.md` |
+| `workforce-writer` | creative-text | `agents/workforce-writer/AGENT.md` |
+| `workforce-designer` | creative-visual | `agents/workforce-designer/AGENT.md` |
+| `workforce-coder` | code | `agents/workforce-coder/AGENT.md` |
+| `workforce-advisor` | advisor | `agents/workforce-advisor/AGENT.md` |
+| `code-design-advisor` | code | `skills/code-evaluator/agents/code-design-advisor/AGENT.md` |
+| `deadcode-gardener` | code | `skills/code-evaluator/agents/deadcode-gardener/AGENT.md` |
+
 ## Effort statics — the ladder the effort budget proposes from
 
 The rungs are `max`, `xhigh`, `high`, `medium`, `low` (`references/platform.md` fact 12b — DOCUMENTED
@@ -558,6 +601,19 @@ stay one click away on the same object.
 
 | Advisor model | `claude-fable-5-2` |
 |---|---|
+| Advisor agent effort | high |
+
+**The advisor every project has is an agent, `workforce-advisor`** (user decision 2026-12-21). Claude
+Code says its built-in advisor, the one `advisorModel` sets, is deprecated and turns off on January 5
+(read on 2.1.354, 2026-12-21), so the shipped second opinion does not rest on it. The agent is pinned to the model in the cell
+above and is read-only. A session is told to consult it before a decision that is hard and costly to
+reverse, or when a problem has beaten two attempts (`wf-task-tag` § `ADVISOR_LINE`). Two differences
+from the built-in one: it sees only what its order carries, and the session has to choose to call it.
+**Its effort is `high`** because it is called rarely and for decisions where a shallow answer costs
+more than the thinking; `xhigh` and `max` are not used because the user is waiting on the answer.
+Deleting `workforce-advisor.md` declines it (§ Shipped agents). To run it on another model, put a copy
+in the project's `.claude/agents/`, which the host prefers. An existing `advisorModel` key, and the
+audit's and `model-map`'s question about it, keep working until the host turns the feature off.
 
 ### Lane assignment is total, and its residual is reported
 

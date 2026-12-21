@@ -374,7 +374,7 @@ recorded choice of a model the pool replaced that has not been moved to its succ
 one left here is a refused or failed write, named with its cause). `SUPERSEDED-KEPT` is a superseded
 model the user chose again by hand after the move: report it, it is not a finding. The remedy is `audit`
 Step 6-M, which judges and rewrites; `verify` writes nothing. This is the verify leg of the three paths
-(`references/enforcement.md`): the shipped pins are held at release, `audit` heals an existing org, and
+(`references/enforcement.md`): the shipped pins are held at release (`--shipped-pins`), `audit` heals an existing org, and
 this row says when one has drifted between audits.
 
 ## Handbook conformance

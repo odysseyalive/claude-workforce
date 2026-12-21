@@ -299,7 +299,9 @@ The IC is where that flips. This is the wide part, where one work order turns in
 
 Writing and design get the model with the best prose and taste, which usually isn't the cheapest one. Code gets the strongest coder; code is read by a machine and executed, so a weak paragraph is edited and a weak patch ships a bug.
 
-The advisor is optional. It sits beside your session as a second opinion and reaches none of the employees, so it carries no effort setting. Leave the field blank and type `none` to skip it, and the setting is removed instead of stored empty.
+The advisor is optional. It sits beside your session as a second opinion and reaches none of the employees, so it carries no effort setting. Leave the field blank and type `none` to skip it, and the setting is removed instead of stored empty. Claude Code says that built-in advisor turns off on January 5. Every install also brings its own, the `workforce-advisor` agent on the same model, which a session consults on hard decisions and which you decline by deleting its file.
+
+None of this waits for an audit. A project that never ran one gets a generic agent for each lane, general work spawned on the analytical model, and design files sent to the design model whatever your session runs on.
 
 Two escapes from the four. The blank field on any choice takes a model name you type by hand: the very newest, most capable model for the hardest work, or a small cheap one for the most routine ICs. And none of it is locked in at audit time. `/workforce model-map` reopens every one of these choices later, without re-running the audit.
 

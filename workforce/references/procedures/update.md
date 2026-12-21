@@ -224,6 +224,13 @@ makes the working directory the project is step 4's rule — run it from the roo
 with a bootstrap prompt. Both installers dropped that check with the evacuation directive; the prose
 outlived it by six weeks.*
 
+### The generic agents come with it
+
+**Six `workforce-*` agents are registered in the scope's `agents/` directory:** one per lane, plus the
+read-only advisor (`org-config.template.md` § Shipped agents). An agent of the same name that this
+installer did not write is kept as it is. One you deleted stays deleted: `update` prints
+`Leaving out workforce-<name>` and how to take it back.
+
 ### The four evaluators come with it, and so do `blueprint`, `shared-artifact`, `records-code-map`, `timezone`, `notebooklm-prep`, `working-files`, `handoff`, `reconcile-memory`, `build-as-you-go`, `app-demo` and `decompile`
 
 **`update` installs sixteen skills, not one.** `text-eval`, `code-evaluator`, `security-evaluator`

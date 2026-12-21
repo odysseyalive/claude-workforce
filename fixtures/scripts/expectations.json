@@ -25533,5 +25533,375 @@
       "result: packed by PKLITE. Unpack it first"
     ],
     "not": ["packer unknown", "hint:", "Lattice C (", "PLINK86", "Traceback"]
+  },
+  "dispatch-guard-design-file-off-lane-denied": {
+    "_why": "DESIGN WORK RUNS ON THE DESIGN MODEL WHATEVER THE SESSION RUNS ON. User, 2026-12-21, who chose to block and hand over. With no org, a stylesheet edit from Sonnet is refused by the Edit tool, by `sed -i`, by a heredoc and from inside a general-purpose subagent, and the reason names the installed design agent. Fails on the old code, which never read the model.",
+    "script": "wf-dispatch-guard",
+    "before": [
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -i 's/red/navy/' src/a.css\"}, \"model\": \"claude-sonnet-5-6\"}",
+        "want": [
+          "\"permissionDecision\": \"deny\"",
+          "src/a.css is a design file, and design work here runs on claude-opus-5-6; this call came from claude-sonnet-5-6",
+          "`workforce-designer`"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cat > src/a.css <<'EOF'\\nh1{}\\nEOF\"}, \"model\": \"claude-sonnet-5-6\"}",
+        "want": [
+          "\"permissionDecision\": \"deny\"",
+          "src/a.css is a design file, and design work here runs on claude-opus-5-6; this call came from claude-sonnet-5-6",
+          "`workforce-designer`"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"model\": \"claude-sonnet-5-6\"}",
+        "want": [
+          "\"permissionDecision\": \"deny\"",
+          "src/a.css is a design file, and design work here runs on claude-opus-5-6; this call came from claude-sonnet-5-6",
+          "`workforce-designer`"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"model\": \"claude-sonnet-5-6\"}",
+    "exit": 0,
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "src/a.css is a design file, and design work here runs on claude-opus-5-6; this call came from claude-sonnet-5-6",
+      "`workforce-designer`",
+      "If you cannot spawn agents, finish the rest of your work"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "dispatch-guard-design-file-allowed": {
+    "_why": "THE GUARD MAY NEVER LOCK THE DESIGNER OUT, or stop what is not design. The lane's model passes, with a context suffix too; so does the design agent on any model, the user's own agent that pins one, a payload with no model, a vendored and a generated stylesheet, and a command that only reads, builds or stages one.",
+    "script": "wf-dispatch-guard",
+    "before": [
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"model\": \"claude-opus-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"model\": \"claude-opus-5-6[1m]\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"agent_id\": \"a1\", \"agent_type\": \"workforce-designer\", \"model\": \"claude-sonnet-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"agent_id\": \"a2\", \"agent_type\": \"mine\", \"model\": \"claude-sonnet-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/node_modules/x/a.css\"}, \"model\": \"claude-sonnet-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/gen.css\"}, \"model\": \"claude-sonnet-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"grep -n red src/a.css; git add src/a.css; sass src/a.scss > src/a.css\"}, \"model\": \"claude-sonnet-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -i 's/a.css/b.css/' src/index.html\"}, \"model\": \"claude-sonnet-5-6\"}",
+    "exit": 0,
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "dispatch-guard-design-no-designer": {
+    "_why": "WITH NOBODY TO HAND TO, NOTHING IS REFUSED. No design agent is installed, so a denial would leave the edit impossible.",
+    "script": "wf-dispatch-guard",
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"model\": \"claude-sonnet-5-6\"}",
+    "exit": 0,
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "dispatch-guard-mixed-file-reminded-once": {
+    "_why": "MARKUP AND LOGIC IN ONE FILE IS NEVER REFUSED, since nothing here can tell which one changed. The first such edit carries a reminder and the second says nothing.",
+    "script": "wf-dispatch-guard",
+    "before": [
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.tsx\", \"old_string\": \"x\", \"new_string\": \"y\"}, \"scratchpad_dir\": \"${TREE}/scratch\", \"model\": \"claude-sonnet-5-6\"}",
+        "want": [
+          "additionalContext",
+          "src/a.tsx holds markup and logic together"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.tsx\", \"old_string\": \"x\", \"new_string\": \"y\"}, \"scratchpad_dir\": \"${TREE}/scratch\", \"model\": \"claude-sonnet-5-6\"}",
+    "exit": 0,
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "spawn-model-unpinned-general": {
+    "_why": "GENERAL WORK RUNS ON THE GENERAL-WORK LANE WITH NO AUDIT. User, 2026-12-21. An Opus session's `Explore`, `Plan`, `claude` and untyped spawns inherited Opus, measured on 2.1.354. Each now carries the shipped lane's short name with the rest of its input kept, and no permission decision. Fails on the old code.",
+    "script": "wf-turn-budget",
+    "env": {
+      "CLAUDE_CODE_SUBAGENT_MODEL": null,
+      "CLAUDE_CODE_FORK_SUBAGENT": null,
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": null
+    },
+    "before": [
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"Explore\"}, \"model\": \"claude-opus-5-6\"}",
+        "want": [
+          "\"model\": \"sonnet\"",
+          "\"prompt\": \"p\""
+        ],
+        "not": [
+          "permissionDecision"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"Plan\"}, \"model\": \"claude-opus-5-6\"}",
+        "want": [
+          "\"model\": \"sonnet\"",
+          "\"prompt\": \"p\""
+        ],
+        "not": [
+          "permissionDecision"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"claude\"}, \"model\": \"claude-opus-5-6\"}",
+        "want": [
+          "\"model\": \"sonnet\"",
+          "\"prompt\": \"p\""
+        ],
+        "not": [
+          "permissionDecision"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\"}, \"model\": \"claude-opus-5-6\"}",
+        "want": [
+          "\"model\": \"sonnet\"",
+          "\"prompt\": \"p\""
+        ],
+        "not": [
+          "permissionDecision"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"general-purpose\"}, \"model\": \"claude-opus-5-6\"}",
+    "exit": 0,
+    "want": [
+      "\"model\": \"sonnet\"",
+      "\"prompt\": \"p\""
+    ],
+    "not": [
+      "permissionDecision",
+      "Traceback"
+    ]
+  },
+  "spawn-model-left-alone": {
+    "_why": "NOTHING ELSE IS TOUCHED: a spawn that names a model, a fork, an agent whose lane nobody has judged, a type a project file redefines, and a session already on the lane's model.",
+    "script": "wf-turn-budget",
+    "env": {
+      "CLAUDE_CODE_SUBAGENT_MODEL": null,
+      "CLAUDE_CODE_FORK_SUBAGENT": null,
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": null
+    },
+    "before": [
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"general-purpose\", \"model\": \"opus\"}, \"model\": \"claude-opus-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"fork\"}, \"model\": \"claude-opus-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"my-agent\"}, \"model\": \"claude-opus-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"Plan\"}, \"model\": \"claude-opus-5-6\"}",
+        "not": [
+          "hookSpecificOutput",
+          "Traceback"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"general-purpose\"}, \"model\": \"claude-sonnet-5-6\"}",
+    "exit": 0,
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "spawn-model-no-short-name": {
+    "_why": "A PROJECT'S OWN PICK IS NEVER SWAPPED FOR ITS NAMESAKE. This project recorded Opus 4.8 for its workers, and the short name `opus` runs Opus 5.6, so the spawn is left as it was sent.",
+    "script": "wf-turn-budget",
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Agent\", \"tool_input\": {\"description\": \"d\", \"prompt\": \"p\", \"subagent_type\": \"general-purpose\"}, \"model\": \"claude-opus-5-6\"}",
+    "exit": 0,
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "install-lane-agents-guarded": {
+    "_why": "A GENERIC AGENT IS NEVER WRITTEN OVER THE USER'S OWN, AND A DELETED ONE STAYS DELETED. User decision 2026-12-21. `workforce-writer.md` is here and no record names it: kept byte for byte, and not claimed in the new record. The record names `workforce-advisor.md` and it is gone: declined, still recorded, so the next update leaves it out too. `workforce-coder.md` is the control and arrives. The `before` step installs this checkout, and the run after it holds every shipped pin to its lane.",
+    "script": "wf-model-lanes",
+    "before": [
+      {
+        "script": "../../fixtures/scripts/install-driver.py",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--user",
+          "--no-wire",
+          "--no-automode"
+        ],
+        "want": [
+          "workforce-writer.md (your own agent -- not written by this installer)",
+          "Leaving out workforce-advisor: you deleted it."
+        ]
+      }
+    ],
+    "args": [
+      "--root",
+      "${TREE}/home/.claude/skills/workforce",
+      "--shipped-pins"
+    ],
+    "env": {
+      "HOME": "${TREE}/home",
+      "CLAUDE_CONFIG_DIR": "${TREE}/home/.claude"
+    },
+    "subst": [
+      "home/.claude/skills/workforce/.installed-external"
+    ],
+    "exit": 0,
+    "want": [
+      "+ OK     workforce-designer",
+      "+ OK     workforce-advisor",
+      " 0 off"
+    ],
+    "not": [
+      "Traceback",
+      "OFF    "
+    ],
+    "after": {
+      "home/.claude/agents/workforce-writer.md": {
+        "unchanged": true
+      },
+      "home/.claude/agents/workforce-advisor.md": {
+        "absent": true
+      },
+      "home/.claude/agents/workforce-coder.md": {
+        "want": [
+          "name: workforce-coder"
+        ]
+      },
+      "home/.claude/skills/workforce/.installed-external": {
+        "want": [
+          "/agents/workforce-advisor.md\n",
+          "/agents/workforce-coder.md\n"
+        ],
+        "not": [
+          "/agents/workforce-writer.md"
+        ]
+      }
+    }
+  },
+  "model-lanes-shipped-pins-off": {
+    "_why": "A RELEASE THAT MOVES A LANE AND NOT ITS AGENT IS CAUGHT. One agent is on the model its lane left, one row's file is missing, and one agent pins a model with no row. Nothing held these after `bin/check` was retired on 2026-10-14.",
+    "script": "wf-model-lanes",
+    "args": [
+      "--shipped-pins"
+    ],
+    "exit": 1,
+    "want": [
+      "OFF    one  (analytical-ic, agents/one/AGENT.md): pins claude-sonnet-5-5 · medium, and its lane is claude-sonnet-5-6 · medium",
+      "OFF    two  (analytical-ic, agents/two/AGENT.md): missing",
+      "NO ROW agents/three/AGENT.md pins claude-opus-5-6",
+      "0 on their lane · 3 off"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "dispatch-line-lane-agents": {
+    "_why": "THE SESSION IS TOLD ABOUT THE TWO AGENTS ONLY WHERE THEY ARE INSTALLED (user, 2026-12-21). Design work is sent to the designer, and the advisor is for hard decisions, with the work carrying on when its spawn fails. `dispatch-line-no-org` is the pair: neither file, neither sentence.",
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"So we had a catastrophe. It looks like our Nvidia eGPU died mid render, so research a replacement that fits this machine\"}",
+    "exit": 0,
+    "want": [
+      "This project has no workforce org",
+      "goes to `workforce-designer`, whatever model this session runs on.",
+      "ask `workforce-advisor` for a second opinion",
+      "if that spawn fails, carry on without it."
+    ],
+    "not": [
+      "Traceback"
+    ]
   }
 }

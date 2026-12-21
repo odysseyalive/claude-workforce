@@ -437,6 +437,16 @@ for src in AGENTS:
     for target in targets:
         base = os.path.dirname(os.path.dirname(os.path.abspath(target)))
         dest = os.path.join(base, "agents", name)
+        # `install` § lane_agent_kept: a generic lane agent is never written over a user's own
+        # agent of that name, and one the user deleted stays deleted. The merge below keeps a
+        # declined path in the record.
+        if src.startswith("workforce/agents/"):
+            there, ours = os.path.lexists(dest), dest in _prior[target]
+            same = there and os.path.isfile(dest) and open(src, "rb").read() == open(dest, "rb").read()
+            if there != ours and not same:
+                print(f"  {'keeping' if there else 'leaving out'} {dest} "
+                      f"({'your own agent' if there else 'you deleted it'})")
+                continue
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copy2(src, dest)
         written[target].append(dest)
@@ -502,7 +512,7 @@ for t in targets:
 if sibs:
     print(f"synced {sibs} evaluator-skill file(s) beside each skills root")
 if agents_n:
-    print(f"registered {agents_n} evaluator agent(s) in each agents directory")
+    print(f"registered {agents_n} shipped agent(s) in each agents directory")
 if styled:
     print(f"synced {styled} output style(s) beside each settings file")
 

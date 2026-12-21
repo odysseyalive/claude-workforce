@@ -10,6 +10,9 @@
     wf-model-lanes --root <tree> --heal-superseded [--execute]
                                                           move each recorded choice of a superseded
                                                           model ID to its successor, once per project
+    wf-model-lanes --root <distribution> --shipped-pins   release check: each shipped agent's pin
+                                                          against its lane; <distribution> holds
+                                                          references/ and agents/ (`workforce/`)
 
 WHY THIS EXISTS. A `model:` line was rewritten only when a budget cell changed
 (`procedures/model-map.md` § Model Rewrite), and a re-audit offers the recorded value as the
@@ -45,7 +48,8 @@ work each lane is for, and needs no `.claude/` under the root. `wf-code-origin` 
 
 A SHIPPED FILE IS REPORTED, NEVER WRITTEN. `update` overwrites anything under the workforce skill
 and any path `.installed-external` records, so a rewrite there is undone by the next install; the
-distribution's own pins are held to the template's lane picks at release instead. A symlink that
+distribution's own pins are held to the template's lane picks at release instead, by
+`--shipped-pins` (`shipped_pins`). A symlink that
 resolves outside the project is reported the same way: that file belongs to somebody else.
 
 SUPERSEDED MODELS. `org-config.template.md` § Model statics › Superseded models maps a model the
@@ -58,7 +62,8 @@ the move: reported, not drift); `--lineup` marks one `[superseded by …]`. The 
 
 EXIT  0  the plan or the lineup printed, or every write verified
       1  --check found drift; or --execute left a file unjudged or unresolved, a write failed
-         to verify, or a symlink was lost or retargeted; or --heal-superseded left a value unmoved
+         to verify, or a symlink was lost or retargeted; or --heal-superseded left a value unmoved;
+         or --shipped-pins found a pin off its lane
       2  usage: no `.claude/` under the root, no lineup to resolve, an unknown lane, or a
          --judge path that names no model-pinned file
 """
@@ -89,7 +94,7 @@ LANE_WORK = {
     "creative-visual": "graphics, visual design, frontend design, image generation",
     "code": "writing, testing and refactoring software",
 }
-ADVISOR_WORK = "the main session's second opinion; no agent runs on it"
+ADVISOR_WORK = "the main session's second opinion (`workforce-advisor`)"
 ADVISOR_RX = re.compile(r"\badvisorModel\s*:\s*`?([A-Za-z0-9][\w.\[\]-]*)")
 RUNGS = ("max", "xhigh", "high", "medium", "low")
 KEY_RX = re.compile(r"^([A-Za-z_][\w-]*)\s*:(.*)$")
@@ -590,6 +595,95 @@ def superseded_map(template=TEMPLATE):
     return out
 
 
+def _template_rows(heading, template=TEMPLATE):
+    """The body rows of the table under the template heading that starts with `heading`, each a
+    list of cells with backticks stripped. [] when the template or the table is not there."""
+    rows, inside = [], False
+    for raw in (_read(template) or "").splitlines():
+        line = raw.strip()
+        if line.startswith("#"):
+            inside = line.lstrip("#").strip().lower().startswith(heading.lower())
+        elif inside and line.startswith("|") and not SEPARATOR_RX.match(line):
+            rows.append([c.replace("`", "").strip() for c in line.strip("|").split("|")])
+    return rows[1:]
+
+
+def short_names(template=TEMPLATE):
+    """`{full ID: short name}` from § Short names: the words a spawn's `model` argument takes."""
+    return {r[1]: r[0] for r in _template_rows("Short names", template) if len(r) >= 2}
+
+
+def shipped_agents(template=TEMPLATE):
+    """`[(agent, lane, definition path)]` from § Shipped agents, in the table's order. The
+    lane is one of LANES, or `advisor`."""
+    return [tuple(r[:3]) for r in _template_rows("Shipped agents", template)
+            if len(r) >= 3 and r[1] in LANES + ("advisor",)]
+
+
+def lane_agent(lane):
+    """The generic agent shipped for `lane` — its first row in § Shipped agents — or None."""
+    return next((name for name, its, _path in shipped_agents() if its == lane), None)
+
+
+def base_id(model):
+    """A model ID without what a host may add around it: a provider prefix
+    (`us.anthropic.`), a context suffix (`[1m]`), a date. None when it holds no Claude ID."""
+    m = re.search(r"claude-[a-z]+(?:-\d{1,2}(?!\d))+", str(model or "").lower())
+    return m.group(0) if m else None
+
+
+def _pin_wanted(lane, lanes, text):
+    if lane != "advisor":
+        return lanes[lane]["model"], lanes[lane]["effort"]
+    m = re.search(r"^\|\s*Advisor agent effort\s*\|\s*(\w+)\s*\|", text, re.M)
+    return parse_advisor(text), m.group(1) if m else None
+
+
+def shipped_pins(dist):
+    """`(lines, failures)` — every shipped agent's `model:` and `effort:` against the lane its
+    § Shipped agents row names, read from the distribution at `dist` alone.
+
+    WHY A SCRIPT. `bin/check` held the code-evaluator agents' pins to the template, and nothing
+    held them after it was retired on 2026-10-14. A lane that moves without its agent is the
+    defect this file exists for, one file further out: the generic agents are what a project
+    with no audit runs on, so a stale pin there is the wrong model in every project."""
+    template = os.path.join(dist, "references", "org-config.template.md")
+    text = _read(template)
+    rows = shipped_agents(template)
+    if not rows:
+        return [f"  ! § Shipped agents of {template} names no agent"], 1
+    lanes, _overrides = parse_lineup(text)
+    out, bad, named = [], 0, set()
+    for name, lane, rel in rows:
+        path = os.path.join(dist, *rel.split("/"))
+        if not os.path.isfile(path) and rel.startswith("skills/"):
+            # An install keeps a sibling skill beside skills/workforce, not inside it.
+            path = os.path.join(os.path.dirname(os.path.abspath(dist)), *rel.split("/")[1:])
+        named.add(_realpath(path))
+        fm = frontmatter(_read(path) or "")
+        want = _pin_wanted(lane, lanes, text)
+        if not fm:
+            why = "missing, or it has no frontmatter"
+        elif fm[0].get("name") != name:
+            why = f"its name: is {fm[0].get('name')}"
+        elif None in want or (fm[0].get("model"), fm[0].get("effort")) != want:
+            why = f"pins {fm[0].get('model')} · {fm[0].get('effort')}, and its lane is " \
+                  f"{want[0]} · {want[1]}"
+        else:
+            out.append(f"  + OK     {name}  {want[0]} · {want[1]}  ({lane})")
+            continue
+        bad += 1
+        out.append(f"  ✗ OFF    {name}  ({lane}, {rel}): {why}")
+    for path in sorted(glob.glob(os.path.join(dist, "agents", "*", "AGENT.md"))
+                       + glob.glob(os.path.join(dist, "skills", "*", "agents", "*", "AGENT.md"))):
+        fm = frontmatter(_read(path) or "")
+        if fm and fm[0].get("model") and _realpath(path) not in named:
+            bad += 1
+            out.append(f"  ✗ NO ROW {os.path.relpath(path, dist)} pins {fm[0]['model']}, and "
+                       f"§ Shipped agents does not name its lane")
+    return out, bad
+
+
 def _id_rx(model):
     """The ID as a whole token: `claude-fable-5-1` never matches inside `claude-fable-5-10`."""
     return re.compile(r"(?<![\w.\[\]-])" + re.escape(model) + r"(?![\w.\[\]-])")
@@ -1046,7 +1140,18 @@ def main():
     ap.add_argument("--heal-superseded", action="store_true",
                     help="move each recorded choice of a superseded model ID to its successor, "
                          "once per project; with --execute it writes")
+    ap.add_argument("--shipped-pins", action="store_true",
+                    help="release check: hold every shipped agent's pin to its lane; --root is "
+                         "the distribution directory")
     args = ap.parse_args()
+    if args.shipped_pins:
+        if args.check or args.execute or args.judge or args.lineup or args.heal_superseded:
+            ap.error("--shipped-pins only reads; it takes no other mode")
+        lines, bad = shipped_pins(os.path.abspath(args.root))
+        print(f"wf-model-lanes --shipped-pins — {os.path.abspath(args.root)}")
+        print("\n".join(lines))
+        print(f"INV-SHIPPED-PINS  {len(lines) - bad} on their lane · {bad} off")
+        return 1 if bad else 0
     if args.check and (args.execute or args.judge):
         ap.error("--check is read-only; it takes neither --execute nor --judge")
     if args.lineup and (args.check or args.execute or args.judge or args.heal_superseded):

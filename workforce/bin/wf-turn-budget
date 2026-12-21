@@ -905,11 +905,15 @@ def emit(text):
 # The alternative is a second writer of the ledger, which the order forbids and which would
 # be the copy that drifts.
 def _task_tag():
-    """`wf-task-tag` as a module, loaded from beside this file.
+    """`wf-task-tag` as a module (`_sibling`)."""
+    return _sibling("wf-task-tag")
 
-    ONE LOADER FOR THE THREE CALLERS — the two ledger writers and the spawn guard's
-    reader — because a second copy of these six lines is a second idea of where the
-    sibling is and of whether bytecode may be written beside it.
+
+def _sibling(name):
+    """A shipped script as a module, loaded from beside this file.
+
+    ONE LOADER FOR EVERY CALLER, because a second copy of these six lines is a second idea of
+    where the sibling is and of whether bytecode may be written beside it.
     """
     import importlib.machinery
     import importlib.util
@@ -918,8 +922,8 @@ def _task_tag():
     # `_sibling` carries the
     # same line for the same reason.
     sys.dont_write_bytecode = True
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wf-task-tag")
-    loader = importlib.machinery.SourceFileLoader("wf_task_tag", path)
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), path)
     mod = importlib.util.module_from_spec(
         importlib.util.spec_from_loader(loader.name, loader))
     loader.exec_module(mod)
@@ -1090,8 +1094,94 @@ replacement. Spawn a fresh {atype} only after the resumed agent reports its cont
 exhausted, and say so to the user before you do."""
 
 
+# ── the model an unpinned spawn runs on ──────────────────────────────────────
+# THE ASK (user, 2026-12-21): "the default/recommended model selections are important to use
+# for any application that hasn't ran an audit … general work and agents should use those
+# models." A spawn with no model runs on whatever the session runs on: MEASURED that day on
+# 2.1.354, `Explore`, `Plan` and `claude` each reported the Opus 5.6 of the session that
+# spawned them. So this names the general-work lane's model on such a spawn.
+#
+# THESE FOUR TYPES AND NO OTHER. They are the host's own, none pins a model, and their work
+# (anything, search, planning) is what the template puts on the analytical lane. A project's
+# or a user's agent with no `model:` is left alone: its lane is a judgment the audit makes, and
+# a guess would put a coder or a designer on the wrong model. `fork` is never touched.
+#
+# NO `permissionDecision`. MEASURED the same day: `updatedInput` alone is honoured, and an
+# "allow" beside it could skip a prompt the user would otherwise get. The host takes a SHORT
+# NAME here and refuses a full ID, so a lane on a model no short name runs is left alone
+# (`org-config.template.md` § Short names).
+#
+# THE KNOWN RISK, not seen on 2.1.354. `wf-bash-stdin`'s header measured on 2.1.322 that in
+# auto mode a hook-changed input made the host refuse every later call in the same response.
+# Re-run on 2.1.354 with two parallel spawns, and a spawn then a Bash call: all of them ran.
+# The spawn is left unchanged when the session already runs the lane's model, which is also
+# when there is nothing to gain.
+UNPINNED_TYPES = ("general-purpose", "claude", "Explore", "Plan")
+GENERAL_LANE = "analytical-ic"
+
+
+def _defined_here(root, name):
+    """True when a project or personal agent file claims `name`: the host resolves the spawn to
+    that file, so its own frontmatter decides the model."""
+    rx = re.compile(r"^name:\s*[\"']?%s[\"']?\s*$" % re.escape(name), re.M)
+    for base in (os.path.join(root, ".claude", "agents"), os.path.join(config_root(), "agents")):
+        for dirpath, _dirs, files in os.walk(base):
+            for f in files:
+                if not f.endswith(".md"):
+                    continue
+                try:
+                    with open(os.path.join(dirpath, f), "rb") as fh:
+                        head = fh.read(FRONTMATTER_BYTES).decode("utf-8", "replace")
+                except OSError:
+                    continue
+                if f == name + ".md" or rx.search(head):
+                    return True
+    return False
+
+
+def spawn_model(payload):
+    """The short model name to set on this spawn, or None to leave it as it is."""
+    ti = payload.get("tool_input")
+    if payload.get("tool_name") != "Agent" or not isinstance(ti, dict):
+        return None
+    # An omitted type is `general-purpose`, MEASURED 2026-12-21 on 2.1.354. With the host's
+    # fork mode on it may be a fork, which has to keep its parent's model.
+    kind = ti.get("subagent_type") or (
+        None if os.environ.get("CLAUDE_CODE_FORK_SUBAGENT") else "general-purpose")
+    if ti.get("model") or kind not in UNPINNED_TYPES:
+        return None
+    if os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL"):
+        return None                     # it outranks the call's own model (platform.md fact 12)
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+    if _defined_here(root, kind):
+        return None
+    ml = _sibling("wf-model-lanes")
+    lineup = ml.load_lineup(root)
+    want = lineup[0][GENERAL_LANE]["model"] if lineup else None
+    short = ml.short_names().get(want) if want else None
+    if not short or ml.base_id(payload.get("model")) == want:
+        return None
+    # The user can point a short name at another model, and then it no longer runs the lane's.
+    mapped = os.environ.get("ANTHROPIC_DEFAULT_%s_MODEL" % short.upper())
+    return None if mapped and ml.base_id(mapped) != want else short
+
+
+def set_spawn_model(payload):
+    """Name the general-work model on an unpinned spawn (`spawn_model`). Always 0; anything it
+    cannot read leaves the spawn exactly as it was sent."""
+    try:
+        short = spawn_model(payload)
+    except Exception:
+        short = None
+    if short:
+        sys.stdout.write(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "updatedInput": dict(payload["tool_input"], model=short)}}) + "\n")
+    return 0
+
+
 def guard_spawn(payload):
-    """Refuse an `Agent` spawn of a role this session has a cut agent of. Always 0.
+    """Refuse an `Agent` spawn of a role this session has a cut agent of. True when refused.
 
     SILENT FOR EVERYTHING ELSE, and each exit is one of the conditions the order named:
     another tool, a spawn from inside a subagent, a `subagent_type` that is not a bare
@@ -1101,11 +1191,11 @@ def guard_spawn(payload):
     # TRUTHINESS, NOT `is not None`: the main thread is the payload with NO usable
     # `agent_id`, and an empty string is no more an agent than an absent key is.
     if payload.get("tool_name") != "Agent" or payload.get("agent_id"):
-        return 0
+        return False
     tool_input = payload.get("tool_input")
     want = tool_input.get("subagent_type") if isinstance(tool_input, dict) else None
     if not bare(want):
-        return 0
+        return False
     # EVERY ID IS VALIDATED BEFORE IT BECOMES TEXT IN FRONT OF THE MODEL. These come off
     # a JSON file in the repository, which a person or another tool can edit, and this
     # hook's output is a `permissionDecisionReason` — model context, not a log line. An
@@ -1126,14 +1216,14 @@ def guard_spawn(payload):
         mod, [a for a in (mod.held_by(led, want) or []) if bare(a)]))
     tt, held = got if got else (None, [])
     if not held:
-        return 0
+        return False
     sys.stdout.write(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
         "permissionDecisionReason": DENY_TEXT.format(
             who=", ".join(held), atype=want,
             action=tt.resume_action(held))}}) + "\n")
-    return 0
+    return True
 
 
 # THE ASKS CHECKLIST, SHOWN TO THE USER WHEN THE MAIN SESSION WRITES IT (`wf-task-tag`'s
@@ -1211,7 +1301,8 @@ def main():
     if payload.get("hook_event_name") == "PreToolUse":
         if payload.get("tool_name") in ASK_WORDS_TOOLS:
             return ask_words(payload)
-        return guard_spawn(payload)
+        # A refused spawn gets no model: the two answers never go out together.
+        return 0 if guard_spawn(payload) else set_spawn_model(payload)
 
     # ── THE FAST PATH: no file is touched in the main thread ─────────────────
     # `agent_id` absent means the main thread (MEASURED 2026-10-12), where the only work is

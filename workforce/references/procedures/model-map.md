@@ -43,6 +43,9 @@ in its message and asked in that order, advisor last** (`audit-setup.md` § Rend
   entirely**. It rides its own call because `model-map` has no backup/consent call for it to sit on (in a
   full `audit` it is the second of the backup call's three objects, `audit-setup.md` § Step 0.2), and because
   every budget call is already at its object cap.
+  The built-in advisor this sets is deprecated and turns off on January 5, by Claude Code's own notice
+  (read on 2.1.354, 2026-12-21); the shipped `workforce-advisor` agent does not depend on it
+  (`org-config.template.md` § Session advisor).
 
 Lane membership is derived from the work **per employee**, never asked (`audit-setup.md` § Which
 departments are in which lane is NOT a question) — `model-map` does not re-derive it; it edits the values

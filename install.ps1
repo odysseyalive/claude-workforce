@@ -455,8 +455,29 @@ function Install-ClaudeWorkforce {
         return $false
     }
 
+    # THE GENERIC LANE AGENTS ARE NOT WRITTEN OVER ANYBODY. `install` § lane_agent_kept carries
+    # the reason: 'theirs' when something is at the path, the pre-run record does not name it and
+    # it is not the shipped file; 'declined' when the record names it and nothing is there; ''
+    # when the row is due.
+    function Get-LaneAgentKept([string]$path, [string]$flag, [string]$dest, [string[]]$record,
+                               [string]$skillDir) {
+        if ($flag -ne 'agentreg' -or $path -cnotlike 'workforce/agents/*') { return '' }
+        $there = (Test-Path -LiteralPath $dest) -or (Test-ReparsePoint $dest)
+        $ours = $record -ccontains $dest
+        if ($there -and -not $ours) {
+            $shipped = Join-Path $skillDir ($path -creplace '^workforce/', '')
+            if ((Test-Path -LiteralPath $shipped -PathType Leaf) -and
+                (Test-Path -LiteralPath $dest -PathType Leaf) -and
+                (Get-FileHash -LiteralPath $shipped).Hash -eq (Get-FileHash -LiteralPath $dest).Hash) { return '' }
+            return 'theirs'
+        }
+        if (-not $there -and $ours) { return 'declined' }
+        return ''
+    }
+
     function Invoke-ScopePrune([string]$skillDir, [string]$agentsDir, [string]$stylesDir,
-                               [string[]]$keptSkills, [string[]]$slotClaimed) {
+                               [string[]]$keptSkills, [string[]]$slotClaimed,
+                               [string[]]$agentsTheirs) {
         $skillsRoot = Split-Path $skillDir -Parent
         $slashed = $skillDir -replace '\\', '/'
         if ($slashed -notlike '*/skills/workforce') {
@@ -500,7 +521,8 @@ function Install-ClaudeWorkforce {
                     $extNow.Add($sibDest)
                 }
             } elseif ($e.Flag -in @('canary', 'style', 'agentreg')) {
-                $extNow.Add((Get-ManifestDestination $e.Path $e.Flag $skillDir $skillsRoot $agentsDir $stylesDir))
+                $extDest = Get-ManifestDestination $e.Path $e.Flag $skillDir $skillsRoot $agentsDir $stylesDir
+                if (-not ($agentsTheirs -ccontains $extDest)) { $extNow.Add($extDest) }
             } else {
                 [void]$expect.Add(($e.Path -creplace '^workforce/', ''))
             }
@@ -671,6 +693,7 @@ function Install-ClaudeWorkforce {
         $siblingKept = @()
         $siblingOurs = @()
         $slotClaimed = @()
+        $agentsTheirs = @()
         # SNAPSHOT THE OWNERSHIP RECORD BEFORE THE FIRST WRITE, and read only the snapshot. The
         # prune rewrites the record after this loop, while the files this run writes exist at
         # once; a guard reading the live tree installs each evaluator's SKILL.md and then reads
@@ -721,6 +744,16 @@ function Install-ClaudeWorkforce {
                 }
             }
 
+            $laneKept = Get-LaneAgentKept $path $flag $dest $siblingRecord $skillDir
+            if ($laneKept -eq 'theirs') {
+                Write-Host "  Keeping $dest (your own agent -- not written by this installer)"
+                $agentsTheirs += $dest
+                continue
+            } elseif ($laneKept -eq 'declined') {
+                Write-Host "  Leaving out $([System.IO.Path]::GetFileNameWithoutExtension($dest)): you deleted it. To take it back, create an empty $dest and update."
+                continue
+            }
+
             if ($flag -eq 'keep' -and (Test-Path $dest -PathType Leaf)) {
                 Write-Host "Keeping existing $(Split-Path $dest -Leaf) (preserving your edits)..."
                 continue
@@ -735,12 +768,17 @@ function Install-ClaudeWorkforce {
             # like a complete one and the first symptom was a procedure step dying
             # on a missing script. Every fetch is checked, and the scope is verified
             # against the manifest once the loop finishes.
+            # A lane agent is fetched beside its file and moved in: a recorded path with no file
+            # reads as declined on the next run, so a failed download must not remove it.
+            $got = $dest
+            if ($flag -eq 'agentreg' -and $path -clike 'workforce/agents/*') { $got = "$dest.wf-new" }
             try {
-                Save-ShippedFile "$RepoUrl/$path" $dest
+                Save-ShippedFile "$RepoUrl/$path" $got
+                if ($got -ne $dest) { Move-Item -LiteralPath $got -Destination $dest -Force -ErrorAction Stop }
             } catch {
                 Write-Host "  FETCH FAILED: $path"
                 $script:FetchFailed += $path
-                if (Test-Path $dest -PathType Leaf) { Remove-Item $dest -Force }
+                if (Test-Path $got -PathType Leaf) { Remove-Item $got -Force }
                 continue
             }
 
@@ -758,7 +796,7 @@ function Install-ClaudeWorkforce {
             Write-Host '        evaluator is not installed over them.'
         }
 
-        Invoke-ScopePrune (Resolve-FullPath $skillDir) $agentsDir $stylesDir $siblingKept $slotClaimed
+        Invoke-ScopePrune (Resolve-FullPath $skillDir) $agentsDir $stylesDir $siblingKept $slotClaimed $agentsTheirs
 
         # Post-install completeness pass -- the manifest is the authoritative
         # shipped-file list, so "did the install include everything the project
@@ -780,6 +818,7 @@ function Install-ClaudeWorkforce {
                 # installer that cries incomplete on a correct tree gets its verification ignored.
                 $vSib = ($vEntry.Path -creplace '^workforce/skills/', '').Split('/')[0]
                 if ($siblingKept -ccontains $vSib) { continue }
+                if (Get-LaneAgentKept $vEntry.Path $vEntry.Flag $vDest $siblingRecord $skillDir) { continue }
                 $vMissing += $vEntry.Path
             }
         }

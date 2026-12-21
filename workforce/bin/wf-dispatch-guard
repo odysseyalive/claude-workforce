@@ -17,7 +17,7 @@ THROUGH BASH, ten of them, as `python3 - <<'EOF' ... open(p,'w')` and `sed -i`; 
 `Write` calls went to the scratchpad. A guard on the edit tools alone fires zero times there,
 so this one reads Bash for the same edits.
 
-TWO DENIALS, BOTH MAIN-SESSION ONLY. A payload with an `agent_id` is a subagent (or an agent
+TWO DENIALS KEEP IT FREE, BOTH MAIN-SESSION ONLY. A payload with an `agent_id` is a subagent (or an agent
 hook's own agent) and passes untouched: long work is what a subagent is for (`platform.md`
 fact 22a: `agent_id` is present inside a subagent and absent on the main thread).
 
@@ -71,6 +71,14 @@ review fixes (perl argument switches, stdin and stdout-buffer writes, `..` paths
 11,081 Bash calls): 696 and 227 denials, the identical set of fired turns as before the fixes.
 Those half 2 counts were taken when it fired with or without an org; `a933f135` itself has no
 org, so since issue i8 its two first edits pass and its six long calls are still denied.
+
+THE THIRD DENIAL IS NOT ABOUT WAITING: DESIGN FILES GO TO THE DESIGN MODEL. User, 2026-12-21:
+"design work should be done by the correct model, no matter which model is currently selected",
+and, shown that a hook cannot switch the session's own model, they picked "Build it, block":
+edits to clear design files are refused and sent to the design agent, and mixed files get a
+reminder. It rides here because this matcher already holds the edit tools and Bash. It reads
+SUBAGENTS TOO, unlike the two above, since any agent can be on the wrong model. § The design
+guard below has the rules; `WORKFORCE_DESIGN_GUARD=off` turns it off.
 
 A TURN is everything after the newest user row in the main transcript that is not a tool
 result and not a host-written meta row. An agent is spawned when an assistant row in the turn
@@ -311,6 +319,232 @@ def first_in_turn(payload, key):
     return True
 
 
+# ── the design guard ────────────────────────────────────────────────────────────────────
+# WHO IS ACTING is `model` on the PreToolUse payload: the full ID of the model that made this
+# call, for the main session and for a subagent (MEASURED 2026-12-21 on 2.1.354). A host that
+# sends none, or an ID with no Claude model in it, is undetermined, and the edit is allowed.
+#
+# ALLOWED, in this order: the guard is off; the file is not a design file; the acting model is
+# the creative-visual lane's; the acting agent IS the design agent, whatever it runs on (a
+# `CLAUDE_CODE_SUBAGENT_MODEL` or a project's own pin must never lock the designer out); the
+# acting agent is the project's or user's own, no audit has judged its lane, and its file pins
+# a model (it may be their designer, and they chose its model); no design agent is installed,
+# so there would be nobody to hand to.
+STYLE_EXT = "css|scss|sass|less|styl|stylus|pcss|postcss|svg"
+DESIGN_FILE = re.compile(r"(?:\.(?:%s)|(?:^|[/\\._-])(?:theme|design-tokens)\.json)\Z"
+                         % STYLE_EXT, re.I)
+# Markup and logic in one file, which nothing here can tell apart. `theme.ts` and a Tailwind
+# config hold code as well as values, so they are here and not above.
+MIXED_FILE = re.compile(r"(?:\.(?:html?|jsx|tsx|vue|svelte|astro|erb|ejs|hbs|handlebars|twig|liquid|"
+                        r"njk|cshtml|razor|phtml)|\.blade\.php|\.css\.[jt]s|"
+                        r"(?:^|[/\\._-])theme\.[cm]?[jt]s|(?:^|[/\\])tailwind\.config\.\w+)\Z", re.I)
+# Output, other people's code and test data: nobody designs in these.
+NOT_DESIGNED_DIR = frozenset((
+    "node_modules", "bower_components", "vendor", "vendors", "third_party", "third-party",
+    "site-packages", "venv", ".venv", "dist", "build", "out", "target", "coverage", "_site",
+    ".next", ".nuxt", ".output", ".svelte-kit", ".astro", ".cache", ".git", "generated",
+    "__generated__", "__snapshots__", "fixtures", "__fixtures__", "testdata"))
+NOT_DESIGNED_NAME = re.compile(r"\.(?:min|generated|gen|bundle)\.", re.I)
+GENERATED_MARK = re.compile(rb"@generated|auto-?generated|do not edit", re.I)
+VISUAL_LANE = "creative-visual"
+OFF_WORDS = ("off", "0", "false", "no")
+
+
+def design_kind(path, project):
+    """"design", "mixed" or None for an absolute path in the project."""
+    kind = "design" if DESIGN_FILE.search(path) else "mixed" if MIXED_FILE.search(path) else None
+    if kind is None or NOT_DESIGNED_NAME.search(os.path.basename(path)):
+        return None
+    parts = os.path.relpath(path, project).split(os.sep)
+    return None if NOT_DESIGNED_DIR.intersection(p.lower() for p in parts[:-1]) else kind
+
+
+def generated(path, project):
+    """True when the file says it is generated or git ignores it. Asked only of a file about
+    to be refused, because it costs a read and a subprocess."""
+    try:
+        with open(path, "rb") as fh:
+            if GENERATED_MARK.search(fh.read(600)):
+                return True
+    except OSError:
+        pass
+    import subprocess
+    try:
+        return subprocess.call(["git", "-C", project, "check-ignore", "-q", "--", path],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=3) == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+# THE OBVIOUS SHELL WRITES, so a refused edit is not simply made with `sed -i`. Each pattern
+# captures the file WRITTEN, never one merely named: `grep x app.css`, `sass a.scss > a.css`
+# and `git add app.css` are not design edits. A path held in a variable, `cp`, `mv`, `patch`
+# and a script file that writes are not seen.
+_P = r"([^\s'\"<>|;&()]+)"
+HEREDOC_OUT = re.compile(r"(?:>>?[ \t]*|\btee[ \t]+(?:-a[ \t]+)?)['\"]?" + _P)
+ECHO_OUT = re.compile(r"(?:^|[;&|\n])\s*(?:echo|printf)\b[^\n;|&]*?>>?[ \t]*['\"]?" + _P)
+SCRIPT_OUT = re.compile(r"\bopen\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"][wax]|"
+                        r"\bPath\(\s*['\"]([^'\"]+)['\"]\s*\)\.write_(?:text|bytes)\(|"
+                        r"\bwriteFile(?:Sync)?\(\s*['\"]([^'\"]+)['\"]")
+
+
+def bash_written(command, cwd):
+    """The absolute paths this command plainly writes. A relative one is dropped when the
+    directory it starts from is unknown: after a second `cd`, or a `cd` to a variable."""
+    found = []
+    for m in HEREDOC.finditer(command):
+        head = command[command.rfind("\n", 0, m.start()) + 1:command.find("\n", m.start())]
+        found += HEREDOC_OUT.findall(head)
+    code = HEREDOC.sub("\n", command)
+    found += ECHO_OUT.findall(code)
+    found += [g for t in SCRIPT_OUT.findall(command) for g in t if g]
+    blanked = QUOTED.sub(lambda q: " " * len(q.group()), code)
+    for m in IN_PLACE.finditer(blanked):
+        end = re.compile(r"[;&|\n]").search(blanked, m.end())
+        words = code[m.end():end.start() if end else len(code)]
+        # A word with a space, a pattern or `s/…/…/` in it is the sed script, not a file.
+        words = [w.strip("'\"") for w in re.findall(r"'[^']*'|\"[^\"]*\"|[^\s'\"]+", words)]
+        found += [w for w in words
+                  if not re.search(r"[\s*^${}\\]", w) and not re.match(r"[sy]([/|#,@]).*\1", w)]
+    dirs = CHDIR.findall(blanked)
+    known = len(dirs) < 2
+    if len(dirs) == 1:
+        m = CHDIR.search(blanked)
+        word = re.match(r"\s*(?:cd|pushd)?\s*(['\"]?)([^'\";&|\n]+?)\1\s*(?:[;&|\n]|\Z)",
+                        code[m.start():].lstrip(" \t;&|(\n"))
+        known = bool(word) and not re.search(r"[$`*]", word.group(2))
+        if known:
+            cwd = os.path.join(cwd, os.path.expanduser(word.group(2)))
+    files = [os.path.expanduser(f) for f in found if not re.search(r"[$`*]", f)]
+    return [os.path.normpath(os.path.join(cwd, f)) for f in files if known or os.path.isabs(f)]
+
+
+def design_target(payload, project):
+    """`(kind, path)` of the design or mixed file this call changes, or None."""
+    ti = payload["tool_input"]
+    if payload.get("tool_name") == "Bash":
+        command = ti.get("command")
+        # The one test nearly every Bash call ends at.
+        if not isinstance(command, str) or not re.search(
+                r"\.(?:%s)\b|theme\.json|design-tokens\.json" % STYLE_EXT, command, re.I):
+            return None
+        cwd = payload.get("cwd")
+        paths = bash_written(command, cwd if isinstance(cwd, str) else project)
+    else:
+        path = ti.get("file_path")
+        paths = [os.path.join(project, path)] if isinstance(path, str) and path else []
+    for path in paths:
+        kind = design_kind(path, project)
+        if kind and not (payload.get("tool_name") == "Bash" and kind == "mixed") \
+                and not path_exempt(path, payload, project):
+            return kind, path
+    return None
+
+
+def _sibling(name):
+    """A sibling shipped script, imported by path, leaving no bytecode in the shipped `bin/`.
+    Reached only for a design or mixed file, so an ordinary call never pays for it."""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader(
+        name.replace("-", "_"), os.path.join(os.path.dirname(os.path.abspath(__file__)), name))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def agent_dirs(project):
+    return (os.path.join(project, ".claude", "agents"),
+            os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"),
+                         "agents"))
+
+
+def designers(ml, project):
+    """`(names, judged)`: the agents that do this project's visual work, the one to hand to
+    first — an employee an audit judged creative-visual, then the shipped generic agent when it
+    is installed — and every agent name whose lane an audit has judged."""
+    names, judged = [], set()
+    for rel, row in ml.load_record(project).items():
+        fm = ml.frontmatter(ml._read(os.path.join(project, rel)) or "") if rel.endswith(".md") \
+            and not rel.endswith("SKILL.md") else None
+        if not fm or not isinstance(row, dict):
+            continue
+        name = fm[0].get("name") or os.path.splitext(os.path.basename(rel))[0]
+        judged.add(name)
+        # The name goes into a reason the model reads, so it has to look like a name.
+        if row.get("lane") == VISUAL_LANE and re.match(r"[\w.-]{1,64}\Z", name):
+            names.append(name)
+    generic = ml.lane_agent(VISUAL_LANE)
+    if generic and any(os.path.isfile(os.path.join(d, generic + ".md"))
+                       for d in agent_dirs(project)):
+        names.append(generic)
+    return names, judged
+
+
+def pins_own_model(ml, project, agent):
+    """True when a project or personal agent file named `agent` sets a `model:`."""
+    for d in agent_dirs(project):
+        fm = ml.frontmatter(ml._read(os.path.join(d, agent + ".md")) or "")
+        if fm:
+            return (fm[0].get("model") or "inherit").lower() != "inherit"
+    return False
+
+
+DESIGN_REASON = (
+    "Denied: %s is a design file, and design work here runs on %s; this call came from %s. Hand "
+    "the change to `%s` with the Agent tool. Put in the order the file, what should change, and "
+    "what is already decided, and group the design edits of this job into one order. It can make "
+    "this same edit.%s If you cannot spawn agents, finish the rest of your work and name this "
+    "change in your report, so your caller can hand it on. Do not write the file another way. "
+    "Only the user turns this guard off.")
+DESIGN_FALLBACK = (" If this session does not know that agent type yet, spawn `general-purpose` "
+                   "with `model: \"%s\"` instead.")
+MIXED_NOTE = (
+    "%s holds markup and logic together, so this edit is not stopped. Design work here (layout, "
+    "colour, type, spacing, styling) runs on %s and goes to `%s` through the Agent tool; logic "
+    "stays with you. Said once.")
+
+
+def design_guard(payload, project):
+    """`(output, final)` for a design or mixed file on the wrong model, or None. A reminder is
+    not final: a denial for another reason goes first."""
+    if (os.environ.get("WORKFORCE_DESIGN_GUARD") or "").strip().lower() in OFF_WORDS:
+        return None
+    hit = design_target(payload, project)
+    if hit is None or not payload.get("model"):
+        return None
+    kind, path = hit
+    ml = _sibling("wf-model-lanes")
+    lineup = ml.load_lineup(project)
+    want = lineup[0][VISUAL_LANE]["model"] if lineup else None
+    have = ml.base_id(payload["model"])
+    if not want or not have or have == ml.base_id(want):
+        return None
+    names, judged = designers(ml, project)
+    agent = payload.get("agent_type")
+    if not names or agent in names:
+        return None
+    if isinstance(agent, str) and agent not in judged and os.path.basename(agent) == agent \
+            and agent not in {a for a, _lane, _path in ml.shipped_agents()} \
+            and pins_own_model(ml, project, agent):
+        return None
+    shown = os.path.relpath(path, project)
+    if kind == "mixed":
+        return (lambda: {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": MIXED_NOTE % (shown, want, names[0])}}
+            if first_in_turn(payload, "mixed-" + str(payload.get("agent_id") or "main"))
+            else None), False
+    if generated(path, project):
+        return None
+    short = ml.short_names().get(want)
+    out = deny(DESIGN_REASON % (shown, want, have, names[0],
+                                DESIGN_FALLBACK % short if short else ""))
+    return (lambda: out), True
+
+
 # ── what the model is told ──────────────────────────────────────────────────────────────
 def has_org(project):
     """True when the project holds the chart `org index` writes. Read on every in-project file
@@ -359,12 +593,24 @@ def deny(reason):
 
 def decide(payload):
     """The hook's output for one payload, or None."""
-    if payload.get("agent_id") or payload.get("hook_event_name") not in (None, "PreToolUse"):
+    if payload.get("hook_event_name") not in (None, "PreToolUse"):
         return None
     tool, ti = payload.get("tool_name"), payload.get("tool_input")
     if tool != "Bash" and tool not in EDIT_TOOLS or not isinstance(ti, dict):
         return None
     project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+    try:
+        design = design_guard(payload, project)
+    except Exception:   # an error here must not cost the two denials below
+        design = None
+    if design and design[1]:
+        return design[0]()
+    out = None if payload.get("agent_id") else waiting_guard(payload, project, tool, ti)
+    return out or (design[0]() if design else None)
+
+
+def waiting_guard(payload, project, tool, ti):
+    """The two main-session denials, which keep the session free (the header's 1 and 2)."""
     timeout = ti.get("timeout")
     if (tool == "Bash" and ti.get("run_in_background") is not True
             and isinstance(timeout, (int, float)) and not isinstance(timeout, bool)

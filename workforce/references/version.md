@@ -54,7 +54,9 @@ current-or-stale rather than folding it into the product version.
    edit — a stamp must never claim coverage its rows do not have.
 2. Refresh the model IDs in `org-config.template.md`. They go stale between releases and there is no
    discovery ladder: the shipped statics are the only IDs this project may propose, and anything else
-   reaches a config by being typed by the user.
+   reaches a config by being typed by the user. Re-measure § Short names, move each shipped agent's
+   `model:` and `effort:` with its lane, and run
+   `python3 workforce/bin/wf-model-lanes --root workforce --shipped-pins`, which must exit 0.
 3. Confirm no constant is restated outside its single source (`verify`'s constants check).
 4. Confirm the manifest lists every shipped file, and that nothing writes project state into the skill
    directory.

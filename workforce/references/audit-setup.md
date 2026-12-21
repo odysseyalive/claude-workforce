@@ -444,6 +444,11 @@ sentinel value. It sits here rather than with the lanes because it is not a lane
 employee, it has no effort setting, and putting it among the four made the two budgets offer different
 categories — which is the mismatch this arrangement exists to remove.
 
+**This object sets the host's built-in advisor, which Claude Code says is deprecated and turns off on
+January 5** (read on 2.1.354, 2026-12-21). Until then the question and the key work as described. The
+second opinion that does not depend on it is the shipped `workforce-advisor` agent
+(`org-config.template.md` § Session advisor), which no question here sets.
+
 **Third object on this call — your time zone.** It sets the zone Claude Code shows times in, such as
 the `done 7:55 PM` at the end of a turn (`platform.md` § Fact 27). Like the advisor it is not a lane and
 reaches no employee, so it rides this call rather than taking a seventh question. User request,
@@ -1054,8 +1059,8 @@ nothing: separate files, deliberately different, each caller naming the one it w
 | **NAMESPACE** | the whole union, including in-skill `AGENT.md` | **ADVISORY** — constrains what workforce may *claim* for a new employee (`data-skills.md` § Naming), and says nothing about whether the target is broken |
 
 **SHADOWED is advisory because no remedy for it lives inside the tree the run governs.**
-`manifest.txt` carries two `agent` rows, so `install` registers a shipped evaluator's agent —
-`code-design-advisor`, `deadcode-gardener` — into the agents/
+`manifest.txt` carries `agent` rows, so `install` registers a shipped agent — the evaluator's
+`code-design-advisor` and `deadcode-gardener`, and the generic `workforce-*` ones — into the agents/
 directory of the scope it installed into, and a project keeping its own customized copy of that
 evaluator registers the same name at project scope. `install` says what may be done about the other
 scope — *"REPORTED, NEVER REMOVED. The other scope is not this install's to edit"* — and `scopes.md`

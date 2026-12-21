@@ -507,6 +507,29 @@ in_prune_scope() {
     return 1
 }
 
+# THE GENERIC LANE AGENTS ARE NOT WRITTEN OVER ANYBODY. An `agent` row under
+# `workforce/agents/` registers `workforce-designer` and its kind into the user's own agents
+# directory, where the user may hold an agent of that name. Decided against the pre-run record,
+# like a sibling skill. Prints why the row is skipped and returns 0; returns 1 when it is due.
+#   theirs    something is at the path, no run of this installer recorded writing it, and it
+#             is not the shipped file byte for byte. A run whose fetch failed writes no record,
+#             so without the last test the agents it did write were the user's own for good.
+#   declined  the record names the path and nothing is there: the user deleted it
+# A declined path stays in the new record (prune_scope), or the next update would read it as
+# never installed and bring it back. An empty file at the path takes the agent back.
+lane_agent_kept() {
+    case "$1" in workforce/agents/*) : ;; *) return 1 ;; esac
+    if [ -e "$2" ] || [ -L "$2" ]; then
+        grep -Fxq "$2" "$SIBLING_RECORD" && return 1
+        cmp -s "$skill_dir/${1#workforce/}" "$2" && return 1
+        echo "theirs"
+    else
+        grep -Fxq "$2" "$SIBLING_RECORD" || return 1
+        echo "declined"
+    fi
+    return 0
+}
+
 prune_scope() {
     _skill_dir="$1"
     _agents_dir="$2"
@@ -563,7 +586,8 @@ prune_scope() {
         esac
         if [ "$pflag" = "agentreg" ]; then
             _padir="${ppath%/AGENT.md}"
-            echo "$_agents_dir/$(basename "$_padir").md" >> "$_ext_now"
+            _preg="$_agents_dir/$(basename "$_padir").md"
+            grep -Fxq "$_preg" "${LANE_AGENTS_THEIRS:-/dev/null}" || echo "$_preg" >> "$_ext_now"
         elif [ "$pflag" = "canary" ]; then
             echo "$_agents_dir/$(basename "$ppath")" >> "$_ext_now"
         elif [ "$pflag" = "sibling" ]; then
@@ -810,6 +834,10 @@ verify_scope() {
             case " $SIBLING_KEPT " in
                 *" ${vsib%%/*} "*) continue ;;
             esac
+            # A lane agent the user declined, or keeps their own (empty) copy of.
+            if [ "$vflag" = "agentreg" ] && lane_agent_kept "$vpath" "$vdest" >/dev/null; then
+                continue
+            fi
             v_missing="$v_missing $vpath"
             continue
         fi
@@ -875,6 +903,9 @@ install_to_scope() {
     # The slot paths this run places inside KEPT siblings (kept_slot_due). A file rather than a
     # word list, because a path can carry a space and prune_scope records exactly these lines.
     SIBLING_SLOT_CLAIMED="$(mktemp)"
+    # The lane-agent registrations that are the user's own, one path per line: never written,
+    # never claimed in the new record.
+    LANE_AGENTS_THEIRS="$(mktemp)"
 
     echo
     echo "Scope: $scope_label"
@@ -996,6 +1027,16 @@ install_to_scope() {
             fi
         fi
 
+        if [ "$flag" = "agentreg" ] && _lak="$(lane_agent_kept "$path" "$dest")"; then
+            if [ "$_lak" = "theirs" ]; then
+                echo "  Keeping $dest (your own agent -- not written by this installer)"
+                echo "$dest" >> "$LANE_AGENTS_THEIRS"
+            else
+                echo "  Leaving out $(basename "$dest" .md): you deleted it. To take it back, create an empty $dest and update."
+            fi
+            continue
+        fi
+
         if [ "$flag" = "keep" ] && [ -f "$dest" ]; then
             echo "Keeping existing $(basename "$dest") (preserving your edits)..."
             continue
@@ -1006,10 +1047,18 @@ install_to_scope() {
         # carried on, so a partial install looked exactly like a complete one and
         # the first symptom was a procedure step dying on a missing script. Every
         # fetch is now checked, and the run is verified again at the end.
-        if ! curl -fsSL "$REPO_URL/$path" -o "$dest"; then
+        #
+        # A LANE AGENT IS FETCHED BESIDE ITS FILE AND MOVED IN. The failure branch deletes
+        # $dest, and a recorded path with no file reads as declined on the next run, so one bad
+        # download would have turned the agent off for good.
+        _got="$dest"
+        case "$flag:$path" in agentreg:workforce/agents/*) _got="$dest.wf-new" ;; esac
+        if curl -fsSL "$REPO_URL/$path" -o "$_got" && { [ "$_got" = "$dest" ] || mv -f "$_got" "$dest"; }; then
+            :
+        else
             echo "  FETCH FAILED: $path"
             FETCH_FAILED="$FETCH_FAILED $path"
-            rm -f "$dest"
+            rm -f "$_got"
             continue
         fi
 
@@ -1028,12 +1077,10 @@ install_to_scope() {
         echo "        evaluator is not installed over them."
     fi
 
-    rm -f "$SIBLING_RECORD"
-
     prune_scope "$skill_dir" "$agents_dir" "$styles_dir"
 
     verify_scope "$skill_dir"
-    rm -f "$SIBLING_SLOT_CLAIMED"
+    rm -f "$SIBLING_RECORD" "$SIBLING_SLOT_CLAIMED" "$LANE_AGENTS_THEIRS"
 
     # Echo the version just installed to this scope, read from the copy that actually
     # landed (`<skill_dir>/references/version.md`), so the report reflects disk, not the
