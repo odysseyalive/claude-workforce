@@ -34,15 +34,15 @@ stale copy is exactly how a re-audited project once proposed the pre-`claude-son
 
 | # | Model ID | Context | Max output | Notes |
 |---|---|---|---|---|
-| 1 | `claude-fable-5-2` | 1M | 128K | the most capable model, priced above the Opus tier ($8/$40); sees what it judges. **Recommended for creative-visual** (graphics & frontend design); the session advisor's pick too (§ Session advisor). Recommended, never the shipped default: it needs an Ultra-tier account |
-| 2 | `claude-opus-4-8` | 1M | 128K | the Opus tier one generation back ($5/$25). **Recommended for analytical Lead** (agents that coordinate) and **Recommended for analytical IC** (agents that do the work) |
-| 3 | `claude-opus-4-6` | 1M | 128K | the Opus tier two generations back ($5/$25). **Recommended for creative-text** (writing & copy) |
-| 4 | `claude-opus-5-5` | 1M | 128K | the current Opus, and the cheapest row in this pool ($4/$20); commits and drives. **Recommended for code** |
+| 1 | `claude-fable-5-2` | 1M | 128K | the most capable model, priced above the Opus tier ($8/$40). The session advisor's pick (§ Session advisor), its shipped default as well as its recommendation. Recommended for no lane |
+| 2 | `claude-opus-4-8` | 1M | 128K | an earlier Opus ($5/$25). Recommended for no lane: it stays in the pool because projects audited from 2026-09-09 to 2026-12-21 recorded it for both analytical tiers |
+| 3 | `claude-opus-5-6` | 1M | 128K | the current Opus ($4/$20); commits and drives, and sees what it judges. **Recommended for code** and **Recommended for creative-visual** (graphics & frontend design) |
+| 4 | `claude-sonnet-5-6` | 1M | 128K | the current Sonnet, and the cheapest row in this pool ($2/$10). **Recommended for analytical Lead** (agents that coordinate), **Recommended for analytical IC** (agents that do the work) and **Recommended for creative-text** (writing & copy) |
 
-**One row may be recommended for several lanes.** Row 2 (`claude-opus-4-8`) carries two `Recommended for`
-annotations — both analytical tiers — and
-both budget emitters read every annotation a row carries; a lane is never recommended twice, but a model
-may be recommended for as many lanes as its Notes cell names.
+**One row may be recommended for several lanes.** Row 4 (`claude-sonnet-5-6`) carries three `Recommended for`
+annotations — both analytical tiers and creative-text — and row 3 (`claude-opus-5-6`) carries two, code
+and creative-visual. Both budget emitters read every annotation a row carries; a lane is never
+recommended twice, but a model may be recommended for as many lanes as its Notes cell names.
 
 **No recommendation currently sits outside the pool, and the path that allows one still works.** An
 out-of-pool recommendation is a `Recommended for <lane>` annotation on a PROSE line of this section,
@@ -57,16 +57,16 @@ in § Model statics: the picker is derived from this section and from nowhere th
 so the budget and this table can never drift.
 
 **Ordered by cost, most expensive first, and presented in that order every time** (`claude-fable-5-2`
-is the `$8/$40` tier and sits first; `claude-opus-4-8` and `claude-opus-4-6` share
-the `$5/$25` tier and are ordered newest-first within it; `claude-opus-5-5` is `$4/$20` and is the
-cheapest row, so it sits last). **Since 2026-09-22 the code lane's pick is the cheapest row in the
-pool rather than the second-dearest, which is why this table reordered** — read the order, not the row
-number, when you need to know what a lane costs. The blank "Other" field
+is the `$8/$40` tier and sits first; `claude-opus-4-8` is `$5/$25`; `claude-opus-5-6` is `$4/$20`;
+`claude-sonnet-5-6` is `$2/$10` and is the cheapest row, so it sits last). **The 2026-09-22 and
+2026-12-21 revisions both reordered this table** — read the order, not the row number, when you need
+to know what a lane costs. The blank "Other" field
 accepts any model ID typed by hand — this is how a project reaches a model not in the four, e.g.
 `claude-haiku-4-5` for high-volume mechanical ICs ($1/$5, 200K/64K, **and note it does not accept an
-effort setting**), `claude-opus-5` ($5/$25), the code pick this pool carried between 2026-09-05 and
-2026-09-22, or `claude-fable-5-1` ($10/$50), the row-1 frontier model between 2026-09-02 and
-2026-11-09, now a legacy model the API still serves. On the advisor
+effort setting**), `claude-opus-5-5` ($4/$20), the code pick between 2026-09-22 and 2026-12-21,
+`claude-opus-4-6` ($5/$25), the creative-text pick until 2026-12-21, `claude-opus-5` ($5/$25), the
+code pick this pool carried between 2026-09-05 and 2026-09-22, or `claude-fable-5-1` ($10/$50), the
+row-1 frontier model between 2026-09-02 and 2026-11-09, now a legacy model the API still serves. On the advisor
 object, the blank field is where the user types **none** to decline one — which removes the `advisorModel`
 key entirely (§ Session advisor).
 
@@ -82,17 +82,26 @@ advisor).
 answered the budget: the cell in § The four lanes (the advisor's in § Session advisor). It is what a
 project that has never been audited runs on, what `wf-model-lanes --lineup` reports to anyone writing an
 agent or skill there, and what the budget marks `(default)` on a first run. The RECOMMENDATION is the
-Notes-column label above. The two name the same model on every lane except creative-visual. There, and
-on the session advisor, `claude-fable-5-2` is recommended and the shipped default is `claude-opus-5-5`.
-The frontier model needs an Ultra-tier account, and a default has to run on every account `install`
-reaches, so the frontier model is recommended but is not the default.
-A project whose account has it takes it in one click at the audit.
+Notes-column label above. **Since 2026-12-21 the two name the same model on every lane and on the
+session advisor**, so a first run marks each object's one model `(recommended)` and nothing reads
+`(default)`. The two stay separate concepts, and the two-label rendering for an object whose default
+and recommendation differ (`audit-setup.md` § What "pre-selected" means on screen) is kept for a
+template that separates them again; as shipped it is not exercised.
 
-*User decision, 2026-11-05: "not everybody is going to have an Anthropic Ultra account. So I can't have
+*User decision, 2026-11-05, superseded for the advisor on 2026-12-21 (creative-visual no longer uses
+Fable at all): "not everybody is going to have an Anthropic Ultra account. So I can't have
 Fable as a default for the Workforce system, but I still want it to be the default recommended for the
 advisor and visual work … for the default models used for any project that hasn't been audited I would
 change in that default model from Fable to Opus 5.5." And: "This would allow the proper model selections
-to happen for people building skills and agents prior to even running an audit."*
+to happen for people building skills and agents prior to even running an audit."* The second half
+still holds: the shipped defaults are what `--lineup` shows before any audit.
+
+*User decision, 2026-12-21, which supersedes it: "please make the current changes, all these models
+should be the default and recommended option: Agents that coordinate: claude-sonnet-5-6, Agents that do
+the work: claude-sonnet-5-6, Code: claude-opus-5-6, Writing & Copy: claude-sonnet-5-6, Graphics &
+Frontend: claude-opus-5-6, Advisor: claude-fable-5-2".* The advisor therefore ships on Fable. An account
+without access to it is still never written one by `install` or `update`: the advisor default reaches
+settings only as an answer the user picks at the audit or in `model-map` (§ Session advisor).
 
 *The per-lane recommendations were reviewed against published third-party benchmarks (SWE-bench,
 Terminal-Bench, and the Anthropic model reference) on 2026-08-17, and again against the Anthropic model
@@ -100,7 +109,9 @@ reference on 2026-09-02, when `claude-fable-5-1` shipped. That review moved **cr
 **session advisor** onto `claude-fable-5-1` (the most capable widely released model, and the one whose
 lower effort rungs are documented to match or beat prior models' higher ones). Both recommendations
 stayed on Fable when it moved from 5.1 to `claude-fable-5-2` on 2026-11-09 (the revision recorded
-below). Since 2026-11-05 neither is the shipped default (*A recommendation is not a default either*, above). `claude-opus-4-6` stays the creative-text pick.*
+below). From 2026-11-05 to 2026-12-21 neither was the shipped default. Since 2026-12-21 creative-visual
+is recommended `claude-opus-5-6`, the advisor's Fable recommendation is also its shipped default, and
+creative-text moved from `claude-opus-4-6` to `claude-sonnet-5-6` (the 2026-12-21 revision, below).*
 
 ***The 2026-09-05 revision is a user decision, not a benchmark re-read, and is recorded as one.** It set
 three picks by directive — advisor `claude-fable-5-1`, code `claude-opus-5`, analytical Lead
@@ -112,12 +123,13 @@ reference that day (the `claude-api` skill, cached 2026-06-24) is the arithmetic
 depends on: `claude-opus-5` at $5/$25 with the full five-rung ladder, and `claude-sonnet-5` at $2/$10 —
 the latter correcting a stale `$3/$15` this file had carried, which understated the IC lane's saving as
 ~40% when it is ~60%. The analytical lane's tier split outlived this revision by four days: **since
-2026-09-09 both tiers run `claude-opus-4-8`** and the split is carried by `effort` alone — `high` for
+2026-09-09 both tiers run one model** (`claude-opus-4-8` until 2026-12-21, `claude-sonnet-5-6` since)
+and the split is carried by `effort` alone — `high` for
 the **Lead**, whose mistakes are inherited by every IC beneath it, `medium` for the **IC**, the wide
 fan-out wave. **The arithmetic above is the record of what
-was verified that day and is deliberately left standing; the `$2/$10` IC and the ~60% saving it
-describes are gone.** `claude-opus-4-8` is `$5/$25`, so the two tiers are now price-neutral and effort
-is the only lever between them (§ Tier defaults). A directive is not a measurement of THIS project's work either — treat the picks
+was verified that day and is deliberately left standing; the ~60% IC-over-Lead saving it describes is
+gone.** Both tiers run one model, so they are price-neutral and effort is the only lever between them
+(§ Analytical). A directive is not a measurement of THIS project's work either — treat the picks
 as the user's defaults, not a certificate. Edit the Notes column when that changes; the budget question
 reads these cells and has no other source.*
 
@@ -136,7 +148,7 @@ token than it did. **One behavior does not carry over: this model's effort defau
 ***The 2026-11-09 revision is a user decision.** User request (`/workforce dev`): *"I'd like to change
 all Fable 5.1 references in model selection to Fable 5.2"*. Row 1 and both recommendations it carries,
 creative-visual and the session advisor, moved from `claude-fable-5-1` to `claude-fable-5-2`. The
-shipped defaults did not move: they stay `claude-opus-5-5`. Verified that day against the Anthropic
+shipped defaults did not move that day: they stayed `claude-opus-5-5`. Verified that day against the Anthropic
 models overview and the Fable 5.2 model page: `claude-fable-5-2` is **$8/$40**, 1M context, 128K max
 output, adaptive thinking always on, API effort default `high`, and it needs 30-day retention (no
 ZDR). The docs now list `claude-fable-5-1` under legacy models that are still available. At $8/$40 the
@@ -146,13 +158,37 @@ that recorded `claude-fable-5-1` is moved to `claude-fable-5-2` once, at its nex
 session moves every 5.1 choice to 5.2 and says so, with no audit needed. Fable 5.2 is cheaper and
 newer, and a project can still pick 5.1 by hand afterward."**
 
+***The 2026-12-21 revision is a user decision.** It makes every shipped default its recommendation*
+(the quote is under *A recommendation is not a default either*, above): analytical Lead and IC
+`claude-sonnet-5-6`, code `claude-opus-5-6`, creative-text `claude-sonnet-5-6`, creative-visual
+`claude-opus-5-6`, the session advisor `claude-fable-5-2`. The effort rungs did not move: Lead `high`,
+IC `medium`, creative-text `medium`, creative-visual `medium`, code `high`, and the advisor has none.
+*The pool went from Fable 5.2, Opus 4.8, Opus 4.6 and Opus 5.5 to Fable 5.2, Opus 4.8, Opus 5.6 and
+Sonnet 5.6, in cost order. `claude-opus-4-8` stays, recommended for nothing, because it is what projects
+audited before this date recorded for both analytical tiers. `claude-opus-4-6` and `claude-opus-5-5`
+left the pool and stay reachable through "Other". **No row was added to § Superseded models:** the
+request named new defaults, not a move of what projects had already chosen, so a project that recorded
+`claude-opus-4-6` or `claude-opus-5-5` keeps it, and its next budget shows it `(current — not in the
+pool)`, one click to keep (`audit-setup.md` § What "pre-selected" means on screen). Read that day from
+the Anthropic models overview (https://platform.claude.com/docs/en/models/overview) and effort page
+(https://platform.claude.com/docs/en/build-with-claude/effort), **DOCUMENTED and not measured on this
+host**: `claude-opus-5-6` is **$4/$20**, `claude-sonnet-5-6` is **$2/$10**; both have 1M context,
+128K max output, all five effort rungs, API effort default `medium`, and adaptive thinking always on
+(`references/platform.md` facts 12c and 12d). The effort page says Opus 5.6's levels are calibrated
+differently from Opus 5.5's, so the rungs this file kept were not re-measured on the new models, and
+the overview says to check data retention requirements before choosing Opus 5.6 or Fable 5.2 under
+zero data retention. What a lane costs per token: both analytical tiers and creative-text fell from
+$5/$25 to $2/$10; code and creative-visual stay $4/$20 (creative-visual's recommendation fell from
+Fable's $8/$40); the advisor's shipped default rose from $4/$20 to $8/$40.*
+
 ### Superseded models — the map a recorded choice is moved by
 
 **One row per model the pool replaced with a successor.** It is not part of the pool: no ID here is
 offered by any budget question, and the pool's `#` table above is the only list of what is offered.
 A project that recorded a superseded ID is moved to its successor once, and is told so in one line per
-moved value. Retiring a pool row WITH a successor adds a row here; that is the whole procedure, and no
-script needs editing.
+moved value. A row is added when a release decides that recorded choices of a retired pool row move to
+its successor; that is the whole procedure, and no script needs editing. A pool row retired without
+that decision adds no row, and projects keep what they recorded (the 2026-12-21 revision, above).
 
 | Superseded | Successor | Since | Why |
 |---|---|---|---|
@@ -226,10 +262,11 @@ only be a rung already offered or one that does not exist.
 **Both creative lanes recommend `medium` deliberately, so generative work does not start at high token
 cost.** Because the recommended rung is the forced first-run default (INV-BUDGET), that recommendation is
 the cost lever: `medium` is a deliberate floor a re-audit must not silently ratchet upward, and neither
-creative lane is ever recommended `high`, `xhigh`, or `max`. For `creative-visual`, whose shipped
-default `claude-opus-5-5` and recommended `claude-fable-5-2` both span the full ladder (`platform.md`
-fact 12c), the higher rungs are opt-in cost the user chooses, never the starting point. `code` spans the same full ladder on `claude-opus-5-5` (fact 12c
-again) and starts at `high` for the reason § Code gives.
+creative lane is ever recommended `high`, `xhigh`, or `max`. For `creative-visual`, whose
+`claude-opus-5-6` spans the full ladder (`platform.md` fact 12c), and `creative-text`, whose
+`claude-sonnet-5-6` does too (fact 12d), the higher rungs are opt-in cost the user chooses, never the
+starting point. `code` spans the same full ladder on `claude-opus-5-6` (fact 12c again) and starts at
+`high` for the reason § Code gives.
 
 **Why these rungs are the cost-effective ones for this pool (the receipt).** Read 2026-09-02 from the
 Anthropic model reference's measured effort curves (the `claude-api` skill, § Effort and budgets, cached
@@ -239,22 +276,29 @@ measured, so `creative-visual` and `creative-text` sit at `medium`. On long-hori
 steep: `medium` gave up about 2 points of pass rate for half the cost and `low` about 8 for a quarter, and
 a weak patch ships a bug the check must then catch, so `code` sits at `high`, which is
 the reference's own stated minimum for intelligence-sensitive work (`xhigh`/`max` only
-where an eval shows a quality difference). **On `claude-opus-5-5` that `high` is a deliberate raise, not
+where an eval shows a quality difference). **On `claude-opus-5-6` that `high` is a deliberate raise, not
 a restatement of the platform.** This model's effort default is `medium` (`references/platform.md` fact
-12c, read 2026-09-22) — one rung below the `claude-opus-5` this lane ran until 2026-09-22, whose default
-WAS `high`, which is why the sentence above no longer calls `high` the API default. The rung the budget
-recommends did not move; what moved is that leaving the field unset would now land a rung lower.
+12c, read 2026-12-21), as was `claude-opus-5-5`'s, the pick from 2026-09-22 to 2026-12-21 — one rung
+below the `claude-opus-5` this lane ran until 2026-09-22, whose default WAS `high`, which is why the
+sentence above no longer calls `high` the API default. The rung the budget recommends did not move;
+what moved is that leaving the field unset lands a rung lower. The same holds for the analytical
+Lead's `high` on `claude-sonnet-5-6`, whose default is also `medium` (fact 12d). **These curves were
+read for earlier models.** The effort page says Opus 5.6's levels are calibrated differently from
+Opus 5.5's, and no curve has been read for Opus 5.6 or Sonnet 5.6, so the rungs kept on 2026-12-21
+are carried over, not re-derived.
 The Leads' `high` and the ICs' `medium` are the spawn-count argument in § The
 four lanes. The advisor has no rung at all, because it runs in the main session, not in a spawn (§ Session
 advisor). Re-read the curves when the pool changes; they are per-model and per-workload.
 
 **Availability is not uniform, and the budget offers only rungs the lane's selected model supports.**
-Three that bite with this pool: `claude-opus-4-6` (the creative-text pick) has no `xhigh` — its ladder
-is `max`/`high`/`medium`/`low`; `claude-opus-5-5` (code, and creative-visual's shipped default) and
-`claude-fable-5-2` (creative-visual's recommendation) each accept all five rungs, but the budget offers the four nearest each lane's recommendation: for
-creative-visual's `medium` that is `xhigh`/`high`/`medium`/`low`, dropping the far `max` end; for code's
-`high` it is `max`/`xhigh`/`high`/`medium`, dropping `low` (`references/platform.md` fact 12c, DOCUMENTED
-and unverified); and
+Every model in this pool accepts all five rungs — `claude-sonnet-5-6` (both analytical tiers and
+creative-text), `claude-opus-5-6` (code and creative-visual), `claude-opus-4-8`, and `claude-fable-5-2`
+(the advisor, which takes no rung) — so the budget offers the four nearest each lane's recommendation:
+for a `medium` lane (analytical IC, creative-text, creative-visual) that is `xhigh`/`high`/`medium`/`low`,
+dropping the far `max` end; for a `high` lane (analytical Lead, code) it is `max`/`xhigh`/`high`/`medium`,
+dropping `low` (`references/platform.md` facts 12c and 12d, DOCUMENTED and unverified). Two that bite
+off the pool, through "Other": `claude-opus-4-6`, the creative-text pick until 2026-12-21, has no
+`xhigh` — its ladder is `max`/`high`/`medium`/`low`, offered whole; and
 `claude-haiku-4-5` (a mechanical-IC override) **rejects the effort parameter entirely**, so an employee
 pinned to it renders no effort object at all. **Named with the canonical categories** (§ The four lanes):
 this section sets the order the choices are shown in and, apart from marking the recommendation, changes
@@ -357,53 +401,55 @@ rows name one model and differ in effort alone** — the reasoning is under the 
 
 | Tier | Model | Effort |
 |---|---|---|
-| Lead (2) | `claude-opus-4-8` | high |
-| IC (3) | `claude-opus-4-8` | medium |
+| Lead (2) | `claude-sonnet-5-6` | high |
+| IC (3) | `claude-sonnet-5-6` | medium |
 
 **No CEO row.** The CEO is the main session — it runs on whatever model the user chose for their
-Claude Code session, not a budget setting. (The recommendation for that seat is Opus — the Lead now
-takes `claude-opus-4-8`, and `claude-opus-5-5` is the code-lane pick — but the CEO's is a `/model`
+Claude Code session, not a budget setting. (The recommendation for that seat is Opus — `claude-opus-5-6`
+is the code-lane pick, while the Lead now takes `claude-sonnet-5-6` — but the CEO's is a `/model`
 choice, never written here.)
 
 A blank model cell means the employee inherits the session model.
 
 **The two tiers differ deliberately, and the reason is spawn COUNT, not seniority** — and as of
-2026-09-09 it drives **only the effort**. Both tiers run `claude-opus-4-8`, so the model is no longer a
+2026-09-09 it drives **only the effort**. Both tiers run `claude-sonnet-5-6`, so the model is no longer a
 lever at all and `effort` carries the entire difference between a Lead and the wave beneath it. `effort` is not a platform default this file is restating — absent the
 field a subagent *inherits the session* (`references/platform.md` fact 12b, **DOCUMENTED, not measured**),
 so every value here is a deliberate override of whatever the user is running.
 
-- **IC `claude-opus-4-8` · `medium`.** ICs are the wide fan-out wave, and **only one lever points at
+- **IC `claude-sonnet-5-6` · `medium`.** ICs are the wide fan-out wave, and **only one lever points at
   cost now**: `medium` effort, because `high` across the wave is expensive and rarely changes mechanical
   output (`references/procedure-for-procedures.md`). The model does not — the Lead runs the **same**
-  `claude-opus-4-8`, so an IC costs exactly what a Lead costs per token and only effort separates them.
+  `claude-sonnet-5-6`, so an IC costs exactly what a Lead costs per token and only effort separates them.
   *Changed 2026-09-09 by user directive, in two steps: Sonnet was deprecated from the pool, then both
   tiers were set to `claude-opus-4-8`. The predecessor IC was `claude-sonnet-5` at `$2/$10` and its
-  entire rationale was that price gap — read any older text about "~60% lower cost" as describing a pool
-  this one no longer has. **A tier table whose two rows name one model is not a mistake here**; it is
+  entire rationale was the price gap to the Lead — read any older text about "~60% lower cost" as
+  describing a pool this one no longer has. Changed again 2026-12-21 by user request: both tiers moved to
+  `claude-sonnet-5-6` (`$2/$10`). That lowered what both tiers cost and left them on one model, so the
+  gap is still absent. **A tier table whose two rows name one model is not a mistake here**; it is
   the deliberate result of spending the model lever and keeping the effort one.* For the *most mechanical* ICs
   (pure classification, routing, lookups), pin `claude-haiku-4-5` per employee (§ Employee overrides) —
   it is cheaper still, though it takes no effort setting.
-- **Lead `claude-opus-4-8` · `high`.** Leads are 2–4 in the whole org and spawn once per work order, so
+- **Lead `claude-sonnet-5-6` · `high`.** Leads are 2–4 in the whole org and spawn once per work order, so
   the wide-wave cost argument does not reach them. Their work — planning, dispatch, synthesis — is the
   judgment kind that model strength and effort actually move, and it is the tier whose mistakes are
   inherited by every IC beneath it. **A cheap Lead is the expensive place to save**, and the effort rung
   is where this row spends rather than the model. *This row read `claude-opus-4-8` until 2026-09-05,
   when a user directive moved it to `claude-opus-5`; the 2026-09-09 directive that set both tiers to
   `claude-opus-4-8` moved it back, and this bullet went on naming the superseded pick until 2026-09-13.
-  The standing argument for the current value is steerability — a coordinating seat should stay a
-  thought-partner rather than commit to its own reading — which is a preference and was never a
-  measurement on this project's work. Both models are the same `$5/$25` tier, so neither swap changed
-  what a Lead costs.* `claude-opus-5` is reachable by typing it into the budget's "Other" field — and
-  since 2026-09-22, when the Opus row moved to `claude-opus-5-5`, that field is the ONLY way to reach it.
+  The argument for `claude-opus-4-8` was steerability — a coordinating seat should stay a
+  thought-partner rather than commit to its own reading — which was a preference and never a
+  measurement on this project's work. The user's 2026-12-21 request superseded it and moved the row to
+  `claude-sonnet-5-6`, which cut what a Lead costs from `$5/$25` to `$2/$10`.* `claude-opus-4-8` stays
+  row 2 of the pool, one click away for a project that wants the earlier Lead.
 
 **The Lead default is conditional on the domain the Lead oversees.** The `analytical` seat is the
 Lead default for a pure-orchestration seat: a routing Lead stays analytical because routing is the
 work the seat is priced for. But a Lead whose handbook work is domain judgment — reviewing
 rendered visual layout, or code architecture — needs to SEE what it judges, which the analytical
 model reasons about but cannot do. For a **domain-overseeing Lead** the default is the analytical
-seat PLUS a domain-model critic IC beneath it (option 2): the Lead keeps the steerable seat for the
-reason above and homes the seeing in a `creative-visual` or `code` critic. Only when the org is too
+seat PLUS a domain-model critic IC beneath it (option 2): the Lead keeps the analytical seat and
+homes the seeing in a `creative-visual` or `code` critic. Only when the org is too
 small to carry that critic is the Lead itself repinned onto the domain lane (option 1, the small-org
 exception, recorded with its reason). **This does not claim a creative-visual model orchestrates as well as
 the analytical seat — that is unmeasured;** the point is the reverse — that a routing Lead should
@@ -415,26 +461,25 @@ The former single creative lane is split in two. Generative TEXT (prose, copy, d
 runs on `creative-text`; graphics, visual design, frontend design, and image generation run on
 `creative-visual`.
 
-| Creative-text model | `claude-opus-4-6` |
+| Creative-text model | `claude-sonnet-5-6` |
 |---|---|
 | Creative-text effort | medium |
 | Departments on creative-text | |
 
-| Creative-visual model | `claude-opus-5-5` |
+| Creative-visual model | `claude-opus-5-6` |
 |---|---|
 | Creative-visual effort | medium |
 | Departments on creative-visual | |
 
-creative-visual ships on `claude-opus-5-5`, the cell above, and is RECOMMENDED `claude-fable-5-2`, the
-most capable model and row 1 of the pool (§ Model statics, the sole home of the annotation the budget
-question reads). The two differ on purpose: the frontier model needs an Ultra-tier account, and the cell
-above is what every project that has never been audited runs on, so it must be a model every account can
-call (§ Model statics, *A recommendation is not a default either*; user decision 2026-11-05). On a first
-run the budget marks `claude-opus-5-5` `(default)` and `claude-fable-5-2` `(recommended)`, each where the
-cost order puts it. Fable carries its mark on a re-audit too, beside whatever the project recorded
-(§ Session advisor states the same separation for the advisor). This lane's pick sat outside the pool until 2026-09-02 and led the
-slate as the one sanctioned exception (§ Model statics); the frontier model heads the table now, so the
-exception is unused. creative-text stays on `claude-opus-4-6`.
+Both creative lanes ship on the model they are recommended (§ Model statics, the sole home of the
+annotation the budget question reads; user decision 2026-12-21): creative-text on `claude-sonnet-5-6`
+and creative-visual on `claude-opus-5-6`, the cells above. A first run marks each lane's one model
+`(recommended)` where the cost order puts it, and on a re-audit the mark sits beside whatever the
+project recorded. *From 2026-11-05 to 2026-12-21 creative-visual shipped on `claude-opus-5-5` and was
+recommended `claude-fable-5-2`, because the frontier model needs an account with access to it; the
+2026-12-21 request took the lane off Fable altogether. creative-text ran `claude-opus-4-6` until that
+day.* This lane's pick sat outside the pool until 2026-09-02 and led the slate as the one sanctioned
+exception (§ Model statics); every pick is in the pool now, so the exception is unused.
 
 **Generative work is ALWAYS creative — judged per employee, from its own handbook, not per department.**
 That is a floor, not a default: any EMPLOYEE whose own work is generation or authorship — writing prose
@@ -450,7 +495,7 @@ analytical, not creative.** An employee whose work is research, review, analysis
 gathering sources, a promoter formatting for channels, an evaluator scoring against a mechanical rubric —
 resolves to the analytical lane (Lead or IC by tier) even when it sits in a content or visual department.
 The old floor assigned whole DEPARTMENTS and swept these support roles onto the authorship model;
-per-role assignment routes them to the analytical IC (`claude-opus-4-8`) where their work actually lives.
+per-role assignment routes them to the analytical IC (`claude-sonnet-5-6`) where their work actually lives.
 This is not a loophole in the floor — the floor never covered them, because their work is not generative.
 
 **Ambiguity errs toward creative, and is reported, never silent.** When a handbook's role genuinely sits
@@ -468,20 +513,19 @@ the employee (`transfer.md`) or to pin it below (§ Employee overrides).
 
 ### Code
 
-| Code model | `claude-opus-5-5` |
+| Code model | `claude-opus-5-6` |
 |---|---|
 | Code effort | high |
 | Departments on code | |
 
 A blank model cell falls to the analytical row for that employee's tier — the same meaning a blank has
-everywhere else in this file. The shipped default is `claude-opus-5-5`, set by the user's 2026-09-22
-directive: code output is executed rather than read, so this lane takes a model that commits and drives,
-and at `$4/$20` it does so for well under half the frontier row's price — this lane's pick is now the
-cheapest row in the pool, not the second-dearest. It replaced `claude-opus-5` (`$5/$25`), which the
-2026-09-05 directive had set and which now sits outside the pool entirely.
-Between 2026-09-02 and that earlier directive this was `claude-fable-5-1`. Its successor
-`claude-fable-5-2` has been row 1 of the pool since 2026-11-09, one selection away for a project whose code
-work earns the frontier price.
+everywhere else in this file. The shipped default and the recommendation are `claude-opus-5-6`, set
+by the user's 2026-12-21 request: code output is executed rather than read, so this lane takes a model
+that commits and drives, and at `$4/$20` it does so for half the frontier row's price. It replaced
+`claude-opus-5-5`, the 2026-09-22 pick at the same `$4/$20`, which replaced `claude-opus-5` (`$5/$25`),
+the 2026-09-05 pick; both now sit outside the pool. Between 2026-09-02 and the 2026-09-05 directive
+this was `claude-fable-5-1`. Its successor `claude-fable-5-2` has been row 1 of the pool since
+2026-11-09, one selection away for a project whose code work earns the frontier price.
 
 **Code runs `high` regardless of tier.** It is the one lane whose output is executed rather than read:
 a weak paragraph is edited, a weak patch ships a bug, and the check that catches it costs more than the
@@ -494,22 +538,25 @@ for any employee on code — an IC on this lane runs `high`, not the IC row's `m
 
 The advisor model runs alongside the main session only — it does not reach spawned employees, which is
 why it has no effort setting: nothing spawns at an effort level it controls. **Its recommendation is the
-pool row whose Notes cell names the session advisor** (§ Model statics, row 1 as shipped: the same
-recommendation as creative-visual, and the one seat where the frontier model is recommended over the code
-lane's `claude-opus-5-5`, because the advisor is a second opinion on the main session's own reasoning and
-that is where capability pays), marked `(recommended)` in place in the cost order. **Its first-run default
-is the cell below, not the recommendation** — `claude-opus-5-5` as shipped, for the account reason
-§ Model statics gives (user decision 2026-11-05), marked `(default)` exactly as a lane's shipped default
-is; on a re-audit the recorded `advisorModel` is the `(current)` option instead (`audit-setup.md` § Step 0.2, and § What "pre-selected" means on screen for
+pool row whose Notes cell names the session advisor** (§ Model statics, row 1 as shipped:
+`claude-fable-5-2`, the one seat where the frontier model is recommended over the code lane's
+`claude-opus-5-6`, because the advisor is a second opinion on the main session's own reasoning and
+that is where capability pays), marked `(recommended)` in place in the cost order. **Its first-run
+default is the cell below** — `claude-fable-5-2` as shipped since 2026-12-21, the same model as the
+recommendation, so a first run shows it once, `(recommended)`, exactly as a lane whose default and
+recommendation agree (user decision 2026-12-21, which superseded the 2026-11-05 account reason that
+kept the cell on `claude-opus-5-5`; § Model statics). On a re-audit the recorded `advisorModel` is the `(current)` option instead (`audit-setup.md` § Step 0.2, and § What "pre-selected" means on screen for
 a recorded model the pool no longer carries). Its object carries a blank field where the user types **none** to
 decline one; **`none` removes the `advisorModel` key from `.claude/settings.json` (or
 `.claude/settings.local.json`, whichever carried it) entirely** — it is never written as an empty string
 or a sentinel value. The cell below is the shipped default; an instantiated copy records what was chosen,
 and blank there means the user declined one. **`install` and `update` never write the shipped default into
 anyone's settings:** an absent `advisorModel` key is how a declined advisor is recorded, so writing one
-would overwrite that choice. The default reaches settings only as the audit's answer.
+would overwrite that choice. The default reaches settings only as the audit's or `model-map`'s answer,
+so an account without access to Fable is never written it unasked: every other pool row and **none**
+stay one click away on the same object.
 
-| Advisor model | `claude-opus-5-5` |
+| Advisor model | `claude-fable-5-2` |
 |---|---|
 
 ### Lane assignment is total, and its residual is reported

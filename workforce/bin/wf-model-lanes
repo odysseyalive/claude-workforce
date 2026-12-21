@@ -340,12 +340,15 @@ def lineup_lines(root):
     def note(model):
         return f"  [superseded by {smap[model][0]}]" if model in smap else ""
     out = [f"Model lineup, from {label}:"]
-    for lane in LANES:
-        c = lanes[lane]
-        pin = f"{c['model'] or '(none selected)'} · {c['effort'] or '(none selected)'}"
-        out.append(f"  {lane:<16} {pin:<24}  {LANE_WORK[lane]}{note(c['model'])}")
-    adv = parse_advisor(text)
-    out.append(f"  {'advisor':<16} {adv or '(none recorded)':<24}  {ADVISOR_WORK}{note(adv)}")
+    pins = [f"{lanes[lane]['model'] or '(none selected)'} · "
+            f"{lanes[lane]['effort'] or '(none selected)'}" for lane in LANES]
+    adv = parse_advisor(text) or "(none recorded)"
+    # The pin column is as wide as its longest cell, so the work column lines up whatever
+    # the IDs are (`claude-sonnet-5-6 · medium` overran a fixed 24).
+    width = max(24, *(len(p) for p in pins + [adv]))
+    for lane, pin in zip(LANES, pins):
+        out.append(f"  {lane:<16} {pin:<{width}}  {LANE_WORK[lane]}{note(lanes[lane]['model'])}")
+    out.append(f"  {'advisor':<16} {adv:<{width}}  {ADVISOR_WORK}{note(adv)}")
     return out
 
 

@@ -165,7 +165,8 @@ resolved to its lane's shipped default (`audit-setup.md` § Step 0.4a / § Step 
 first-run Source shown in the receipt above; if the user changed it, it carries `asked this run`
 instead. A value that arrived as the default nobody chose must never look like one chosen
 deliberately. *The Source read `recommended default (first run)` until 2026-11-05, when the shipped
-default and the recommendation became two models on creative-visual and the advisor.*
+default and the recommendation became two models on creative-visual and the advisor. They are one
+model again on every object since 2026-12-21; the Source keeps the first-run label.*
 
 **The pool is read from the shipped template, never from the project config.** The four statics behind
 the receipt come from `org-config.template.md` § Model statics only. If this project's `org-config.md`

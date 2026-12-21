@@ -133,7 +133,7 @@ So, in order:
    pinned every Lead to the `analytical` seat unconditionally; per-employee classification reaches
    the Lead tier as well, because the kind of work is a property of the employee at every tier. When
    a Lead oversees a domain — visual layout, or code architecture — whose judgment needs the domain
-   model to SEE what it judges, **option 2 is the default: keep the Lead on the steerable
+   model to SEE what it judges, **option 2 is the default: keep the Lead on the
    `analytical` seat and home the domain judgment in a domain-model critic IC beneath it** — a
    `creative-visual` critic, or a `code` reviewer (the presentation-critic pattern). The Lead
    orchestrates; the critic sees. **Option 1 is the recorded small-org fallback:** only when the org

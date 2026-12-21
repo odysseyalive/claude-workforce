@@ -12392,19 +12392,24 @@
       ]
   },
   "code-origin-lineup": {
-      "_why": "BEFORE ANY AUDIT, AN AGENT DEFINITION GETS THE SHIPPED DEFAULTS. The edit hook reaches every project with no org; on a `.claude/agents/*.md` write in a project with no org-config.md it shows the template's lineup, and the creative-visual and advisor defaults are Opus 5.5, not the Ultra-tier frontier model the audit still recommends. User decision 2026-11-05. Not a git repository, so the origin report is absent and the lineup alone is emitted.",
+      "_why": "BEFORE ANY AUDIT, AN AGENT DEFINITION GETS THE SHIPPED DEFAULTS. The edit hook reaches every project with no org; on a `.claude/agents/*.md` write in a project with no org-config.md it shows the template's lineup, and every shipped default is its recommendation: analytical Lead and IC and creative-text Sonnet 5.6, code and creative-visual Opus 5.6, advisor Fable 5.2. User decision 2026-12-21, superseding the 2026-11-05 Opus 5.5 defaults. Not a git repository, so the origin report is absent and the lineup alone is emitted.",
       "script": "wf-code-origin",
       "stdin_raw": "{\"tool_name\": \"Write\", \"cwd\": \"${TREE}\", \"tool_input\": {\"file_path\": \".claude/agents/designer.md\", \"content\": \"x\"}}",
       "exit": 0,
       "want": [
           "hookSpecificOutput",
           "Model lineup, from the shipped org-config.template.md (no project org-config.md):",
-          "creative-visual  claude-opus-5-5 \\u00b7 medium",
-          "advisor          claude-opus-5-5",
+          "analytical-lead  claude-sonnet-5-6 \\u00b7 high",
+          "analytical-ic    claude-sonnet-5-6 \\u00b7 medium",
+          "creative-text    claude-sonnet-5-6 \\u00b7 medium",
+          "creative-visual  claude-opus-5-6 \\u00b7 medium",
+          "code             claude-opus-5-6 \\u00b7 high",
+          "advisor          claude-fable-5-2",
           "Pick the lane whose work this file does"
       ],
       "not": [
-          "claude-fable-5-2",
+          "claude-opus-5-5",
+          "claude-opus-4-8",
           "Where the code in",
           "Traceback"
       ]

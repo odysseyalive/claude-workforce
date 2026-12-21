@@ -28,18 +28,18 @@ in its message and asked in that order, advisor last** (`audit-setup.md` § Rend
   does not currently exercise: WHEN creative-visual's recommended model sits outside the pool, it leads
   that lane's options as a first-class `(recommended)` choice and the cheapest pool model is dropped from
   that lane's slate to fit the four-option cap. Creative-visual is the only lane that may point outside
-  the pool; since 2026-09-02 its pick has been row 1, so the path is available and unused. **No CEO
+  the pool; since 2026-09-02 its pick has been in the pool, so the path is available and unused. **No CEO
   question** — the CEO is the main session.
-  **No separate tier question** — the analytical lane supplies the Lead and IC rows, which now differ in
-  model as well as effort.
+  **No separate tier question** — the analytical lane supplies the Lead and IC rows, which share one model
+  and differ in effort.
 - **Effort budget — two calls, six objects:** the same lanes grouped identically to the model budget,
   each marking its recommended rung `(recommended)` (`audit-setup.md` § Step 0.4b) and offering only rungs
   the lane's selected model supports — at most four, because `AskUserQuestion` caps options at four.
 - **Advisor — 1 object:** `advisorModel` from settings is its `(current)` option on a re-audit (`audit-setup.md` § What "pre-selected" means on screen); same model pool,
   marking `(recommended)` the pool row whose Notes cell names the session advisor
   (`org-config.template.md` § Model statics) in place in the cost order like any lane's; on a first run
-  its default is the shipped cell in § Session advisor, marked `(default)`, which as shipped is not the
-  recommendation (`audit-setup.md` § Step 0.4a). Its **blank field is where the user types `none` to remove the `advisorModel` key
+  its default is the shipped cell in § Session advisor, which as shipped since 2026-12-21 is the
+  recommendation itself, so it renders once as `(recommended)` (`audit-setup.md` § Step 0.4a). Its **blank field is where the user types `none` to remove the `advisorModel` key
   entirely**. It rides its own call because `model-map` has no backup/consent call for it to sit on (in a
   full `audit` it is the second of the backup call's three objects, `audit-setup.md` § Step 0.2), and because
   every budget call is already at its object cap.

@@ -139,7 +139,7 @@ keeping the current value costs **one click**, and an in-pool current value **ne
 |---|---|
 | a recorded value that is in the offered set (a re-audit) | that option, labelled `(current)`, **where the cost order already puts it** |
 | the lane's shipped default, with nothing recorded (a first run), and it is also the recommendation | that option, labelled `(recommended)`, where the cost order puts it |
-| the lane's shipped default, with nothing recorded (a first run), and the recommendation is another model (creative-visual and the advisor, as shipped) | two options: the default labelled `(default)` and the recommendation labelled `(recommended)`, each where the cost order puts it |
+| the lane's shipped default, with nothing recorded (a first run), and the recommendation is another model (no object as shipped since 2026-12-21; kept for a template that separates them again) | two options: the default labelled `(default)` and the recommendation labelled `(recommended)`, each where the cost order puts it |
 | a recorded value that is also the recommendation | one option, labelled `(current · recommended)` |
 | a recorded value **outside** the pool (e.g. an advisor still on a model the pool has since replaced) | an extra option **placed LAST**, after the cost-ranked pool, labelled `(current — not in the pool)`; to fit the four-option cap, drop the cheapest pool row that is not the recommendation |
 
@@ -159,9 +159,12 @@ model that left the pool with a successor is moved to that successor before the 
 at the project's first session after the release (`wf-heal`), and again at the top of § Step 0.4 —
 once per project (`org-config.template.md` § Superseded models). So the 2026-11-09 retirement of
 `claude-fable-5-1` arrives here as `claude-fable-5-2`, an in-pool value, not as this row. **The row
-now fires in two cases only:** a pool row retired with no successor in that map, and a superseded
+now fires in two cases only:** a pool row retired with no row in that map, and a superseded
 model the user chose again by hand after the move — which the move deliberately leaves standing, so
-the next budget shows it `(current — not in the pool)`, one click to keep. The rendering is
+the next budget shows it `(current — not in the pool)`, one click to keep. **Since 2026-12-21 the first
+case is live on real projects:** `claude-opus-4-6` and `claude-opus-5-5` left the pool with no row in
+that map, by the user's choice (`org-config.template.md` § Model statics, the 2026-12-21 revision), so
+a project that recorded either sees it here at its next budget. The rendering is
 executor-followed and has no producer to hold a fixture against, which is why the warning lives here.
 
 ---
@@ -429,9 +432,10 @@ one-click `(current)` option (§ What "pre-selected" means on screen):
 
 It offers the same model pool as the model budget, in the same cost order, and **takes as its
 recommendation the pool row whose Notes cell names the session advisor** (`org-config.template.md`
-§ Model statics, row 1 as shipped, the same recommendation as creative-visual), marked `(recommended)`
-in place. On a first run its default is the shipped cell in `org-config.template.md` § Session advisor,
-marked `(default)` — `claude-opus-5-5` as shipped, which is not the recommendation (§ Step 0.4a); a
+§ Model statics, row 1 as shipped, `claude-fable-5-2`), marked `(recommended)` in place. On a first run
+its default is the shipped cell in `org-config.template.md` § Session advisor — `claude-fable-5-2` as
+shipped since 2026-12-21, the recommendation itself, so it renders once as `(recommended)` (§ Step 0.4a;
+§ What "pre-selected" means on screen); a
 recorded `advisorModel` is the `(current)` option instead (Step 0.3), placed last
 if the pool no longer carries it. Typing
 **none** in the blank field removes the `advisorModel` key from settings
@@ -788,16 +792,17 @@ orthogonal to list POSITION: it does not reorder the options and does not promot
 recommended static to the first position; the ordering rule above — position never moves to surface a
 pick — STANDS.
 
-**The shipped default and the recommendation are two things, and on two objects they differ.** The
-recommendation is the Notes-column label (§ Model statics); the shipped default is what a project that has
-never been audited already runs on. They name the same model on every lane except creative-visual, and
-there and on the advisor `claude-fable-5-2` is recommended while `claude-opus-5-5` is the default,
-because the frontier model needs an Ultra-tier account (`org-config.template.md` § Model statics,
-*A recommendation is not a default either*). Each of those objects shows both labels on a first run
-(§ What "pre-selected" means on screen). *Until 2026-11-05 this rule read "a first run defaults to the
-recommendation"; the two were one model on every object then. User decision that day: Fable stays "the
-default recommended for the advisor and visual work", and a project that has not been audited runs Opus
-5.5.*
+**The shipped default and the recommendation are two things, and as shipped they agree on every
+object.** The recommendation is the Notes-column label (§ Model statics); the shipped default is what a
+project that has never been audited already runs on. Since 2026-12-21 they name the same model on every
+lane and on the advisor (`org-config.template.md` § Model statics, *A recommendation is not a default
+either*), so a first run shows each object's one model as `(recommended)`. An object whose two differ
+would show both labels (§ What "pre-selected" means on screen); that rendering is kept for a template
+that separates them again and is not exercised as shipped. *Until 2026-11-05 this rule read "a first run
+defaults to the recommendation". From 2026-11-05 to 2026-12-21 the two differed on creative-visual and
+the advisor: `claude-fable-5-2` recommended, `claude-opus-5-5` the default, because the frontier model
+needs an account with access to it. The user's request of 2026-12-21 made every shipped default its
+recommendation, the advisor's included.*
 
 **The advisor object lives on the backup call** (§ Step 0.2), its `(current)` option read from
 `advisorModel` in project settings (Step 0.3). Choosing a model writes `advisorModel`;
@@ -846,10 +851,12 @@ first run (below); the default is never empty.
 `low`). Where the selected model supports five rungs, offer the **four nearest the recommended rung** —
 always including the recommended rung and the lane's current value — and drop the far end the lane will
 not reach (`low` for a `high`-recommended lane; `max` for a `medium`-recommended one). Where the model
-supports four or fewer, offer them all — creative-text's model has no `xhigh`, so its ladder
-is exactly four (`org-config.template.md` § Effort statics). creative-visual's model spans all
-five rungs (`references/platform.md` fact 12c), so the four nearest its `medium` recommendation are
-offered — `xhigh`/`high`/`medium`/`low`, dropping the far `max` end. A model that supports no effort at
+supports four or fewer, offer them all — `claude-opus-4-6`, reachable through "Other", has no `xhigh`,
+so a lane on it gets exactly `max`/`high`/`medium`/`low` (`org-config.template.md` § Effort statics).
+As shipped, both creative lanes' models span all five rungs — creative-text's `claude-sonnet-5-6`
+(`references/platform.md` fact 12d) and creative-visual's `claude-opus-5-6` (fact 12c) — so each is
+offered the four nearest its `medium` recommendation: `xhigh`/`high`/`medium`/`low`, dropping the far
+`max` end. A model that supports no effort at
 all renders **no effort object** for its lane — not a blank one.
 
 **This option set is DERIVED HERE, from the template and the platform facts.** Read the ladder and the
