@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.113.1 | 2026-12-21 | changes | no | Release 1.113.1: decompile's LZEXE 0.91 and PKLITE fingerprint rows cite the real samples they were checked against |
 | 1.113.0 | 2026-12-20 | update, changes, installer | no | Release 1.113.0: decompile, a stock sibling skill for decompiling an old program that learns with each project: stock fingerprints shipped with it, a machine ledger updates never touch, and each project's own record; an identify script that names packers, compilers and overlay managers from the file's bytes and stops at "packed, packer unknown" rather than guessing; and a generic index starter that reproduces the Wilderness index byte for byte. update.md and DOCTRINE.md count sixteen installed skills and name reconcile-memory |
 | 1.112.0 | 2026-12-15 | changes, scripts | no | Release 1.112.0: app-demo is rebuilt on Francis's building blocks, each with its own check (a demo that looks and works exactly like the app, every control inside it, a presentation header that stays page chrome, light and dark as app states, overlays inside the app), and its template is reworked to them with the review's fixes |
 | 1.111.0 | 2026-12-15 | update, changes, scripts, installer | no | Release 1.111.0: app-demo, a sibling skill for a clickable product demo or prototype published as an artifact, with wf-artifact-style routing demo requests to it and keeping the publish floor for marked demo pages; and shared-artifact pages carry a stock click-to-enlarge image viewer |
