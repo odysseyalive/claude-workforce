@@ -530,6 +530,37 @@ sibling workforce/skills/app-demo/SKILL.md
 sibling workforce/skills/app-demo/references/demo-style.md
 sibling workforce/skills/app-demo/references/template.html
 
+# ── decompile — the SIBLING for reverse engineering a program from its executable ─
+#
+# Issue i1, 2026-12-20/21, Francis via the peer session wild-claude, relayed: *"I'd love to add
+# a new skill for decompilation that will improve over time. can you get together with cw-dev
+# and add your findings there as a new stock option for decompilation."* Built from the
+# Wilderness and Patrician decompiles (`plan/decompile-findings-2026-12-20.md`). Same install
+# mechanism as the siblings above. Its `description` is its trigger; no hook loads it.
+#
+# It improves over time through three knowledge layers, each with one owner, so an update never
+# erases what a project learned:
+#   1. stock `references/fingerprints.md`: shipped here, overwritten on every update, grown only
+#      at release from rows users forward.
+#   2. the machine ledger at `${XDG_DATA_HOME:-$HOME/.local/share}/claude-workforce/decompile/
+#      ledger.md`: outside every install root, so no installer ever writes, prunes or records
+#      it. The skill's close-out step appends to it; `wf-decompile-id` reads it when present.
+#   3. the project record, inside the target project (`references/project-layout.md`).
+#
+# Not an evaluator and not a catalog: its `decompile-fingerprints-version` and
+# `decompile-ref-version` anchors are internal, and it is registered in neither `wf-catalog`
+# nor `wf-conform`. The identify script and the two starters are code with a shebang, so
+# `exec-sibling`; the skill runs them as `python3 -I <script>`. The two `scripts/` files are
+# templates the skill copies into the target project. `wf-decompile-id` has fixtures `decompile-id-*`.
+sibling workforce/skills/decompile/SKILL.md
+sibling workforce/skills/decompile/references/method.md
+sibling workforce/skills/decompile/references/traps.md
+sibling workforce/skills/decompile/references/fingerprints.md
+sibling workforce/skills/decompile/references/project-layout.md
+exec-sibling workforce/skills/decompile/bin/wf-decompile-id
+exec-sibling workforce/skills/decompile/scripts/index_starter.py
+exec-sibling workforce/skills/decompile/scripts/check_anchors_template.py
+
 # ── Procedures ────────────────────────────────────────────────────────────────
 workforce/references/procedures/audit.md
 # audit's steps, one file each with its contract; audit.md above is their index

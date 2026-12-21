@@ -224,9 +224,9 @@ makes the working directory the project is step 4's rule — run it from the roo
 with a bootstrap prompt. Both installers dropped that check with the evacuation directive; the prose
 outlived it by six weeks.*
 
-### The four evaluators come with it, and so do `blueprint`, `shared-artifact`, `records-code-map`, `timezone`, `notebooklm-prep`, `working-files`, `handoff`, `build-as-you-go` and `app-demo`
+### The four evaluators come with it, and so do `blueprint`, `shared-artifact`, `records-code-map`, `timezone`, `notebooklm-prep`, `working-files`, `handoff`, `reconcile-memory`, `build-as-you-go`, `app-demo` and `decompile`
 
-**`update` installs fourteen skills, not one.** `text-eval`, `code-evaluator`, `security-evaluator`
+**`update` installs sixteen skills, not one.** `text-eval`, `code-evaluator`, `security-evaluator`
 and `ui-design` ship as SIBLINGS of `skills/workforce/` — each complete, carrying the
 corpus it grades against and the agents it runs — and the same rows register those agents where the
 host reads them. That is the whole of the 2026-09-10 directive: *"All I have to do is update
@@ -276,6 +276,12 @@ consumed and continues. A handoff is a `working-files` job folder, `jobs/handoff
 needs no second mechanism; `wf-heal` names the newest unconsumed one at `SessionStart` on one line
 (`manifest.txt` § handoff). It is not an evaluator or a catalog.
 
+**`reconcile-memory` rides them too.** It finds every rule kept in Claude Code memory for a project,
+in every account on the machine, and applies each one in the project's own files so every account
+follows it: display first, writes on the user's yes, with a backup. `/workforce audit` Step 6-K, the
+`MEMORY RULES` session-start note and the user all call it (`manifest.txt` § reconcile-memory). It is
+not an evaluator or a catalog.
+
 **`build-as-you-go` rides them too.** It is a playbook for one shareable page built in a live
 dialogue: one change per turn on the same link, the order the page grows in, a read-only research
 brief, the privacy rules and the checks before each publish. The page's style stays
@@ -287,6 +293,14 @@ with a home screen, navigation, sample data and working states, on `shared-artif
 held to the same floor. `wf-artifact-style` names it on a quickstart for a demo and on the publish
 of a page carrying its `wf-playbook` marker (`manifest.txt` § app-demo). It is not an evaluator or
 a catalog.
+
+**`decompile` rides them too.** It reverse engineers a program from its executable in phases
+that each end on a check: identify, map, index, skip the runtime library, read in parallel work
+packages, and port only after the reference is complete. Its identify script, `wf-decompile-id`,
+reads the stock `fingerprints.md` and a machine ledger at
+`${XDG_DATA_HOME:-$HOME/.local/share}/claude-workforce/decompile/ledger.md` that each finished
+project appends to. The ledger lives outside every install root, so an update never writes,
+prunes or records it (`manifest.txt` § decompile). It is not an evaluator or a catalog.
 
 **A skill this installer did not write is never overwritten.** Ownership is decided once per skill,
 on its `SKILL.md`, against `.installed-external` as that record stood BEFORE the run — a project's
