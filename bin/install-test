@@ -110,6 +110,10 @@ def run_installer(installer, env, project, label):
 
 
 def main(argv):
+    # A Windows runner's stdout is cp1252, and printing the installer's output there raised
+    # UnicodeEncodeError before the update was checked (the first CI run, 2026-12-21).
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     keep = "--keep" in argv
     argv = [a for a in argv if a != "--keep"]
     installer = argv[0] if argv else ("install.ps1" if os.name == "nt" else "install")
