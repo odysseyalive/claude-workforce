@@ -5,7 +5,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 ## Contract
 - **Runs it:** the main session, which writes `report.md` itself and never delegates it
   (`platform.md` fact 25).
-- **Reads:** every Run Invariant, `deferred.md`, this run's `.spawn` edges and telemetry, the
+- **Reads:** the run record (`wf-audit`), `deferred.md`, this run's `.spawn` edges, the
   conversion journal, and `CLAUDE.md`.
 - **Writes:** under `--review`, nothing: the report goes to the terminal only, and `wf-upstream`
   does not run (`modes.md`). Otherwise `<run-dir>/report.md` and the same text to the terminal; in `deferred.md`, only a
@@ -69,11 +69,11 @@ vanished is indistinguishable from a number nobody computed.**
 the only way to tell whether a change helped — which is the whole argument for dependable outcomes
 (`conversion-taxonomy.md` § SUCCESSION, user directive).
 
-**Print the Run Invariants block first** (`references/invariants.md`). **Every row that file
-enumerates**, present including the zeroes, before any finding — the count lives there and is not
-restated here, which is how this line came to say "ten" while the table held eleven. One row prints
-elsewhere: `INV-PERMS` goes last, with the permission findings `audit-setup.md` § Permissions places
-there on the user's directive.
+**The Run Invariants block comes first, written by `wf-audit report --write` from the record:** every
+row `references/invariants.md` enumerates, in order, marked as a script's line or typed, a missing one
+`NOT RUN` with its step, then the `EDGES` line. It replaces only its marked block in `report.md`, so
+write the findings outside it; `wf-audit close` follows the report. `INV-PERMS` prints last, with the
+permission findings `audit-setup.md` § Permissions places there on the user's directive.
 
 **`INV-DEFERRED` is among them** (`references/deferred.md`): rows carried in, discharged, decided,
 added, and AGED, with the arithmetic balanced against the queue on disk. An audit that adds work to a backlog
@@ -313,35 +313,11 @@ EDGES      7 spawns this run · 7 edge files recorded · 14 telemetry rows · 0 
 `.claude/workforce/work/<run-id>/<caller>-to-<callee>.spawn` immediately before the `Agent` call, stamped as rung 1a states (dispatch rung 1;
 `staging.md` § Phase B for probes), and `review` diffs those edges against the chart to find a
 dispatch the org chart never authorized. **An unrecorded spawn is invisible to that check forever** —
-it cannot be reconstructed after the run.
+it cannot be reconstructed after the run. An open edge never returned. **An audit writes no telemetry
+file**: the edges and the run record are its record of dispatch (`/org log` writes telemetry).
 
-**The same act writes the telemetry row, and on an audit it is ALWAYS ON.** Every spawn appends a
-`spawn` row and every return appends a `return` row to
-`.claude/workforce/telemetry/<run-id>.jsonl`, or under `--review` to the scratchpad run directory
-(`modes.md` § `--review` governs where that run's records go), in the schema `procedures/org.md`
-§ The receptionist's `log` mode defines — one format, because `dev diagnose` reads them all through
-one set of lenses. `telemetry rows` above is therefore normally **twice** the spawn count, and a
-count below that names which returns never arrived, which is itself the finding.
-
-**Why always-on here when `/org log` is opt-in.** Ordinary dispatch is frequent and the flag keeps it
-cheap. An audit is rare, deliberate, and the most complex multi-agent run this skill performs — it
-already writes a durable `report.md` per run, so one more file per run is proportionate, and asking a
-maintainer to remember a flag on the one run most worth instrumenting gets it remembered exactly
-never. **This is the run whose telemetry is worth the most and the run least likely to be repeated for
-diagnosis.**
-
-**And it records what `report.md` structurally cannot.** The report says what the run concluded; the
-telemetry says how it got there — `dur_ms`, `tool_uses`, `checks_declared` against `checks_run`, and
-the `operator` rows for an interrupt or a turn-limit resume. A sub-agent that exhausted its turns and
-was resumed returns work that looks **identical** to work done in one pass, so a partial result reads
-as a complete one and the report faithfully records the wrong thing. Measured 2026-09-03 on this
-project: a records agent hit its 40-turn limit mid-run, was resumed, and finished correctly — and no
-artifact anywhere shows that it happened.
-
-*Measured 2026-08-03, first real audit: at least five spawns, **zero edge files**. The rule had been
-stated in the Chain-of-Command Gate since the beginning and nothing wrote one, so the org chart's only
-mechanical backstop had never once run. Recording is now part of the dispatch act rather than a
-separate obligation, and this line is what shows whether that held.*
+*Recording is part of the dispatch act rather than a separate obligation, and this line is what
+shows whether that held.*
 
 **Then propose the `CLAUDE.md` lines this run made false** — the `STALE` class, per `verify.md` § The
 user's own files. Quote each line, name the COMMITTED journal row that invalidated it, and print the

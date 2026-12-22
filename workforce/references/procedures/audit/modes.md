@@ -40,7 +40,7 @@ stays explicit.
 
 **Where a `--review` run's records go.** Its run directory is a directory in the session
 scratchpad, never `.claude/workforce/work/`, and `.claude/workforce/.current-run` is not written.
-`RUN-ORDER.md`, every `.spawn` edge and every telemetry row go there. A `--review` run spawns only
+`RUN-ORDER.md`, the run record (`wf-audit start --review --run-dir <it>`) and every `.spawn` edge go there. A `--review` run spawns only
 Step 0.05's `wf-settings-scout`, Step 0.9's throwaway spawn and Step 2's design panel: Step 1
 dispatches nothing, and no author, probe, re-measurement or Lead unit goes out. Step 7 prints the
 report and writes no `report.md`, its `EDGES` line names the scratchpad directory, and

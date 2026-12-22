@@ -24,6 +24,13 @@ five questions; everything else is resolved by agent panels.
 The full scan and the plan it *would* execute. Writes nothing.
 
 ```
+/workforce audit --fresh
+```
+
+An audit that stopped midway is continued from its record by plain `/workforce audit`, asking
+nothing again. `--fresh` starts a new run instead.
+
+```
 /org fix the pricing copy on the homepage
 ```
 

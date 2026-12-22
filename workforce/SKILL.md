@@ -24,6 +24,7 @@ hooks:
 |---------|--------|
 | `/workforce` | Full audit: survey → design org → convert skills → author handbooks → auto-execute |
 | `/workforce audit --review` | Full scan + would-be Execution Plan, zero writes |
+| `/workforce audit --fresh` | Full audit that starts over; a stopped audit is otherwise continued from its record |
 | `/workforce roster` | Who works here, which tier, which model, what they own |
 | `/workforce hire [role]` | HR: add an employee and author its handbook |
 | `/workforce review [employee]` | Performance review: cold-read + evals + contract drift |

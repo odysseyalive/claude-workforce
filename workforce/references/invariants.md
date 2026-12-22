@@ -38,7 +38,9 @@ missing line is silence, and silence is indistinguishable from a gate that never
 ## The set
 
 Forty-eight, and the list is closed: adding a procedural invariant means adding a row here and a
-line to the report, in the same change.
+line to the report, in the same change. The last column is the audit step that prints the row (`—`: no audit step
+does). `wf-audit report` prints every row, in this order, from the run's record; a row the record lacks
+prints `NOT RUN` with that step, which is never a pass.
 
 *(It was ten until 2026-07-31, eleven until 2026-08-01, twelve and then thirteen on 2026-08-04, and
 sixteen later the same day — rows 14, 15, and 16 landed together because they are one defect seen from
@@ -93,56 +95,56 @@ material); row 29 is its authority-over-structure half, that every deletable con
 gate/sign-off seam. Both are healed in-run by audit Step 5e, the 5c/5d heal path applied to
 reference-wiring, and printed as `INV-SOURCES`/`INV-SEAM`.)*
 
-| # | Invariant | Token the run prints | Owed by |
-|---|---|---|---|
-| 1 | backup precedes the first write of the run | `INV-BACKUP` | references/audit-setup.md |
-| 2 | immutable spans extracted before any deletion | `INV-DIRECTIVES` | references/conversion-taxonomy.md |
-| 3 | embedded user quotes extracted from scaffolding | `INV-EMBEDDED` | references/legacy-markers.md |
-| 4 | marker pairing verified; unpaired files excluded | `INV-MARKERS` | references/legacy-markers.md |
-| 5 | registration verified before a skill is retired | `INV-REGISTER` | references/procedures/hire.md |
-| 6 | the org verifies before the sweep | `INV-VERIFY` | references/procedures/audit.md |
-| 7 | every budget question rendered, **no ask beyond those `audit-setup.md` § The question budget counts** (six setup questions, seven on a bare project, one `DECIDED` prompt, and the `!` hand-backs), and each call asked alone in its message in the table's order (the order half is the run's own report — advisory) | `INV-BUDGET` | references/audit-setup.md |
-| 8 | the file census leaves no residual | `INV-CENSUS` | references/procedures/audit.md |
-| 9 | no dead wiring after hook relocation | `INV-HOOKS` | references/procedures/audit.md |
-| 10 | ledger migration matches the filesystem | `INV-LEDGER` | references/procedures/ledger.md |
-| 11 | every mechanical invariant has a maintainer, and every maintainer passed its negative test | `INV-MAINTAINERS` | references/data-skills.md |
-| 12 | no deferred row was dropped; the queue arithmetic balances | `INV-DEFERRED` | references/deferred.md |
-| 13 | the spawn capability was measured by attempting one, never read from a setting | `INV-SPAWN` | references/audit-setup.md |
-| 14 | the conversion batch printed its arithmetic — cap, spent, headroom, cost — and ran in this run | `INV-BATCH` | references/conversion-taxonomy.md |
-| 15 | declared succession with eligible skills converted at least one, or named the refusing rule per skill | `INV-SUCCESSION` | references/conversion-taxonomy.md |
-| 16 | the tier canary was attempted twice before any run reported DEGRADED | `INV-CANARY` | references/staging.md |
-| 17 | every deferred row **and every proposal in the closing report** was classified, and every refusal cited a shipped rule | `INV-CLOSE` | references/procedures/discharge.md |
-| 18 | every reduced skill kept its invocation surface, verified before and after | `INV-REMAINDER` | references/conversion-taxonomy.md |
-| 19 | every target dispositioned for removal was staged and marked, or names the rule that declined it | `INV-STAGED` | references/procedures/hire.md |
-| 20 | the marked set was emptied, or every surviving target names the precondition that refused it | `INV-SWEPT` | references/procedures/sweep.md |
-| 21 | **RETIRED, and the retirement is performed** — the commit-time pin guard was removed with `wf-pin-check` on the user's explicit marks, and an install from before 1.30.2 is HEALED at the next session start: `heal_git_hooks` restores `core.hooksPath`, carries across any hook that lived only in the guard directory, and deletes the copy (measured 2026-10-10: four repositories were still running it on every commit). The number is held rather than reused so rows 22+ keep the positions five other files cite | `INV-PINS` | references/procedures/audit.md |
-| 22 | the house rules were refreshed in every installed evaluator, or each unrefreshed one names the precondition that stopped it | `INV-HOUSERULES` | references/procedures/audit.md |
-| 23 | every core companion skill exists after the run, or names the rule that refused it | `INV-COMPANIONS` | references/audit-setup.md |
-| 24 | the dispatch run-id was minted fresh and command-prefixed, every spawn edge recorded, and no write landed in a foreign command's run dir | `INV-RUNID` | references/procedures/org.md |
-| 25 | every spawn edge recorded the REQUEST block and exit criteria, and every returned OUTPUT.md was read back against the REQUEST before the run reported | `INV-ASK` | references/procedures/org.md |
-| 26 | every existing employee's bar was re-researched and remediated, **every researched failure mode carried into the handbook whether or not it could be mechanized**, and every warranted-and-checkable missing role staffed, in-run | `INV-REMEDIATE` | references/procedures/audit.md |
-| 27 | every governed handbook is stamped at the installed version, or was refreshed to it and re-gated this run, or names the rule that declined | `INV-REFRESH` | references/procedures/audit/step-5-stamp.md |
-| 28 | every producing handbook carries a `## Sources` naming real path/glob or `Skill(...)` roots, not empty categories, or names the rule that made it `(none)` | `INV-SOURCES` | references/procedures/audit.md |
-| 29 | every declared deletable content slot is owned by a gate/sign-off seam, or names the rule that left it unowned | `INV-SEAM` | references/procedures/audit.md |
-| 30 | every judgment role has an eval set of recorded principal verdicts, or names the rule that refused it | `INV-EVALS` | references/procedures/audit.md |
-| 31 | the user's sibling projects were searched for an existing implementation before any capability was authored, with the count reported | `INV-PRIORART` | references/prior-art.md |
-| 32 | every governed handbook's `contract-stamp` matches its current `## Procedure` + `## Verification`, restamped in the run that amended it, or is named under an excused class on Step 5-STAMP's `LEFT UNSTAMPED` lines; UPHELD when every MISMATCH is so named, and the final check's line is the one reported | `INV-STAMP` | references/procedures/audit/step-5-stamp.md |
-| 33 | every reduced skill declares `## Interface` with its Invoke / Returns / Fails rows, or is named as undeclarable | `INV-IFACE` | references/procedures/audit.md |
-| 34 | every chain-of-command edge was re-derived from the child's `reports-to`, and every `direct-reports` mirror that disagreed was healed, or names the rule that declined | `INV-EDGES` | references/org-chart-format.md |
-| 36 | the project ledger's records are counted by type and status, and no `proposed` record predates the run | `INV-KNOWLEDGE` | references/procedures/verify.md |
-| 37 | the symlinked handbooks in `.claude/agents` were enumerated before the first bulk write and re-read after, and none was lost or retargeted | `INV-SYMLINK` | workforce/SKILL.md |
-| 38 | every Core companion skill was force-refreshed to shipped source, or each unrefreshed one names the precondition that stopped it | `INV-CORE` | references/procedures/audit.md |
-| 39 | every file that pins a model was judged into a lane and runs that lane's selection, or is shipped, or names why it was not written | `INV-LANES` | references/procedures/audit.md |
-| 40 | every role the hire authored has a recruiter dossier, counted as freshly researched or degraded to the seed and as backed by a verified master or by none | `INV-RECRUIT` | references/procedures/hire.md |
-| 41 | every dead permission grant was counted, each one workforce owns was repaired in the run, and each one the user wrote or of an unmeasured form was left unmodified and reported | `INV-PERMS` | references/audit-setup.md |
-| 42 | every installed evaluator catalog carries its shipped additions, seeded this run or already current, or names the state that kept them out | `INV-SEED` | references/procedures/audit.md |
-| 43 | every project copy of an evaluator the install ships was retired with its user spans lifted and its files archived, or each file that stays and each refused retirement names its reason | `INV-CATMIG` | references/procedures/audit.md |
-| 44 | every evaluator kind resolves its catalog from the install once the copies are retired, with every stale, unseeded and unresolved kind counted | `INV-CATALOG` | references/procedures/audit.md |
-| 45 | every deferred row whose fix lies in this distribution was filed to the upstream inbox in the step that wrote it | `INV-UPSTREAM` | references/procedures/audit.md |
-| 46 | every directive block in a live skill is held by its extracted mirror after the run, already or appended verbatim, or each mirror whose source edited a block is named CONFLICTED | `INV-MIRROR` | references/procedures/audit.md |
-| 47 | every governed handbook's `## Directives` pin matches the file it names after the run, re-pinned where it was stale, or each missing pin names its handbook and file | `INV-DIRPINS` | references/procedures/audit.md |
-| 48 | every sacred block in scope has a row in `.directives.sha` after the run, written for new text and counted from a re-read of the file | `INV-SIDECAR` | references/procedures/audit.md |
-| 49 | every governed handbook's `workforce-version:` and `handbook-version:` were written by `wf-stamp --versions` and read back, never by hand, or each handbook left unwritten is named | `INV-VERSION` | references/procedures/audit.md |
+| # | Invariant | Token the run prints | Owed by | Audit step |
+|---|---|---|---|---|
+| 1 | backup precedes the first write of the run | `INV-BACKUP` | references/audit-setup.md | 0.2 |
+| 2 | immutable spans extracted before any deletion | `INV-DIRECTIVES` | references/conversion-taxonomy.md | 6-conv |
+| 3 | embedded user quotes extracted from scaffolding | `INV-EMBEDDED` | references/legacy-markers.md | 6c |
+| 4 | marker pairing verified; unpaired files excluded | `INV-MARKERS` | references/legacy-markers.md | 6c |
+| 5 | registration verified before a skill is retired | `INV-REGISTER` | references/procedures/hire.md | 6-conv |
+| 6 | the org verifies before the sweep | `INV-VERIFY` | references/procedures/audit.md | 6-verify |
+| 7 | every budget question rendered, **no ask beyond those `audit-setup.md` § The question budget counts** (six setup questions, seven on a bare project, one `DECIDED` prompt, and the `!` hand-backs), and each call asked alone in its message in the table's order (the order half is the run's own report — advisory) | `INV-BUDGET` | references/audit-setup.md | 0.4 |
+| 8 | the file census leaves no residual | `INV-CENSUS` | references/procedures/audit.md | 6c |
+| 9 | no dead wiring after hook relocation | `INV-HOOKS` | references/procedures/audit.md | 6c |
+| 10 | ledger migration matches the filesystem | `INV-LEDGER` | references/procedures/ledger.md | — |
+| 11 | every mechanical invariant has a maintainer, and every maintainer passed its negative test | `INV-MAINTAINERS` | references/data-skills.md | 6-data |
+| 12 | no deferred row was dropped; the queue arithmetic balances | `INV-DEFERRED` | references/deferred.md | 7 |
+| 13 | the spawn capability was measured by attempting one, never read from a setting | `INV-SPAWN` | references/audit-setup.md | 0.9 |
+| 14 | the conversion batch printed its arithmetic — cap, spent, headroom, cost — and ran in this run | `INV-BATCH` | references/conversion-taxonomy.md | 3 |
+| 15 | declared succession with eligible skills converted at least one, or named the refusing rule per skill | `INV-SUCCESSION` | references/conversion-taxonomy.md | 6-S |
+| 16 | the tier canary was attempted twice before any run reported DEGRADED | `INV-CANARY` | references/staging.md | 4b |
+| 17 | every deferred row **and every proposal in the closing report** was classified, and every refusal cited a shipped rule | `INV-CLOSE` | references/procedures/discharge.md | 6b |
+| 18 | every reduced skill kept its invocation surface, verified before and after | `INV-REMAINDER` | references/conversion-taxonomy.md | 6-S |
+| 19 | every target dispositioned for removal was staged and marked, or names the rule that declined it | `INV-STAGED` | references/procedures/hire.md | 6-S |
+| 20 | the marked set was emptied, or every surviving target names the precondition that refused it | `INV-SWEPT` | references/procedures/sweep.md | 6c |
+| 21 | **RETIRED, and the retirement is performed** — the commit-time pin guard was removed with `wf-pin-check` on the user's explicit marks, and an install from before 1.30.2 is HEALED at the next session start: `heal_git_hooks` restores `core.hooksPath`, carries across any hook that lived only in the guard directory, and deletes the copy (measured 2026-10-10: four repositories were still running it on every commit). The number is held rather than reused so rows 22+ keep the positions five other files cite | `INV-PINS` | references/procedures/audit.md | 6-G |
+| 22 | the house rules were refreshed in every installed evaluator, or each unrefreshed one names the precondition that stopped it | `INV-HOUSERULES` | references/procedures/audit.md | 6-E |
+| 23 | every core companion skill exists after the run, or names the rule that refused it | `INV-COMPANIONS` | references/audit-setup.md | 0.3 |
+| 24 | the dispatch run-id was minted fresh and command-prefixed, every spawn edge recorded, and no write landed in a foreign command's run dir | `INV-RUNID` | references/procedures/org.md | — |
+| 25 | every spawn edge recorded the REQUEST block and exit criteria, and every returned OUTPUT.md was read back against the REQUEST before the run reported | `INV-ASK` | references/procedures/org.md | — |
+| 26 | every existing employee's bar was re-researched and remediated, **every researched failure mode carried into the handbook whether or not it could be mechanized**, and every warranted-and-checkable missing role staffed, in-run | `INV-REMEDIATE` | references/procedures/audit.md | 5c |
+| 27 | every governed handbook is stamped at the installed version, or was refreshed to it and re-gated this run, or names the rule that declined | `INV-REFRESH` | references/procedures/audit/step-5-stamp.md | 5-STAMP |
+| 28 | every producing handbook carries a `## Sources` naming real path/glob or `Skill(...)` roots, not empty categories, or names the rule that made it `(none)` | `INV-SOURCES` | references/procedures/audit.md | 5e |
+| 29 | every declared deletable content slot is owned by a gate/sign-off seam, or names the rule that left it unowned | `INV-SEAM` | references/procedures/audit.md | 5e |
+| 30 | every judgment role has an eval set of recorded principal verdicts, or names the rule that refused it | `INV-EVALS` | references/procedures/audit.md | 5f |
+| 31 | the user's sibling projects were searched for an existing implementation before any capability was authored, with the count reported | `INV-PRIORART` | references/prior-art.md | 5 |
+| 32 | every governed handbook's `contract-stamp` matches its current `## Procedure` + `## Verification`, restamped in the run that amended it, or is named under an excused class on Step 5-STAMP's `LEFT UNSTAMPED` lines; UPHELD when every MISMATCH is so named, and the final check's line is the one reported | `INV-STAMP` | references/procedures/audit/step-5-stamp.md | 5-STAMP |
+| 33 | every reduced skill declares `## Interface` with its Invoke / Returns / Fails rows, or is named as undeclarable | `INV-IFACE` | references/procedures/audit.md | 5-IFACE |
+| 34 | every chain-of-command edge was re-derived from the child's `reports-to`, and every `direct-reports` mirror that disagreed was healed, or names the rule that declined | `INV-EDGES` | references/org-chart-format.md | 5g |
+| 36 | the project ledger's records are counted by type and status, and no `proposed` record predates the run | `INV-KNOWLEDGE` | references/procedures/verify.md | 6-verify |
+| 37 | the symlinked handbooks in `.claude/agents` were enumerated before the first bulk write and re-read after, and none was lost or retargeted | `INV-SYMLINK` | workforce/SKILL.md | 5-STAMP |
+| 38 | every Core companion skill was force-refreshed to shipped source, or each unrefreshed one names the precondition that stopped it | `INV-CORE` | references/procedures/audit.md | 0.3 |
+| 39 | every file that pins a model was judged into a lane and runs that lane's selection, or is shipped, or names why it was not written | `INV-LANES` | references/procedures/audit.md | 6-M |
+| 40 | every role the hire authored has a recruiter dossier, counted as freshly researched or degraded to the seed and as backed by a verified master or by none | `INV-RECRUIT` | references/procedures/hire.md | 5c |
+| 41 | every dead permission grant was counted, each one workforce owns was repaired in the run, and each one the user wrote or of an unmeasured form was left unmodified and reported | `INV-PERMS` | references/audit-setup.md | 0.8 |
+| 42 | every installed evaluator catalog carries its shipped additions, seeded this run or already current, or names the state that kept them out | `INV-SEED` | references/procedures/audit.md | 6-E |
+| 43 | every project copy of an evaluator the install ships was retired with its user spans lifted and its files archived, or each file that stays and each refused retirement names its reason | `INV-CATMIG` | references/procedures/audit.md | 6-F |
+| 44 | every evaluator kind resolves its catalog from the install once the copies are retired, with every stale, unseeded and unresolved kind counted | `INV-CATALOG` | references/procedures/audit.md | 6-F |
+| 45 | every deferred row whose fix lies in this distribution was filed to the upstream inbox in the step that wrote it | `INV-UPSTREAM` | references/procedures/audit.md | 7 |
+| 46 | every directive block in a live skill is held by its extracted mirror after the run, already or appended verbatim, or each mirror whose source edited a block is named CONFLICTED | `INV-MIRROR` | references/procedures/audit.md | 5-STAMP |
+| 47 | every governed handbook's `## Directives` pin matches the file it names after the run, re-pinned where it was stale, or each missing pin names its handbook and file | `INV-DIRPINS` | references/procedures/audit.md | 5-STAMP |
+| 48 | every sacred block in scope has a row in `.directives.sha` after the run, written for new text and counted from a re-read of the file | `INV-SIDECAR` | references/procedures/audit.md | 5-STAMP |
+| 49 | every governed handbook's `workforce-version:` and `handbook-version:` were written by `wf-stamp --versions` and read back, never by hand, or each handbook left unwritten is named | `INV-VERSION` | references/procedures/audit.md | 5d |
 
 **Row 30 landed 2026-09-03, and it is the first row added because a gate disagreed with the person it
 was built for.** Every other row here counts something the run did. This one counts whether the org can

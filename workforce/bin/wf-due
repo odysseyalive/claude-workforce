@@ -53,7 +53,10 @@ WHAT COUNTS AS AUDIT WORK, and what does not:
   fast     a copied passage a handbook holds an older version of, or lacks. Audit's fast path
            rewrites only those passages in only those handbooks, and the output says so when
            they are the ONLY findings.
-  audit    a passage whose text could not be told (changed since the stamp and matching none
+  audit    a stopped audit run (a `wf-audit` record with no close) on the full path; one on
+           the fast or prune path counts with that path's findings, so it is continued
+           only when the answer is that path, as `wf-audit start` decides.
+           a passage whose text could not be told (changed since the stamp and matching none
            of its versions; a rule passage that changed, which no handbook holds verbatim; a
            record naming a text this install does not know); an `Org: yes` release whose
            change outside the handbook text this cannot place (no `audit-reach:` line, a
@@ -545,7 +548,11 @@ def measure(root):
     if is_distribution(root):
         return "none", [], ["This is the workforce distribution itself. It is never "
                             "audited (Self-Exclusion Rule)."]
+    stopped = _sibling("wf-audit").stopped_line(root)
     paths = handbooks(root)
+    if stopped and not paths and not os.path.lexists(
+            os.path.join(root, ".claude", "workforce", "org-chart.md")):
+        return "audit", [Reason(stopped[1], "stopped")], []
     if paths is None:
         return "unknown", [], [".claude/agents exists and cannot be listed."]
     chart_path = os.path.join(root, ".claude", "workforce", "org-chart.md")
@@ -615,6 +622,12 @@ def measure(root):
                          "the next session start. Nothing to run.")
     reasons += release_reasons_of(root, unsure)
     bloat = bloat_reasons(root, unsure, notes)
+    # A STOPPED RUN IS NAMED WITH THE PATH IT WAS ON (`wf-audit` § RESUME): a full run is
+    # continued as a full run, so it makes the answer a full audit; a fast or prune run joins
+    # that path's findings and is continued only when the answer is that path.
+    if stopped:
+        {"full": reasons, "fast": fast, "prune": bloat}.get(stopped[0], reasons).append(
+            Reason(stopped[1], "stopped"))
     if reasons or full or ((fast or bloat) and unsure):
         return "audit", fast + full + reasons + bloat, unsure + notes
     if fast:
@@ -643,6 +656,7 @@ BRIEF = {
                              else _count(r.files, "run scratch file") + " to clean"),
     "nested": lambda n, r: f"handoff folders nested {r.size} deep to flatten",
     "tracked": lambda n, r: "run scratch tracked by git",
+    "stopped": lambda n, r: "a stopped audit to continue",
     "size": lambda n, r: f"{n} context size{'' if n == 1 else 's'} over "
                          f"{'its' if n == 1 else 'their'} ceiling",
 }

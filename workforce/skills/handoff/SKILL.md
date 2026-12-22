@@ -160,6 +160,12 @@ for its manager at a turn limit.
    the skill its `<meta name="wf-playbook">` names (`build-as-you-go`), and its kit is the
    folder that playbook rebuilds it from, so the next session follows the same process.
 
+   An audit in progress is resumed from its own record, not from this file: run
+   `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-audit" --root <project> release`,
+   so the next session continues it without waiting for this one to go quiet, and write `next:
+   /workforce audit (continues <run-id>; wf-audit next lists what is left)`. List its steps under
+   `## Open items` only as that command prints them.
+
    A `Resume:` line continues from the checkpoint and never starts over: a script re-run with its
    checkpoint or skip arguments, or a fresh agent whose order names its work dir and what is
    already done. A Workflow's `resumeFromRunId` works only in the session that started it, so a
@@ -252,4 +258,5 @@ copied.
    `## Open items` entry and each `## Waiting on the user` entry becomes its own item. An entry
    that starts with an issue id is already on the checklist's `carried` list, so it is not added
    again, and a folder held by another session stays with that session.
-6. Continue from `next:`.
+6. Continue from `next:`. When it names `/workforce audit`, run that command: it continues the
+   stopped run from its record, and asks none of the questions it already answered.

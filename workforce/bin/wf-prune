@@ -54,8 +54,11 @@ KEEP, and why each one stays:
                   cannot tell a live session from the audit doing the flatten
   current-run     the run doing this prune, and the `.current-run` pointer's run
   queue-pending   a run an unfinished stamp or queue file still names
-  record          `*.spawn` edges and `probe-verdicts.*`: the run's telemetry, re-read by
-                  `wf-org-chart`, `wf-stamp` and `wf-conform`
+  record          `*.spawn` edges, `probe-verdicts.*` and `audit-record.jsonl`: the run's
+                  record of itself, re-read by `wf-org-chart`, `wf-stamp`, `wf-conform` and
+                  `wf-audit`
+  unfinished-run  an audit run whose `wf-audit` record has no close and no supersede: the
+                  next `/workforce audit` continues it from what it holds
   undo            `staging/` trees, the conversion undo `wf-conform` proves on disk
   gate-history    reports of an employee that owns records and has no eval set yet: audit
                   Step 5f counts them, and zero would read as "never ran"
@@ -141,7 +144,7 @@ NAME_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SID_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 REPORT_RX = re.compile(r"^(?:OUTPUT|HANDOFF)[^/]*\.md$")
 RUN_REPORT = "report.md"   # audit Step 7 writes it at the top of its run folder
-RECORD_RX = re.compile(r"(?:\.spawn|^probe-verdicts\.(?:tsv|md))$")
+RECORD_RX = re.compile(r"(?:\.spawn|^probe-verdicts\.(?:tsv|md)|^audit-record\.jsonl)$")
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff",
              ".mp4", ".webm", ".mov", ".mkv", ".avi", ".exr", ".psd"}
 TEXT_EXT = {".md", ".txt", ".json", ".jsonl", ".yml", ".yaml", ".toml", ".tsv", ".csv"}
@@ -978,6 +981,8 @@ def classify(root, now, hold_s, current_run=None, tracked=True, detail=True, lif
                 whole = "name"
             elif name in pointer_runs:
                 whole = "current-run"
+            elif _sibling("wf-audit").unfinished(p):
+                whole = "unfinished-run"
             elif now - newest < hold_s:
                 whole = "held"
             elif job_ref("work", name, refs):

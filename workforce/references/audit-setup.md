@@ -55,7 +55,8 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
 
 `INV-BUDGET` prints all of them, for example `rendered 6 of 6 owed · decided prompt 1 (3 rows) ·
 hand-backs 0`, with 7 owed on a bare project. `hand-backs N` counts emissions, one per distinct
-refused write; Step 7 printing a held row's command as its carrier is not one. Under `--review` no
+refused write; Step 7 printing a held row's command as its carrier is not one. A resumed run asks only what its record holds no answer for, and the line adds `resumed: N answers
+reused`. Under `--review` no
 hand-back is emitted, so the last
 field prints `would hand back N`, counting the remedies Step 0.05 printed and each hand-back Step
 6b would emit, all printed as `would hand you:` (§ Step 0.05), and the decided-prompt field prints
@@ -190,16 +191,16 @@ Root:                 <the resolved project root — an ABSOLUTE path>
 Subject:              <what the run will read, when the REQUEST narrows it>
 ```
 
-**The run id is `audit-<UTC stamp>`**, the stamp read once from `date -u +%Y%m%dT%H%M%SZ`, and the
-run directory is `.claude/workforce/work/<run-id>/`, except under `--review`, whose run directory
-is in the session scratchpad (`procedures/audit/modes.md`). Step 5-STAMP's `wf-stamp --restamp --authority`
-accepts only an `audit-*` directory there as an audit's authority, and `wf-upstream` finds the newest
-run by that prefix.
+**`"$WF/bin/wf-audit" --root <root> start` mints the run id**, `audit-<UTC stamp>`, makes the run
+directory `.claude/workforce/work/<run-id>/` (an `audit-*` name is what `wf-stamp --authority` and
+`wf-upstream` look for) and writes the id to `.claude/workforce/.current-run`, the pointer `sweep` and
+the shipped stamps read (DEF-Q-24 (c), `procedures/audit/step-6-execute.md` § Step 6). Under
+`--review` it is `start --review --run-dir <a scratchpad directory>`, and no pointer is written
+(`procedures/audit/modes.md`). The run directory and the pointer are not writes `INV-BACKUP` counts.
 
-**Write the run id to `.claude/workforce/.current-run` in the same step, every run but `--review`** — one line,
-overwriting what is there. It is the pointer `sweep` and the shipped stamps read. Written only at the
-first conversion, it was left naming an older run by every re-audit that converted nothing
-(DEF-Q-24 (c), `procedures/audit/step-6-execute.md` § Step 6).
+**`RESUMED`: this run is the stopped one** (`procedures/audit.md` § The run record). No question its
+record answered is asked again; add the invocation to `RUN-ORDER.md` under `Resumed <UTC>:` and go on
+at the step `wf-audit next` names. `HELD` stops with nothing written; `FRESH` says why.
 
 **Then print it to the user before the first write.** A run that resolves a root the user did not
 intend has spent their whole session before they can see it, and the resolved root is one line.
@@ -487,10 +488,15 @@ costs exactly what a `failed` backup costs: conversions downgrade to
 run. Say that in the question. A user who declines having been told the cost has made a decision; one
 who declines without being told has been allowed to make a mistake quietly.
 
-*An earlier design took the backup unconditionally, with no offer to decline, on the reasoning that a
-backup you can decline is a backup that will be declined on the run that needed it. Superseded
-2026-08-01 by user directive; the risk it names is answered by pricing the decline in the question and
-degrading the run rather than by removing the choice.*
+*The backup is declinable by user directive (2026-08-01). The risk that it is declined on the run
+that needed it is answered by pricing the decline in the question and degrading the run, never by
+removing the choice.*
+
+**A resumed run takes no new backup:** this archive is its undo, and `wf-audit start` starts fresh if
+it is gone or changed. If files it covers changed while the run was stopped, `start` names them and
+takes a second archive before any write, under the recorded answer and without asking (none after
+`declined`). The second undoes only the resumed run's writes; the first, the whole audit and those
+changes too.
 
 **Under `--review`: skipped, and reported as `skipped (--review writes nothing)`.** Not "taken" and not
 "failed" — a third state, because a review run has nothing to protect: it makes no change a backup would
@@ -877,9 +883,8 @@ A lane's ladder depends on the model that lane resolved to, which is precisely t
 reconstructs wrongly. Regression fixtures: `effortbudget-drift-regression`, `effortbudget-stale-embedded`.
 
 **The pre-check cannot come from the Step 2 panel**, which has not run yet — this gate fires in setup
-and Step 2 designs the org later. Seed it from `org-config.md` where a prior run recorded it; on a
-first run it is simply empty. An earlier form of this line claimed the panel's output as its source,
-and the ordering made that false (`procedures/audit/step-2-design.md` § Step 2).
+and Step 2 designs the org later (`procedures/audit/step-2-design.md` § Step 2). Seed it from
+`org-config.md` where a prior run recorded it; on a first run it is simply empty.
 
 ### Which departments are in which lane is NOT a question
 

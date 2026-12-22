@@ -25954,5 +25954,1045 @@
     "not": [
       "Traceback"
     ]
+  },
+  "audit-clean": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "answer",
+          "consent=go",
+          "backup=declined"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "begin",
+          "--step",
+          "0.01"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.01"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.2"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "inv",
+          "--step",
+          "0.2",
+          "INV-BACKUP declined · 0 writes preceded it"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "run",
+          "--step",
+          "0.8",
+          "--",
+          "wf-permissions",
+          "--root",
+          "${TREE}"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.8"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "next"
+        ],
+        "want": [
+          "HOLDS     0.01 0.2 0.8",
+          "NEXT      0"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-A",
+      "report"
+    ],
+    "exit": 0,
+    "want": [
+      "INV-BACKUP declined · 0 writes preceded it  [typed by the session]",
+      "INV-PERMS  dead 0 · repairable 0 · suspect 0  [wf-permissions, exit 0]",
+      "INV-CANARY  NOT RUN · owed at Step 4b",
+      "INV-LEDGER  NOT RUN · no audit step prints it",
+      "EDGES  0 edge file(s)"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "_why": "wf-audit: a run records its steps, a script's INV line and a typed one, and the report names every register row, NOT RUN with its step for the missing"
+  },
+  "audit-killed-mid-step": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "answer",
+          "consent=go",
+          "backup=declined"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.01"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.9"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "begin",
+          "--step",
+          "5c"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "5c",
+          "--unit",
+          "5c1-a"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "5c",
+          "--unit",
+          "5c1-b"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "begin",
+          "--step",
+          "5c",
+          "--unit",
+          "5c1-c"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start"
+    ],
+    "exit": 0,
+    "want": [
+      "RESUMED",
+      "No question is asked again",
+      "ANSWERS   backup=declined · consent=go",
+      "REDO      0.9 — a reading of this session's host",
+      "REDO      5c — begun",
+      "units held: 5c1-a, 5c1-b",
+      "units to redo: 5c1-c"
+    ],
+    "not": [
+      "Traceback",
+      "STARTED",
+      "FRESH"
+    ],
+    "_why": "wf-audit: a run killed inside 5c is continued by a new session; finished units hold, the unfinished one is redone, host readings are retaken, no question is asked"
+  },
+  "audit-journal-killed-t4": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "begin",
+          "--step",
+          "6-conv"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-A",
+      "next"
+    ],
+    "exit": 0,
+    "want": [
+      "ROLLBACK",
+      "row 003 (T5 .claude/agents/data-analytics.md) left at WRITE-INTENT",
+      "REDO      6-conv",
+      "NEXT      rollback, then",
+      "begun"
+    ],
+    "not": [
+      "Traceback",
+      "row 001"
+    ],
+    "_why": "wf-audit: a conversion stopped between T4 and T8 is never read as finished, even when the record says done; the rollback comes first"
+  },
+  "audit-journal-done-defect": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "6-conv"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-A",
+      "next"
+    ],
+    "exit": 0,
+    "want": [
+      "ROLLBACK",
+      "row 003 (T5 .claude/agents/data-analytics.md) left at WRITE-INTENT",
+      "REDO      6-conv",
+      "NEXT      rollback, then"
+    ],
+    "not": [
+      "Traceback",
+      "row 001"
+    ],
+    "_why": "wf-audit: a conversion stopped between T4 and T8 is never read as finished, even when the record says done; the rollback comes first"
+  },
+  "audit-handbook-changed": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "probe",
+          "--unit",
+          "x",
+          "--verdict",
+          "PASS"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "probe",
+          "--unit",
+          "y",
+          "--verdict",
+          "FAIL: ## Procedure"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "probe",
+          "--unit",
+          "z",
+          "--verdict",
+          "PASS"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "probe",
+          "--unit",
+          "w"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "probe"
+        ]
+      },
+      {
+        "write": "---\nname: x\nmodel: claude-x\n---\n# x\n\n## Procedure\n1. Do the x work.\n2. And one more thing.\n",
+        "path": ".claude/agents/x.md"
+      },
+      {
+        "write": "---\nname: z\nmodel: claude-y\n---\n# z\n\n## Procedure\n1. Do the z work.\n",
+        "path": ".claude/agents/z.md"
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-A",
+      "next"
+    ],
+    "exit": 0,
+    "want": [
+      "REOPEN    probe x — its handbook changed since the PASS",
+      "REOPEN    probe y — verdict FAIL: a FAIL owes",
+      "REOPEN    probe w — verdict none: no verdict was recorded"
+    ],
+    "not": [
+      "Traceback",
+      "probe z",
+      "REDO      5-STAMP",
+      "REDO      probe"
+    ],
+    "_why": "wf-audit: an edited handbook reopens its own probe and nothing else; a model: line is a record line; only a PASS holds"
+  },
+  "audit-workforce-same-files": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "--workforce",
+          "0.0.1",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "--workforce",
+          "0.0.1",
+          "done",
+          "--step",
+          "1"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-A",
+      "next"
+    ],
+    "exit": 0,
+    "want": [
+      "HOLDS     1"
+    ],
+    "not": [
+      "Traceback",
+      "REDO      1 "
+    ],
+    "_why": "wf-audit: a release that leaves a step's shipped files alone leaves the step finished"
+  },
+  "audit-shipped-file-changed": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "subst": [
+      ".claude/workforce/work/audit-20261201T000000Z/audit-record.jsonl"
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-A",
+      "next"
+    ],
+    "exit": 0,
+    "want": [
+      "REDO      1 — shipped bin/wf-due changed since it ran",
+      "REDO      4b — harness 2.0.0 -> 2.1.1"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "_why": "wf-audit: a doctrine step is redone when a shipped file it read changed, named; the canary when the harness changed"
+  },
+  "audit-backup-missing": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "answer",
+          "backup=taken"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.2"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start"
+    ],
+    "exit": 0,
+    "want": [
+      "FRESH",
+      "its backup is gone or unreadable",
+      "marked superseded",
+      "STARTED"
+    ],
+    "not": [
+      "Traceback",
+      "RESUMED"
+    ],
+    "_why": "wf-audit: a stopped run whose pre-audit backup is gone starts fresh and says why"
+  },
+  "audit-changed-after-stop": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "answer",
+          "backup=taken"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "done",
+          "--step",
+          "0.2"
+        ]
+      },
+      {
+        "write": "---\nname: x\nmodel: claude-x\n---\n# x\n\n## Procedure\n1. Do the x work.\nThe user's own edit.\n",
+        "path": ".claude/agents/x.md"
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start"
+    ],
+    "exit": 0,
+    "want": [
+      "RESUMED",
+      "CHANGED   1 file(s) the backup covers changed after the stop: .claude/agents/x.md",
+      "BACKUP    second backup .claude-backups/claude-workforce-pre-",
+      "the original .claude-backups/claude-workforce-pre-20990101T000000Z.zip undoes the whole audit"
+    ],
+    "not": [
+      "Traceback",
+      "FRESH"
+    ],
+    "_why": "wf-audit: work done while the run was stopped is named and protected by a second backup taken before any write"
+  },
+  "audit-changed-declined": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      },
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "answer",
+          "backup=declined"
+        ]
+      },
+      {
+        "write": "---\nname: x\nmodel: claude-x\n---\n# x\n\n## Procedure\n1. Do the x work.\nThe user's own edit.\n",
+        "path": ".claude/agents/x.md"
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start"
+    ],
+    "exit": 0,
+    "want": [
+      "RESUMED",
+      "CHANGED   1 file(s)",
+      "BACKUP    none taken: the recorded backup answer is declined"
+    ],
+    "not": [
+      "Traceback",
+      "second backup"
+    ],
+    "_why": "wf-audit: a declined backup stays declined on resume; the changes are still named"
+  },
+  "audit-live-holder": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [
+      {
+        "script": "wf-audit",
+        "args": [
+          "--root",
+          "${TREE}",
+          "--harness",
+          "2.1.1",
+          "--session",
+          "fx-A",
+          "start"
+        ]
+      }
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start",
+      "--fresh"
+    ],
+    "exit": 3,
+    "want": [
+      "HELD",
+      "is held by session fx-A",
+      "its transcript changed"
+    ],
+    "not": [
+      "Traceback",
+      "RESUMED",
+      "STARTED"
+    ],
+    "_why": "wf-audit: a run held by a live session is never taken over, even with --fresh, and no second audit starts"
+  },
+  "audit-prerelease-norecord": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "before": [],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start"
+    ],
+    "exit": 0,
+    "want": [
+      "STARTED"
+    ],
+    "not": [
+      "Traceback",
+      "RESUMED",
+      "FRESH",
+      "HELD"
+    ],
+    "_why": "wf-audit: a run written before the record is not continued; a new run starts as before"
+  },
+  "audit-report-missing": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "--run",
+      "audit-20261201T000000Z",
+      "report",
+      "--write"
+    ],
+    "exit": 0,
+    "want": [
+      "wrote the invariant block"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/work/audit-20261201T000000Z/report.md": {
+        "want": [
+          "PROSE-BEFORE",
+          "PROSE-AFTER",
+          "INV-BACKUP taken · 0 writes preceded it  [typed by the session]",
+          "INV-PERMS  dead 0 · repairable 0 · suspect 0  [wf-permissions, exit 0]",
+          "INV-CANARY  NOT RUN · owed at Step 4b",
+          "INV-LEDGER  NOT RUN · no audit step prints it"
+        ],
+        "once": [
+          "WF-AUDIT INVARIANTS START"
+        ],
+        "not": [
+          "STALE-LINE"
+        ]
+      }
+    },
+    "_why": "wf-audit: regenerating the block replaces only the block; prose around it survives; a missing row is NOT RUN with its step"
+  },
+  "audit-report-markers-broken": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "--run",
+      "audit-20261201T000000Z",
+      "report",
+      "--write"
+    ],
+    "exit": 1,
+    "want": [
+      "nothing is written"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/work/audit-20261201T000000Z/report.md": {
+        "unchanged": true
+      }
+    },
+    "_why": "wf-audit: a start marker with no end refuses the write rather than touch the prose"
+  },
+  "audit-stopped-full-fastpath": {
+    "script": "wf-audit",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "subst": [
+      ".claude/workforce/work/audit-20261201T000000Z/audit-record.jsonl"
+    ],
+    "args": [
+      "--harness",
+      "2.1.1",
+      "--session",
+      "fx-B",
+      "start",
+      "--path",
+      "fast"
+    ],
+    "exit": 0,
+    "want": [
+      "PATH      audit-20261201T000000Z stopped on the full path; it continues as a full run",
+      "RESUMED   audit-20261201T000000Z · full path"
+    ],
+    "not": [
+      "Traceback",
+      "FRESH",
+      "STARTED"
+    ],
+    "_why": "wf-audit: a stopped full run is continued as a full run when the fast path is asked"
+  },
+  "due-stopped-full": {
+    "script": "wf-due",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "subst": [
+      ".claude/workforce/work/audit-20261201T000000Z/audit-record.jsonl"
+    ],
+    "args": [],
+    "exit": 2,
+    "want": [
+      "AUDIT NEEDED",
+      "STOPPED  audit-20261201T000000Z, a full-path audit, stopped after Step 0.01",
+      "continues it as a full run"
+    ],
+    "not": [
+      "Traceback",
+      "NO AUDIT NEEDED",
+      "FAST PATH"
+    ],
+    "_why": "wf-due names a stopped full run and answers a full audit, as wf-audit start does"
+  },
+  "prune-unfinished-run": {
+    "script": "wf-prune",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg",
+      "CLAUDE_CODE_SESSION_ID": null
+    },
+    "subst": [
+      ".claude/workforce/work/audit-20261201T000000Z/audit-record.jsonl"
+    ],
+    "args": [
+      "--json",
+      "--current-run",
+      "audit-20261221T000001Z"
+    ],
+    "exit": 0,
+    "want": [
+      "\"reason\": \"unfinished-run\""
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "_why": "wf-prune keeps an unfinished audit run whole, so it can be continued"
   }
 }

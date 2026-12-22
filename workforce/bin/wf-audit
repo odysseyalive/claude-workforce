@@ -1,0 +1,1296 @@
+#!/usr/bin/env python3
+"""wf-audit — the record of one audit run, so a stopped audit continues where it stopped
+and the closing report's invariant block is generated from what the run recorded.
+
+    wf-audit --root R start [--path full|fast|prune] [--fresh] [--harness V]
+    wf-audit --root R start --review --run-dir D     a --review run; writes nothing in R
+    wf-audit --root R answer KEY=VALUE ...           a setup answer (consent, backup, ...)
+    wf-audit --root R begin --step S [--unit U]
+    wf-audit --root R done  --step S [--unit U] [--verdict V] [--input PATH]...
+                            [--output PATH]... [--skipped REASON] [--note TEXT]
+    wf-audit --root R run   --step S [--unit U] -- <shipped wf- script> [args...]
+    wf-audit --root R inv   --step S 'INV-XXX ...'   a line the session typed itself
+    wf-audit --root R next  [--json]                 what holds, what is redone and why
+    wf-audit --root R report [--write]               the invariant block; --write puts it in
+                                                     report.md and touches nothing else there
+    wf-audit --root R release                        this session lets the run go (handoff)
+    wf-audit --root R close                          Step 7 finished
+    wf-audit steps                                   the step table this script decides from
+Every command but `start` and `steps` takes the run from `--run ID`, else `--run-dir D`, else
+`.claude/workforce/.current-run`.
+
+WHY. Four of 23 audits between 2026-11-26 and 2026-12-21 left no report.md, and the one
+resumed through a handoff was restarted from Step 0: six questions, a new 318 MB backup and a
+new design panel, because nothing on disk said which steps had finished and what they read.
+Sessions wrote a LEDGER.md by hand to fill the gap. This is that ledger, written by a script.
+
+THE RECORD is `<run-dir>/audit-record.jsonl`, append-only: one JSON object per line, each
+written by one O_APPEND write and fsynced. A line that does not parse is a torn write and is
+ignored, so an interrupted `done` is never read as a finish. It holds the run id, the
+workforce and harness versions, the setup answers, each step's begin and done, what each
+finished step read (shipped files by hash, `--input` files by hash, the harness version, the
+results of the steps it depends on), and every INV- line with where it came from.
+
+WHAT HOLDS (`next`). A finished step is redone only when something it read changed:
+  * host       a reading of this session's host (0.05, 0.5-0.9): retaken on every resume
+  * harness    the harness version changed (0.6, 4b, 6a)
+  * shipped    a shipped file the step applies changed, named by path (DOCTRINE below). The
+               version is read only for a doctrine step with no file list, so an update
+               that leaves a step's files alone leaves the step finished
+  * --input    a project file the step was told it read changed
+  * depends    a step it reads (DEPS) was redone and came out different, or was redone and
+               records nothing to compare, which cannot be told apart and so is redone
+  * journal    the conversion journal holds a row left at WRITE-INTENT: the latest journal
+               step is not finished, whatever the record says, and the rollback comes first
+               (`procedures/hire.md` precondition 4, `procedures/rollback.md`)
+A step that holds UNITS (a fan-out: 1's early dispatch, 2's panel, 5, 5c, 6-K, 6b, the
+probe wave) keeps every finished unit when it stopped midway, and only its unfinished units
+are redone. A probe unit holds only on a recorded PASS, and only while its handbook's text,
+record lines aside (`staging.md` § Phase B), is what the probe read. An edited handbook
+reopens its own probe and nothing else.
+
+RESUME (`start`). An unfinished run of this project (a record with no `close` and no
+`superseded`) is continued, never restarted, unless: a live session holds it (exit 3, and
+nothing starts: it is never taken over); `--fresh`; its last event is older than
+RESUME_DAYS; its backup was taken and is gone, unreadable or changed; or it was on the fast
+or prune path and this run is not. A stopped FULL run is continued as a full run whatever
+path was asked, because the full run covers the shorter ones; `wf-due` says the same. A run
+that is not continued is marked `superseded` in its own record, with the reason. A run
+directory with no record (written before this script) is never offered: it starts fresh.
+Resuming asks nothing: the recorded answers are reused. When files the backup covers
+changed after the record's last event, they are named, the original backup is kept, and a
+second backup is taken before any write under the recorded answer (none when declined).
+
+EXIT CODES. 0 done · 1 refused or could not write (nothing written) · 2 usage · 3 `start`
+found the run held by a live session. `run` exits with its script's code.
+Runs on Python 3.6+, the floor the other shipped scripts hold.
+"""
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(HERE)
+WF_REL = os.path.join(".claude", "workforce")
+WORK_REL = os.path.join(WF_REL, "work")
+POINTER_REL = os.path.join(WF_REL, ".current-run")
+JOURNAL_REL = os.path.join(WF_REL, ".conversion-journal.md")
+RECORD = "audit-record.jsonl"
+REPORT = "report.md"
+FORMAT = 1
+RESUME_DAYS = 30
+RUN_RX = re.compile(r"^audit-[A-Za-z0-9][A-Za-z0-9._-]*$")
+UNIT_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+INV_RX = re.compile(r"^\s*(INV-[A-Z]+)\b(.*)$")
+START_MARK = "<!-- WF-AUDIT INVARIANTS START — generated by wf-audit report; prose goes outside it -->"
+END_MARK = "<!-- WF-AUDIT INVARIANTS END -->"
+FENCE = "`" * 3
+START_RX = re.compile(r"<!-- WF-AUDIT INVARIANTS START\b[^\n]*-->")
+ANSWER_KEYS = ("consent", "backup", "advisor", "timezone", "model-a", "model-b",
+               "effort-a", "effort-b", "charter")
+VERDICTS = ("PASS", "FAIL", "AMBIGUOUS", "UNAVAILABLE")
+LAST_ROWS = ("INV-PERMS",)   # `audit/step-7-close.md`: it prints last, with the permission findings
+
+# ── the step table ──────────────────────────────────────────────────────────────────
+# (id, tags, depends-on). Order is `procedures/audit.md` § The step order and § Step 6's
+# order; the dependencies are its arrows that read what an earlier step wrote.
+STEPS = [
+    ("0.01", "", ""), ("0", "", ""), ("0.2", "", ""), ("0.05", "host", ""),
+    ("0.3", "doctrine", ""), ("0.4", "", ""), ("0.5", "host", ""), ("0.6", "host harness", ""),
+    ("0.7", "host", ""), ("0.8", "host", ""), ("0.9", "host", ""),
+    ("1", "doctrine", ""), ("1a", "", "1"), ("1b", "", "1"), ("1c", "", "1"),
+    ("2", "", "1a 1b 1c"), ("3", "", "2"), ("3a", "", "3"), ("3b", "", "1"), ("4", "", "2"),
+    ("4b", "harness", ""), ("5", "doctrine", "1c 2 4 4b"), ("5c", "", "1c 2"),
+    ("5d", "doctrine", "5c"), ("5-IFACE", "doctrine", ""), ("5e", "doctrine", ""),
+    ("5f", "", ""), ("5g", "", "4"), ("5h", "doctrine journal", "1"),
+    ("probe", "", "1c 5h"), ("5-STAMP", "doctrine", ""),
+    ("6-conv", "journal", "3 4b 5-STAMP"), ("6-S", "journal", "3 6-conv"),
+    ("6-hb", "journal", "4b 5-STAMP"), ("6a", "harness", "4b"), ("6-data", "", "3b"),
+    ("6-charter", "", "1c"), ("6-K", "", "6-charter 6-hb 6-data"), ("6-M", "", "0.4"),
+    ("6-E", "doctrine", ""), ("6-H", "doctrine", ""), ("6-F", "doctrine", "6-H"),
+    ("6-index", "doctrine", "6-conv 6-S 6-hb 6a 6-K 6-M 6-F"), ("6-embed", "doctrine", "6-index"),
+    ("6-claude-md", "doctrine", "6-embed"), ("6-checksums", "doctrine", "6-claude-md 6-E 6-F"),
+    ("6-G", "", ""), ("6-verify", "doctrine", "6-checksums 6-E"), ("6b", "", "6-verify"),
+    ("6c", "", "6b"), ("6p", "", "6c"), ("6d", "", "6p"), ("7", "", "6d"),
+    ("fast-2", "doctrine", ""), ("fast-4", "doctrine", "probe"),
+]
+TAGS = {s: set(t.split()) for s, t, _d in STEPS}
+DEPS = {s: d.split() for s, _t, d in STEPS}
+FULL = [s for s, _t, _d in STEPS if not s.startswith("fast-")]
+PATHS = {"full": FULL,
+         "fast": ["0.01", "0.2", "0.9", "fast-2", "probe", "fast-4", "6p", "7"],
+         "prune": ["0.01", "0.2", "0.9", "6p", "7"]}
+FANOUT = {"1", "2", "5", "5c", "6-K", "6b", "probe"}
+_A = "references/procedures/audit/"
+# The shipped files each doctrine step applies, relative to the workforce skill. A step is
+# redone when one of these differs from what it read; the version is the fallback only for
+# a doctrine step missing here.
+DOCTRINE = {
+    "0.3": ["references/audit-setup.md", "bin/wf-companion"],
+    "1": [_A + "step-1-survey.md", "bin/wf-due", "bin/wf-conform", "bin/wf-census",
+          "bin/wf-passages", "bin/wf-context", "bin/wf-memory", "bin/wf-claude-md"],
+    "5": [_A + "step-5-author.md", "references/handbook-templates.md", "references/staging.md",
+          "references/procedures/hire.md"],
+    "5d": [_A + "step-5d-doctrine-refresh.md", "references/handbook-templates.md",
+           "bin/wf-stamp", "bin/wf-passages", "bin/wf-conform", "bin/wf-catalog",
+           "bin/wf-web-grant"],
+    "5-IFACE": [_A + "step-5-iface.md", "bin/wf-remainder"],
+    "5e": [_A + "step-5e-sources-seam.md", "references/org-design.md"],
+    "5h": [_A + "step-5h-pre-simplification-heal.md", "bin/wf-settings-apply"],
+    "5-STAMP": [_A + "step-5-stamp.md", "bin/wf-stamp", "bin/wf-passages", "bin/wf-org-chart"],
+    "6-E": [_A + "step-6-e-evaluator-seed.md", "bin/wf-seed", "bin/wf-catalog"],
+    "6-H": [_A + "step-6-h-hooks.md", "bin/wf-settings-apply"],
+    "6-F": [_A + "step-6-f-evaluator-retire.md", "bin/wf-catalog", "bin/wf-settings-apply"],
+    "6-index": ["references/procedures/org.md", "references/org-chart-format.md",
+                "bin/wf-org-chart", "bin/wf-companion"],
+    "6-embed": ["references/procedures/org.md", "references/org-chart-format.md"],
+    "6-claude-md": ["references/claude-md.md", "bin/wf-claude-md"],
+    "6-checksums": ["references/procedures/checksums.md", "bin/wf-stamp"],
+    "6-verify": ["references/procedures/verify.md", "bin/wf-conform"],
+    "fast-2": ["bin/wf-passages", "references/handbook-templates.md"],
+    "fast-4": ["bin/wf-passages"],
+}
+PROBE_OWED = {
+    "FAIL": "a FAIL owes its DEF unit and a re-probe (`procedures/audit.md` § A failed re-probe)",
+    "AMBIGUOUS": "an AMBIGUOUS verdict is a FAIL here: it owes its DEF unit and a re-probe",
+    "UNAVAILABLE": "UNAVAILABLE owes a probe on a host that can spawn (the DEGRADED mark holds "
+                   "until then)",
+    None: "no verdict was recorded, so the probe never returned: dispatch it again as the "
+          "next `probe-<name>_<n>`",
+}
+
+
+def _sibling(name):
+    """A sibling script imported by path, as `wf-prune` imports its siblings."""
+    sys.dont_write_bytecode = True
+    path = os.path.join(HERE, name)
+    modname = name.replace("-", "_")
+    spec = importlib.util.spec_from_loader(
+        modname, importlib.machinery.SourceFileLoader(modname, path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _num(x):
+    """A record's time as a number; a value that is not one reads as 0, never raises."""
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _clean(text, cap=600):
+    """Record text made safe to print or put in report.md: one line, no control characters,
+    and no marker or fence of its own, so a planted record cannot end the block early."""
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", str(text or ""))
+    text = text.replace("<!--", "<! --").replace(FENCE, "` ` `")
+    return text if len(text) <= cap else text[:cap - 1] + "\u2026"
+
+
+def _iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def _sha_bytes(b):
+    return "sha256:" + hashlib.sha256(b).hexdigest()
+
+
+def _sha_path(path):
+    """Digest of a regular file's bytes, never through a link; "absent" otherwise."""
+    try:
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode):
+            return "absent"
+        with open(path, "rb") as fh:
+            return _sha_bytes(fh.read())
+    except OSError:
+        return "absent"
+
+
+SESSION_ARG = WORKFORCE_ARG = None
+
+
+def _session():
+    return SESSION_ARG or os.environ.get("CLAUDE_CODE_SESSION_ID") or None
+
+
+def _account():
+    return os.path.realpath(os.environ.get("CLAUDE_CONFIG_DIR")
+                            or os.path.expanduser("~/.claude"))
+
+
+def workforce_version():
+    return WORKFORCE_ARG or _sibling("wf-changes").installed_version()
+
+
+def harness_version(arg):
+    return arg or _sibling("wf-org-chart").harness_version(None)
+
+
+# ── the record ──────────────────────────────────────────────────────────────────────
+
+class Refused(Exception):
+    pass
+
+
+def append(base, run_dir, event):
+    """One event, one O_APPEND write, fsynced. `base` is the root no write may leave."""
+    if os.path.islink(run_dir) or not os.path.isdir(run_dir):
+        raise Refused(f"{run_dir} is not a plain directory; nothing is written")
+    path = os.path.join(run_dir, RECORD)
+    if not _sibling("wf-ledger").inside_root(base, path):
+        raise Refused(f"{path} resolves outside {base}; nothing is written there")
+    event = dict(event, at=_iso(time.time()), t=round(time.time(), 3))
+    if "session" not in event:
+        event["session"] = _session()
+    line = (json.dumps(event, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+    flags = os.O_RDWR | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o644)
+    except OSError as exc:
+        raise Refused(f"{path} cannot be opened for append ({exc.strerror})")
+    try:
+        if os.lseek(fd, 0, os.SEEK_END):
+            os.lseek(fd, -1, os.SEEK_END)
+            if os.read(fd, 1) != b"\n":
+                line = b"\n" + line     # a torn last line stays torn, never joins this one
+        os.write(fd, line)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return event
+
+
+def read_record(run_dir):
+    """(events, torn) — every line that parses as an object, in order, each with its index."""
+    path = os.path.join(run_dir, RECORD)
+    try:
+        if os.path.islink(path):
+            return None, 0
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return None, 0
+    events, torn = [], 0
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            torn += 1
+            continue
+        if isinstance(ev, dict) and isinstance(ev.get("ev"), str):
+            ev["_i"] = len(events)
+            events.append(ev)
+        else:
+            torn += 1
+    return events, torn
+
+
+class State:
+    """The record read into what `next`, `report` and `start` need."""
+
+    def __init__(self, events):
+        self.events = events
+        self.header = next((e for e in events if e["ev"] == "start"), None)
+        self.path = (self.header or {}).get("path", "full")
+        self.answers, self.invs, self.backup = {}, [], None
+        self.holder, self.account, self.released = None, None, False
+        self.closed = self.superseded = None
+        for e in events:
+            k = e["ev"]
+            if k in ("start", "resume"):
+                self.holder, self.account, self.released = e.get("session"), e.get("account"), False
+            elif k == "release":
+                self.released = True
+            elif k == "answer":
+                self.answers.update(e.get("answers") or {})
+            elif k == "inv":
+                self.invs.append(e)
+            elif k == "close":
+                self.closed = e
+            elif k == "superseded":
+                self.superseded = e
+            elif k == "done" and e.get("step") == "0.2" and e.get("backup"):
+                self.backup = e["backup"]
+
+    def last_t(self):
+        return max((_num(e.get("t")) for e in self.events), default=0)
+
+    def step_events(self, step, kind, unit=False):
+        return [e for e in self.events if e["ev"] == kind and e.get("step") == step
+                and bool(e.get("unit")) == unit]
+
+    def latest(self, step, kind):
+        evs = self.step_events(step, kind)
+        return evs[-1] if evs else None
+
+    def epoch(self, step):
+        """Index after which this step's units count: its latest `begin` that reset it."""
+        resets = [e["_i"] for e in self.step_events(step, "begin") if e.get("reset")]
+        return resets[-1] if resets else -1
+
+    def units(self, step):
+        """{unit: (latest begin or None, latest done or None)} since the step's epoch."""
+        ep, out = self.epoch(step), {}
+        for e in self.events:
+            if e.get("step") != step or not e.get("unit") or e["_i"] <= ep:
+                continue
+            b, d = out.get(e["unit"], (None, None))
+            if e["ev"] == "begin":
+                b = e
+            elif e["ev"] == "done":
+                d = e
+            out[e["unit"]] = (b, d)
+        return out
+
+    def result(self, step):
+        """Digest of what the step's latest finish produced: its INV lines since its latest
+        begin, and its recorded outputs. None when it never finished."""
+        d = self.latest(step, "done")
+        if not d:
+            return None
+        return d.get("result")
+
+
+def step_result(state, step, outputs):
+    b = state.latest(step, "begin")
+    since = b["_i"] if b else -1
+    lines = sorted(e.get("line", "") for e in state.invs
+                   if e.get("step") == step and e["_i"] > since)
+    blob = "\n".join(lines) + "\n--\n" + "\n".join(f"{k} {v}" for k, v in sorted(outputs.items()))
+    return _sha_bytes(blob.encode("utf-8"))
+
+
+EMPTY_RESULT = _sha_bytes(b"\n--\n")
+
+
+# ── what a step read ────────────────────────────────────────────────────────────────
+
+def probe_digest(root, name):
+    """The handbook a probe read, its record lines aside: the frontmatter `model:` and
+    `effort:`, the contract stamp and directive pins `wf-stamp` writes, Step 6a's `Tier
+    ceiling:` line, and the ORG-CHAIN block `org embed` writes (`staging.md` § Phase B)."""
+    path = os.path.join(root, ".claude", "agents", name + ".md")
+    try:
+        if os.path.islink(path) and not _sibling("wf-ledger").inside_root(root, path):
+            return "absent"
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            body = fh.read()
+    except OSError:
+        return "absent"
+    pin_rx = _sibling("wf-stamp").PIN_RX
+    out, in_front, in_chain = [], False, False
+    for n, line in enumerate(body.splitlines()):
+        if n == 0 and line.strip() == "---":
+            in_front = True
+            out.append(line)
+            continue
+        if in_front and line.strip() == "---":
+            in_front = False
+        if in_front and re.match(r"^(model|effort)\s*:", line):
+            continue
+        if re.search(r"<!--\s*ORG-CHAIN START", line):
+            in_chain = True
+        if in_chain:
+            if re.search(r"ORG-CHAIN END", line):
+                in_chain = False
+            continue
+        if re.search(r"contract-stamp:|directives-sha:|Tier ceiling:", line):
+            continue
+        out.append(pin_rx.sub(lambda m: m.group(1), line).rstrip())
+    return _sha_bytes("\n".join(out).encode("utf-8"))
+
+
+def open_journal_rows(root):
+    """[(seq, row text)] whose latest row is still WRITE-INTENT: a write that never committed."""
+    try:
+        with open(os.path.join(root, JOURNAL_REL), encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return []
+    latest = {}
+    for line in text.splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if len(cells) < 7 or not re.match(r"^\d+[a-z]?$", cells[0]):
+            continue
+        latest[cells[0]] = (cells[6], _clean(f"{cells[2]} {cells[3]}", 160))
+    return [(s, row) for s, (status, row) in latest.items() if "WRITE-INTENT" in status]
+
+
+class Now:
+    """The values a check compares against, each read once and only when asked."""
+
+    def __init__(self, root, harness_arg):
+        self.root, self._harness_arg = root, harness_arg
+        self._h = self._w = None
+        self.files = {}
+
+    @property
+    def harness(self):
+        if self._h is None:
+            self._h = harness_version(self._harness_arg) or "unknown"
+        return self._h
+
+    @property
+    def workforce(self):
+        if self._w is None:
+            self._w = workforce_version() or "unknown"
+        return self._w
+
+    def shipped(self, rel):
+        if rel not in self.files:
+            self.files[rel] = _sha_path(os.path.join(SKILL, rel))
+        return self.files[rel]
+
+
+def evaluate(state, root, now):
+    """{step: {"status": hold|redo|pending|reopen|todo, "why": [..], ...}} over the run's path."""
+    path = PATHS.get(state.path, FULL)
+    st = {}
+    open_rows = open_journal_rows(root)
+    journal_step = None
+    if open_rows:
+        touched = [s for s in path if "journal" in TAGS[s]
+                   and (state.latest(s, "begin") or state.latest(s, "done"))]
+        journal_step = touched[-1] if touched else None
+    for s in path:
+        d, b = state.latest(s, "done"), state.latest(s, "begin")
+        info = {"status": "hold", "why": []}
+        st[s] = info
+        units = state.units(s) if s in FANOUT else {}
+        if d is None or (b and b["_i"] > d["_i"]):
+            if d is None and b is None and not units:
+                info["status"] = "todo"
+                continue
+            info["status"] = "redo"
+            info["unfinished"] = True
+            info["why"].append(f"begun {b['at']}, never finished" if b else
+                               "units recorded, the step itself never finished")
+            if s == journal_step:
+                info["why"].append(_journal_why(open_rows))
+            _unit_split(state, root, now, s, units, info)
+            continue
+        inp = d.get("inputs") or {}
+        why = info["why"]
+        if "host" in TAGS[s] and d.get("session") != state.holder:
+            why.append("a reading of this session's host, retaken on every resume")
+        if "harness" in TAGS[s] and inp.get("harness") != now.harness:
+            why.append(f"harness {inp.get('harness')} -> {now.harness}")
+        if "doctrine" in TAGS[s]:
+            files = inp.get("files") or {}
+            if files:
+                for rel, sha in sorted(files.items()):
+                    if now.shipped(rel) != sha:
+                        why.append(f"shipped {rel} changed since it ran")
+            elif inp.get("workforce") != now.workforce:
+                why.append(f"workforce {inp.get('workforce')} -> {now.workforce} "
+                           "(no file list for this step)")
+        for rel, sha in sorted((inp.get("paths") or {}).items()):
+            if _sha_path(os.path.join(root, rel)) != sha:
+                why.append(f"{rel} changed since it ran")
+        if s == journal_step:
+            why.append(_journal_why(open_rows))
+        pend = []
+        for dep in DEPS[s]:
+            if dep not in st:
+                continue
+            if st[dep]["status"] in ("redo", "todo", "pending"):
+                pend.append(dep)
+                continue
+            rec, cur = (inp.get("deps") or {}).get(dep), state.result(dep)
+            dd = state.latest(dep, "done")
+            if rec != cur:
+                why.append(f"{dep} came out different")
+            elif cur == EMPTY_RESULT and dd and dd["_i"] > d["_i"]:
+                why.append(f"{dep} was redone and records nothing to compare")
+        if why:
+            info["status"] = "redo"
+            continue
+        if units:
+            _unit_split(state, root, now, s, units, info)
+            if info.get("units_redo"):
+                info["status"] = "reopen"
+                continue
+        if pend:
+            info["status"] = "pending"
+            info["on"] = pend
+    return st
+
+
+def _journal_why(rows):
+    return ("conversion journal " + ", ".join(f"row {s} ({r})" for s, r in rows[:3])
+            + (f" and {len(rows) - 3} more" if len(rows) > 3 else "")
+            + " left at WRITE-INTENT: its write never committed")
+
+
+def _unit_split(state, root, now, step, units, info):
+    held, redo = [], []
+    for u, (b, d) in sorted(units.items()):
+        if d is None or (b and b["_i"] > d["_i"]):
+            redo.append((u, "begun, never finished"))
+            continue
+        if step == "probe":
+            v = d.get("verdict")
+            if v != "PASS":
+                redo.append((u, f"verdict {v or 'none'}: {PROBE_OWED.get(v, PROBE_OWED[None])}"))
+                continue
+            if (d.get("inputs") or {}).get("handbook") != probe_digest(root, u):
+                redo.append((u, "its handbook changed since the PASS"))
+                continue
+        bad = [rel for rel, sha in sorted(((d.get("inputs") or {}).get("paths") or {}).items())
+               if _sha_path(os.path.join(root, rel)) != sha]
+        if bad:
+            redo.append((u, "changed since it ran: " + ", ".join(bad)))
+            continue
+        held.append(u)
+    info["units_held"], info["units_redo"] = held, redo
+
+
+def plan_lines(state, run, root, now, holder_word):
+    st = evaluate(state, root, now)
+    out = [f"RUN       {run} · {state.path} path · holder {state.holder or 'unknown'} ({holder_word})"]
+    rows = open_journal_rows(root)
+    if rows:
+        out.append("ROLLBACK  " + _journal_why(rows) + ". Replay it backward "
+                   "(`procedures/rollback.md`) before anything else")
+    holds = [s for s, i in st.items() if i["status"] == "hold"]
+    if holds:
+        out.append("HOLDS     " + " ".join(holds))
+    first = None
+    for s, i in st.items():
+        if i["status"] == "redo":
+            line = f"REDO      {s} — " + "; ".join(i["why"])
+            if i.get("units_held") or i.get("units_redo"):
+                line += (" · units held: " + (", ".join(i.get("units_held") or []) or "none")
+                         + " · units to redo: "
+                         + ("; ".join(f"{u} ({w})" for u, w in i.get("units_redo") or [])
+                            or "none"))
+            out.append(line)
+        elif i["status"] == "reopen":
+            for u, w in i["units_redo"]:
+                out.append(f"REOPEN    {s} {u} — {w}")
+        elif i["status"] == "pending":
+            out.append(f"PENDING   {s} — holds unless {', '.join(i['on'])} comes out different")
+        if first is None and i["status"] in ("redo", "reopen", "todo"):
+            first = s
+    todo = [s for s, i in st.items() if i["status"] == "todo"]
+    if todo:
+        out.append("TODO      " + " ".join(todo))
+    if rows:
+        out.append("NEXT      rollback, then " + (first or "nothing"))
+    elif state.closed:
+        out.append("NEXT      none — the run is closed")
+    else:
+        out.append("NEXT      " + (first or "7"))
+    return out, st
+
+
+# ── liveness, backup, changes since the stop ───────────────────────────────────────
+
+def holder_state(state, now_t):
+    """"self", "released", "live" or "gone", with how it was read."""
+    cur = _session()
+    if state.released:
+        return "released", "released by its holder"
+    if state.holder and state.holder == cur:
+        return "self", "this session"
+    if not state.holder:
+        return "gone", "no holder recorded"
+    live = None
+    if cur and state.account == _account():
+        try:
+            live = _sibling("wf-task-tag").live_sessions(cur)
+        except Exception:
+            live = None
+    if live is not None:
+        return ("live" if state.holder in live else "gone"), "the harness's session registry"
+    pr = _sibling("wf-prune")
+    hold_s = pr.DEFAULT_HOLD_MINUTES * 60
+    if pr.session_live(state.holder, now_t, hold_s):
+        return "live", f"its transcript changed in the last {pr.DEFAULT_HOLD_MINUTES} minutes"
+    return "gone", f"its transcript has not changed in {pr.DEFAULT_HOLD_MINUTES} minutes"
+
+
+def backup_now(root, run):
+    """{"path", "size", "entries"} for the run's Step 0.2 archive, or {"missing": reason}."""
+    zf, rel = _sibling("wf-stamp").run_backup(root, os.path.join(WORK_REL, run))
+    if zf is None:
+        return {"missing": rel}
+    try:
+        n = len(zf.namelist())
+    finally:
+        zf.close()
+    try:
+        size = os.path.getsize(os.path.join(root, rel))
+    except OSError as exc:
+        return {"missing": f"{rel}: {exc.strerror}"}
+    return {"path": rel.replace(os.sep, "/"), "size": size, "entries": n}
+
+
+def backup_scope(root):
+    """Every file Step 0.2's archive covers: `.claude/` but `workforce/work/`, and CLAUDE.md."""
+    out = []
+    top = os.path.join(root, ".claude")
+    skip = os.path.join(root, WORK_REL)
+    if os.path.isdir(top) and not os.path.islink(top):
+        for d, ds, fs in os.walk(top):
+            ds[:] = [x for x in ds if os.path.join(d, x) != skip
+                     and not os.path.islink(os.path.join(d, x))]
+            for f in fs:
+                out.append(os.path.join(d, f))
+    cm = os.path.join(root, "CLAUDE.md")
+    if os.path.lexists(cm):
+        out.append(cm)
+    return out
+
+
+def changed_since(root, t):
+    pointer = os.path.join(root, POINTER_REL)
+    hits = []
+    for p in backup_scope(root):
+        if p == pointer:
+            continue
+        try:
+            if os.lstat(p).st_mtime > t:
+                hits.append(os.path.relpath(p, root).replace(os.sep, "/"))
+        except OSError:
+            continue
+    return sorted(hits)
+
+
+def take_backup(root):
+    """A second pre-write archive, `procedures/backup.md`'s tier and shape: temp, verify,
+    rename. Links are stored as links. Returns {"path", "size", "entries"}."""
+    led = _sibling("wf-ledger")
+    bdir = os.path.join(root, _sibling("wf-stamp").BACKUPS_REL)
+    os.makedirs(bdir, exist_ok=True)
+    if os.path.islink(bdir) or not led.inside_root(root, bdir):
+        raise Refused(f"{bdir} is a link or outside the project; no backup is written there")
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    final = os.path.join(bdir, f"claude-workforce-pre-{stamp}.zip")
+    if os.path.lexists(final):
+        raise Refused(f"{final} exists; run again in a second")
+    fd, tmp = tempfile.mkstemp(prefix=".wf-audit-", suffix=".zip.tmp", dir=bdir)
+    os.close(fd)
+    files = backup_scope(root)
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+            for p in files:
+                arc = os.path.relpath(p, root).replace(os.sep, "/")
+                if os.path.islink(p):
+                    zi = zipfile.ZipInfo(arc)
+                    zi.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    zf.writestr(zi, os.readlink(p))
+                else:
+                    zf.write(p, arc)
+        with zipfile.ZipFile(tmp) as zf:
+            if zf.testzip() is not None or len(zf.namelist()) != len(files):
+                raise Refused("the second backup did not verify; nothing was kept")
+        os.rename(tmp, final)
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise Refused(f"the second backup could not be written ({exc})")
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return {"path": os.path.relpath(final, root).replace(os.sep, "/"),
+            "size": os.path.getsize(final), "entries": len(files)}
+
+
+# ── finding and resolving runs ──────────────────────────────────────────────────────
+
+def work_dir(root):
+    return os.path.join(root, WORK_REL)
+
+
+def unfinished_runs(root):
+    """[(run id, State)] of this project's runs with a record and no close, newest first."""
+    out = []
+    w = work_dir(root)
+    try:
+        names = os.listdir(w)
+    except OSError:
+        return out
+    real_root = os.path.realpath(root)
+    for n in names:
+        p = os.path.join(w, n)
+        if not RUN_RX.match(n) or os.path.islink(p) or not os.path.isdir(p):
+            continue
+        evs, _torn = read_record(p)
+        if not evs:
+            continue
+        s = State(evs)
+        if (not s.header or s.closed or s.superseded or s.header.get("review")
+                or s.header.get("root") != real_root):
+            continue
+        out.append((n, s))
+    return sorted(out, key=lambda x: _num(x[1].header.get("t")), reverse=True)
+
+
+def unfinished(run_dir):
+    """True when this run directory holds a record with no close and no supersede (wf-prune)."""
+    evs, _t = read_record(run_dir)
+    if not evs:
+        return False
+    s = State(evs)
+    return bool(s.header) and not s.closed and not s.superseded
+
+
+def last_finished(state):
+    path = PATHS.get(state.path, FULL)
+    done = [s for s in path if state.latest(s, "done")]
+    return done[-1] if done else None
+
+
+def stopped_line(root):
+    """(path, text) naming this project's stopped run for `wf-due`, or None."""
+    runs = unfinished_runs(root)
+    if not runs:
+        return None
+    run, s = runs[0]
+    when = s.events[-1].get("at", "?")[:10]
+    step = last_finished(s) or "none"
+    if s.path == "full":
+        what = "`/workforce audit` continues it as a full run, whatever path the other reasons suggest"
+    else:
+        what = ("`/workforce audit` continues it on that path when this answer is that path, "
+                "and otherwise starts the run this answer names and marks it superseded")
+    return s.path, (f"STOPPED  {run}, a {s.path}-path audit, stopped after Step {step} on "
+                    f"{when}: {what} (`procedures/audit.md` § The run record).")
+
+
+def resolve(args):
+    """(base, run id, run dir). `base` is the directory no write may leave."""
+    root = args.root
+    if args.run_dir:
+        rd = os.path.abspath(args.run_dir)
+        return rd, os.path.basename(rd), rd
+    run = args.run
+    if not run:
+        try:
+            with open(os.path.join(root, POINTER_REL), encoding="utf-8") as fh:
+                run = (fh.read().strip().splitlines() or [""])[0].strip()
+        except OSError:
+            run = ""
+    if not RUN_RX.match(run or ""):
+        raise Refused("no audit run named: pass --run, or start one (`.current-run` names none)")
+    return root, run, os.path.join(work_dir(root), run)
+
+
+def load(args):
+    base, run, rd = resolve(args)
+    evs, torn = read_record(rd)
+    if not evs:
+        raise Refused(f"{run} has no {RECORD}: a run written before wf-audit, or none. "
+                      "It is not continued; a new audit starts fresh")
+    return base, run, rd, State(evs), torn
+
+
+def write_pointer(root, run):
+    _sibling("wf-ledger").atomic_write(root, os.path.join(root, POINTER_REL),
+                                       (run + "\n").encode("utf-8"), makedirs=True)
+
+
+# ── commands ────────────────────────────────────────────────────────────────────────
+
+def cmd_start(args):
+    root = args.root
+    now_t = time.time()
+    if args.review:
+        if not args.run_dir:
+            raise Refused("--review needs --run-dir: its records go to the session scratchpad")
+        rd = os.path.abspath(args.run_dir)
+        if _sibling("wf-ledger").inside_root(root, rd):
+            raise Refused("--review writes nothing in the project; --run-dir must be outside it")
+        os.makedirs(rd, exist_ok=True)
+        append(rd, rd, start_event(args, os.path.basename(rd), "full", review=True))
+        print(f"STARTED   {os.path.basename(rd)} (--review, records in {rd}; nothing in the project)")
+        return 0
+    path = args.path
+    runs = unfinished_runs(root)
+    if runs:
+        run, s = runs[0]
+        held, how = holder_state(s, now_t)
+        if held == "live":
+            print(f"HELD      {run} is held by session {s.holder} ({how}). It is never taken "
+                  "over and no second audit starts beside it: finish it in that session, or "
+                  "close that session and run `/workforce audit` again.")
+            return 3
+        why = []
+        if args.fresh:
+            why.append("--fresh was asked")
+        if s.path != path:
+            if s.path == "full":
+                print(f"PATH      {run} stopped on the full path; it continues as a full run, "
+                      f"which covers the {path} path asked for.")
+                path = "full"
+            else:
+                why.append(f"it was on the {s.path} path and this run is on the {path} path")
+        if s.header.get("format") != FORMAT:
+            why.append(f"its record format {s.header.get('format')} is not {FORMAT}")
+        age = (now_t - s.last_t()) / 86400
+        if age > RESUME_DAYS:
+            why.append(f"its last event is {age:.0f} days old (more than {RESUME_DAYS})")
+        if s.answers.get("backup") == "taken" or (s.backup and s.backup.get("path")):
+            cur = backup_now(root, run)
+            rec = s.backup or {}
+            if cur.get("missing"):
+                why.append("its backup is gone or unreadable: " + cur["missing"])
+            elif rec and (cur["path"], cur["size"], cur["entries"]) != (
+                    rec.get("path"), rec.get("size"), rec.get("entries")):
+                why.append(f"its backup {rec.get('path')} is not the archive recorded "
+                           f"({cur['path']}, {cur['size']} bytes, {cur['entries']} entries)")
+        if not why:
+            return resume(args, root, run, s, now_t)
+        append(root, os.path.join(work_dir(root), run),
+               {"ev": "superseded", "reason": "; ".join(why)})
+        print(f"FRESH     {run} is not continued: " + "; ".join(why) + ". It is marked "
+              "superseded and a new run starts.")
+    run = "audit-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now_t))
+    os.makedirs(work_dir(root), exist_ok=True)
+    rd = os.path.join(work_dir(root), run)
+    if not _sibling("wf-ledger").inside_root(root, rd):
+        raise Refused(f"{rd} resolves outside the project; nothing is written there")
+    for _ in range(3):      # a run superseded this same second holds the id: take the next
+        try:
+            os.mkdir(rd)
+            break
+        except FileExistsError:
+            time.sleep(1.05)
+            run = "audit-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+            rd = os.path.join(work_dir(root), run)
+    else:
+        raise Refused(f"{run} exists already; start again in a second")
+    append(root, rd, start_event(args, run, path))
+    write_pointer(root, run)
+    print(f"STARTED   {run} · {path} path · record {os.path.join(WORK_REL, run, RECORD)}")
+    return 0
+
+
+def start_event(args, run, path, review=False):
+    return {"ev": "start", "run": run, "root": os.path.realpath(args.root), "path": path,
+            "review": review, "workforce": workforce_version(),
+            "harness": harness_version(args.harness), "account": _account(), "format": FORMAT,
+            "session": _session()}
+
+
+def resume(args, root, run, s, now_t):
+    rd = os.path.join(work_dir(root), run)
+    changed = changed_since(root, s.last_t())
+    append(root, rd, {"ev": "resume", "account": _account(), "from": s.holder,
+                      "harness": harness_version(args.harness), "workforce": workforce_version(),
+                      "changed_since_stop": len(changed)})
+    write_pointer(root, run)
+    print(f"RESUMED   {run} · {s.path} path · stopped after Step {last_finished(s) or 'none'} "
+          f"on {s.events[-1].get('at', '?')}. No question is asked again; to start over "
+          "instead: /workforce audit --fresh")
+    if s.answers:
+        print("ANSWERS   " + " · ".join(f"{_clean(k, 40)}={_clean(v, 120)}"
+                                       for k, v in sorted(s.answers.items())))
+    if changed:
+        print(f"CHANGED   {len(changed)} file(s) the backup covers changed after the stop: "
+              + ", ".join(changed[:5]) + (" …" if len(changed) > 5 else ""))
+        ans = s.answers.get("backup")
+        if ans == "taken":
+            bk = take_backup(root)
+            append(root, rd, {"ev": "backup2", "backup": bk, "changed": changed[:50]})
+            print(f"BACKUP    second backup {bk['path']} ({bk['entries']} entries) taken before "
+                  f"any write. Restoring it undoes only what this run writes from now on; the "
+                  f"original {(s.backup or {}).get('path', '(recorded at Step 0.2)')} undoes "
+                  "the whole audit and also these changes.")
+        else:
+            print(f"BACKUP    none taken: the recorded backup answer is {ans or 'not given'}.")
+    s2 = State(read_record(rd)[0])
+    lines, _st = plan_lines(s2, run, root, Now(root, args.harness), "this session")
+    print("\n".join(lines))
+    return 0
+
+
+def cmd_answer(args):
+    base, run, rd, s, _t = load(args)
+    got = {}
+    for kv in args.pairs:
+        k, sep, v = kv.partition("=")
+        if not sep or k not in ANSWER_KEYS:
+            raise Usage(f"answer takes KEY=VALUE with KEY one of {', '.join(ANSWER_KEYS)}")
+        got[k] = v
+    append(base, rd, {"ev": "answer", "answers": got})
+    print(f"recorded {len(got)} answer(s) in {run}")
+    return 0
+
+
+class Usage(Exception):
+    pass
+
+
+def _check_step(s, step, unit):
+    if step not in TAGS:
+        raise Usage(f"unknown step {step!r}; `wf-audit steps` lists them")
+    if step not in PATHS.get(s.path, FULL):
+        raise Usage(f"step {step} is not on the {s.path} path")
+    if unit and not UNIT_RX.match(unit):
+        raise Usage(f"unit {unit!r}: letters, digits, `.`, `_`, `+`, `-` only")
+
+
+def cmd_begin(args):
+    base, run, rd, s, _t = load(args)
+    _check_step(s, args.step, args.unit)
+    ev = {"ev": "begin", "step": args.step}
+    if args.unit:
+        ev["unit"] = args.unit
+    else:
+        info = evaluate(s, args.root, Now(args.root, args.harness)).get(args.step, {})
+        # A redo for a changed input voids the units it held; a step that only stopped
+        # midway keeps them (`next` lists which).
+        if info.get("status") in ("hold", "pending", "reopen") or (
+                info.get("status") == "redo" and not info.get("unfinished")):
+            ev["reset"] = True
+    append(base, rd, ev)
+    print(f"begun {args.step}{' ' + args.unit if args.unit else ''} in {run}")
+    return 0
+
+
+def cmd_done(args):
+    base, run, rd, s, _t = load(args)
+    _check_step(s, args.step, args.unit)
+    root = args.root
+    now = Now(root, args.harness)
+    inputs = {}
+    if args.unit:
+        if args.step == "probe":
+            inputs["handbook"] = probe_digest(root, args.unit)
+    else:
+        if "harness" in TAGS[args.step]:
+            inputs["harness"] = now.harness
+        if "doctrine" in TAGS[args.step]:
+            inputs["workforce"] = now.workforce
+            if args.step in DOCTRINE:
+                inputs["files"] = {rel: now.shipped(rel) for rel in DOCTRINE[args.step]}
+        inputs["deps"] = {d: s.result(d) for d in DEPS[args.step]}
+    if args.input:
+        inputs["paths"] = _hashed(root, args.input, "--input")
+    outputs = _hashed(root, args.output or [], "--output")
+    ev = {"ev": "done", "step": args.step, "inputs": inputs, "outputs": outputs}
+    if args.unit:
+        ev["unit"] = args.unit
+        if args.verdict:
+            v = args.verdict.split(":")[0].strip().upper()
+            ev["verdict"] = v if v in VERDICTS else args.verdict[:40]
+    else:
+        ev["result"] = step_result(s, args.step, outputs)
+    if args.skipped:
+        ev["skipped"] = args.skipped[:300]
+    if args.note:
+        ev["note"] = args.note[:300]
+    if args.step == "0.2" and not args.unit:
+        ev["backup"] = (backup_now(root, run) if s.answers.get("backup") == "taken"
+                        else {"state": s.answers.get("backup") or "not recorded"})
+    append(base, rd, ev)
+    extra = ""
+    if ev.get("backup"):
+        extra = " · backup " + json.dumps(ev["backup"], sort_keys=True)
+    print(f"finished {args.step}{' ' + args.unit if args.unit else ''} in {run}{extra}")
+    return 0
+
+
+def _hashed(root, paths, flag):
+    """{project-relative path: digest} for files a step names; one outside the project is refused."""
+    out = {}
+    for p in paths:
+        rel = os.path.relpath(os.path.join(root, p), root).replace(os.sep, "/")
+        if rel == ".." or rel.startswith("../"):
+            raise Usage(f"{flag} {p} is outside the project")
+        out[rel] = _sha_path(os.path.join(root, rel))
+    return out
+
+
+def register_tokens():
+    return [r["token"] for r in read_register()[0]]
+
+
+def cmd_inv(args):
+    base, run, rd, s, _t = load(args)
+    _check_step(s, args.step, args.unit)
+    line = " ".join(args.line).strip()
+    m = INV_RX.match(line)
+    if not m or m.group(1) not in register_tokens():
+        raise Usage("inv takes one line starting with a token `references/invariants.md` "
+                    "registers, such as 'INV-BACKUP taken · 0 writes preceded it'")
+    append(base, rd, {"ev": "inv", "step": args.step, "line": line, "source": "typed"})
+    print(f"recorded (typed) {m.group(1)} in {run}")
+    return 0
+
+
+def shipped_script(argv):
+    """The real path of the shipped `wf-` script `argv` runs, or None."""
+    if not argv:
+        return None
+    script = argv[0]
+    if os.path.basename(script).startswith("python") and len(argv) > 1:
+        script = argv[1]
+    if os.sep not in script:
+        script = shutil.which(script) or script
+    real = os.path.realpath(script)
+    if not os.path.basename(real).startswith("wf-") or not os.path.isfile(real):
+        return None
+    homes = [os.path.realpath(HERE)]
+    skills = os.path.dirname(os.path.realpath(SKILL))
+    homes.append(os.path.join(skills, os.path.basename(os.path.dirname(os.path.dirname(real))),
+                              "bin"))
+    return real if os.path.dirname(real) in homes else None
+
+
+def cmd_run(args):
+    base, run, rd, s, _t = load(args)
+    _check_step(s, args.step, args.unit)
+    argv = list(args.argv_run)
+    if argv and argv[0] == "--":
+        argv = argv[1:]
+    if argv and os.sep not in argv[0] and os.path.isfile(os.path.join(HERE, argv[0])):
+        argv = [sys.executable, os.path.join(HERE, argv[0])] + argv[1:]   # a bare `wf-` name
+    real = shipped_script(argv)
+    if not real:
+        raise Usage("run takes a shipped `wf-` script (workforce/bin or a shipped skill's bin/) "
+                    "and its arguments, after `--`. Record a line you typed with `inv`.")
+    name = os.path.basename(real)
+    found = []
+    try:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                universal_newlines=True, errors="replace")
+    except OSError as exc:
+        append(base, rd, {"ev": "run", "step": args.step, "script": name, "exit": None,
+                          "error": exc.strerror})
+        print(f"wf-audit: {name} could not start ({exc.strerror})", file=sys.stderr)
+        return 127
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        if INV_RX.match(line):
+            found.append(line.rstrip("\n").strip())
+    code = proc.wait()
+    for line in found:
+        append(base, rd, {"ev": "inv", "step": args.step, "line": line, "source": "script",
+                          "script": name, "exit": code})
+    append(base, rd, {"ev": "run", "step": args.step, "script": name, "exit": code,
+                      "inv": len(found)})
+    return code
+
+
+def cmd_next(args):
+    base, run, rd, s, torn = load(args)
+    held, how = holder_state(s, time.time())
+    lines, st = plan_lines(s, run, args.root, Now(args.root, args.harness), held)
+    if torn:
+        lines.insert(1, f"TORN      {torn} record line(s) did not parse and are not counted")
+    if args.json:
+        print(json.dumps({"run": run, "path": s.path, "holder": s.holder, "holder_state": held,
+                          "steps": st, "lines": lines}, indent=1, sort_keys=True))
+    else:
+        print("\n".join(lines))
+    return 0
+
+
+def read_register():
+    """([{"n","token","owner","at"}], problems) from `references/invariants.md` § The set."""
+    path = os.path.join(SKILL, "references", "invariants.md")
+    rows, problems = [], []
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError as exc:
+        return rows, [f"{path}: {exc.strerror}"]
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 5 or not cells[0].isdigit():
+            continue
+        m = re.search(r"`(INV-[A-Z]+)`", cells[2])
+        if not m:
+            continue
+        rows.append({"n": cells[0], "token": m.group(1), "owner": cells[3],
+                     "at": cells[4].strip("` ")})
+    if not rows:
+        problems.append(f"{path}: no register rows with a printed-at column")
+    return rows, problems
+
+
+def report_block(state, run, rd):
+    rows, problems = read_register()
+    latest = {}
+    for e in state.invs:
+        m = INV_RX.match(_clean(e.get("line", "")))
+        if m:
+            latest[m.group(1)] = e
+    path = PATHS.get(state.path, FULL)
+    out, last = [], []
+    for r in rows:
+        e = latest.get(r["token"])
+        if e:
+            src = (f"[{e.get('script')}, exit {e.get('exit')}]" if e.get("source") == "script"
+                   else "[typed by the session]")
+            text = f"{_clean(e['line'])}  {_clean(src, 80)}"
+        elif r["at"] in ("", "—", "-"):
+            text = f"{r['token']}  NOT RUN · no audit step prints it (owed by {r['owner']})"
+        elif r["at"] not in path:
+            text = (f"{r['token']}  NOT RUN · not on the {state.path} path "
+                    f"(owed at Step {r['at']})")
+        else:
+            text = f"{r['token']}  NOT RUN · owed at Step {r['at']}"
+        (last if r["token"] in LAST_ROWS else out).append(text)
+    known = {r["token"] for r in rows}
+    for tok, e in latest.items():
+        if tok not in known:
+            out.append(f"{_clean(e['line'])}  [{_clean(e.get('script') or 'typed', 80)}; "
+                       "not a register row]")
+    edges = closed = 0
+    for d, ds, fs in os.walk(rd):
+        ds[:] = [x for x in ds if not os.path.islink(os.path.join(d, x))]
+        for f in fs:
+            if f.endswith(".spawn") and not os.path.islink(os.path.join(d, f)):
+                edges += 1
+                try:
+                    if re.search(r"^closed:", open(os.path.join(d, f), encoding="utf-8",
+                                                    errors="replace").read(), re.M):
+                        closed += 1
+                except OSError:
+                    pass
+    body = ["## Run Invariants", "", FENCE] + out + last + [
+        f"EDGES  {edges} edge file(s) · {closed} closed with a return · {edges - closed} open",
+        FENCE] + [f"PROBLEM {_clean(p)}" for p in problems]
+    return "\n".join([START_MARK] + body + [END_MARK])
+
+
+def cmd_report(args):
+    base, run, rd, s, _t = load(args)
+    block = report_block(s, run, rd)
+    print(block)
+    if not args.write:
+        return 0
+    if s.header.get("review"):
+        raise Refused("a --review run writes no report.md; the block above is its report")
+    path = os.path.join(rd, REPORT)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except FileNotFoundError:
+        text = None
+    if text is None:
+        new = f"# Audit report — {run}\n\n{block}\n\n"
+    else:
+        starts, ends = len(START_RX.findall(text)), text.count(END_MARK)
+        if starts == 0 and ends == 0:
+            lines = text.split("\n", 1)
+            new = (lines[0] + "\n\n" + block + "\n\n" + (lines[1] if len(lines) > 1 else "")
+                   if lines[0].startswith("# ") else block + "\n\n" + text)
+        elif starts == 1 and ends == 1 and START_RX.search(text).start() < text.index(END_MARK):
+            a = START_RX.search(text).start()
+            z = text.index(END_MARK) + len(END_MARK)
+            new = text[:a] + block + text[z:]
+        else:
+            raise Refused(f"{path} holds {starts} start and {ends} end marker(s); the block "
+                          "cannot be placed without touching the prose, so nothing is written")
+    _sibling("wf-ledger").atomic_write(base, path, new.encode("utf-8"))
+    print(f"wrote the invariant block into {path}; nothing outside the markers changed")
+    return 0
+
+
+def cmd_release(args):
+    base, run, rd, s, _t = load(args)
+    append(base, rd, {"ev": "release"})
+    print(f"released {run}: the next session continues it without waiting")
+    return 0
+
+
+def cmd_close(args):
+    base, run, rd, s, _t = load(args)
+    append(base, rd, {"ev": "close"})
+    print(f"closed {run}")
+    return 0
+
+
+def cmd_steps(_args):
+    for s, t, d in STEPS:
+        print(f"{s:<12} tags: {t or '-':<22} reads: {d or '-'}")
+        for rel in DOCTRINE.get(s, []):
+            print(f"{'':<12} shipped: {rel}")
+    for p, ids in PATHS.items():
+        if p != "full":
+            print(f"{p} path: {' '.join(ids)}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="wf-audit", description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    ap.add_argument("--run")
+    ap.add_argument("--run-dir")
+    ap.add_argument("--harness", help="the harness version (default: `claude --version`)")
+    ap.add_argument("--workforce", help="the installed release (default: references/version.md)")
+    ap.add_argument("--session", help="this session's id (default: $CLAUDE_CODE_SESSION_ID)")
+    sub = ap.add_subparsers(dest="cmd")
+    p = sub.add_parser("start")
+    p.add_argument("--path", choices=sorted(PATHS), default="full")
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--review", action="store_true")
+    p.add_argument("--run-dir", dest="run_dir_start")
+    p = sub.add_parser("answer")
+    p.add_argument("pairs", nargs="+")
+    for name in ("begin", "done", "inv", "run"):
+        p = sub.add_parser(name)
+        p.add_argument("--step", required=True)
+        p.add_argument("--unit")
+        if name == "done":
+            p.add_argument("--verdict")
+            p.add_argument("--input", action="append")
+            p.add_argument("--output", action="append")
+            p.add_argument("--skipped")
+            p.add_argument("--note")
+        if name == "inv":
+            p.add_argument("line", nargs="+")
+        if name == "run":
+            p.add_argument("argv_run", nargs=argparse.REMAINDER)
+    p = sub.add_parser("next")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("report")
+    p.add_argument("--write", action="store_true")
+    sub.add_parser("release")
+    sub.add_parser("close")
+    sub.add_parser("steps")
+    args = ap.parse_args(argv)
+    if getattr(args, "run_dir_start", None):
+        args.run_dir = args.run_dir_start
+    if not args.cmd:
+        ap.print_help()
+        return 2
+    global SESSION_ARG, WORKFORCE_ARG
+    SESSION_ARG, WORKFORCE_ARG = args.session, args.workforce
+    args.root = os.path.abspath(args.root)
+    if args.cmd != "steps" and not os.path.isdir(args.root):
+        print(f"wf-audit: {args.root} is not a directory", file=sys.stderr)
+        return 2
+    fn = {"start": cmd_start, "answer": cmd_answer, "begin": cmd_begin, "done": cmd_done,
+          "inv": cmd_inv, "run": cmd_run, "next": cmd_next, "report": cmd_report,
+          "release": cmd_release, "close": cmd_close, "steps": cmd_steps}[args.cmd]
+    try:
+        return fn(args)
+    except Usage as exc:
+        print(f"wf-audit: {exc}", file=sys.stderr)
+        return 2
+    except (Refused, OSError) as exc:
+        print(f"wf-audit: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

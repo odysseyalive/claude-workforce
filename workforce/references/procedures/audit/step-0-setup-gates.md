@@ -5,8 +5,8 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 ## Contract
 - **Runs it:** the main session. The setup questions reach the user only from it.
 - **Reads:** `references/audit-setup.md`, every gate in it, in its order.
-- **Writes:** what those gates write: `RUN-ORDER.md` and `.claude/workforce/.current-run` (Step
-  0.01), the backup (0.2), absent companions (0.3), the budget answers and the `audit-disclaimer`
+- **Writes:** what those gates write: `RUN-ORDER.md`, the run record and `.current-run` (Step
+  0.01, `wf-audit start`), the backup (0.2), absent companions (0.3), the budget answers and the `audit-disclaimer`
   marker in `org-config.md` (0, 0.4), and the settings grants and repairs (0.8). Under `--review`,
   nothing.
 - **Waits for:** nothing. It is first.

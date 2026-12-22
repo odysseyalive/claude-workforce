@@ -7,6 +7,7 @@ executes its own recommendations.
 /workforce audit            full run — running the command IS the consent
 /workforce audit --review   full scan and plan, ZERO writes
 /workforce audit --quick    frontmatter, chart drift, and budget only
+/workforce audit --fresh    full run, starting over rather than continuing a stopped one
 ```
 
 **This file is the index.** Each step is its own file under `procedures/audit/`, and each file opens
@@ -37,8 +38,9 @@ run. A `BLOAT` line names run scratch, a nested handoff, tracked scratch, or a s
 pays over its `wf-context` ceiling; a size the user answered for at Step 6p is not one again until
 it grows.
 
-1. Steps 0.01, 0.2 and 0.9 (`audit-setup.md`): the run id, the backup, the spawn measurement.
-   Nothing is hired, so no budget question is asked.
+1. Steps 0.01, 0.2 and 0.9 (`audit-setup.md`): the run id (`wf-audit start --path fast`, or
+   `--path prune` on the prune path), the backup, the spawn measurement. Nothing is hired, so no
+   budget question is asked.
 2. For each finding, in each handbook it names, run `"$WF/bin/wf-passages" --root <root> --agent
    <name> --show <id>` and change only the lines it marks `+` and `-`. Keep the handbook's own
    wording where it has one, and fill placeholders from what the handbook already says. Rewrite
@@ -70,7 +72,18 @@ answer is the full run below.
 
 **A step added to audit gets its trigger in `wf-due` in the same change.** `NO AUDIT NEEDED` stops
 the run before any step is reached, so a step `wf-due` cannot see never runs on a project whose
-handbooks are current: 1.105.0 shipped Step 6p that way.
+handbooks are current.
+
+## The run record
+
+**The run record is `<run-dir>/audit-record.jsonl`, kept by `wf-audit` and written only by the main
+session.** Each step, and each unit of a fan-out step, opens with `wf-audit begin --step <id> [--unit
+<label>]` and closes with `done` once its writes are made: a probe adds `--verdict`, a step that does
+not apply adds `--skipped <reason>`. A script printing `INV-` lines runs as `wf-audit run --step <id>
+-- <script> <args>`; a composed line goes in with `wf-audit inv`, marked typed. `wf-audit steps` lists
+the ids. A stopped run is continued, never restarted: Step 0.01's `start` picks it up, and `wf-audit
+next` says what holds and what is redone, and why. A stopped full run stays a full run, whatever
+path `wf-due` now names.
 
 ## Who runs what
 
