@@ -38,6 +38,12 @@ Usage
                                       # the cases a change to that file can reach
     bin/script-conformance --list --touching workforce/bin/wf-census
                                       # print that selection, run nothing
+    bin/script-conformance --jobs 8   # run the cases in 8 worker processes
+
+`--jobs N` changes nothing but the wall time. Every case already runs in its own copied
+tree with its own empty HOME, so no two cases share a file; results are printed in the
+same sorted order as a serial run, and the summary, exit code and xfail handling are the
+same code. Serial stays the default.
 """
 
 import json
@@ -836,6 +842,18 @@ def main():
     # mapping somebody updates by hand.
     listing = "--list" in argv
     argv = [a for a in argv if a != "--list"]
+    jobs = 1
+    if "--jobs" in argv:
+        i = argv.index("--jobs")
+        try:
+            jobs = int(argv[i + 1])
+        except (IndexError, ValueError):
+            jobs = 0
+        if jobs < 1:
+            print("usage: bin/script-conformance --jobs <N>, N a whole number of 1 or more",
+                  file=sys.stderr)
+            return 2
+        del argv[i:i + 2]
     if argv[:1] == ["--touching"]:
         if len(argv) != 2:
             print("usage: bin/script-conformance [--list] --touching <repo-relative path>",
@@ -865,8 +883,16 @@ def main():
     # moment the fix lands rather than silently outliving it. The marker must NAME the bug:
     # anything but a non-empty string fails the row, so no row is excused for no stated cause.
     fails, xfails = [], []
-    for n in names:
-        ok, detail = run_case(n, cases[n])
+    pool = None
+    if jobs > 1:
+        # `map` hands results back in submission order, so the lines below print in the same
+        # order a serial run prints them, each as soon as every case before it has finished.
+        from concurrent.futures import ProcessPoolExecutor
+        pool = ProcessPoolExecutor(jobs)
+        results = pool.map(run_case, names, [cases[n] for n in names])
+    else:
+        results = (run_case(n, cases[n]) for n in names)
+    for n, (ok, detail) in zip(names, results):
         bug = cases[n].get("xfail") if isinstance(cases[n], dict) else None
         if bug is not None and not (isinstance(bug, str) and bug.strip()):
             ok, detail, bug = False, f"xfail {bug!r} names no bug", None
@@ -879,6 +905,8 @@ def main():
         print(f"  {'ok  ' if ok else 'FAIL'}  {n:<26} {'' if ok else detail}")
         if not ok:
             fails.append(n)
+    if pool:
+        pool.shutdown()
 
     print(f"\n{len(names) - len(fails) - len(xfails)} passed, {len(fails)} failed, "
           + (f"{len(xfails)} expected failures, " if xfails else "")

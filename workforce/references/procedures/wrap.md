@@ -111,12 +111,39 @@ each result rather than a summary of them.
 ones by name: those say installing the skill is not the whole update for a project that
 already has an org.
 
+**Step 7 — tag the release, locally.** Once the operator has committed the bump and the
+change records (the `Change records for <version>` commit included), tag the commit that
+carries both, and check the tag before anyone pushes it:
+
+```bash
+git tag -a "v<version>" -m "Release <version>"
+git show "v<version>:workforce/references/version.md" | grep -m1 '^WORKFORCE-VERSION:'   # must read <version>
+git show "v<version>:workforce/changes/<version>.md" | head -n 3                         # the record is in the tag
+```
+
+The tag is `v` plus the version, exactly: the installers take only a `vX.Y.Z` release and
+refuse any other name, so `pre-stripdown-20260909` can never be installed. Then hand the user
+the two commands that publish it, in this order, and say that nothing reaches any machine until
+the second one runs:
+
+```bash
+git push origin main "v<version>"      # CI runs on the tag and checks that it names version.md's version
+gh release create "v<version>" --verify-tag --title "<version>" --notes-file workforce/changes/<version>.md
+```
+
+**A tag only becomes the release when its GitHub release is published.** Both installers ask
+GitHub for the latest published release and install every file from that one tag; with none
+published yet they install main and say so in one line. So a pushed tag whose CI is red is
+fixed by deleting the tag and tagging again, before `gh release create`, and never reaches a user.
+
 **Under `--review`: print the census and the proposal, write nothing.**
 
 ## What it does NOT do
 
-**It never pushes.** A push is a release to every machine that runs `update`, and it
-stays the user's gesture.
+**It never pushes, and it never publishes the release.** Both stay the user's gesture: Step 7
+makes the tag locally and hands over the commands.
 
-**It never tags.** Whether releases carry git tags is a separate decision; the installer
-fetches `main`, so nothing here depends on them.
+**An ordinary push to main is not a release, and needs no version bump.** The installers fetch
+the latest published release, not `main`, so the user's decision above stands as it was: one
+bump per session, at wrap, and commits between wraps are unreleased work that reaches nobody.
+`bin/pre-commit-version` stays wired to nothing.

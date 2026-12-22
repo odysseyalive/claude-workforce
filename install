@@ -6,6 +6,8 @@
 # ONE command, whether this is a first install or an update:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/odysseyalive/claude-workforce/main/install)"
 #
+# What it installs is the latest tagged release, not main (§ Which release, below).
+#
 # It censuses BOTH install locations first and updates whatever it finds — both,
 # if both exist. Only a genuinely new install has a question to ask, and it asks
 # it once. Scope can still be forced, which skips the census entirely:
@@ -25,6 +27,10 @@
 
 set -e
 
+# Kept before the flag loop below consumes them: a run that hands off to the release's own
+# installer (§ Which release) passes them on unchanged.
+WF_ARGS=("$@")
+
 # OVERRIDABLE SO THE INSTALLER CAN BE TESTED AGAINST A LOCAL CHECKOUT.
 #
 # It was hardcoded until 2026-08-05, and that is the whole reason `install` could not be
@@ -39,9 +45,13 @@ set -e
 #
 #   WORKFORCE_REPO_URL="file://$PWD" ./install --user
 #
-# The default is unchanged, so every documented curl-pipe invocation behaves exactly as
-# before. This is a test seam, not a new feature.
-REPO_URL="${WORKFORCE_REPO_URL:-https://raw.githubusercontent.com/odysseyalive/claude-workforce/main}"
+# Set, it is used exactly as given and nothing below looks up a release. Unset, the
+# installer installs the latest tagged release (§ Which release, below).
+REPO_URL="${WORKFORCE_REPO_URL:-}"
+# Where releases are looked up and fetched from. Overridable only so the lookup can be
+# tested against a local server; nobody installing sets these.
+WF_RAW_BASE="${WORKFORCE_RAW_BASE:-https://raw.githubusercontent.com/odysseyalive/claude-workforce}"
+WF_RELEASE_API="${WORKFORCE_RELEASE_API:-https://api.github.com/repos/odysseyalive/claude-workforce/releases/latest}"
 
 # ── Version helpers ───────────────────────────────────────────────────────────
 #
@@ -198,6 +208,72 @@ fi
 
 CONFIG_ROOT="${CONFIG_DIR_EXPLICIT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
 PERSONAL_SKILL_DIR="$CONFIG_ROOT/skills/workforce"
+
+# ── Which release ─────────────────────────────────────────────────────────────
+#
+# THE ONE-LINE COMMAND FETCHES THIS FILE FROM main, AND IT INSTALLS THE LATEST RELEASE. main is
+# where the command can always find an installer; what lands is the newest published GitHub
+# release, every file from that one tag, written by that tag's own `install`, not by this
+# copy. A push to main is not a release: nothing reaches a machine until `/workforce dev
+# wrap` tags a version and a release is published from the tag (procedures/wrap.md).
+#
+# EVERYTHING IS DOWNLOADED BEFORE ANYTHING IS WRITTEN. The release is staged in a temp
+# directory and its installer runs from that copy, so a failed lookup, a rate limit, a dropped
+# connection or a missing file stops the run with the existing install untouched rather than
+# half replaced. The lookup's answer decides the source:
+#   200      the release's tag, which must read vX.Y.Z. Any other name (`pre-stripdown-20260909`
+#            published as a release by mistake) is refused, never installed;
+#   404      no release published yet: main is installed, and the run says so in one line;
+#   other    no network, a timeout, or GitHub's hourly limit on unauthenticated lookups (403,
+#            429): stop and change nothing.
+# The staged installer still runs the downgrade guard below, so an older release never
+# replaces a newer install without --force.
+if [ -z "$REPO_URL" ]; then
+    WF_STAGE="$(mktemp -d)"
+    trap 'rm -rf "$WF_STAGE"' EXIT
+    wf_get() { curl -fsSL --connect-timeout 15 --retry 2 "$1" -o "$2"; }
+    _api_code="$(curl -sSL --connect-timeout 10 --max-time 30 -H 'Accept: application/vnd.github+json' \
+        -o "$WF_STAGE/.release.json" -w '%{http_code}' "$WF_RELEASE_API" 2>/dev/null)" || true
+    case "$_api_code" in
+        200)
+            WF_REF="$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$WF_STAGE/.release.json" | head -n1)"
+            if ! printf '%s\n' "$WF_REF" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
+                echo "Error: the latest release is tagged '$WF_REF', which is not a version tag (vX.Y.Z). Nothing was changed."
+                exit 1
+            fi
+            echo "Installing release $WF_REF."
+            ;;
+        404)
+            WF_REF="main"
+            echo "No release has been published yet, so this installs main, the latest unreleased code."
+            ;;
+        *)
+            echo "Error: could not look up the latest release (HTTP ${_api_code:-000}: 403 or 429 is GitHub's hourly limit, 000 is no connection). Nothing was changed; try again later."
+            exit 1
+            ;;
+    esac
+    rm -f "$WF_STAGE/.release.json"
+    WF_SRC="$WF_RAW_BASE/$WF_REF"
+    if ! wf_get "$WF_SRC/manifest.txt" "$WF_STAGE/manifest.txt" || ! wf_get "$WF_SRC/install" "$WF_STAGE/install"; then
+        echo "Error: could not download $WF_REF from $WF_SRC. Nothing was changed; try again later."
+        exit 1
+    fi
+    _stage_failed=""
+    while IFS= read -r _row || [ -n "$_row" ]; do
+        case "$_row" in ''|\#*|"retired "*) continue ;; esac
+        _p="${_row##* }"
+        case "/$_p/" in */../*|//*) _stage_failed="$_stage_failed $_p"; continue ;; esac
+        mkdir -p "$WF_STAGE/$(dirname "$_p")"
+        wf_get "$WF_SRC/$_p" "$WF_STAGE/$_p" || _stage_failed="$_stage_failed $_p"
+    done < "$WF_STAGE/manifest.txt"
+    if [ -n "$_stage_failed" ]; then
+        echo "Error: these files of $WF_REF could not be downloaded, so nothing was changed:"
+        for _p in $_stage_failed; do echo "    $_p"; done
+        echo "Try again later."
+        exit 1
+    fi
+    if WORKFORCE_REPO_URL="file://$WF_STAGE" bash "$WF_STAGE/install" "${WF_ARGS[@]}"; then exit 0; else exit $?; fi
+fi
 
 echo "Claude Workforce Installer"
 echo "=========================="

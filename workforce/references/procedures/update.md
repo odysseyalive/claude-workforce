@@ -12,6 +12,12 @@ Low risk; executes immediately.
 Detects which copies are installed, then re-runs the **published installer** for the chosen scope,
 replacing that skill directory. It is not a second implementation of the install — it is the install.
 
+**What it installs is the latest published release, not `main`.** The step 4 command fetches the
+installer from `main`, and that installer looks up the newest GitHub release, downloads every file
+of that one `vX.Y.Z` tag before writing anything, and runs the tag's own installer. With no release
+published yet it installs `main` and says so in one line. A failed lookup (no network, GitHub's hourly
+limit) or a failed download stops with the install untouched; re-run later.
+
 ## Why the scope must be choosable
 
 **The default is the active copy — but "active" is not always the one you want to update.**

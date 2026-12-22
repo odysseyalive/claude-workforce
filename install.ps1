@@ -4,6 +4,8 @@
 # ONE command, whether this is a first install or an update:
 #   irm https://raw.githubusercontent.com/odysseyalive/claude-workforce/main/install.ps1 | iex
 #
+# What it installs is the latest tagged release, not main (§ Which release, below).
+#
 # It censuses BOTH install locations first and updates whatever it finds — both,
 # if both exist. Only a genuinely new install has a question to ask, and it asks
 # it once. Scope can still be forced, which skips the census entirely:
@@ -56,9 +58,116 @@ function Install-ClaudeWorkforce {
     # Overridable so the installer can be tested against a local checkout -- it was
     # hardcoded until 2026-08-05, which is why `install` always fetched the PUBLISHED
     # tree and re-running it during development overwrote local changes with older code
-    # while looking like a successful refresh. Default unchanged; this is a test seam.
+    # while looking like a successful refresh.
     #   $env:WORKFORCE_REPO_URL = "file://$PWD"
-    $RepoUrl = if ($env:WORKFORCE_REPO_URL) { $env:WORKFORCE_REPO_URL } else { 'https://raw.githubusercontent.com/odysseyalive/claude-workforce/main' }
+    # Set, it is used exactly as given and no release is looked up. Unset, the installer
+    # installs the latest tagged release (§ Which release, below).
+    $RepoUrl = $env:WORKFORCE_REPO_URL
+    # Where releases are looked up and fetched from. Overridable only so the lookup can be
+    # tested against a local server; nobody installing sets these.
+    $wfRawBase = if ($env:WORKFORCE_RAW_BASE) { $env:WORKFORCE_RAW_BASE } else { 'https://raw.githubusercontent.com/odysseyalive/claude-workforce' }
+    $wfReleaseApi = if ($env:WORKFORCE_RELEASE_API) { $env:WORKFORCE_RELEASE_API } else { 'https://api.github.com/repos/odysseyalive/claude-workforce/releases/latest' }
+
+    # ── Fetching ──────────────────────────────────────────────────────────────
+    #
+    # `WORKFORCE_REPO_URL=file://...` is the documented test seam, and PowerShell 7's
+    # Invoke-WebRequest refuses that scheme ("The 'file' scheme is not supported", measured
+    # under pwsh 7.6.6), so the seam never ran on this port. A file URI is copied instead.
+    function Get-ShippedText([string]$uri) {
+        if ($uri -like 'file://*') {
+            return (Get-Content -LiteralPath ([System.Uri]$uri).LocalPath -Raw -ErrorAction Stop)
+        }
+        return (Invoke-WebRequest -UseBasicParsing -Uri $uri -ErrorAction Stop).Content
+    }
+    function Save-ShippedFile([string]$uri, [string]$outFile) {
+        if ($uri -like 'file://*') {
+            Copy-Item -LiteralPath ([System.Uri]$uri).LocalPath -Destination $outFile -Force -ErrorAction Stop
+        } else {
+            Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $outFile -ErrorAction Stop
+        }
+    }
+
+    # ── Which release ─────────────────────────────────────────────────────────
+    #
+    # The one-line command fetches this file from main; what it installs is the latest
+    # published GitHub release, every file from that one tag, written by that tag's own
+    # install.ps1. Everything is downloaded into a temp directory before anything is written,
+    # so a failed lookup, a rate limit, a dropped connection or a missing file stops the run
+    # with the existing install untouched. The lookup's answer decides the source: 200 is the
+    # release's tag, which must read vX.Y.Z (any other name is refused); 404 is no release
+    # yet, so main is installed and the run says so; anything else stops and changes nothing.
+    # The staged installer still runs the downgrade guard. Kept in step with `install`
+    # § Which release, which carries the reasons.
+    if (-not $RepoUrl) {
+        $apiCode = 0
+        $wfRef = ''
+        try {
+            $rel = Invoke-WebRequest -UseBasicParsing -Uri $wfReleaseApi -TimeoutSec 30 -Headers @{ Accept = 'application/vnd.github+json' } -ErrorAction Stop
+            $apiCode = [int]$rel.StatusCode
+            $wfRef = [string]($rel.Content | ConvertFrom-Json).tag_name
+        } catch {
+            if ($_.Exception.Response) { $apiCode = [int]$_.Exception.Response.StatusCode }
+        }
+        if ($apiCode -eq 200) {
+            if ($wfRef -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+                Write-Host "Error: the latest release is tagged '$wfRef', which is not a version tag (vX.Y.Z). Nothing was changed."
+                return
+            }
+            Write-Host "Installing release $wfRef."
+        } elseif ($apiCode -eq 404) {
+            $wfRef = 'main'
+            Write-Host 'No release has been published yet, so this installs main, the latest unreleased code.'
+        } else {
+            Write-Host "Error: could not look up the latest release (HTTP $($apiCode.ToString('000')): 403 or 429 is GitHub's hourly limit, 000 is no connection). Nothing was changed; try again later."
+            return
+        }
+
+        $wfSrc = "$wfRawBase/$wfRef"
+        $wfStage = Join-Path ([System.IO.Path]::GetTempPath()) ('workforce-' + [System.Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Force -Path $wfStage | Out-Null
+        try {
+            try {
+                Save-ShippedFile "$wfSrc/manifest.txt" (Join-Path $wfStage 'manifest.txt')
+                Save-ShippedFile "$wfSrc/install.ps1" (Join-Path $wfStage 'install.ps1')
+            } catch {
+                Write-Host "Error: could not download $wfRef from $wfSrc. Nothing was changed; try again later."
+                return
+            }
+            $stageFailed = @()
+            foreach ($rawLine in (Get-Content -LiteralPath (Join-Path $wfStage 'manifest.txt'))) {
+                $line = $rawLine.Trim()
+                if (-not $line -or $line.StartsWith('#') -or $line.StartsWith('retired ')) { continue }
+                $p = ($line -split '\s+')[-1]
+                if ($p.StartsWith('/') -or ("/$p/" -like '*/../*')) { $stageFailed += $p; continue }
+                $out = Join-Path $wfStage $p
+                New-Item -ItemType Directory -Force -Path (Split-Path $out -Parent) | Out-Null
+                try { Save-ShippedFile "$wfSrc/$p" $out } catch { $stageFailed += $p }
+            }
+            if ($stageFailed.Count -gt 0) {
+                Write-Host "Error: these files of $wfRef could not be downloaded, so nothing was changed:"
+                foreach ($p in $stageFailed) { Write-Host "    $p" }
+                Write-Host 'Try again later.'
+                return
+            }
+            # The staged installer reads its options from the environment, so the parameters
+            # this call was given travel as their env twins, and every variable is put back after.
+            $wfEnvNames = @('WORKFORCE_REPO_URL', 'WORKFORCE_CONFIG_DIR', 'WORKFORCE_FORCE', 'WORKFORCE_NO_WIRE')
+            $wfEnvSaved = @{}
+            foreach ($n in $wfEnvNames) { $wfEnvSaved[$n] = [Environment]::GetEnvironmentVariable($n) }
+            try {
+                $env:WORKFORCE_REPO_URL = ([System.Uri]$wfStage).AbsoluteUri
+                if ($ConfigDir) { $env:WORKFORCE_CONFIG_DIR = $ConfigDir }
+                if ($Force) { $env:WORKFORCE_FORCE = '1' }
+                if ($NoWire) { $env:WORKFORCE_NO_WIRE = '1' }
+                Invoke-Expression (Get-Content -LiteralPath (Join-Path $wfStage 'install.ps1') -Raw -Encoding UTF8)
+            } finally {
+                foreach ($n in $wfEnvNames) { [Environment]::SetEnvironmentVariable($n, $wfEnvSaved[$n]) }
+            }
+        } finally {
+            Remove-Item -LiteralPath $wfStage -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        return
+    }
 
     $projectSkillDir  = Join-Path (Get-Location).Path '.claude/skills/workforce'
     # $personalSkillDir is computed after scope resolution, once the personal config
@@ -252,25 +361,10 @@ function Install-ClaudeWorkforce {
         Write-Host ''
     }
 
-    # ── Fetching, and the manifest grammar ────────────────────────────────────
+    # ── The manifest grammar ──────────────────────────────────────────────────
     #
-    # `WORKFORCE_REPO_URL=file://...` is the documented test seam, and PowerShell 7's
-    # Invoke-WebRequest refuses that scheme ("The 'file' scheme is not supported", measured
-    # under pwsh 7.6.6), so the seam never ran on this port. A file URI is copied instead.
-    function Get-ShippedText([string]$uri) {
-        if ($uri -like 'file://*') {
-            return (Get-Content -LiteralPath ([System.Uri]$uri).LocalPath -Raw -ErrorAction Stop)
-        }
-        return (Invoke-WebRequest -UseBasicParsing -Uri $uri -ErrorAction Stop).Content
-    }
-    function Save-ShippedFile([string]$uri, [string]$outFile) {
-        if ($uri -like 'file://*') {
-            Copy-Item -LiteralPath ([System.Uri]$uri).LocalPath -Destination $outFile -Force -ErrorAction Stop
-        } else {
-            Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $outFile -ErrorAction Stop
-        }
-    }
-
+    # (Get-ShippedText and Save-ShippedFile are defined near the top, before § Which release.)
+    #
     # EVERY FLAG `install` BRANCHES ON, mapped to the destination class it installs as. The
     # header of manifest.txt says what each one means. MEASURED 2026-09-14 under pwsh 7.6.6:
     # this port knew six of the nine and took a `sibling`, `exec-sibling` or `agent` row's
