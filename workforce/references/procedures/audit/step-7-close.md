@@ -50,18 +50,12 @@ first, so a run that dies mid-report still leaves what it had. **The orchestrati
 file itself and never delegates it:** its name matches the pattern the harness refuses a subagent's
 `Write` for (`platform.md` fact 25).
 
-*Measured 2026-08-03, second real audit. `dispositions.md` and `deferred.md` were written because they
-had been fixed that morning; **every counted line in the report was printed and lost** —
-`INV-DIRECTIVES`, `INV-EMBEDDED`, `INV-BACKUP`, `EDGES`, `CATALOGS`, `DIRECT`, the Budget Receipt, the
-Execution Summary. Zero files on the target contained any of them afterward.*
-
-**This is the fourth defect of one shape**, and the previous three were closed the same day: work
+**The defect this prevents has one shape**: work
 computed correctly, reported honestly, and given no durable home. The tell is always the same — the
 run *says* the right thing and the tree cannot prove it later.
 
 **Why it is not cosmetic.** `INV-DIRECTIVES` is the count that proves every sacred block was extracted
-**before** anything could be deleted. On that run 13 directive files were extracted and the number
-saying so is gone, so the completeness of the extraction is now unverifiable from the tree — for
+**before** anything could be deleted. A run that loses the number leaves the completeness of the extraction unverifiable from the tree — for
 exactly the population the gate exists to protect. **A number that gated a destructive step and then
 vanished is indistinguishable from a number nobody computed.**
 
@@ -120,10 +114,7 @@ accepts a longer handbook, which `review` step 8 forbids; *trim / condense / com
 verbiage, which directive one forbids — so the only resolution is the split, and a resolution with one
 legal outcome is not a question. **IF a run is about to raise a picker, print an optional-refinement
 offer, or write a "want me to split these?" line for a handbook over the ceiling → STOP and perform the
-split.** The picker itself is the defect. *Added 2026-08-20 after two runs handed the length back — one
-as an optional "want me to take these on?" list at the close, one as a Leave-as-is / Trim-under-150
-picker mid-run. Both are the deferment queue the 2026-08-10 directive forbids, and Trim is a directive-one
-violation on top of it.*
+split.** The picker itself is the defect.
 
 **AND IT NEED NOT BE A SECTION.** *"The sweep is now unblocked but I did not run it — it's a separate
 gesture and you asked for X"* is a closing sentence, phrased as a status note, naming a command for the
@@ -149,16 +140,7 @@ is about to name a command for the user to run → STOP and run it**, unless a p
   the step that first met it**, never deferred to the close, and a Step 6-F kind held on a refusal
   no tool may clear, printed with its file and its exact row or parse error (Settled here).
 
-*Added 2026-08-08. A run on `apps-odyssey-alive` closed with a section titled "The one thing you need to
-do" that pasted a `hooks` block, named `/workforce verify` and "a later `/workforce audit`", and
-deferred the CLAUDE.md evacuation behind all three — every gesture a hand-back the gates above already
-forbid in prose, reassembled because none of them named the paste-block or the homework-chain by shape.
-The user's words on it: the deferral is "a 'deferred' action which I explicitly told you to optimize and
-find solutions for automatically without user input."*
-
-*Added 2026-08-07. The section rule was written against a heading, and the next run wrote a paragraph.*
-
-*The user's own words on being handed that report: **"'Two things I did not do' is a 'deferred' action
+*The user's own words on being handed the *"Two things I did not do"* report above: **"'Two things I did not do' is a 'deferred' action
 which I explicitly told you to optimize and find solutions for automatically without user input."** The
 rule they are invoking is already in this distribution — a gate may refuse an ACT, it may never defer a
 RUN — and it had been applied to the queue and never to the report that closes over it.*
@@ -199,12 +181,8 @@ every time. Under `--review`, run the same command **without** `--execute` — i
 and writes nothing. Hand-composing `platform-local.md` is what left it unwritten on every run before
 the producer existed.
 
-*Added 2026-08-03. The `PASS (on record)` row above requires that file, and **nothing in this project
-ever wrote it** — `verify` prints the row and says explicitly that it reports the fix rather than
-applying it, and `amend` clears the marks once the file exists. So a canary could pass on every run
-forever and the next run would still have to re-measure, because the only durable record of the
-measurement was a paragraph in a report. A fact measured and not written down is a fact this project
-does not have.*
+*The `PASS (on record)` row above requires that file. Without it a canary that passes is re-measured
+on every run, because a paragraph in a report is not a record.*
 
 **And a printed promise is not a queued one — write the rows.** Every follow-up this run owes goes into
 `${CLAUDE_PROJECT_DIR}/.claude/workforce/deferred.md` (`references/deferred.md` owns the format) in the
@@ -220,8 +198,6 @@ rather than the work.
 **By the time this step runs, Step 6b has already classified every row and drained what it could**, so
 the rows printed here are the residue: the survivors `procedures/discharge.md` § Classification
 lists. That section owns the list, and it is not restated here.
-**Print `INV-CLOSE`** with the rest of the invariant block; a queue with no classification line is
-indistinguishable from a queue nobody classified.
 
 ### The another-repository rows LEAVE — `wf-upstream`, run in the same step that writes them
 
@@ -262,14 +238,6 @@ Never run the command, and never open the URL: filing is an outward act in the u
 quotes their project's row. Neither the issue nor the inbox file discharges the row — it stays in
 `deferred.md` until its reproduction passes here, whichever path it left by.
 
-*Added 2026-09-25. The carve-out that lets an other-repository row survive also names its own gap —
-"the closing mechanism was a person noticing the paragraph and opening a session by hand", which
-`deferred.md` calls **a rule with a reader and no producer**. MEASURED on `university` the same day:
-seven surviving rows, every one a workforce defect, THREE of them carried through three or more audits.
-Row 7 — no shipped script writes the `WF-HOUSE-RULES` region — was re-verified and re-filed on
-2026-08-20, 2026-09-14 and 2026-09-25, and the third run wrote the region by hand rather than file it a
-fourth time. Nothing on the workforce side had ever read any of it.*
-
 **The two canary rows are conditional on Step 6a, and on a passing re-attempt there are none:**
 
 | Row | Queued when | Discharged by |
@@ -279,22 +247,8 @@ fourth time. Nothing on the workforce side had ever read any of it.*
 
 **Print the attempt count beside them.** Rows after one attempt are a run that gave up; rows after
 three readings are a host that cannot run the instrument, which is a real finding about the host.
-*A third row — the `wf-canary-*` fixtures left in the user's `.claude/agents/` — was dropped 2026-09-15:
-the canary writes no agent file, so there is nothing to sweep.*
-
-*Rewritten 2026-08-04. These three were queued unconditionally, and the note that stood here read:
-"Found 2026-08-03 by being asked whether one audit run does all of this in one session." **The question
-was the right one and the answer was the wrong shape** — it improved the bookkeeping of work being
-postponed instead of attempting the measurement a second time. All three rows in `odyssey-alive`'s
-`deferred.md` were this, and every one of them would have been discharged by Step 6a.*
-
-*Measured 2026-08-03, first real audit. The canary returned `UNAVAILABLE`, the closing report printed
-the line above correctly — and **no `deferred.md` was written at all**, so the only record of the
-follow-up was a sentence in a chart the user would have to re-read. Four `wf-*` fixtures were left in
-their agent roster with nothing tracking their removal, which is precisely what `staging.md` refuses to
-do to somebody else's project. `deferred.md` exists because "a backlog reported only by the command that
-created a row is invisible to a user who runs a different one" — and this run reported one and created
-no row.*
+*No row is queued for `wf-canary-*` fixtures in `.claude/agents/`: the canary writes no agent file,
+so there is nothing to sweep.*
 
 **Under `--review`: print the rows that would be queued, write no `deferred.md`.** A review run owes
 nothing forward — it changed nothing that needs following up.
@@ -303,13 +257,8 @@ nothing forward — it changed nothing that needs following up.
 a skipped conversion, an unprobed handbook, a reported permission conflict — is a row here or it is
 lost.
 
-**Print the spawn ledger, and print it even when it disagrees with itself:**
-
-```
-EDGES      7 spawns this run · 7 edge files recorded · 14 telemetry rows · 0 unrecorded
-```
-
-**The third number is the whole point.** Every spawn writes
+**The spawn ledger is the block's `EDGES` line**, `7 edge file(s) · 7 closed with a return · 0 open`.
+Every spawn writes
 `.claude/workforce/work/<run-id>/<caller>-to-<callee>.spawn` immediately before the `Agent` call, stamped as rung 1a states (dispatch rung 1;
 `staging.md` § Phase B for probes), and `review` diffs those edges against the chart to find a
 dispatch the org chart never authorized. **An unrecorded spawn is invisible to that check forever** —

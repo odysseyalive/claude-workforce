@@ -39,17 +39,14 @@ attempting one throwaway spawn.
 **Step 0.8's repair is a script invocation, not a review instruction, and it is listed HERE for the
 reason the paragraph below states.** `Edit(path)` covers every file-editing tool; `Write(path)` is not
 matched by file permission checks at all, so it sits in `permissions.allow` reading as a grant and
-granting nothing — MEASURED 2026-08-04 from the harness's own startup warning, on a tree this project
-had just written. Nothing shipped wrote permissions before then, so the JSON was hand-composed on every
-run. **Doctrine could not fix it**: rules concatenate, so writing a correct grant never retracts a dead
+granting nothing — MEASURED 2026-08-04 from the harness's own startup warning. **Doctrine could not fix it**: rules concatenate, so writing a correct grant never retracts a dead
 one, and the warning recurs on every session start until something removes the line. Its outcome is
 `INV-PERMS` — `dead · repaired · left · suspect` — reported last with the other permission findings.
 
 **Step 0.9 is the producer for a measurement two later steps consume.** Step 2's design panel and every
 Phase B cold probe are spawns from this session (Step 4b's tier canary is not: it runs in headless child
-sessions, `staging.md` § Phase C); until 2026-08-04 each of them read an
-outcome that no gate produced, and a run that inferred `UNAVAILABLE` from its own ambient instructions
-degraded everything downstream without ever attempting one. Its outcome is `INV-SPAWN`.
+sessions, `staging.md` § Phase C); without it, a run that infers `UNAVAILABLE`
+from its own ambient instructions degrades everything downstream without ever attempting one. Its outcome is `INV-SPAWN`.
 
 **Step 0.8 writes early and reports last, and the split is deliberate.** The grants have to be in place
 before anything dispatches or runs a mechanical check, so the write belongs in Step 0; the findings are

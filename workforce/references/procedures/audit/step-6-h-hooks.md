@@ -45,12 +45,6 @@ every improvement to the hook set was a fresh-install-only improvement and every
 world stayed exactly where it was. `enforcement.md` § Three paths, or it does not propagate is the rule;
 this step is the second row of its table.
 
-*Added 2026-09-07. Step 6-G has read "this sits alongside the settings-hook wiring of the same
-run" since it was written, and **no step performed that wiring** — the phrase pointed at a sibling that
-did not exist. Step 6 of `audit.md`, as it then stood, named `! wf-settings-apply --wire-hook <name>` only as the ONE
-classifier-refused write a run may surface, which is a remedy for a blocked write, not a path a
-mechanism arrives by.*
-
 Per target:
 
 ```bash
@@ -59,9 +53,7 @@ wf-settings-apply --root <tree> --wire-defaults --execute
 
 **One call, one producer.** It registers every hook in `DEFAULT_HOOKS`, and it is the same call both
 installers make — so the wired set cannot drift between install-time and audit-time, which two separate
-lists would guarantee within one release. **It selects no output style.** This sentence said it selected
-`Plain Speak` until 2026-09-11, and that style was retired in the simplification release and is pruned
-by the installer — so the step named a write the producer had stopped performing. `--unwire-defaults`
+lists would guarantee within one release. **It selects no output style.** `--unwire-defaults`
 still CLEARS a style selected by an older release, which is the half that had to survive.
 
 **The same call allows the update command** for a project that holds its own install: one exact

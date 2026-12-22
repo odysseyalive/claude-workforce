@@ -195,22 +195,16 @@ INV-SYMLINK  <n> symlinked handbook(s) before · <n> after · lost <n> · retarg
 and **exits non-zero on a loss or a retarget**, so the run stops without anyone comparing anything.
 Read the line; if it reports a loss, restore from the pre-run backup.
 
-*Until 2026-09-08 this block prescribed two `wf-census` greps and a human reading the delta, which is
-how the `odyssey-alive` incident below was caught — by somebody looking. A remedy that depends on a
-person noticing is a detector with no fix (`SKILL.md` § Directives), and the counts alone could not
-see a link that still existed but had been retargeted. The greps remain valid for a hand-run sweep
-this step does not own.*
+*Two `wf-census` greps and a person reading the delta are not this step's check: a remedy that
+depends on a person noticing is a detector with no fix (`SKILL.md` § Directives), and counts cannot
+see a link that still exists but was retargeted. The greps remain valid for a hand-run sweep this
+step does not own.*
 
 **Do NOT reach for `sed -i` here, or for any other rewrite-and-rename tool.** GNU `sed -i` writes a
 temp file and renames it over the target, so it replaces a symlink with a regular file *even when
 the pattern matched nothing* — `find -exec`, `perl -i` and their relatives all do. `wf-stamp` writes
 through the target and is the reason this step has a producer at all; a hand-rolled loop beside it
-is the thing that goes wrong. *Measured 2026-09-08 on `odyssey-alive`: a `sed -i` restamp across
-`.claude/agents/*.md` converted three symlinked adopted agents into frozen regular copies. None of
-them carried a `hired:` stamp, so nothing substituted and the edit was a no-op — and all three links
-died anyway. It was caught only because `wf-census`'s `aliases` count went 3 → 0 and somebody looked
-at the delta. the T5 symlink refusal in `SKILL.md` carries the matching rule.* Full record:
-`DEF-2026-09-08-bulk-sed-destroys-agent-symlinks`.
+is the thing that goes wrong. The T5 symlink refusal in `SKILL.md` carries the matching rule.
 
 **The `--directives` pair is the same step for the OTHER sidecar, and it is here for the same reason.**
 `.directives.sha` is what `wf-protect-directives` compares every edit against; a block with no row is
@@ -218,11 +212,8 @@ reported `UNPROTECTED` on every edit forever, and a row whose digest this run mo
 drift about a change the run authorized. Both are silent until somebody edits a sacred block and reads
 a hook message they have no way to act on.
 
-*Added 2026-09-07, the same day the producer was built. `wf-stamp --directives` shipped with `verify`
-naming it and NOTHING calling it — the producer/consumer defect this project records more than any
-other, reproduced inside the patch that closed the previous instance of it. Caught by the user asking
-how a fix reaches another machine: a mechanism only a human types reaches exactly the machines somebody
-typed it on (`SKILL.md` § Directives, 2026-09-07, three paths or it does not propagate).*
+*It runs inside the audit because a mechanism only a human types reaches exactly the machines
+somebody typed it on (`SKILL.md` § Directives, 2026-09-07, three paths or it does not propagate).*
 
 Each `--directives` run prints **`INV-SIDECAR`**, **`INV-MIRROR`** and **`INV-DIRPINS`**
 (`references/invariants.md` rows 48, 46 and 47), in that order. Report all three from both runs with
@@ -237,8 +228,8 @@ INV-SIDECAR  1 block(s) in scope · covered 1 · unprotected 0 · drift 0 · mis
 ```
 
 **Any count but `covered` above zero on the `--restamp` run is `NOT UPHELD`.**
-*`INV-SIDECAR` printed as `INV-DIRECTIVES` until 2026-11-13, which is row 2's token for spans extracted
-before a deletion, a different count.*
+*`INV-DIRECTIVES` is row 2's token for spans extracted before a deletion, a different count; this
+line is never printed under it.*
 
 `INV-MIRROR` and `INV-DIRPINS`, measured on one unmirrored skill:
 
@@ -266,16 +257,6 @@ makes this the exception is that **the run performing the amendment is the autho
 which handbooks it just amended, it took a verified backup before its first write, and it re-probed
 each one in Step 5's probe wave, which ran before this step. Outside an audit the answer stays `/workforce review <employee>`.
 
-*Added 2026-09-05. `wf-stamp` was named in exactly one shipped file, `procedures/hire.md:248`, so
-**no audit had ever restamped anything** — in a procedure whose Step 5 exists to amend handbooks.
-MEASURED on `odyssey-alive` the day after its 2026-09-04 audit amended all 19 of them:
-`ok 0 · mismatch 13 · unstamped 2`. Contract-drift detection was off for the entire org, and every
-surface that reads the stamp — `org index`, `verify`, `review` — was comparing against a hash of bytes
-that no longer existed. The chart even carried a detail cell reading "(PENDING recompute ... next
-`org index` restamps)", pointing at a step that did not exist. This is the producer/consumer defect
-this project records more than any other: six readers of `contract-stamp`, and until now one writer,
-reachable only from `hire`.*
-
 The run prints **`INV-STAMP`** (`references/invariants.md` row 32), all counts, always. The script
 already emits this line, so the work here is wiring it into the report rather than composing one:
 
@@ -297,10 +278,8 @@ counts agents workforce never authored, which were never placed under this contr
 now means one thing only: **an IC handbook missing a section it is required to carry** — read it as a
 handbook to fix, and `wf-conform` owns the verdict.
 
-*Until 2026-09-13 there was no `n/a`, and every Lead landed in `no-sections`. A healthy org read
-`no-sections 3` — three alarms for three correct charters, printed beside counters whose other values
-are all failures — and the one count that should have prompted a repair could not be seen against
-them.*
+*Without `n/a`, every correct charter reads as a `no-sections` alarm, and the one count that should
+prompt a repair cannot be seen against them.*
 
 The run prints **`INV-REFRESH`** (`references/invariants.md` row 27), all counts, always. This step
 owns the line. `governed` and `refresh-due` are measured at Step 5d item 1, before any restamp.

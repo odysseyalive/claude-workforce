@@ -52,13 +52,6 @@ Per skill, immediately after T6 verifies the registration:
    the skill already carries an `## Interface` the flags are accepted and ignored, so re-running is
    safe.
 
-   *Added 2026-09-05. `## Interface` had been required of every reduced skill since 2026-08-04 and
-   checked by `procedures/verify.md`, and **nothing in the distribution wrote one** — no shipped
-   script contained the string and this step never named it, so no run following this procedure
-   could produce it. MEASURED on odyssey-alive: 33 reduced skills, five audits, 33 without the
-   section. A requirement with no producer is the defect this project records more than any other,
-   and it is recorded here, in the step that should have carried the producer from the day the rule
-   shipped.*
 3. **T7c** — mark for the sweep only if the remainder is now empty.
 
 **Exit 1 from `--apply` is a re-cut, not a stop.** The skill stays ✓; the run tries the corrected cut.
@@ -103,13 +96,6 @@ T8   COMMITTED
 after `verify`. This step makes the deletion *reachable*: `sweep.md` § Procedure and Step 6c (`step-6c-sweep.md`) both
 enumerate the removal set from COMMITTED `T7c` rows, and before this step existed nothing wrote one for
 a removal target.
-
-*Added 2026-08-06. `conversion-taxonomy.md` decided the removals and never named the journal; this
-Order line never named a step that wrote one. Measured on `odyssey-alive` over three consecutive
-audits: `skill-builder` dispositioned* **removed entirely**, *`.claude/skills/skill-builder/` on disk,
-**zero journal rows naming it**, and `INV-SUCCESSION  sweep NOT executed — removal set is empty  NOT
-UPHELD` printed every run. The gap was invisible from either end — the disposition was right, the sweep
-was right to refuse an unstaged deletion, and no file owned the space between them.*
 
 **Under `--review`: print the targets, the rule that put each one there, and the tree each would stage.
 Copy nothing, journal nothing.**

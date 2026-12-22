@@ -25,11 +25,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 
 ## Step 6-M — Reconcile every model pin to its lane (every audit)
 
-**Runs on every audit, not only when a budget cell changed.** A `model:` line used to move only with
-a changed cell, and a re-audit offers the recorded value as `(current)`, so a pin no answer reached
-survived every run. MEASURED 2026-10-14: this distribution's own code employee ran ~57M tokens in two
-weeks on the code pick its lane had left three weeks earlier, and four more projects carried the same
-stale pin, one inside a skill-bundled agent no step read.
+**Runs on every audit, not only when a budget cell changed.** A re-audit offers the recorded value as
+`(current)`, so a `model:` line that moved only with a changed cell would survive every run no answer
+reached.
 
 ```bash
 WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR}/.claude/skills/workforce"

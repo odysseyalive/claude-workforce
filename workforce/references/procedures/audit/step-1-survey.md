@@ -34,12 +34,10 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 
 ### `dev` mode — what it includes, and what it never does
 
-**`SKILL.md` § Self-Exclusion Rule declares `dev` the only escape, and until 2026-08-05 no procedure
-implemented it.** This file mentioned neither `dev` nor self-exclusion; `intent-router.md` only said
-never to synthesize the token. So `/workforce dev audit` — the documented way to point this tool at its
-own repository — **had no defined behaviour**, and running it meant inventing a procedure step, which
-Core Principle 5 forbids. The consumer-named/producer-assumed shape, in the escape hatch of the command
-that exists to find it.
+**`SKILL.md` § Self-Exclusion Rule declares `dev` the only escape, and this section implements it.**
+`intent-router.md` only says never to synthesize the token. Without this section, `/workforce dev audit`
+— the documented way to point this tool at its own repository — **has no defined behaviour**, and
+running it means inventing a procedure step, which Core Principle 5 forbids.
 
 **The scope of the escape is derived from the reason for the rule, not widened past it.** Self-exclusion
 exists because *"converting the dispatcher into an agent creates a dispatch loop"* — and typing `dev`
@@ -57,9 +55,7 @@ opening banner with the two names it added, never inferred from the presence of 
 
 ### A declared test corpus is excluded, and the exclusion is counted
 
-**A repository's own test fixtures are not project content.** MEASURED 2026-08-05 on this project:
-both reported "unpaired markers (sweep hazards)" were corpora **built to be malformed** so the census
-could detect malformation, and **half** the files carrying sacred blocks were fixture data. Extracting
+**A repository's own test fixtures are not project content.** Extracting
 a fixture's sacred block as though it were the user's words, or freezing a deliberately-broken fixture
 as a sweep hazard, is the census reporting on itself.
 
@@ -186,20 +182,11 @@ is a project whose work has not been written down yet.
 2. **Ask the charter question, inline, as the one extra setup question a bare project earns**
    (`audit-setup.md` § The question budget). A bare directory has no evidence to read, so what the project
    is going to be comes from the user; write the answer to `.claude/workforce/charter.md`, which is
-   what everything downstream reads. *Corrected 2026-09-10: this step said "Run `charter`
-   (`charter.md` § Brand-new project)". **There is no `charter` command and no
-   `charter.md` procedure** — so the first-time path, on the emptiest possible project,
-   opened by telling the reader to run something that has never shipped. The ARTIFACT is real and
-   unchanged; only its imaginary producer is gone.*
+   what everything downstream reads. ***There is no `charter` command and no `charter.md` procedure**; the ARTIFACT is real.*
 3. **Write nothing to `CLAUDE.md`.** The charter from step 2 is where those answers live, and
-   everything downstream reads *it*. *Amended 2026-08-05 by user directive: this step read "Write
-   `CLAUDE.md` if absent — the project needs one regardless", which would have this run creating the
-   file the same run evacuates and deletes, and re-creating it on every subsequent audit of an
-   already-evacuated project.* *Further corrected 2026-09-10: this used to close by saying the standing
-   cold-reader request "lives in the `wf-standing-request` hook, which re-injects it every turn".
-   That hook was removed in 1.30.2 on the user's marks, so the sentence named a live carrier for a
-   thing nothing carries. Nothing is written to `CLAUDE.md` either way, which is what this step is
-   actually about.*
+   everything downstream reads *it*. *By user directive (2026-08-05): writing `CLAUDE.md` here
+   creates the file the same run evacuates and deletes, and re-creates it on every later audit of an
+   already-evacuated project.*
 4. **Design the org from the charter.** A stated intent *is* evidence: "a Next.js marketing site with a
    blog" implies engineering and content before a single file exists.
 5. **Hire the minimum, with provisional verification** where the real check does not exist yet
@@ -221,8 +208,6 @@ fraction of the project.
 by name. A fresh project is the audience that needs the most help, not the least. Greenfield proceeds
 through Steps 2, 4, 5, 6, 7 — skipping only Step 3, which has nothing to classify.
 
-**The budget questions fire in every mode, greenfield included.** claude-enforcer's
-`INC-2026-06-07-bootstrap-onboarding-skip` records exactly this being skipped on fresh projects — the
-audience that most needed it — because a blanket "skip the per-skill steps" swallowed the setup
-with them. A fresh project is where the budgets matter *most*: nothing is configured yet.
+**The budget questions fire in every mode, greenfield included.** A blanket "skip the
+per-skill steps" must not swallow the setup with them. A fresh project is where the budgets matter *most*: nothing is configured yet.
 **No mode exempts consent, the backup, or the model and effort budgets.**

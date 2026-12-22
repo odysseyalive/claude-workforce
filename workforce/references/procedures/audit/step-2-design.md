@@ -86,12 +86,11 @@ run it is simply empty (`references/audit-setup.md` § Step 0.4b).
 **Do not describe the 0.4b pre-check as built from this panel's output.** It was, and the ordering made
 it false: departments were classified after the question that was supposed to reflect the classification.
 
-**A lane is a property of a DEPARTMENT, but the kind of work is a property of an EMPLOYEE.** That gap is
-where the old design leaked: lane membership used to be a multi-select built from this panel's output, so
-generative work reached a creative-lane model *only* if some department the panel proposed owned it. Fold
-image work into `engineering` and there was nothing for the user to check — they were asked about
-`content`, the image employee fell through to the tier default, and it silently ran on the coding model.
-Nothing errored, and no question was skipped: the option was never constructible.
+**A lane is a property of a DEPARTMENT, but the kind of work is a property of an EMPLOYEE.** Were
+lane membership built from this panel's departments, generative work would reach a creative-lane model
+*only* if some department owned it: fold image work into `engineering` and the image employee would fall
+through to the tier default and run silently on the coding model, with nothing erroring and no question
+skipped.
 
 **The floor closes that hole and this step enforces it — per employee, and in both directions.**
 Generative work is always creative (`org-config.template.md` § Creative) — writing prose or copy routes to

@@ -105,10 +105,8 @@ says is dispatched, a handbook's authoring or a Lead unit, is never done inline 
 a `deferred.md` row in survivor 2, a measured host limit, citing Step 0.9's `INV-SPAWN` line
 (`procedures/discharge.md` § Classification). A probe is not such work: under DEGRADED it is
 recorded by the DEGRADED mark on the handbook (`SKILL.md` Off-the-Street Release Gate rule 3b), never
-as a survivor-2 row. Survivor 2 covers dispatched work other than probes. *Measured 2026-11-29 on odyssey-alive: a run that followed an earlier
-audit's precedent and handed Steps 1–7 to a Lead ran them in three fresh Lead contexts. Those
-re-read 576 KB of procedure and chart between them and peaked at 708K tokens, while the main session
-waited on one agent at a time for 165 of 236 minutes.*
+as a survivor-2 row. Survivor 2 covers dispatched work other than probes. *Steps handed to a Lead re-read the procedure and
+chart in fresh contexts, while the main session waits on one agent at a time.*
 
 **The main session never writes a file an outstanding unit writes.** An outstanding unit is one
 dispatched and not yet handed back. It blocks only writes to the files it writes, and the main
@@ -218,7 +216,7 @@ after it (`audit/step-5-stamp.md`).
 
 Order: **conversions (each reduced at T7b) → **staging the removal set (Step 6-S)** → handbooks → the canary re-attempt (Step 6a) → data skills → charter and
 principles → **memory rules (Step 6-K)** → model rewrite (Step 6-M) → **seed evaluator additions + refresh house rules (Step 6-E)** → **wire the shipped hooks (Step 6-H)** → **retire the project's evaluator copies (Step 6-F)** → `org index` → `org embed` →
-`wf-claude-md` → `checksums` → **remove the stranded pin guard (Step 6-G)** → `verify` → **discharge (Step 6b)** → the sweep.** *(Step 6-G was the git pin-guard install. The install is RETIRED — its script was removed on the user's marks — and the step now REMOVES a stranded guard instead of installing one, through the `--heal` this audit already runs. Measured 2026-10-10: four repositories on one workstation were still running the retired copy on every commit.)*
+`wf-claude-md` → `checksums` → **remove the stranded pin guard (Step 6-G)** → `verify` → **discharge (Step 6b)** → the sweep.** *(Step 6-G REMOVES a git pin guard stranded by the retired install, through the `--heal` this audit already runs, because repositories that installed it still run it on every commit.)*
 
 **The main session performs its own steps in exactly this order, whether or not an arrow below
 joins two of them.** An arrow is a dependency only where the later step reads or rewrites what the

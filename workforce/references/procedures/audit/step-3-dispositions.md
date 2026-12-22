@@ -38,11 +38,9 @@ an orchestrator because its pipeline contains an agent.
 > `ORCHESTRATOR  2 of 45 (4%)`
 
 **A count above roughly a fifth of the library is the tell that the removal test was not applied**, and
-the run says so rather than reporting it as a considered result. Measured on the first real target: the
-prior wording — *"spawns subagents as a designed step"* — put **30-plus of 45** in this row, every one
-of them correct against the rule as written. Because ORCHESTRATOR survives succession, that froze the
-library *independently* of the succession marker, and it read as a deliberate decision with a reason
-per skill.
+the run says so rather than reporting it as a considered result. Because ORCHESTRATOR survives
+succession, an inflated count freezes the library *independently* of the succession marker, and reads
+as a deliberate decision with a reason per skill.
 
 **Branch on the succession marker Step 0.7 read** (`conversion-taxonomy.md` § SUCCESSION). Under
 `none` this is the coexistence pass and rules 3 and 7 refuse as written. Under `declared` those two stand
@@ -61,8 +59,8 @@ numbers that decide it (cap · spent · headroom · batch cost) and run the batc
 does not do). Where headroom is genuinely short, narrow the concurrent wave — conversions are sequential
 transactions, so the batch never touches the concurrency cap.
 
-*Retracted 2026-08-04: this read "where it will not fit in one session, say so and split." It named no
-threshold, so "will not fit" was never computable and the cautious reading — stop — won every time.*
+*Never "where it will not fit in one session, say so and split": it names no threshold, so "will not
+fit" is never computable and the cautious reading — stop — wins every time.*
 
 **Report dispositions with reasons. A conversion count is not a success metric.** An audit that
 converts two skills, correctly leaves fifteen alone, and hires three employees the skills never covered
@@ -88,18 +86,16 @@ Sum 45 of 45. ✓
 **Under `--review`: print the table, write no file.** The analysis is the point and it costs the same
 either way; only the write is withheld.
 
-**This is the run's most expensive analysis and it was the only one thrown away.** Step 3 plus the
-Conversion Department is one classifier pass per skill, and until 2026-08-03 every verb here was
-*report* or *print* — so on the first real audit, 45 dispositions were computed and **two** survived,
-as ORCHESTRATOR rows in the chart. The other 43 existed only in terminal scrollback. The chart then
-told its reader to *"see the Dispositions section of the run report"*, which was not a file.
+**This is the run's most expensive analysis, so it is written down, never only printed.** Step 3
+plus the Conversion Department is one classifier pass per skill, and a disposition that is only printed
+exists only in terminal scrollback.
 
 Three things follow, and each is a reason on its own:
 
 - **A later reader cannot ask why.** "Why was `/<some-skill>` left alone?" has no answer on disk, so the next
   audit re-derives it and may answer differently with nothing to compare against.
 - **The arithmetic becomes uncheckable.** The sum-to-total rule exists because a mismatch is how a
-  preflight state gets pasted in as a disposition — the defect of 2026-07-29. A number printed once and
+  preflight state gets pasted in as a disposition. A number printed once and
   discarded cannot be re-checked.
 - **`verify` has nothing to reconcile.** A skill that appears or disappears between audits is invisible
   without a prior list.
@@ -107,8 +103,8 @@ Three things follow, and each is a reason on its own:
 **Print the disposition arithmetic, and make it balance.** Dispositions partition the skills, so the counts
 sum to the skill total — state both and let the reader check. The Step 0.7 preflight states are annotations,
 not dispositions (`conversion-taxonomy.md` § The dispositions), so they render in a separate table and are
-never added to that sum. A sum that overshoots means a state was pasted in as a disposition row; that is
-what happened on 2026-07-29, and the arithmetic is what exposes it.
+never added to that sum. A sum that overshoots means a state was pasted in as a disposition row; the
+arithmetic is what exposes it.
 
 **Then annotate what the new org made redundant** (`conversion-taxonomy.md` § SUPERSEDED) — a finding,
 never a removal, and where a persona collides the org redraws its own rather than touching the other
@@ -149,7 +145,6 @@ on authorship — so the work moves before the harder question is asked, and mos
 
 **Gate before any of it: marker pairing.** A file whose markers do not balance is excluded from
 extraction and from the sweep until a human resolves it (`legacy-markers.md` § Pairing is verified).
-Measured on the first real target: 5 unpaired findings across 3 skills.
 
 Report from this step: blocks by destination, `EMBEDDED:` totals from every `SCAFFOLDING`
 classification, and the provenance outcome counts — `USER` / `GENERATOR` / `IMMATERIAL` / `UNRESOLVED`,
@@ -170,10 +165,8 @@ two classes the census already flags and nothing was reading.**
 | **credential-shaped** — `.env`, `*token*`, `*secret*`, `*-key*` | a data skill declares a schema, an owner, and a git policy for something that must never be archived or committed. Wrapping a secret in one is the opposite of handling it | **report it by path, own nothing.** Secret handling is the user's |
 | **host-local sentinel** — a dotfile cache, `-ts`, `acked`, `pending` | a data skill asserts durability and an owner for a file whose whole nature is that it is disposable and machine-specific | report it as disposable; it is not migrated, not owned, not backed up |
 
-**The census has carried `credential_shaped` and `host_local_sentinel` on every dataset record from the
-start, and no rule read either one.** Measured on fixture `f11`: 7 state files, of which 2 are flagged —
-so a run following this step literally would have proposed a data skill for a `.env.example` and for a
-`.seen-cache`. The flags were right; they were decorative.
+**The census carries `credential_shaped` and `host_local_sentinel` on every dataset record, and this
+step reads both:** without them a run proposes a data skill for a `.env.example` and for a `.seen-cache`.
 
 **Report both populations and the subtraction**, never a single number:
 
@@ -185,9 +178,8 @@ A bare "7 datasets" and a bare "5 datasets" are both wrong — the first propose
 the second silently drops two files from the accounting.
 
 **And a third population: AMBIGUOUS — name-matched inside an instruction directory.** `references/` is
-grounding-library territory by convention, and the state-name heuristic wins over it. Measured on the
-real target: `references/procedures/ledger.md`, whose first line is *"## Ledger Command Procedure"*, is
-classed as data — so this step would propose a schema, an owner and a git policy **for a procedure
+grounding-library territory by convention, and the state-name heuristic wins over it. A procedure
+document such as `references/procedures/ledger.md` can be classed as data, and this step would then propose a schema, an owner and a git policy **for a procedure
 document**, and a data skill's contents never move.
 
 **Over-inclusion stays**, because the census guards against data loss and under-inclusion is the
@@ -249,8 +241,7 @@ instance, in the shape the existing records take. Write `## Schema` from the fil
 field. Then **append** the section to the skill's `SKILL.md` under `--execute` (under `--review`, print
 it and write nothing), and leave every existing byte where it was. Step 6 writes it in its `data skills`
 slot. `personnel-ledger` is workforce's own companion and is completed from shipped source by `wf-companion`
-at Step 4 (`audit-setup.md` § Three states), not here. *Added 2026-09-15: pythom-space's `email` and `quo`
-each lack `## Seed`, and before this nothing in the audit said whose work that was.*
+at Step 4 (`audit-setup.md` § Three states), not here.
 
 ### Connections
 

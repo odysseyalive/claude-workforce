@@ -53,12 +53,10 @@ The order of Step 6's slots, and the arrows between them, are in `procedures/aud
 `references/scopes.md` § The `/org` receptionist is project-local), and a missing `/org` after the run
 is an `INV-COMPANIONS` failure (`references/invariants.md` row 23), never a "ships none" skip.
 
-**`/org` IS CREATED BY A PRODUCER AT STEP 0.3, NOT BY THIS STEP, AND THAT IS THE CORRECTION.** This
-paragraph read "which is why `/org` is materialized by its generator rather than copied at Step 0.3" —
-so creation was owed to an `org index` that is itself a procedure a run performs by reading prose, at
-the far end of a long execution phase. **MEASURED 2026-09-11: a two-hour audit on a fresh remote
-project reached Step 6 and `/org` was never written, and every exit code in the run was 0.** Step 0.3
-now runs `wf-companion --execute`, which creates it from the same canonical span this step refreshes;
+**`/org` IS CREATED BY A PRODUCER AT STEP 0.3, NOT BY THIS STEP, AND THAT IS THE CORRECTION.** Creation
+owed to `org index`, a procedure a run performs by reading prose at the far end of a long execution
+phase, can leave `/org` unwritten with every exit code 0. Step 0.3
+runs `wf-companion --execute`, which creates it from the same canonical span this step refreshes;
 by the time `org index` runs, `/org` exists and this step is a refresh with a NOOP path. **Creation and
 refresh read one span through one function** (`wf-companion.CHECKPOINT_MARKERS`), so the two cannot
 disagree. The Step 0.3
@@ -105,35 +103,24 @@ position before they are hashed, and `verify` must be able to report the sidecar
 Under `--review`, print the row count and write nothing.
 
 **The Constitution Gate is RETRACTED and this step no longer exists** (`references/templates.md`
-§ The CLAUDE.md Constitution Gate — RETRACTED 2026-08-06). It was added here because the gate was
-templated and no procedure wrote it; the 2026-08-05 directive then made writing it wrong, and **this
-Order line kept naming it for a day** — so the step that evacuates `CLAUDE.md` sat eight tokens after
-the step that wrote ten lines into it, and on an already-evacuated project it would have put the file
-back on every run. The three rules it carried were already `operating-principles` items 1–4, which is
-preloaded into every employee. **Nothing replaces it in this order.**
+§ The CLAUDE.md Constitution Gate — RETRACTED 2026-08-06). Writing it would put lines into the `CLAUDE.md` this
+run evacuates (the 2026-08-05 directive), and on an already-evacuated project put the file back on
+every run. The three rules it carried are `operating-principles` items 1–4, which is preloaded into
+every employee. **Nothing replaces it in this order.**
 
 **The backup is not in this list** — it already ran at `references/audit-setup.md` § Step 0.2, before the
 first writing gate. Re-taking it here would archive a tree this run has been modifying since then.
 Assert it succeeded (or that its state is `declined` / `no-content`) before the first conversion; never
 run it again.
 
-**Two run-scoped artifacts had readers and no writer**, both found 2026-08-03 by the producer check in
-`bin/check`:
+**Two run-scoped artifacts have readers, and each has the writer this table names:**
 
 | Artifact | Read by | Written |
 |---|---|---|
 | `.claude/workforce/.current-run` | `sweep.md` step 1, to resume a deferred deletion; `wf-catalog`, `wf-upstream`, `wf-conform` through `wf-upstream.current_run` | the run id, one line, at `references/audit-setup.md` § Step 0.01 alongside `RUN-ORDER.md`, every run |
 | `.claude/workforce/personnel/index.md` | `ledger`, `defect.md` step 5c, every `EMP` surface | here, regenerated from the filesystem after the last record is written |
 
-*`sweep` opened with "Read `.claude/workforce/.current-run`" and **no procedure created it**. The file
-existed in the one real project because that run happened to write it, so the gap was invisible in
-practice and total in the specification: a fresh org would have had a resumable sweep pointed at a file
-that was never made. The index had the same shape — named by three readers, produced by none.*
-
-*`.current-run` was then written "before the first conversion", so a re-audit that converted nothing
-left it naming an older run, and the house-rules stamp carried that id. MEASURED 2026-10-29 on
-apps-odyssey-alive (DEF-Q-24 (c)): `run audit-20260911T152332Z` stamped by `audit-20261029T184052Z`.
-`wf-upstream.current_run` now takes the newer of the pointer and the newest `work/audit-*` directory,
+*`wf-upstream.current_run` takes the newer of the pointer and the newest `work/audit-*` directory,
 so a pointer an older release left stale reads correctly without a re-audit.*
 
 **Pre-execution assertion:** every budget question demonstrably rendered this run. If one did
@@ -164,9 +151,8 @@ Lane assignment (per employee)
 resolved to its lane's shipped default (`audit-setup.md` § Step 0.4a / § Step 0.4b) carries the
 first-run Source shown in the receipt above; if the user changed it, it carries `asked this run`
 instead. A value that arrived as the default nobody chose must never look like one chosen
-deliberately. *The Source read `recommended default (first run)` until 2026-11-05, when the shipped
-default and the recommendation became two models on creative-visual and the advisor. They are one
-model again on every object since 2026-12-21; the Source keeps the first-run label.*
+deliberately. *The Source keeps the first-run label even where the shipped default and the recommendation are one
+model.*
 
 **The pool is read from the shipped template, never from the project config.** The four statics behind
 the receipt come from `org-config.template.md` § Model statics only. If this project's `org-config.md`

@@ -45,10 +45,3 @@ INV-CANARY   Step 4b: attempt 1 UNAVAILABLE (timed out after 180s) · attempt 2 
 
 **Under `--review`: attempt the measurement without `--execute`, print the outcome, write nothing** — no
 `platform-local.md`, no restamp. The measurement is read-only; only its consequences write.
-
-*Added 2026-08-04. Step 4b ran the canary at the one moment it could not succeed, and Step 7 queued
-three rows — `verify`, the fixture sweep, and `amend` — asking the user to finish in another session
-what a second attempt would have closed here. The record of that decision is directly overhead at Step 7:
-"Found 2026-08-03 by being asked whether one audit run does all of this in one session." **It was asked,
-and the answer was to queue the rows more carefully rather than to attempt the measurement again.**
-Rows 1, 2, and 3 of `odyssey-alive`'s `deferred.md` are all this one gap.*

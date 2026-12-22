@@ -25,15 +25,10 @@ handed back as an optional refinement.
    (`org-chart-format.md` § Chart layout). Each disagreement is an `EDGE-MISMATCH`, healed here
    and named with both handbooks. **A missing edge is the dangerous direction**: the chart reads as a
    correct chart of a smaller org, and `/org` routes around an employee that exists and is staffed.
-   Reported 2026-09-07 from a live org whose `test-engineer` reported to `platform-engineer` on disk
-   while the tree drew `platform-engineer` with no reports.
-2. *The handoff-clause install stood here and is REMOVED (2026-09-09). It ran
-   `wf-handoff --wire --execute`, and the simplification release deleted that script — so this step
-   instructed every run to execute a command that does not exist, recorded state in a
-   `.handoff-wired.json` nothing writes, and named a reversal nothing can perform. Its rule's spec
-   file, `handoff.md`, went with it. **A rule whose spec, producer and reversal are all gone
-   is not a weakened rule; it is a step that fails on every run** — found by the collision sweep, which
-   asked which invariants cite a spec that no longer ships.*
+2. *The handoff-clause install stood here and is REMOVED. Its command `wf-handoff --wire --execute`,
+   its state file `.handoff-wired.json` and its spec `handoff.md` no longer ship, so there is nothing
+   to run. **A rule whose spec, producer and reversal are all gone is not a weakened rule; it is a
+   step that fails on every run.***
 
 The run prints **`INV-EDGES`** (`references/invariants.md` row 34), all counts, always:
 
@@ -41,8 +36,8 @@ The run prints **`INV-EDGES`** (`references/invariants.md` row 34), all counts, 
 INV-EDGES    employees 9 · edges 8 · mismatched 1 · healed 1 · 0 declined
 ```
 
-*`INV-HANDOFF` was printed here beside it until 2026-09-09 and is removed with the step that produced
-it — a counted line whose producer had been deleted reports a measurement nobody took.*
+*`INV-HANDOFF` is not printed: a counted line whose producer is deleted reports a measurement nobody
+took.*
 
 A declined heal names the shipped rule that refused it. `mismatched 0` on a coherent org is the
 expected steady state and is printed rather than skipped — an absent row and a zero row must not look

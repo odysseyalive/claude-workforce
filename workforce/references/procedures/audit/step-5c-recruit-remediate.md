@@ -73,12 +73,10 @@ against the **whole handbook**: a `mechanizable` mode is owed a `## Verification
 role's calibration check (`recruiter.md` § Mechanizable and not; `verification.md` § Judgment roles —
 the calibration tier). **Either absence is the same gap, DOCUMENT-attributed, amended in this run.**
 
-**MEASURED 2026-09-03 — this step ran correctly and made the org blinder.** A design critic's dossier
-named two failure modes; the mechanizable one became a grep in `## Verification`, the other became
-nothing, and the handbook was stamped current with `bars amended` incremented. The gate then passed six
-consecutive page builds that the project's principal rejected, on the dropped mode exactly. Nothing
-malfunctioned: `verification.md` rejects a non-mechanical check at authoring time, so of two true
-findings only one had anywhere to go. **Read the direction that creates.** Each pass adds what can be
+**Run correctly, this step can make the org blinder.** `verification.md` rejects a non-mechanical
+check at authoring time, so of two true failure modes a dossier names, only the mechanizable one has
+anywhere to go, and the handbook is stamped current with `bars amended` incremented while its gate
+passes work the principal rejects on the dropped mode. **Read the direction that creates.** Each pass adds what can be
 asserted and discards what cannot, then reports success — a ratchet toward a gate that is maximally
 checkable and progressively unable to see. A remediation that silently keeps only its mechanizable
 findings produces a bar that looks complete, which is worse than one that is visibly thin.

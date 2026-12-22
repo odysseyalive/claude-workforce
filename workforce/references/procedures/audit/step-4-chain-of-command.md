@@ -90,8 +90,7 @@ mechanically by `bin/wf-seed`, and this RULES refresh by `bin/wf-catalog --house
 It writes the `WF-HOUSE-RULES` machine-owned region into each evaluator's **`CATALOG-ANCHOR.md`**, which is the one file
 Step 6-F leaves standing; derives the supersession register from structure — an `origin: user` span's own `supersedes:`
 attribute, never a prose grep (`evaluators.md` § A register scoped by enumeration goes stale); carries verbatim any register
-row a person added that it cannot derive; RELOCATES a region an earlier audit propagated into a corpus file, which is how
-`code-evaluator`'s came to be deleted by the 2026-09-11 migration; and MIGRATES each house-rules text an earlier audit wrote
+row a person added that it cannot derive; RELOCATES a region an earlier audit propagated into a corpus file, where a migration would delete it; and MIGRATES each house-rules text an earlier audit wrote
 (`## House rules — refreshed by …`, `WF-HOUSERULES:<skill>`), carrying its rows rather than re-deriving them to 0 (DEF-Q-24).
 It reports per evaluator including the zeroes and closes with the run roll-up **`INV-HOUSERULES`** (`invariants.md` row 22):
 
@@ -108,12 +107,8 @@ the file and the spans**. A *missing* machine-owned region is never this case: t
 region. `INV-HOUSERULES` is `NOT UPHELD` only when an unrefreshed evaluator cites nothing: the same
 uncited-refusal shape as `INV-SWEPT`, so a run cannot skip the refresh silently and still close clean.
 
-*Until 2026-09-25 this section was the whole mechanism, exactly as § Force-refresh the Core skills was
-before `wf-companion`: a paragraph instructing a run to propagate, with no script behind it. **MEASURED on
-one project audited three times — 2026-08-20, 2026-09-14, 2026-09-25 — `grep -rl WF-HOUSE-RULES` over the
-install's `bin/` returned nothing on every one of them**, and the last run wrote `image-eval`'s region by
-hand from `code-evaluator`'s. A step performed by whoever remembers is the shape `wf-seed` and
-`wf-companion` were both built to end.*
+*Run the script; never write the region by hand. A step performed by whoever remembers is the shape
+`wf-seed` and `wf-companion` were both built to end.*
 
 A run that refreshes the catalog but leaves the rules stale has updated what the evaluator checks and not
 how it is allowed to demote what it finds — the half that produced the README question this clause was
@@ -154,22 +149,17 @@ uncited-refusal shape as `INV-HOUSERULES`: a run cannot skip the refresh silentl
 clean. A settled principle that quietly stops propagating to existing projects is exactly the
 "reads as success while doing nothing" failure, one install removed.
 
-*Until 2026-09-08 this section was the whole mechanism: a paragraph instructing a run to force-refresh,
-with no script, no counted line, and no check. The evaluator half of the same idea — `evaluators.md` § Forcible propagation — had all three, and the asymmetry was invisible from inside the text because the paragraph
-reads exactly like a step that runs. **MEASURED on this repository, audited three times:
-`.claude/skills/org` carried 11 dispatch rungs against the shipped 15** — rungs 12-15 never reached the
-dispatcher of the project that authored them, and `personnel-ledger` listed 4 record types against 10.
-A detector ships with its fix (`SKILL.md` § Directives); so does a refresh.*
+*A detector ships with its fix (`SKILL.md` § Directives); so does a refresh, as `evaluators.md`
+§ Forcible propagation's script, counted line and check do for the evaluators.*
 
 **What `--execute` will NOT do, and why that is the design.** It replaces a **machine-owned region** and
 nothing else. A Core skill with no such region is reported `UNMANAGED` and left alone, because
 `audit-setup.md` § Step 0.3 state 3 holds that *"the shipped version is the newcomer; the customization
-is the requirement."* Measured on the same repository: `operating-principles` carries 18 numbered items
-against 13 shipped — five project-specific principles a "successful" force-refresh would have deleted.
+is the requirement."*
 `UNMANAGED` is a reported state with a named reason, never a silent pass and never a failure.
 
 **A Core skill older than its region is MIGRATED by the same `--execute`, so it heals on this audit.**
-*Added 2026-09-16 (customer DEF-Q-21).* An org built before 1.52.0 holds workforce's shipped principles
+An org built before 1.52.0 holds workforce's shipped principles
 inside the same `origin: user | immutable: true` span as its own items, and `personnel-ledger` had no
 region at all. Both were skipped on every audit, so no later shipped item reached them. Now:
 

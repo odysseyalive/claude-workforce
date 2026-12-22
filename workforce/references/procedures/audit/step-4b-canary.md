@@ -45,7 +45,6 @@ result on a headless host with no `claude` to call. Never report it as FAIL, and
 gate that refuses a fresh install because it cannot measure a host it has a shipped baseline for is a
 gate that fails for a reason that is not true.
 
-*Amended 2026-09-15. Until then this step ran against fixtures Step 0.6 wrote into `.claude/agents/`, so
-`UNAVAILABLE` was structurally certain on every first audit (`platform.md` fact 3); and from 1.30.2,
-which removed the fixtures on the user's marks, it was certain on every audit. The runner defines its
-agents per headless session and writes no agent file (`platform.md` fact 24).*
+*The runner defines its agents per headless session and writes no agent file (`platform.md` fact
+24). An agent file written into `.claude/agents/` does not register within the session that wrote
+it (`platform.md` fact 3), so a canary run against such fixtures returns `UNAVAILABLE` by construction.*

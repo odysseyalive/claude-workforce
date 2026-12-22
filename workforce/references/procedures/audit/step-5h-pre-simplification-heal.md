@@ -56,12 +56,8 @@ what neither reached.
    requires. **Resolve, never match by name** — a dead registration is identified by its target being
    absent, which is a fact about the disk, not by a list of names this file would have to keep in step
    with every future release.
-2. **Dedupe registrations that differ only by config-directory spelling.** MEASURED 2026-09-09 on this
-   repository: `.claude/settings.local.json` held **15 registrations for 9 scripts**, six of them
-   written twice — once against `~/.claude/skills/workforce/bin/` and once against
-   `~/.claude-brooke/skills/workforce/bin/`. The harness dedupes on the literal command string, so two
-   spellings of one script are two hooks and **both execute**; `wf-standing-request` was observably
-   injecting its block twice into every prompt. `_norm_command` (`wf-settings-apply`) already
+2. **Dedupe registrations that differ only by config-directory spelling.** The harness dedupes on the literal command string, so two
+   spellings of one script are two hooks and **both execute**. `_norm_command` (`wf-settings-apply`) already
    normalizes these spellings on the CHECK path, which is why no duplicate was ever WRITTEN — and
    nothing ever pruned a superseded spelling already on disk, so detection sat beside the defect it
    detected. Collapse each normalized-equal group to the spelling whose target exists; where both
@@ -95,20 +91,16 @@ precondition of the run. What it may never touch is the org's **records** under
 `staging/<name>/SKILL.md.orig` undo — which `update.md` step 5 promises is byte-identical across an
 update and which no heal has any reason to enter.
 
-***This sentence used to read `.claude/workforce/**`, whole, and that is why nothing has ever reaped a
-run directory.*** Records and scratch live in the same tree and the prohibition swept both in.
-`work/<run-id>/` is written by this procedure, per run, and is scratch by construction. MEASURED
-2026-09-10 on `apps-odyssey-alive`: **236 run directories, 298 MB, 846 markdown files, the oldest from
-August**, with nothing in any procedure authorized to look at them — and they were the source of that
-org's only hard `verify` failure, because the sacred-block scan read a finished run's report as live
-doctrine. **Report the count and the total size in the Execution Summary, always** — a number nobody
-prints is how 236 of these accumulated unnoticed.
+*Records and scratch share `.claude/workforce/`, so the prohibition names the records, never the
+whole tree.*
+`work/<run-id>/` is written by this procedure, per run, and is scratch by construction. **Report the count and the total size in the Execution Summary, always** — a number nobody
+prints is how hundreds of these accumulate unnoticed.
 
 **Reaping run directories is Step 6p's** (`step-6p-prune.md`): it curates first, backs up once
 outside the project, and deletes on the user's yes through `wf-prune`'s guard. This step only
 reports the count and size. The rest of this paragraph is the older route, through the sweep,
 for a run directory a record stages by name. Never `rm` here. A run
-directory can hold quoted sacred spans — the measured case had them in a report — so a target is staged
+directory can hold quoted sacred spans, so a target is staged
 through Step 6-S with its **T2 extraction blocking**, exactly as any other removal target, and Step 6c
 unlinks it. **Retain the report.** What is stageable is a run directory whose `report.md` has been
 copied to the org's own records and which no surviving record still points at; anything a record cites

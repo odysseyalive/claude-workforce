@@ -187,9 +187,8 @@ closing report was never a row, so the queue arithmetic balances while the run h
 prose."* A pass finding is a proposal about the project's own shape, and it is classified like every
 other one: DISCHARGED, DECIDED, or QUEUED, with no fourth disposition.
 
-*Added 2026-08-05. The pass catalog shipped with detection wired into Step 1b and nothing consuming it
-at 6b — findings printed and stopped. That is the same handing-back the queue exists to make visible,
-arriving through a new door.*
+*Detection in Step 1b with nothing consuming its findings here is the same handing-back the queue
+exists to make visible, arriving through a new door.*
 
 **Findings Step 7 would otherwise compute at print time are computed here instead** — the `STALE`
 `CLAUDE.md` class, the permission deltas, the hook census. They are findings about a tree that this

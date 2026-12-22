@@ -35,9 +35,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 small records other scripts re-read, and its megabytes go. What a record keeps is
 `references/principles.md` § What a Record Keeps: what does the next job
 (#keep-what-does-the-next-job), in one home per entity (#one-home-per-entity), trimmed by form
-(#trim-by-form). *Measured 2026-12-04 on one project: 878 run folders, 14,504 files, 2.0 GB under
-`work/`, 11,176 of them tracked by git, and reads of those folders returned 321 MB of the 940 MB of
-tool results in its sessions.*
+(#trim-by-form).
 
 ### P1 — Inventory, the whole set
 

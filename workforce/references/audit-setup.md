@@ -76,12 +76,9 @@ the four things managed separately, but it is not one of the four *lanes* — `o
 existing call rather than taking one, because a fourth call asking one thing is a stop the user pays for
 and learns nothing from.
 
-*Moved off the model call 2026-08-04, for a hard reason and a soft one. **Hard: `AskUserQuestion`
-accepts at most FOUR objects per call, and the model budget declared five.** It could not render as
-specified, and what a user actually saw was a model budget shaped differently from the effort budget
-beside it — which is how this was noticed. **Soft: the two budgets must offer the SAME categories.**
-With the advisor among them they never could, because the advisor has no effort object and never will
-(§ Step 0.4a). The same five lanes grouped identically across both budgets — a structural call of three
+*It is off the model call for two reasons. **`AskUserQuestion` accepts at most FOUR objects per
+call.** **And the two budgets must offer the SAME categories**, which they never could with the advisor
+among them, because the advisor has no effort object and never will (§ Step 0.4a). The same five lanes grouped identically across both budgets — a structural call of three
 (analytical Lead, analytical IC, code) and a creative call of two (creative-text, creative-visual) — is
 the only arrangement where the two questions agree about what a lane is.*
 
@@ -97,7 +94,7 @@ where a question is the obvious move and is refused:
   loudly (`procedures/audit/step-2-design.md` § Step 2). `transfer` restructures later if the user disagrees.
 
 The only sanctioned addition is **charter-first** (asked inline here, not by a command —
-*there is no `procedures/charter.md` and this line cited one until 2026-09-10*): a bare directory has no
+*there is no `procedures/charter.md`*): a bare directory has no
 evidence to read, so the charter comes from the user. That is a seventh setup question on an empty project and
 nowhere else. **The ordinal is not decoration** — it grew as consent and the backup became questions and
 as the two budgets each split into two calls, and a stale ordinal here is how the ceiling quietly gains a
@@ -121,11 +118,9 @@ overrides the general habit of batching independent tool calls into one message,
   object may offer depend on the model that lane was just given (`platform.md` fact 12c), so an effort
   call rendered before its model call is answered offers a ladder for a model nobody chose.
 
-*Written 2026-09-15 from a customer audit (`audit-20260915T180847Z`, workforce 1.59.1, a cPanel host):
-the run issued the calls in spec order but put backup, model A and model B in one message and the two
-effort calls in another, and the answers came back last-first — model B, model A, backup, then effort
-B, effort A. So the user walked the setup backwards. That the host presents one message's calls
-newest-first is INFERRED from those answer timestamps, not seen on screen (`platform.md` fact 26).*
+*Calls put in one message come back answered last-first, so the user walks the setup backwards.
+That the host presents one message's calls newest-first is INFERRED from answer timestamps, not seen
+on screen (`platform.md` fact 26).*
 
 `references/procedures/model-map.md` renders the same budget calls standalone and follows this rule as
 stated here.
@@ -148,18 +143,13 @@ keeping the current value costs **one click**, and an in-pool current value **ne
 shares, which is exactly what `org-config.template.md` § Model statics forbids a recommendation to do;
 last is where a hand-typed value would have arrived, and it is still one click. An out-of-pool
 *recommendation* keeps its own sanctioned first position (§ Step 0.4a); a lane with both shows the
-recommendation first and the current value last. *The case was left undecided until 2026-09-15, and the
-customer run above improvised it: the advisor's recorded model, one the pool had since replaced, rendered FIRST
-as `(current)` and the cheapest pool model was dropped.*
+recommendation first and the current value last.
 
 **THIS ROW HAS NEVER EXECUTED ON A REAL HOST, and since 2026-11-09 a retired row WITH a successor
-does not reach it.** MEASURED 2026-09-17 by `nc-audit`: a full six-question setup returned
-`INV-BUDGET rendered 6 of 6 owed · 6 messages · in order`. Every recorded value was IN the pool, so
-each of the six rendered as `(current · recommended)` and this branch was never entered. **A recorded
+does not reach it.** **A recorded
 model that left the pool with a successor is moved to that successor before the budget renders** —
 at the project's first session after the release (`wf-heal`), and again at the top of § Step 0.4 —
-once per project (`org-config.template.md` § Superseded models). So the 2026-11-09 retirement of
-`claude-fable-5-1` arrives here as `claude-fable-5-2`, an in-pool value, not as this row. **The row
+once per project (`org-config.template.md` § Superseded models). **The row
 now fires in two cases only:** a pool row retired with no row in that map, and a superseded
 model the user chose again by hand after the move — which the move deliberately leaves standing, so
 the next budget shows it `(current — not in the pool)`, one click to keep. **Since 2026-12-21 the first
@@ -176,10 +166,9 @@ executor-followed and has no producer to hold a fixture against, which is why th
 
 `/workforce audit` is routinely invoked with direction attached — *"focus on the plugin and the
 logs"*, *"don't run the e2e suite or touch the database"*. `procedures/intent-router.md` states that
-**"Arguments are never interpreted here. Flags, modes, and dates go through verbatim"**, and until
-2026-09-11 no gate received them. So the words landed in the run's own context as ambient
-instruction, reached no sub-process, and were resolved by judgment with nothing carrying them
-anywhere.
+**"Arguments are never interpreted here. Flags, modes, and dates go through verbatim"**. Without this gate the words land in the run's own
+context as ambient instruction, reach no sub-process, and are resolved by judgment with nothing
+carrying them anywhere.
 
 **Write the RUN ORDER to `${run-dir}/RUN-ORDER.md` — on disk, because shell state does not
 survive.** Four fields, and the first is sacred:
@@ -215,10 +204,8 @@ a separate process asking *where am I* and getting an answer nobody in this proc
 
 **STOP — the root is a directory that ALREADY EXISTS and that the user is in. It is never created.**
 IF the run concludes the real subject lives elsewhere, it says so and asks; it does **not** write to
-a third location it named itself. *MEASURED 2026-09-11: an audit invoked from a user's home with a
-focus on two directories created `~/verify-leads-ops` — a directory holding nothing but `.claude` —
-and wrote the entire company there. Neither focus directory was inside it. The org was correct,
-complete, and reachable from nowhere the user worked. Nothing in the distribution sanctions creating
+a third location it named itself. *A company written to a root the run created is correct, complete, and reachable from nowhere the
+user works. Nothing in the distribution sanctions creating
 a project root; `references/scopes.md` says the opposite — "Always anchor project state to
 `${CLAUDE_PROJECT_DIR}`" — and Core Principle 5 forbids inventing exactly this.*
 
@@ -231,8 +218,7 @@ most. The cold-read executor is spawned with `tools: Read, Write, Bash` and told
 handbook exactly*; a handbook whose `## Verification` names the project's e2e target is therefore an
 instruction to run it, against whatever database that target writes to.
 
-*MEASURED, reported by the user 2026-09-11: an audit ran their project's e2e suite and wrote junk
-rows into a live database. The release gate fires before every registration and after every
+*A dropped constraint is how an audit runs a project's e2e suite against a live database. The release gate fires before every registration and after every
 amendment, so this is per employee and per edit, not occasional.* `references/staging.md` § Phase B
 carries the forwarding.
 
@@ -272,10 +258,8 @@ State what proceeding means in the question itself, because a consent nobody can
 the run backs up (question 2), installs absent companions, designs and builds an org, and converts
 eligible skills. Naming those is what makes "proceed" answerable.
 
-*An earlier design made invocation the consent and asked nothing, on the reasoning that the command
-name is unambiguous and the backup protects what a question would have protected. Superseded 2026-08-01
-by user directive. The prior reasoning is recorded here rather than deleted, because the cost it names
-is real and is now paid deliberately: two of the six questions are gates rather than settings.*
+*Consent is asked, never implied by invocation, by user directive (2026-08-01). The cost is paid
+deliberately: two of the six questions are gates rather than settings.*
 
 **Write the `audit-disclaimer` marker AFTER the backup**, not on entry. The marker lives in
 `org-config.md`, inside the tree Step 0.2 archives — so writing it first makes `INV-BACKUP`'s counted
@@ -287,10 +271,8 @@ interactive run — refuse without it, because the budget questions cannot rende
 ## Every writing gate declares its `--review` behavior
 
 `--review` writes nothing **anywhere** (`procedures/audit/modes.md` § `--review`). Steps 1b and 3b carry that
-carve-out explicitly, and a pass that found them fixed both — **in `audit.md`, while the writing gates
-live here**, so Step 0.2 and Step 0.6 kept writing under a mode whose whole promise is that it does not.
-Step 0.6 wrote agent fixtures into the user's `.claude/agents/` until 2026-09-15, which was the worst
-version of it: a preview that registers files.
+carve-out explicitly, and **the writing gates live here**, so it is stated here too, or Step 0.2 and
+Step 0.6 write under a mode whose whole promise is that it does not.
 
 **So the rule is stated once, here, and every gate below carries it:** a gate that writes states what
 it does under `--review`, in its own section. This is the same coupling the setup-gate list in
@@ -374,11 +356,9 @@ A reader at question 2 of 6 has installed a skill and typed one command. They ha
 `conversion-taxonomy.md`. They do not know what a sweep is. Say what happens to **their project**, in
 words they already own.
 
-*The banned-word list and the wider rule lived in `plain-output.md`, which the
-simplification release deleted on 2026-09-09 along with the two guards that enforced it. What survives is the table
-below and the paragraph above it: concrete, local to the six questions this file owns, and checkable
-by reading them. The rule that governed every reply is gone by the user's own instruction — this is
-the part that was never about a word list.*
+*The reply-wide plain-output rule and its guards are retired by the user's own instruction. What
+applies is the table below and the paragraph above it: concrete, local to the six questions this file
+owns, and checkable by reading them.*
 
 | Instead of | Write |
 |---|---|
@@ -390,21 +370,15 @@ the part that was never about a word list.*
 **Name the file paths and the command — those are concrete and they help.** `/workforce restore`,
 `.claude/`, `CLAUDE.md` are all fine: a reader can look at them. It is the *abstractions* that fail.
 
-**Plain is not the same as loose, and the first draft of the consent question proved it.** It said
-*"Where one of your existing skills is really just one job, it becomes an agent and the old skill is
-removed"* — readable, and wrong about the common case. Most skills **survive**: one holding a command
+**Plain is not the same as loose.** Most skills **survive**: one holding a command
 or script is reduced to it, one fronting data is never deleted because that would strand the files,
 and one that builds agents is untouched (`conversion-taxonomy.md` § The remainder test, § Skills are
 the gateway). **A consent question that overstates what gets deleted asks the user to authorize
 something broader than what happens**, which is the one kind of inaccuracy a consent question cannot
 carry. Simplify the words; never the facts.
 
-*Added 2026-08-03 after the first real run. The backup question rendered as **"Archive the tree before
-anything is written?"** with an option reading **"Costs the sweep: conversions downgrade to
-register-the-employee-and-leave-the-skill — two live paths for one job instead of one."** Every word of
-that is accurate and it is unanswerable by the person being asked. **No question wording was specified
-anywhere**, so each question was composed from procedure prose written for agents, and the register came
-with it. Specifying the words is the fix; a rule about tone would not have been.*
+*The words are specified because a question composed from procedure prose written for agents is
+accurate and unanswerable by the person being asked; a rule about tone does not fix that.*
 
 ---
 
@@ -550,9 +524,6 @@ it), under the user's 2026-09-10 directive that the evaluators and workforce are
 user install and `update` is the whole propagation path. This step checks that each is REACHABLE, project
 copy first, then the install; `audit` Step 6-F retires a project's own copy in the same run. An evaluator
 reachable in no scope is a `/workforce update` remedy, reported by name, never written into the project.
-*Corrected 2026-09-16: this step still listed the evaluators as written from `references/evaluators.md`
-and said "there is no `workforce/skills/`", contradicting § `INV-COMPANIONS` below and Step 6-F since
-1.52.0 (DEF-Q-18).*
 
 **STOP — "nothing ships to copy" is NEVER a reason to skip a Core companion. Absence is not the absence
 of a source — absence is the trigger to materialize it.** A literal run once reasoned *"the distribution
@@ -573,12 +544,8 @@ their reference bodies — reads each one back, checks it opens with loadable fr
 non-zero when a Core companion is absent, in report mode as well as under `--execute`.** Absence is a
 FAIL per `invariants.md` row 23, and the mechanism has to agree with the rule.
 
-*Added 2026-09-11, and it is the fix for the defect this whole gate was already written against. The
-gate's prose was correct and complete; the two mechanisms that touched the path both declined the
-absent case — `wf-companion` said "ABSENT is not this script's job to fix. Step 0.3 materializes
-companions" and returned 0, and `wf-conform` only COUNTED. Step 0.3 is prose, so absence had ZERO
-owners rather than the two the refusal was avoiding. **MEASURED on a remote host: a two-hour `audit`
-on a fresh project finished with no `.claude/skills/org/SKILL.md` and nothing in the run said so.*
+*A gate that is only prose gives absence no owner, and a full `audit` can then finish with no
+`.claude/skills/org/SKILL.md` and nothing in the run saying so.*
 
 **`/org` is GENERATED, not a companion-copy.** Do not treat it as a copy-install that "ships none."
 `wf-companion` materializes it here, and `org index` — which runs UNCONDITIONALLY at audit Step 6, in
@@ -601,10 +568,8 @@ says which** — the three Core companions exist at
 `${CLAUDE_PROJECT_DIR}/.claude/skills/<name>/SKILL.md` (`org`, materialized by `wf-companion` and
 refreshed by `org index`; `operating-principles`; `personnel-ledger`), and the three evaluators are
 **reachable in either scope, project first**, because they ship in the user install and Step 6-F
-retires the project's copies in this same run. *Corrected 2026-09-11: this demanded all six
-project-local, so a correctly-audited project failed the row naming three evaluators the same audit had
-just removed — and a row red on every healthy tree is a row nobody reads, which is how an absent `/org`
-arrived as a fourth name nobody looked at.* An
+retires the project's copies in this same run. *Never demand all six project-local: a row red on every
+healthy tree is a row nobody reads.* An
 absence is a FAIL, never a report: a companion the run could not materialize names the precondition that
 refused it, or the row is `NOT UPHELD` and blocks the sweep. `/org` specifically is generated by
 `org index`; its absence after the run is a hard failure, not a shadowing-copy finding.
@@ -648,12 +613,11 @@ preserved is indistinguishable from one that was overwritten.
 (`data-skills.md` § Required sections). A customized copy is never overwritten, so `wf-companion
 --execute` (Step 4) APPENDS each missing section from shipped source, below a note saying so, and
 leaves every existing byte where it was. It prints `appended <section>` and counts it in `INV-CORE`. A
-differently named section is not taken as the missing one. Measured 2026-09-15 on pythom-space:
-`## Layout` stays as written, and `## Schema` is appended stating the flat layout.
+differently named section is not taken as the missing one.
 
 **Evaluator catalogs install on ABSENCE ALONE — never gated on a declared department.** This is
-claude-enforcer's `DEC-2026-06-12-install-on-absence`: an all-coding project got no text evaluator because
-nothing declared a creative lane, and the audit *defended* the non-build. That defense was rejected.
+claude-enforcer's `DEC-2026-06-12-install-on-absence`: gated on a declared lane, an all-coding project
+gets no text evaluator, and a defense of that non-build is rejected.
 Absence of the catalog is the trigger; nothing else.
 
 **Present catalogs receive unconditional maintenance regardless of any checkbox — but the append
@@ -699,9 +663,8 @@ one is added to both in the same change, or the two budgets disagree about what 
 (`SKILL.md` Core Principle 7c). The grouping is identical for model and effort so the two budgets offer
 the same categories in the same order.
 
-**No call may carry more than four objects — `AskUserQuestion` accepts at most four.** The advisor was a
-fifth object on the model call until 2026-08-04 and the call could not render; it is now an object on the
-backup call (§ Step 0.2), where it belongs, because the advisor is not a lane. The creative lane split
+**No call may carry more than four objects — `AskUserQuestion` accepts at most four.** The advisor is an
+object on the backup call (§ Step 0.2), never the model call, because the advisor is not a lane. The creative lane split
 took the lanes to five, which is itself over the cap — hence the two-call split for each budget.
 
 **Every one of these four calls reads its header and body from `org-config.template.md` § Budget
@@ -770,13 +733,8 @@ only the inputs a reader happens to read correctly, which is why the drift was i
 projects. Regression fixture: `modelbudget-stale-reaudit`.
 
 **There is no mechanical floor under this rule, and that is a stated gap rather than an omission.**
-`wf-budget-guard` was a `PreToolUse` hook on `AskUserQuestion` that blocked any picker whose options
-were not the emitter's, and it went with the emitters it read (`changes/1.30.2.md`). Measured
-2026-09-02 on a v1.8.0 install: a re-audit of `apps-odyssey-alive` read the project's stale
-`## Model statics`, rendered the retired frontier pick as a static and the current pin as
-`(Recommended)`, and never ran the script — with this paragraph and two others in front of it. That
-measurement is why the gap is named here instead of being left for a reader to discover: this rule has
-failed against attentive readers before, and nothing now catches it when it does.
+The guard hook that once enforced it went with the emitters it read (`changes/1.30.2.md`). This rule
+has failed against attentive readers before, and nothing now catches it when it does.
 
 **That order is by cost, and a recommendation never changes it.** Append `(recommended)` to the label of
 whichever static the table recommends for THIS object's lane — the analytical objects take the analytical
@@ -809,11 +767,8 @@ project that has never been audited already runs on. Since 2026-12-21 they name 
 lane and on the advisor (`org-config.template.md` § Model statics, *A recommendation is not a default
 either*), so a first run shows each object's one model as `(recommended)`. An object whose two differ
 would show both labels (§ What "pre-selected" means on screen); that rendering is kept for a template
-that separates them again and is not exercised as shipped. *Until 2026-11-05 this rule read "a first run
-defaults to the recommendation". From 2026-11-05 to 2026-12-21 the two differed on creative-visual and
-the advisor: `claude-fable-5-2` recommended, `claude-opus-5-5` the default, because the frontier model
-needs an account with access to it. The user's request of 2026-12-21 made every shipped default its
-recommendation, the advisor's included.*
+that separates them again and is not exercised as shipped. *Every shipped default is its recommendation, the advisor's included, at the user's request of
+2026-12-21.*
 
 **The advisor object lives on the backup call** (§ Step 0.2), its `(current)` option read from
 `advisorModel` in project settings (Step 0.3). Choosing a model writes `advisorModel`;
@@ -875,10 +830,9 @@ per-lane recommended rung from `org-config.template.md` § Effort statics, per-m
 from `references/platform.md`, and the call's header and body from § Budget question wording — then
 render both calls whole, deriving no ladder, no window and no question text from a project's own file.
 
-*Emitted by `wf-effort-budget` until the simplification release removed it on the user's explicit marks
-(`changes/1.30.2.md`).* The model half of this budget was mechanised on 2026-08-20 and the effort half was left on prose,
-so it went on being reconstructed from a project's own file: a session rebuilding the budget questions
-reproduced the stale lane structure it found in an instantiated `org-config.md` (reported 2026-08-26).
+*Its emitter was removed on the user's explicit marks (`changes/1.30.2.md`).* Never rebuild it from
+a project's own file: a session rebuilding the budget questions reproduces the stale lane structure it
+finds in an instantiated `org-config.md`.
 A lane's ladder depends on the model that lane resolved to, which is precisely the part a reader
 reconstructs wrongly. Regression fixtures: `effortbudget-drift-regression`, `effortbudget-stale-embedded`.
 
@@ -923,18 +877,11 @@ INV-BUDGET   would render 6 of 6 owed · would ask 2 rows · would hand back 1
 message, so nothing enforces it (`SKILL.md` Core Principle 6): the run counts the messages that carried a
 call and says whether each call was answered before the next was issued (§ Rendering the calls).
 
-**`INV-BUDGET` fails in BOTH directions, and it used to fail in only one.** It read "every budget
-question rendered," which catches a *missing* question and is blind to an *extra* one — so the budget was
-a ceiling with a floor-only invariant. A run that renders seven questions is as much a violation as one
+**`INV-BUDGET` fails in BOTH directions.** "Every budget question rendered" catches a *missing*
+question and is blind to an *extra* one, and the budget is a ceiling. A run that renders seven questions is as much a violation as one
 that renders five, and it is the more likely error: every added question feels locally justified.
 Print `rendered N of <owed> owed`, where owed is 6, or 7 on a bare project that earns the charter
 question, and **N greater than owed is UPHELD=false**, naming the surplus question verbatim.
-
-*Added 2026-08-04, after a run asked a fifth question — "Are you migrating off claude-enforcer, or
-running both systems?" — and held the org build on the answer. Three rules already forbade it: this
-ceiling, the § below that says this gate does not ask, and the user directive in `SKILL.md` that
-succession is not optional. None of the three was checkable, so all three were violated at once by a
-question that reads perfectly reasonable in isolation.*
 
 **The budgets print a receipt** (`procedures/audit/step-6-execute.md` Step 6). Assertions alone have failed to hold
 this gate twice in claude-enforcer; a skipped question and an answered one must never look the same.
@@ -962,9 +909,7 @@ measures on its first attempt. This gate only settles what Step 4b will do:
 - ELSE → Step 4b runs the instrument.
 
 **This gate writes nothing and spawns nothing** — and never writes an agent definition into any
-`agents/` directory. *Until 2026-09-15 it was named "Write the canary fixtures" and put five agent files
-into the user's `.claude/agents/`, where they sat in every session's agent menu; 1.30.2 removed the
-fixtures on the user's marks and left this gate describing them for three releases.* It is not a
+`agents/` directory. It is not a
 question and consumes no question slot.
 
 **Under `--review`: the same three checks, and it writes nothing** — which is now true in both modes.
@@ -1011,11 +956,8 @@ a one-line edit the user can make afterward, which is a record they can overturn
 must answer. **IF a run is about to ask which system the user wants running → STOP and write the marker
 instead.** The user directive in `SKILL.md` is the authority; this is its mechanism.
 
-*Violated 2026-08-04 by a run that asked "Are you migrating off claude-enforcer, or running both
-systems?", offered "Keep both — recommended" as option 1, and left the roster **designed but not built**
-pending the answer. Every clause above already existed. The question looked reasonable in isolation
-because the run had a genuine uncertainty — claude-enforcer had a recent commit — and the rule's answer
-to genuine uncertainty is **declare and report**, not ask. Uncertainty is what the default is for.*
+*A genuine uncertainty does not make it a question: the rule's answer to genuine uncertainty is
+**declare and report**, not ask. Uncertainty is what the default is for.*
 
 **An existing `org-config.md` is never overwritten.** A project that set `none` by hand keeps it, and
 the run reports that it did — the default moved, the user's choice did not disappear.
@@ -1073,22 +1015,16 @@ says everything an audit generates is written under `${CLAUDE_PROJECT_DIR}/.clau
 precondition whose only remedies are the user's home config or the project copy its own skill
 requires is a report, not a gate.
 
-*Measured 2026-10-02 on a live host: `character-scanner` registered in both scopes with differing
-bytes, `wf-census` exit 2, and the project copy the one `text-eval/SKILL.md` requires — it emits the
-Verification Preamble the install's copy does not mention. The run halted on a state nothing in it was
-allowed to repair. Fourth instance of the class the three below record.* **Which scope the harness
+**Which scope the harness
 resolves is NOT part of `platform.md` fact 5 and is unmeasured here, so the row names both copies and
 asserts no winner.**
 
 **Both print, always, including the zeroes.** `wf-census` reports them on separate lines.
 
-*Measured 2026-08-03. The first real target had five reported collisions and **zero real ones**: three
-were symlink aliases (`.claude/agents/x.md` → the in-skill file, same inode — the standard install
-pattern), and the other two were per-skill validator templates that no `subagent_type` ever names.
-Blocking on those would have halted the audit of a correctly configured project, and "fixing" them by
-renaming the user's working files would have written the census's bug into the target. **This project
-has now done that four times in its records and caught it every time by reproducing the count by hand
-first.** The rule earned its place; follow it.*
+*A symlink alias (`.claude/agents/x.md` → the in-skill file, same inode — the standard install
+pattern) and a per-skill template no `subagent_type` ever names are not collisions. Blocking on them
+halts the audit of a correctly configured project, and renaming the user's working files writes the
+census's bug into the target. **Reproduce the count by hand first.***
 
 ---
 
@@ -1162,10 +1098,6 @@ runtime will not deliver.**
 belt-and-braces: it is one working rule beside one that does nothing, and the dead half is what a
 session warns about on every start.
 
-*Found because the harness said so out loud, on the run that had just written it. Both forms were
-emitted for the same path, so the capability was never actually missing — which is precisely why
-nothing else would have caught it.*
-
 **AND THE RULE ABOVE IS NOT THE FIX — `wf-permissions` IS.** A sentence in a reference file is
 advisory, it is not read on the run that matters, and **it cannot repair what is already on disk.**
 Rules concatenate, so writing a correct grant never retracts a dead one: the warning recurs on every
@@ -1235,8 +1167,7 @@ never suggested as a remedy, and its absence is never reported as a finding.
 **If the flag is already set, what happens next depends on `succession:`, and on nothing else.** It is
 frequently written by an *installer*, not by a person: `claude-enforcer`'s `install` sets it
 unconditionally and its own `agents-teams.md` says so — *"The install script sets this automatically in
-`.claude/settings.local.json`."* Found set in `apps-odyssey-alive` on 2026-08-03 and again in
-`odyssey-alive` on 2026-08-04, in both cases without the user knowing.
+`.claude/settings.local.json`."*
 
 | `succession:` | Action |
 |---|---|
@@ -1259,9 +1190,8 @@ the file, and never any other `env` key regardless of what else is found. Record
 **BLOCKING — remove it only from the scope where it was found, and only from a scope this run
 resolved.** `env` keys do not merge the way permission rules do (fact 17 covers `permissions`, not
 `env`), so the flag lives in exactly one file and the run must name that file before touching it. **A
-personal-scope `env` key is never edited by a project-scope run.** Two keys make this concrete on a real
-host: `odyssey-alive` carries the agent-teams flag in `.claude/settings.local.json` while
-`~/.claude/settings.json` carries the **spawn-depth key that `platform.md` fact 1 calls a *contract***
+personal-scope `env` key is never edited by a project-scope run.** The agent-teams flag can sit in
+`.claude/settings.local.json` while `~/.claude/settings.json` carries the **spawn-depth key that `platform.md` fact 1 calls a *contract***
 with the org's tier shape. **Removing the wrong one silently collapses the chain of command** — report
 every `env` key found, in every scope, and delete the one named above from the one file that holds it.
 
@@ -1271,12 +1201,11 @@ named teammates lose `disallowedTools:` and `skills:` (platform.md facts 2d, 18)
 ceiling would have rested on the `tools:` allowlist alone." A removal is never silent: it is the one
 `env` write this project makes, and the user learns of it in the same report that shows the grants.
 
-*Amended 2026-08-04. This section read "it is not touched … then stop — the environment is not this
-command's to change," and the run that followed it found the flag, wrote a correct paragraph about what
-it costs, and left the org running against a host that voids its ceilings. **`Resolve all issues with
-pizazz` names that outcome directly: "never close a finding by recording it. A flag is not a fix; a
-default is not a decision."** The deferral to the user was real but misplaced — the question "which
-system do you want running?" is precisely what `succession: declared` already answers.*
+*Under `succession: declared` the flag is removed, not merely reported and left in place; under any
+other value it is reported only, as the table above says. **`Resolve all issues with pizazz` names
+that outcome directly: "never close a finding by recording it. A flag is not a fix; a default is not a
+decision."** The question "which system do you want running?" is precisely what `succession: declared`
+already answers.*
 
 ### Under `--review`
 
@@ -1304,14 +1233,11 @@ Runs at the end of Step 0, after the backup and before any writing gate.
 3. **Add only what is absent FROM THE UNION OF ALL FOUR SCOPES, not from the write target.** Permission
    rules concatenate across scopes rather than replace (`platform.md` fact 17), so a grant present in
    user settings is already in force and adding a second copy to the project file is a redundant write
-   into a file the user owns. *This step said only "add only what is absent" until the 2026-08-03 mock
-   audit found the ambiguity: on the target, `Agent` was absent from `.claude/settings.local.json` and
-   present in `~/.claude/settings.json`, so the two readings give opposite writes.*
+   into a file the user owns.
 3b. **Never widen a scoped grant into a blanket one.** If the project grants `Bash(pnpm lint:*)` and an
-   employee needs `pnpm test:e2e`, add `Bash(pnpm test:e2e:*)` — **never bare `Bash`**. *The mock audit
-   found this was the real risk: the target carries 282 narrowly-scoped `Bash(...)` rules and no blanket
-   grant. Adding bare `Bash` removes nothing, so `0 removed` would print truthfully while the user's
-   entire permissions posture was superseded by a wider rule. **Not overwriting a preference is not the
+   employee needs `pnpm test:e2e`, add `Bash(pnpm test:e2e:*)` — **never bare `Bash`**. *Adding bare `Bash` removes
+   nothing, so `0 removed` prints truthfully while the user's scoped posture is superseded by a wider
+   rule. **Not overwriting a preference is not the
    same as not defeating it.*** Where the needed command cannot be scoped, report it and add nothing.
 3c. **Ownership is recorded in `.claude/workforce/.settings-owned.json`**, never as markers inside the
    settings file — **JSON has no comments** (`enforcement.md` § The machine-owned region). Write the
@@ -1328,11 +1254,11 @@ Runs at the end of Step 0, after the backup and before any writing gate.
 the defined response — without it a cold reader at this step has none.** `wf-permissions --apply`
 edits the rules that constrain agents, which is self-modification by definition, and a
 self-modification classifier sits **above** `permissions.allow` and can refuse the write no matter
-what that file grants. MEASURED in a real run 2026-08-06: an agent already holding
-`Edit(<project>/**)` — a grant that covers the settings file exactly — had the write refused
-anyway, and escalating to the classifier's own allow-list was refused as the same category.
-Reproduced a second time 2026-08-06 (run `audit-20260807T002052Z`): the additive write below was
-blocked verbatim as *"denied by the Claude Code auto mode classifier … Blocked by classifier."* **The
+what that file grants. An agent already holding
+`Edit(<project>/**)` — a grant that covers the settings file exactly — has the write refused anyway
+(measured 2026-08-06), and escalating to the classifier's own allow-list is refused as the same
+category. The refusal reads *"denied by the Claude Code auto mode classifier … Blocked by
+classifier."* **The
 block sits above the permissions layer**, so the response is not the ordinary one.
 
 **Step 0.8 makes TWO distinct writes to the settings file, and a refusal must name which one it is —
@@ -1408,10 +1334,7 @@ command rather than a block of JSON.** The producer takes the computed grant set
 absent from the union of scopes, writes the `.settings-owned.json` sidecar, and re-reads to confirm. It
 does NOT remove the human: the same classifier sits above the producer, so an agent running it is
 refused exactly as the agent's direct edit was. What it removes is the *paste* — the human runs one
-command in their own shell (`!`) instead of placing rules into a file by hand. *This paragraph read "no
-shipped producer at all … its remedy today is the emitted copy-paste block" until 2026-08-08, when the
-producer was built (`bin/wf-settings-apply`) after three runs on `apps-odyssey-alive` closed by handing
-the user JSON. The punt named the fix and declined it; the fix is now the remedy.*
+command in their own shell (`!`) instead of placing rules into a file by hand.
 
 **And the recurrence is addressed at INSTALL, not per run.** The installer runs in the human's own
 shell, which the classifier does not gate, so it writes `autoMode.environment`/`autoMode.allow` into
@@ -1510,12 +1433,3 @@ INV-SPAWN    measured behaviourally · UNAVAILABLE · 2 attempts · remedy writt
 
 **The attempt count is the point.** A run that printed `UNAVAILABLE` with zero attempts did not
 measure anything, and that is indistinguishable in every other respect from a run that did.
-
-*Written 2026-08-04, after the first real audit of a second project reported `UNAVAILABLE` from
-reading its own ambient instruction, with `EDGES 0 spawns this run` on the same page proving no
-attempt was made. The rule had been stated in four files since 2026-07-31 —`SKILL.md` rule 3b,
-`enforcement.md`, `staging.md` § UNAVAILABLE, and `verify.md` — and **only `verify` had a step that
-performed it.** `audit` consumed the outcome and nothing produced it. The cost was the entire run:
-the design panel never convened, ten handbooks registered unprobed, thirty-five conversions deferred
-behind probes that were never attempted, and the sweep deferred behind those. Consumer named,
-producer assumed — the sixth of that shape, and the first to cost a whole audit.*

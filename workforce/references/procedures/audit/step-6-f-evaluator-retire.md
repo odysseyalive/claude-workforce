@@ -24,9 +24,9 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 
 ## Step 6-F — Retire the project's evaluator copies
 
-**The four evaluators ship in the install, and the project's old copies go.** (Five until 2026-11-10;
-`image-eval` was removed then, so a project's own `image-eval` is not a copy of anything shipped and
-this step never touches it.) The user directive of
+**The four evaluators ship in the install, and the project's old copies go.** (`image-eval` no longer
+ships, so a project's own `image-eval` is not a copy of anything shipped and this step never touches
+it.) The user directive of
 2026-09-10 (SKILL.md § Directives) states both halves: *"the five evaluations and workforce should be
 self-contained in the user during install so that I don't have to run an audit every time there are
 changes"*, and *"the audit of a project removes the old ones of the project so that the one in the user
@@ -103,9 +103,8 @@ user fixes the file (`step-6b-discharge.md`, Settled here).
 
 **If the auto-mode classifier refuses a write**, the `--unwire-copy` write or `wf-catalog --migrate
 --execute` itself, emit that command as a `!` hand-back in Step 0.05's form (`audit-setup.md`
-§ Step 0.05, item 2). On the user's reply, re-read and re-run `wf-catalog --migrate --execute`. **Duplicated registrations are their own finding** —
-`odyssey-alive` carried `chain-image-eval.sh` twice on `PostToolUse` before this step existed, which is
-the double activation this migration exists to end rather than to create.
+§ Step 0.05, item 2). On the user's reply, re-read and re-run `wf-catalog --migrate --execute`. **Duplicated registrations are their own finding** — a
+hook registered twice activates twice, which is the double activation this migration exists to end rather than to create.
 
 **Report `INV-CATMIG`, then re-run `wf-catalog` and report `INV-CATALOG`** (`references/invariants.md`
 rows 43 and 44). The run is not finished

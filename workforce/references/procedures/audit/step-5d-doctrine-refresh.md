@@ -41,10 +41,7 @@ Part of `/workforce audit`. The step order, who runs each step, and how a unit i
 
 **On a re-audit, this is what makes a shipped contract reach the orgs that already exist.** Employees
 authored under an earlier release carry that release's contracts, and nothing else re-authors them.
-Measured 2026-09-01: two contract releases (the v1.3.0 directing-node completeness contract, the
-v1.5.0 plan gate) had shipped as template text with **zero** deployed handbooks carrying either,
-across every org this skill manages — and no finding anywhere said so, because handbooks carried no
-authoring-version stamp. Step 5c's clause governs here unchanged: healed **in this same run**, never
+Step 5c's clause governs here unchanged: healed **in this same run**, never
 deferred, never handed back as an optional keep-or-resolve.
 
 **Open on the chart's stamp, once, before touching a handbook.** `.claude/workforce/org-chart.md`'s
@@ -105,16 +102,11 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    read as problem lists while the work is done, one tier below anyone who can notice.* **and carries
    the write-it-incrementally clause** — the OUTPUT.md is opened with the REQUEST echo-back and the
    criterion table before the work starts and filled in as rows are earned, because a run stopped by a
-   turn ceiling, an interrupt or a context limit loses a report that exists only in context
-   (2026-09-24: two ICs on one run hit their turn limit and left no artifact at all, so their work was
-   neither done nor recoverable). **A `## Guardrails` section gains the close-out and package-resolution
+   turn ceiling, an interrupt or a context limit loses a report that exists only in context. **A `## Guardrails` section gains the close-out and package-resolution
    lines** — no background shell or process left running at the end; a package name known rather than
    guessed before `npx` runs it; an order naming a tool the employee does not hold answered by saying
-   so in the report and doing the work with what it has. *Those are narrow on purpose. The 2026-09-24
-   incident is easy to over-read into "never use the shell", and the same employee fetched a README
-   with `curl` in the same run and it worked — the defects were a guessed package name resolving to a
-   stdio server and an order naming a tool the callee lacked, and a blanket ban would have cost the
-   working half while keeping both broken ones.* **A delegating handbook additionally gains the
+   so in the report and doing the work with what it has. *Those are narrow on purpose: never widen them into "never use the shell", which would cost a
+   shell call that works and fix neither defect they name.* **A delegating handbook additionally gains the
    spawn close-out guardrail** — prefer a plain subagent for a one-shot order, `shutdown_request` and
    a `closed:` edge stamp for any teammate spawned, and the tool-grant check before an order is sent
    (`procedures/org.md` clauses 1c, 6 and 6g); a delegating handbook carries the
@@ -127,8 +119,7 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    adds is a command, never the words "consult mode".** Write it with the subjects filled in:
    `python3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-ledger" consult --subjects
    <this craft's subjects, comma-separated> --root .`, followed by "read every record it prints
-   before acting". *Measured 2026-10-04 on pythom-space: 5d wrote "consult the ledger in consult
-   mode" with no command, and a cold reader had nothing to run.* This is the same Sources heal
+   before acting". *The words alone give a cold reader nothing to run.* This is the same Sources heal
    Step 5e owns, applied on the `workforce-version:` stamp so an org authored before the ledger
    family existed reaches it in this run rather than at the next full sweep.
 
@@ -140,8 +131,7 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    table does not cover and returns `AMBIGUOUS`, which rule 5 counts against the handbook and which
    this step caused. **So the same amendment extends the arm range to include the new step and adds
    its row to the mapping table** — a relocation of the contract the heal already changed, not a
-   rewrite of role-specific judgment, and the probe is re-run under item 3 regardless. *Measured
-   2026-09-25 (audit-20260925T180537Z, P2): 5d added the consult and left both untouched.* **Role-specific
+   rewrite of role-specific judgment, and the probe is re-run under item 3 regardless. **Role-specific
    judgment is NEVER rewritten here** — a refresh that touches `## Procedure` prose has exceeded this
    step and is a defect in the run. *This bars REWRITING, not RELOCATING, and the two are separate acts
    with separate authority.* A handbook over the length ceiling is split — heavy material moved verbatim
@@ -149,7 +139,7 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    length row names (the ceiling, or for an IC that cannot reach it, its reachable floor) — and Step 7 forbids handing that back
    in any form. The split preserves every word by construction, which is why it is not a rewrite and why
    directive one permits it where trimming is forbidden. **Do not read this clause as a refusal to
-   relocate**; a run that leaves a 95,832 B handbook in place citing it has inverted the rule. A pass
+   relocate**; a run that leaves an over-ceiling handbook in place citing it has inverted the rule. A pass
    that stops at a floor it measured records it with `wf-stamp --floor <handbook> --evidence <path>
    --execute`, and later runs report that floor instead of ordering the split again
    (`procedure-for-procedures.md` § The handbook length ceiling).
@@ -179,15 +169,13 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    audit over the whole org. `wf-heal` runs the same heal at every session start. A `tools:` entry the project
    added by hand survives this item untouched, `mcp__<server>` entries included. This item heals the
    frontmatter; it does not normalize it back to the template, and a `tools:` line is not a contract
-   section. *Stated explicitly 2026-09-24 after an IC in a sibling project was found improvising around
-   a tool it did not hold: the fix for that is the tool-grant check on the ORDER (`procedures/org.md`
-   clause 6), and it is worth nothing if the next heal quietly takes the grant back out. An entry whose
+   section. *A hand-added grant is kept because the tool-grant check on the ORDER (`procedures/org.md`
+   clause 6) is worth nothing if the next heal quietly takes the grant back out.* An entry whose
    server is not registered is reported by `wf-conform`'s MCP row for a human to resolve — it is never
    deleted here, because "this host has no registry entry for it" and "this project does not use it"
-   are different findings and only one of them is this step's to act on.* *Added 2026-09-10: measured on `apps-odyssey-alive`, five of nine governed
-   handbooks granted `Grep, Glob`; fact 13b measured that such an entry is dropped with no signal of
-   any kind, so each was running with less reach than its own frontmatter claimed and the row saying so
-   was advisory-only, which item 4 below forbids treating as a license to report and move on.*
+   are different findings and only one of them is this step's to act on. *Fact 13b: a phantom entry
+   is dropped with no signal, so the handbook runs with less reach than its frontmatter claims, and
+   item 4 forbids treating the advisory row as a license to report and move on.*
 
 2c. **Heal the CATALOG READ PATH — UNCONDITIONALLY, not on the stamp — and do it before Step 6-F can
    empty what the old form points at.** *This item is explicitly exempt from item 1's refresh-due
@@ -206,10 +194,8 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    catalog instructed until that date. The migration removes **the corpus files inside that
    directory**, never the directory itself, which holds the house rules and survives by construction —
    so an org migrated without this item is an org whose evaluator-grounded ICs read a directory that is
-   still there and **empty**. That is worse than a missing path: measured 2026-09-10 on a copy of
-   `odyssey-alive`'s `security-evaluator`, the migrated copy answered `project · 2 file(s) · 142
-   line(s)`, and a search for `SSRF` returned one hit — the `description:` line of the surviving
-   `SKILL.md` — and **exited 0**. A hollow copy does not fail; it answers. *The resolver no longer
+   still there and **empty**. That is worse than a missing path: a search of a hollow copy hits the surviving `SKILL.md` and
+   **exits 0**. A hollow copy does not fail; it answers. *The resolver no longer
    resolves a hollow copy at all, falling through to the install instead, so that fix and this item are
    two halves of one repair: the resolver stops lying, and the handbooks stop asking the wrong thing.*
 
@@ -229,22 +215,8 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    corpus is in neither place a reader looks. First run `wf-catalog --restore-retired image
    --execute`, which puts the archived `references/` back and never the archived `SKILL.md`. Then
    rewrite each read to the project path `.claude/skills/image-eval/references/`, or route the step to
-   the jury when the judgment is whether an image fits where it is shown (`senses.md`). *Measured
-   2026-11-21 on amishwbf.com (W3): `swatch-engineer` and `design-critic` read `--kind image`, and this
-   item said such a citation was "NOT healed and not flagged".* *This item read `only the three
-   resolvable kinds` until 2026-09-13, and the restriction was correct when it was written: an earlier
-   draft flagged all five against a three-kind resolver, and 5 of 13 flagged handbooks on
-   `odyssey-alive` cited only catalogs the resolver did not serve — 38% false positives carrying a
-   remedy that would have replaced a working read with a command that exits 2. The image and ui
-   catalogs shipped on 2026-09-10, `wf-catalog`'s `CATALOGS` table has served all five kinds since, and
-   `wf-conform`'s `CATALOG_KIND` table behind `INV-CATREAD` names the same five (under six spellings,
-   `design-eval` among them); `bin/check` § `conform: a catalog read grounded on a literal path has a
-   detector, and it is advisory` asserted the two tables agree as a set relation until it was retired
-   on 2026-10-14 (nothing asserts it now), so a sixth catalog
-   added to one and not the other fails there rather than on somebody's org. The
-   restriction outlived its reason by three days and named this item as the fix locus while doing it.*
-   **Confirm the kind resolves before rewriting a citation**, which is one command per kind and is the
-   standing rule rather than a concession to this history: a citation is healed to a form that has been
+   the jury when the judgment is whether an image fits where it is shown (`senses.md`).
+   **Confirm the kind resolves before rewriting a citation**, which is one command per kind: a citation is healed to a form that has been
    observed to answer, never to one the table says ought to.
    **This is a relocation, not a rewrite**, and it is authorized here on the same footing as the
    Sources heal above: the check the handbook performs is unchanged, and item 2's bar on rewriting
@@ -307,8 +279,6 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    citation heal on the footing of 2c — the check performs the same read against the catalog that
    is actually installed — so item 2's bar on rewriting `## Procedure` prose does not reach it. Run
    the re-pinned Check once and quote its output; a pin is healed to a value observed to answer.
-   *Measured 2026-10-09 on odyssey-alive (row 29): 1.76.0 took the ui anchor from 1 in two files to 2
-   in four, `design-evaluator`'s Check could no longer pass, and only a cold probe found it.*
 
 3. **Stamp and re-gate.** Set `workforce-version:` to the installed version and bump
    `handbook-version:` with `"$WF/bin/wf-stamp" --root "${CLAUDE_PROJECT_DIR:-$PWD}" --versions --execute`

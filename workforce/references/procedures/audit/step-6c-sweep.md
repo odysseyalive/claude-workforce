@@ -46,10 +46,9 @@ specified at `procedures/sweep.md` § Reporting). It is owed on **every** run th
 including the ones that delete nothing, and **`K > 0` is `NOT UPHELD` — which is a failure to repair in
 this run, never a legitimate exit.**
 
-*Added 2026-08-07. This step was gated at both ends and counted at neither: row 19 proved the removal
-set got written, the preconditions below proved a deletion would be safe, and **nothing counted whether
-one happened.** Measured that day — a run staged the superseded generator, hashed its undo, wrote "the
-sweep is now unblocked", and stopped, citing the invocation's wording. Every invariant it printed was
+*Without this count the step is gated at both ends and counted at neither: row 19 proves the removal
+set got written, the preconditions below prove a deletion would be safe, and **nothing counts whether
+one happened**, so a run can stage, write "the sweep is now unblocked", stop, and print every invariant
 UPHELD.*
 
 **The removal set is every COMMITTED `T7c` row and nothing else** (`procedures/hire.md` § The journal).
@@ -101,22 +100,15 @@ canary establishes the **tier ceiling**, which governs whether an IC can spawn. 
 whether a deletion is recoverable**, and deletion safety rests entirely on preconditions 2, 3, and 4 —
 extraction complete, backup verified, `.orig` on disk and hash-matched.
 
-*Stated 2026-08-03. The two lists differed with no explanation, and `verify.md` § Detection vs treatment
-already warns what that produces: "five surfaces each carrying their own copy of the same rule is five
-copies that drift apart." A reader comparing them could only conclude one was missing a check.*
-
 4. **Every marked skill's `.orig` EXISTS ON DISK and hashes to its recorded `prior-sha`** — checked
    against the filesystem by `wf-conform`, never against the journal alone. **"Marked" is the `T7c`
    row; the `.orig` it is checked against comes from that target's `T7` (a conversion) or `T7s` (a
    removal), and for a `T7s` target the staged artifact is the whole directory.**
 
-   *This read "recorded and hashed **in the journal**" until 2026-08-03, which is a gate reading the
-   journal to check a claim the journal makes about itself. Measured the same day on
-   `apps-odyssey-alive`: row 101 marked `skill-builder` at T7, status COMMITTED, `prior-sha` reading
-   `see .orig`, and **zero `.orig` files on disk**. A pointer is not a hash and cannot be compared
-   against anything. **The sweep is the only command that deletes and `.orig` is its only single-file
-   undo**, so the one precondition standing between a deletion and an unrecoverable one could not tell
-   an undo that existed from a sentence saying one did.*
+   *Checked against the journal alone, this is a gate reading the journal to check a claim the journal
+   makes about itself, and a pointer is not a hash. **The sweep is the only command that deletes and
+   `.orig` is its only single-file undo**, so this precondition must tell an undo that exists from a
+   sentence saying one does.*
 
    **A `prior-sha` that is not 64 hex characters fails this precondition** regardless of what the file
    on disk looks like. An aggregate row that marks a class of edits rather than one skill — a path cell
@@ -172,16 +164,14 @@ prevent — and removing the gateway while keeping the files is the quieter vers
   the before-and-after count this section requires, and **the step is not finished while it exits 1**,
   which it does on any `LIVE` row.
 
-  *Added 2026-09-14. A peer host swept `skill-builder` on 2026-08-10, and four audits later seven live
-  instructions still named it: two hook messages, three paths into its deleted `references/`, and a
-  `SKILL.md` naming one of its commands. This section already required the rewrite, but nothing counted
-  what survived, and `--dead-scripts` and `wf-conform` read clean on every run.*
+  *A rewrite nothing counts leaves live instructions naming a swept skill audits later, while
+  `--dead-scripts` and `wf-conform` read clean.*
 
   **A REDUCED skill points at its own moved sections, and this case is new.** Under the old rule the
   whole `SKILL.md` was deleted, so an intra-skill dangling reference could not exist; reduction creates
-  it. Measured on a sandbox reduction of `invest`, 2026-08-01: the reduced skill kept
-  *"See § News Gather"* — a section that had just become handbook content, in a paragraph that itself
-  correctly stayed as `MECHANISM`.
+  it. A reduced skill can keep *"See § <section>"* for a
+  section that just became handbook content, in a paragraph that itself correctly stayed as
+  `MECHANISM`.
 
   So the sweep rewrites **two** populations, not one: references to removed *commands*, and references
   to *sections that moved into a handbook*. The second resolves to the employee that now owns it —
@@ -190,8 +180,8 @@ prevent — and removing the gateway while keeping the files is the quieter vers
   reads as corrupt to the next person who opens it**, and it is the most likely first impression of the
   whole design.
 
-  **Measured on the first sweep ever run: removing ONE `SKILL.md` left 16 surviving files naming the
-  removed command.** At that scale "stripped" has to say what it removes, because the choices are not
+  **Removing ONE `SKILL.md` can leave many surviving files naming the removed command** (16 on the
+  first sweep ever run). At that scale "stripped" has to say what it removes, because the choices are not
   equivalent:
 
   | The reference sits in | Strip |

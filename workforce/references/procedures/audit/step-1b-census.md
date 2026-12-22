@@ -36,7 +36,7 @@ WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="$
 Exit `0` is a clean census. Exit `2` is **blocking**: an unresolved name collision or a path it could
 not read, and precondition 1(b) of the Atomic-or-Absent gate is not satisfied. **Under `--review`, pass
 neither `--manifest` nor `--json`** — the run prints the census and writes nothing, which is the whole
-of that mode's contract. This step and Step 3b were the two that used to contradict it.
+of that mode's contract.
 
 **Then run the optimization passes** (`references/passes.md`). They read; none of them writes, in any
 mode, so this is the same call under `--review` and under a live run:
@@ -55,7 +55,7 @@ dead scripts   2 unresolved · 1 misrouted · 1 not found in this tree
 **`MISROUTED` and `UNRESOLVED` are different findings and are never merged.** A misrouted token names a
 file that exists somewhere else in the tree: the file is real and the path is wrong, and it is a
 finding. An unresolved one resolves nowhere, which on a real tree has meant *a correct reference to a
-file in another repository* as often as a defect — measured 1 of 2 on the first run. **Neither is
+file in another repository* as often as a defect. **Neither is
 repaired here.** `passes.md` § What a pass may do sets the verdict at `REPORT`, and a pass that rewrote
 a correct sentence is not recoverable by re-running it.
 
@@ -128,11 +128,8 @@ on, never before: capturing first records the defects as acceptable and the ratc
 distinction is the whole difference between *"nothing got worse"* and *"nothing was compared"*.
 
 **Why a script and not these paragraphs.** The counts below are `find`, `readlink`, `json.load`, and a
-group-by. This project's own ledger count has been wrong three times — 24-vs-20, 27-vs-23, and an
-"index claims 0" a wrong root manufactured — and **every time the hand count was the thing that was
-wrong, not the target.** `conversion-taxonomy.md` already ships the rule: *"No count in this project is
-hand-derived."* Until 2026-08-03 that sentence named a tool the manifest did not ship, and this step
-hand-derived them anyway.
+group-by, and **wherever a hand count and the target have disagreed, the hand count was wrong.** `conversion-taxonomy.md` already ships the rule: *"No count in this project is
+hand-derived."*
 
 **The paragraphs below remain, and they are not redundant.** They state what the census *means* and
 what a run does about each finding — the relation `invariants.md` has with its own checks. The script
@@ -188,10 +185,7 @@ cleanup. The distinction is what makes the finding actionable instead of a broke
 audit — **the backup is the authorization**, and no transaction begins without a verified one
 (Atomic-or-Absent gate, precondition (a)).
 
-*Amended 2026-08-05 by user directive (`SKILL.md` § Directives). This read "Report, never rewire… a
-host's own hooks are not workforce's to manage", and it was the reservation that left `verify.md`
-naming a remedy no step implemented, three dead registrations printing an error on every `Bash` call
-for days, and a pass having to argue its own legality from behaviour-neutrality. **"There should be no
+*By user directive, 2026-08-05 (`SKILL.md` § Directives): **"There should be no
 percieved reservations from making those changes during audit, period."** Ownership decides nothing
 here; the backup does.*
 

@@ -45,31 +45,24 @@ censused, and that `disband` reverses it.
 
 ### The dispatch brief states WHEN registration happens, and what the author may not touch
 
-**BLOCKING — every authoring brief carries these three lines verbatim.** Reported 2026-08-05, and the
-attribution was the brief rather than the agent:
+**BLOCKING — every authoring brief carries these three lines verbatim:**
 
 > Your draft is registered to `.claude/agents/<name>.md` at T5, **while you may still be working**.
 > That file appearing is the EXPECTED result of this run — it is not spurious, and it is not yours to
 > remove. **NEVER delete or edit anything under `.claude/agents/`.** When you have returned your draft,
 > stop editing: the registered bytes are the released ones.
 
-**What happened without them.** An authoring agent outlived its own T5 registration, found
-`.claude/agents/platform-lead.md` on disk, could not account for it, concluded it was spurious, and
-**attempted to `rm` it**. The permission classifier refused and the file was intact and hash-verified —
-so nothing was lost, and the only reason nothing was lost is that a layer outside this project said no.
-
-**The brief said "I will register it" and never said WHEN.** An agent that outlives the registration
-then has no way to recognise the result as expected. `SKILL.md` § Sacred-Directive Enforcement Gates, Failure-Attribution, is explicit
-that the default subject is the document: the responsible lines could not be located in the brief, so the
-attribution is DOCUMENT **by omission** and the cure is these lines, not a note about the agent.
+**A brief that says "I will register it" and never says WHEN** leaves an agent that outlives the
+registration no way to recognise the result as expected, and it may try to delete the registered file. `SKILL.md` § Sacred-Directive Enforcement Gates, Failure-Attribution, is explicit
+that the default subject is the document: a missing line is attributed to the DOCUMENT **by omission**,
+and the cure is these lines, not a note about the agent.
 
 **And the same omission produced the divergence below**: an author still editing after T5 is an author
 who was never told that T5 had happened.
 
 **BLOCKING — a dispatched author OWNS its handbook and its scratch until hand-back, and a retention
 proof is only as good as the snapshot it is proved against.** Three lines, and the third is the one
-that makes this a rule rather than a note. Reported 2026-09-17 as `DEF-Q-012` from a live Step 5d
-split, measured twice in a single run:
+that makes this a rule rather than a note:
 
 > You have EXCLUSIVE ownership of `<handbook>` until you hand it back. Nobody else edits it while you
 > hold it, and you edit no handbook but this one. Your scratch is
@@ -78,16 +71,11 @@ split, measured twice in a single run:
 > `grep -q '^name: <employee>$' <snapshot>` — a snapshot of ANOTHER handbook passes every containment
 > check you can run against it.
 
-**What happened without them, and neither failure lost a word — which is the point.** *(1)* Two split
-authors each wrote `original.md` into the shared scratch ROOT rather than a private subdirectory, and
-one then extracted the OTHER handbook's text into its grounding files. *(2)* The principal edited a
-handbook while its author was mid-round, having read an idle `ListAgents` row as "finished" — the rule
-directly below says liveness is confirmed by the returned artifact and never by a reachability
-listing, and that rule governs concluding DEATH; it never said the listing is equally worthless for
-concluding it is safe to TOUCH the file. Both were caught on read-back because both agents verified
-rather than trusted, and both still produced duplicate relocations of two blocks into two grounding
-files. **Residue is a defect in its own right** (`SKILL.md` § Directives, 2026-07-30), so "nothing was lost" does
-not close either one.
+**Without them, two authors sharing one scratch root can extract each other's handbook text, and a
+principal can edit a handbook mid-round.** An idle `ListAgents` row is not "finished": the rule directly
+below confirms liveness by the returned artifact and never by a reachability listing, and the listing
+is equally worthless for concluding a file is safe to TOUCH. **Residue is a defect in its own right**
+(`SKILL.md` § Directives, 2026-07-30), so "nothing was lost" closes neither failure.
 
 **Why the snapshot guard is the load-bearing line.** A retention proof asks whether every line of the
 before-text survives in the handbook plus its grounding library. Run against a snapshot of a DIFFERENT
@@ -129,11 +117,5 @@ draws only on the session total (the same fact).
 and dispatch instead.** It is not a reason; it is the tell that authoring was about to be done in the
 wrong place.
 
-*Added 2026-08-04, after a run designed a 45-skill roster, expanded it to ~78 handbooks, and converted
-**0 of 40 eligible** — reporting `INV-SUCCESSION … NOT UPHELD`, `INV-BATCH … DID NOT RUN` beside `cap 200
-· spent 8 · headroom 192`, and telling the user to re-run in a new session. Its own account was exact:
-"The spawn budget was never the constraint — 192 of 200 left. The authoring context was." **It had 192
-authors available and wrote none of them.** This is `platform.md` fact 8's REPEAT OFFENDER pattern on a
-third axis — first the org-design path, then the conversion path on the spawn cap, now the conversion
-path on context — and the pattern is always the same: a capacity nobody measured becomes a gate that
-defers a run.*
+*This is `platform.md` fact 8's REPEAT OFFENDER pattern: a capacity nobody measured becomes a gate
+that defers a run.*

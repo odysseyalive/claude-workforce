@@ -23,10 +23,10 @@ pin-and-dependabot guard by registering `core.hooksPath`, and it did that by run
 step and `invariants.md` row 21 (`INV-PINS`) both pointed at. Row 21 is held RETIRED, owed by this step.
 
 **Removing the script stopped new installs and removed the guard from no project that already had
-one.** MEASURED 2026-10-10 across one workstation's projects: four repositories still had
-`core.hooksPath = .claude/workforce/git-hooks` and a frozen 48 KB copy of the retired script running on
-every commit — in one of them rewriting manifests inside gitignored directories and re-adding an npm
-entry to `.github/dependabot.yml` each time the user removed it. A retirement nothing performs is a
+one.** Such a project still has
+`core.hooksPath = .claude/workforce/git-hooks` and a frozen copy of the retired script running on
+every commit, which can rewrite manifests inside gitignored directories and re-add an entry to
+`.github/dependabot.yml` each time the user removes it. A retirement nothing performs is a
 record of an intention.
 
 **What runs here now is the removal, through the heal this audit already runs** —
@@ -57,8 +57,3 @@ confirms it happened and reports what is still unstaged.
 **The step is kept at its number rather than renumbered** so that Step 6-H and Step 6a keep the
 positions every other file cites, and so a reader who finds the guard described in an older org's
 records can see here what happened to it.
-
-*Found 2026-09-09 by `wf-live`, which reads the tree and reports where a live procedure names something
-that is not there. The simplification release reported healing 171 dangling references across 31 files
-and missed four, of which this was one: an audit step that would have told every host to run a command
-that does not exist.*

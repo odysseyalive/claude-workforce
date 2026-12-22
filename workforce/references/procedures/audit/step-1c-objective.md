@@ -72,8 +72,5 @@ handbooks on theirs.
 **Under `--review`: the same two commands without `--execute`** — it prints the draft and the span it
 would replace, and writes nothing.
 
-*Added 2026-09-15. `wf-companion` materialized the placeholder at Step 0.3 and its own docstring called
-it "the audit's own instruction to fill it"; the phrase "Strategic Objective" did not occur anywhere in
-this file. On a customer host (1.59.1) a Lead's first probe FAILED against the placeholder and the
-failure-attribution gate charged it to the handbook; the customer drafted the objective by hand and the
-re-probe passed.*
+*An unfilled placeholder makes a Lead's first probe FAIL, and the failure-attribution gate charges
+it to the handbook.*
