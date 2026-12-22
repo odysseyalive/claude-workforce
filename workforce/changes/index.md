@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.116.0 | 2026-12-21 | audit, update, changes, scripts, installer | no | Release 1.116.0: a stopped audit resumes where it left off, the closing report shows what never ran, over-long handbooks get a line target, and installs take the latest published release; the Windows installer is untested |
 | 1.115.0 | 2026-12-21 | audit, verify, update, changes, hooks, scripts, installer, platform | **yes** | Release 1.115.0: the recommended models apply without an audit: six generic agents including a Fable 5.2 advisor, a model set on general spawns, and design files edited only on the design model; the Windows installer change is untested |
 | 1.114.0 | 2026-12-21 | audit, changes, scripts, platform | **yes** | Release 1.114.0: every lane and the advisor ship on their recommended model: Sonnet 5.6 for coordinating, working and writing agents, Opus 5.6 for code and visuals, Fable 5.2 for the advisor; a project keeps the models it already recorded |
 | 1.113.1 | 2026-12-21 | changes | no | Release 1.113.1: decompile's LZEXE 0.91 and PKLITE fingerprint rows cite the real samples they were checked against |
