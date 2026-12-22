@@ -431,14 +431,18 @@ def _run_in(tree, script, spec):
     # and a checked-in epoch is stale the day after it is written. The STALE half of the
     # pair still spells a literal, because a number that must be old is the one thing a
     # fixture CAN write down and never have to maintain.
+    # `${UID}` IS THE RUNNING USER, added 2026-12-22 for the CPU share: a fake /proc `status`
+    # must name the uid the script compares against, and that is whoever runs the suite.
     import time as _sc_time
     _now = str(int(_sc_time.time()))
+    _uid = str(getattr(os, "getuid", lambda: -1)())
     for _rel in spec.get("subst") or []:
         _fp = os.path.join(tree, _rel)
         with open(_fp, encoding="utf-8") as _fh:
             _body = _fh.read()
         with open(_fp, "w", encoding="utf-8") as _fh:
-            _fh.write(_body.replace("${TREE}", tree).replace("${NOW}", _now))
+            _fh.write(_body.replace("${TREE}", tree).replace("${NOW}", _now)
+                      .replace("${UID}", _uid))
     for _new, _old in (spec.get("hardlink") or {}).items():
         os.link(os.path.join(tree, _old), os.path.join(tree, _new))
 

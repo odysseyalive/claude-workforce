@@ -1,0 +1,1115 @@
+#!/usr/bin/env python3
+"""wf-heavy — one heavy shell job at a time on this computer; the rest wait their turn.
+
+THE ASK (user, 2026-12-22, issues i4, i6, i7). The computer overheated while "10+ agents" ran
+"over 17 shells scrips, churning 100% of my cpu", and "it was the shell scripts and not the
+agents". So: "on graphically or cpu intense jobs in shell, there really should only be one
+going at a time", "the rest need queued", and "I need the ability to run five to six sessions
+concurrently". Agents are never capped and light commands are never delayed or denied.
+
+THE MEASURED CASE. One session of a 3D game project, 23:00-05:57: 4,645 Bash calls, of which
+about 1,436 looked heavy by a rough text match (350 test runs, 295 typechecks or builds, 312
+node scripts naming a browser driver or Chrome, 479 other `node x.mjs` scripts), up to 22
+subagents in ten minutes and 17 Chromium instances at once; load peaked at 68 on 32 threads.
+Agents passed `--maxWorkers=3..6` each, so per-command politeness did not add up to a limit.
+
+HOW A HEAVY COMMAND WAITS. `wf-dispatch-guard` (PreToolUse on Bash) calls `gate`. A command the
+detector below calls heavy takes a ticket in the lane and THE HOOK ITSELF HOLDS THE CALL until
+the ticket is first in line and a slot is free. Then it exits 0 with no decision, so the
+original command goes through the normal permission flow unmodified, and its Bash timeout and
+any `timeout N` inside it start only when it runs. Rewriting the command through
+`updatedInput` was measured on 2.1.354 to be permission-checked again, part by part, on the
+rewritten text (`platform.md` fact 22d (d)), and pre-allowing a runner would let any command past
+the user's permission prompts; holding needs neither.
+
+MEASURED 2026-12-22 on Claude Code 2.1.354, `claude -p` in a throwaway project: a PreToolUse
+hook held one subagent's Bash call 25 s while a second subagent's two Bash calls ran and
+returned inside that window, so a held call stops nothing else (`platform.md` fact 22e). `PostToolUseFailure` fires on
+a non-zero exit with the call's `tool_use_id`; a `run_in_background` call's PostToolUse fires
+at launch with `backgroundTaskId`. The host runs each call as a direct child of the `claude`
+process, a session leader whose command line holds `eval '<command>'` with every `'` written
+`'"'"'`.
+
+WHO WAITS HOW LONG. A subagent's call is held up to AGENT_HOLD (480 s, under the host's 600 s
+command-hook timeout, after which it would run the call anyway). Then it is denied with "still
+queued, N ahead, run the same command again", and the ticket's place is kept for KEEP (300 s),
+so the retry does not go to the back. The MAIN session is held only MAIN_HOLD (20 s), because a
+held call keeps the user's next message waiting; then it is denied with what holds the slot
+and to give the job to a background subagent. No pair of calls can wait on each other forever:
+every hold is bounded, and the denial names the holder, "started by this same agent" when it
+is.
+
+THE LEASE OUTLIVES THE HOOK. Taking a slot is an `flock` on `slot-<k>` in the lane. The hook
+hands that open file to a detached holder (`--hold`) and exits; the kernel releases the lock
+when the holder ends, however it ends. The holder finds the host's shell for the call (a new
+child of the owner `claude` whose command line holds the call's `eval` text) and then holds
+while that shell lives, and after it while any process of the shell's session still lives:
+`(node look.mjs &)` detaches a job from the shell but keeps its session id. A process that
+listens on a socket or holds an inotify watch (a dev server, a watcher) or is a bare `sleep`
+never holds the slot. Released early: when the call's PostToolUse or PostToolUseFailure comes
+before the shell was found (`--release`, a fast command), when no shell appears within GRACE
+(120 s: a refused permission, a dead session), or when the owner `claude` is gone first. A pid
+is matched with its start time, so a reused pid never holds a slot.
+
+A STUCK JOB DOES NOT HOLD THE COMPUTER. Every SAMPLE (10 s) the holder adds up the CPU time of
+the job's whole tree: its session's processes and every descendant of them, which keeps a
+browser that left the session in the count. When that tree has used under 0.5% of one CPU for
+IDLE (300 s), the turn ends and the next job starts; the job's processes are not touched. The
+threshold is low because a browser rendering on the GPU still spends some CPU, and a hung test
+or a shell that only waits spends none. The waiting message says how long the holder has been
+idle. `WF_HEAVY_IDLE_SECONDS` and `WF_HEAVY_SAMPLE_SECONDS` set both, for proofs.
+
+A PERMISSION PROMPT LEFT OPEN PAST GRACE. The slot goes back at GRACE, and the next job starts.
+If the prompt is approved later, the holder, still watching for up to LATE (an hour), sees the
+shell, puts a ticket at the head of the queue and takes the next free slot. The only overlap is
+the rest of the job that took the slot meanwhile; nothing queued starts beside the late one.
+
+FIFO. A waiter's ticket is a file `q/t-<time_ns>-<key>` it holds an `flock` on; a ticket whose
+lock is free and whose kept time has passed is dead and pruned. Every decision is made under
+`lane.lock`. A waiter takes a slot when fewer live tickets are ahead of it than slots are free.
+
+NO QUEUEING BEHIND ITSELF. A heavy command whose hook runs inside the session of a shell that
+holds a slot (a nested `claude -p` inside a job) passes straight through. Nested processes
+that are not Bash tool calls never reach the gate at all.
+
+THE SETTING. `WORKFORCE_HEAVY_JOBS` in the environment (settings.json `env`): unset = 1 for the
+whole computer, `N` = N at once, `off` or `0` = no gate, `N/session` = N per Claude session.
+The lane is `$XDG_RUNTIME_DIR/wf-heavy` (else `<tmp>/wf-heavy-<uid>`), a 0700 directory owned by
+this user; anything else there (a link, another owner, group or world access) turns the gate
+off rather than trusting it. `WF_HEAVY_DIR` names the lane for proofs and fixtures.
+
+WHERE IT IS OFF. Without `/proc` (macOS, Windows) the holder could not find the call's shell
+without a `ps` per poll, so the gate stays off. Any error lets the command run. Work sent over
+`ssh` runs on the far machine and is outside this queue.
+
+Usage
+    wf-heavy --detect '<command>' [--cwd DIR]   print HEAVY <kind>: <why>, or LIGHT
+    wf-heavy --status                           who holds the slots and who waits
+    wf-heavy --hold                             the detached holder (started by `gate`)
+    wf-heavy                                    hook mode: PostToolUse / PostToolUseFailure
+"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+SETTING = "WORKFORCE_HEAVY_JOBS"
+
+
+def _env_float(name, default):
+    try:
+        return max(0.0, float(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+MAIN_HOLD = _env_float("WF_HEAVY_MAIN_HOLD", 20)
+AGENT_HOLD = _env_float("WF_HEAVY_AGENT_HOLD", 480)
+KEEP = 300
+GRACE = _env_float("WF_HEAVY_GRACE", 120)
+POLL = 0.5
+MAX_LIFE = 86400
+# A job whose whole process tree has used under IDLE_FRACTION of one CPU for IDLE seconds gives
+# up its turn (its processes keep running). Low, because a browser rendering on the GPU still
+# spends a little CPU; a hung test, or a shell that only waits, spends none.
+IDLE = _env_float("WF_HEAVY_IDLE_SECONDS", 300)
+IDLE_FRACTION = 0.005
+SAMPLE = _env_float("WF_HEAVY_SAMPLE_SECONDS", 10)
+# A call whose permission prompt outlived GRACE gave its slot back; when it is approved later
+# its holder takes the next free slot, so it cannot run long beside another heavy job.
+LATE = 3600
+try:
+    TICK = float(os.sysconf("SC_CLK_TCK"))
+except (AttributeError, ValueError, OSError):
+    TICK = 100.0
+NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_UNSAFE = re.compile(r"[^A-Za-z0-9_.-]")
+
+# ── the detector ────────────────────────────────────────────────────────────────────────
+# Whole test suites, multi-threaded builds and browser launches are heavy; a typecheck, a lint,
+# one named test file, `--help`, a dev server and a watcher are light. A `node`/`python`/`bun`
+# script is heavy when its text, its direct relative imports, or a heredoc in the same command
+# launch a browser or load a 3D engine.
+TEST_RUNNERS = {"vitest", "jest", "mocha", "pytest", "py.test", "ava", "karma", "cypress",
+                "phpunit", "rspec", "tox", "nox", "ctest", "jasmine", "wdio"}
+BUILDERS = {"webpack", "rollup", "parcel", "gradle", "gradlew", "mvn", "ninja", "bazel"}
+BROWSERS = re.compile(r"\A(?:chrom(?:e|ium)(?:-browser)?|google-chrome\S*|headless_shell|"
+                      r"firefox|lighthouse|puppeteer|electron)\Z")
+PKG = {"npm", "pnpm", "yarn", "bun"}
+SCRIPT_RUNNERS = re.compile(r"\A(?:node|nodejs|bun|deno|tsx|ts-node|vite-node|"
+                            r"python[0-9.]*)\Z")
+WRAPPERS = {"timeout", "nice", "ionice", "taskset", "env", "time", "command", "exec", "nohup",
+            "stdbuf", "xvfb-run", "sudo", "chrt", "builtin", "unbuffer"}
+KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "}", "time"}
+# `-v` and `-w` are left out: `pytest -v` is verbose and `jest -w 4` is a worker count.
+LIGHT_FLAGS = {"--help", "-h", "--version", "-V", "--watch", "--listTests", "--list",
+               "--collect-only", "--co"}
+# A first word that makes the program a server or a watcher, never a run.
+LIGHT_VERBS = {"watch", "dev", "serve", "preview"}
+TEST_SCRIPT = re.compile(r"\A(?:test|tests|e2e|spec|bench|ci)(?:[:_-]|\Z)|(?:[:_-])(?:test|e2e)")
+BUILD_SCRIPT = re.compile(r"\A(?:build)(?:[:_-]|\Z)")
+LIGHT_SCRIPT = re.compile(r"\A(?:dev|start|serve|preview|watch|lint|format|fmt|typecheck|tsc)")
+BROWSER_TEXT = re.compile(
+    r"""(?:from|require\(|import\()\s*['"](?:@?playwright[^'"]*|puppeteer[^'"]*|"""
+    r"""selenium-webdriver|webdriverio|chrome-launcher)['"]|"""
+    r"""\b(?:chromium|firefox|webkit)\.launch\w*\(|puppeteer\.launch\(|remote-debugging-port|"""
+    r"""\bfrom\s+(?:playwright|pyppeteer|selenium)\b|\bimport\s+(?:playwright|pyppeteer|selenium)\b|"""
+    r"""--headless\b""")
+# The file a heredoc is written to: `cat > path <<E`, `tee path <<E`.
+WRITES_TO = re.compile(r"(?:>>?|\btee(?:\s+-a)?)\s*['\"]?([^\s;&|<>'\"]+)['\"]?\s*\Z")
+# A relative or absolute module path; `$W/x.mjs` is how an unquoted heredoc names one.
+REL_IMPORT = re.compile(r"""(?:from|require\(|import\()\s*['"]((?:\.{1,2}/|/|\$)[^'"\n]+)['"]""")
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n(.*?)^[ \t]*\2[ \t]*$",
+                     re.S | re.M)
+QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+SEP = re.compile(r"\|\||&&|[;|&\n()`]")
+ASSIGN = re.compile(r"\A([A-Za-z_][A-Za-z0-9_]*)=(\S*)\Z")
+VAR = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+REDIR = re.compile(r"\A\d*(?:[<>]|&>)")
+# Cheap first look: a command naming none of these words is light without any parsing.
+PREFILTER = re.compile(r"vitest|jest|mocha|pytest|playwright|puppeteer|chrom|firefox|lighthouse|"
+                       r"electron|cypress|webpack|rollup|parcel|gradle|mvn|ninja|bazel|karma|"
+                       r"wdio|jasmine|headless|rspec|\btox\b|\bnox\b|"
+                       r"\b(?:npm|pnpm|yarn|bun|cargo|go|deno|make|gmake|ctest|phpunit)\s|"
+                       r"\b(?:node|nodejs|python[0-9.]*|tsx|ts-node|vite-node)\s+(?:-\S+\s+)*[^-\s<]|"
+                       r"\b(?:build|test)\b(?![/.])", re.I)
+READ_CAP = 512 * 1024
+# One named test file is light, unless the command gives it longer than this (seconds) through
+# `timeout N` or a test timeout: a balance run of one file under `timeout 500` is a long job.
+LONG_SINGLE = 120
+
+
+def _read_text(path, cap=READ_CAP):
+    try:
+        fd = os.open(path, os.O_RDONLY | NOFOLLOW | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        return ""
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return ""
+        return os.read(fd, cap).decode("utf-8", "replace")
+    except OSError:
+        return ""
+    finally:
+        os.close(fd)
+
+
+def _expand(word, env):
+    return VAR.sub(lambda m: env.get(m.group(1) or m.group(2), m.group(0)), word)
+
+
+def _resolve(word, cwd, env):
+    p = _expand(word.strip("'\""), env)
+    if "$" in p or "`" in p or not p:
+        return None
+    p = os.path.expanduser(p)
+    return os.path.normpath(os.path.join(cwd or "/", p))
+
+
+def script_launches_browser(path, depth=1):
+    """True when this script, or a relative module it imports directly, launches a browser
+    or loads a 3D engine."""
+    text = _read_text(path)
+    if BROWSER_TEXT.search(text):
+        return True
+    if depth <= 0:
+        return False
+    base = os.path.dirname(path)
+    for spec in REL_IMPORT.findall(text)[:40]:
+        if "$" in spec:
+            continue
+        cand = os.path.normpath(os.path.join(base, spec))
+        for c in (cand, cand + ".js", cand + ".mjs", cand + ".ts", cand + "/index.js"):
+            if os.path.isfile(c):
+                if script_launches_browser(c, depth - 1):
+                    return True
+                break
+    return False
+
+
+def _words(segment, quotes):
+    out = []
+    for w in segment.split():
+        out.append(re.sub(r"\x00(\d+)\x00", lambda m: quotes[int(m.group(1))], w))
+    return out
+
+
+def _strip_prefix(words, env):
+    """Drop assignments, redirections, shell keywords and wrappers in front of the program."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        m = ASSIGN.match(w)
+        if m:
+            env[m.group(1)] = _expand(m.group(2).strip("'\""), env)
+            i += 1
+        elif REDIR.match(w):
+            i += 2 if re.fullmatch(r"\d*(?:[<>]{1,2}|&>)", w) else 1
+        elif w in KEYWORDS or w == "export":
+            i += 1
+        elif os.path.basename(w) in WRAPPERS:
+            name = os.path.basename(w)
+            i += 1
+            while i < len(words) and words[i].startswith("-"):
+                flag = words[i]
+                i += 1
+                if (name in ("nice", "ionice", "taskset", "chrt", "timeout", "xvfb-run")
+                        and flag in ("-n", "-c", "-p", "-s", "-k", "--signal", "--kill-after",
+                                     "-a", "--server-args")
+                        and i < len(words)):
+                    i += 1
+            if name in ("timeout",) and i < len(words) and re.match(r"\A[\d.]+[smhd]?\Z", words[i]):
+                n = float(words[i].rstrip("smhd"))
+                env["_timeout"] = n * {"m": 60, "h": 3600, "d": 86400}.get(words[i][-1], 1)
+                i += 1
+            if name == "taskset" and i < len(words) and re.match(r"\A(?:0x)?[0-9a-fA-F,-]+\Z",
+                                                                 words[i]):
+                i += 1
+            if name in ("nice", "chrt") and i < len(words) and re.match(r"\A-?\d+\Z", words[i]):
+                i += 1
+        else:
+            break
+    return words[i:]
+
+
+def _package_script(cwd, name):
+    try:
+        data = json.loads(_read_text(os.path.join(cwd or ".", "package.json")) or "{}")
+        s = data.get("scripts", {}).get(name)
+        return s if isinstance(s, str) else None
+    except (ValueError, AttributeError):
+        return None
+
+
+def _positional(args):
+    """Non-option words, without redirections and the file a bare `>` or `<` names."""
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif REDIR.match(a):
+            skip = bool(re.fullmatch(r"\d*(?:[<>]{1,2}|&>)", a))
+        elif not a.startswith("-"):
+            out.append(a)
+    return out
+
+
+def _segment(words, cwd, env, bodies, depth):
+    """(kind, why) for one simple command, or None when it is light."""
+    words = _strip_prefix(words, env)
+    if not words:
+        return None
+    prog, args = os.path.basename(words[0].strip("'\"")), words[1:]
+    if any(a in LIGHT_FLAGS for a in args[:3]) or "--watch" in args or args[:1] and \
+            args[0] in LIGHT_VERBS:
+        return None
+    if prog in ("npx", "bunx", "pnpx") or (prog in ("pnpm", "yarn", "npm") and args[:1] in
+                                            (["exec"], ["dlx"])):
+        rest = args[1:] if prog in ("pnpm", "yarn", "npm") else args
+        while rest and rest[0].startswith("-"):
+            rest = rest[2:] if rest[0] in ("-p", "--package") else rest[1:]
+        return _segment(rest, cwd, env, bodies, depth) if rest else None
+    if prog in ("bash", "sh", "zsh") and "-c" in args:
+        i = args.index("-c")
+        if i + 1 < len(args):
+            return detect(args[i + 1].strip("'\""), cwd, depth + 1, env)
+        return None
+    pos = _positional(args)
+    if prog in TEST_RUNNERS or (prog == "playwright" and pos[:1] == ["test"]):
+        files = [p for p in pos if p not in ("run", "test") and ("/" in p or "." in p)]
+        if prog in ("playwright", "cypress", "karma", "wdio") or len(files) != 1:
+            return ("test", "a `%s` test suite" % prog)
+        if env.get("_timeout", 0) > LONG_SINGLE or any(
+                int(t) > LONG_SINGLE * 1000 for t in re.findall(
+                    r"--(?:test|hook)Timeout[= ](\d+)", " ".join(args))):
+            return ("test", "one test file given more than %d s" % LONG_SINGLE)
+        return None
+    if prog == "playwright":
+        if pos[:1] in (["install"], ["show-report"], ["--version"]) or not pos:
+            return None
+        return ("browser", "`playwright %s` drives a browser" % pos[0])
+    if BROWSERS.match(prog) or any(a.startswith("--remote-debugging-port") for a in args):
+        return ("browser", "`%s` launches a browser" % prog)
+    if prog == "cargo" and pos[:1] in (["test"], ["build"], ["bench"], ["nextest"]):
+        return ("test" if pos[0] != "build" else "build", "`cargo %s`" % pos[0])
+    if prog == "go" and pos[:1] in (["test"], ["build"]) and any("..." in p for p in pos):
+        return ("test" if pos[0] == "test" else "build", "`go %s ./...`" % pos[0])
+    if prog in ("make", "gmake") and any(re.match(r"\A-j\d*\Z", a) or a.startswith("--jobs")
+                                         for a in args):
+        return ("build", "a parallel `make`")
+    if prog in BUILDERS:
+        return ("build", "a `%s` build" % prog)
+    if prog in ("vite", "next", "nuxt", "astro", "svelte-kit", "remix", "turbo", "nx") \
+            and "build" in pos[:2]:
+        return ("build", "`%s build`" % prog)
+    if prog in PKG:
+        if prog == "bun" and pos and pos[0] not in ("run", "test", "x") and \
+                re.search(r"\.(?:m?[jt]sx?|cjs)\Z", pos[0]):
+            return _script(prog, pos[0], cwd, env, bodies)
+        if prog == "bun" and pos[:1] == ["test"]:
+            return ("test", "`bun test`")
+        name = pos[1] if pos[:1] in (["run"], ["run-script"]) and len(pos) > 1 else \
+            (pos[0] if pos and pos[0] not in ("install", "i", "ci", "add", "remove", "run",
+                                             "exec", "ls", "outdated", "audit", "view", "info",
+                                             "init", "create", "publish", "pack", "link",
+                                             "config", "cache", "why", "update", "up")
+             else None)
+        if name in ("t", "tst"):
+            name = "test"
+        if not name:
+            return None
+        body = _package_script(cwd, name)
+        if body is not None and depth < 3:
+            hit = detect(body, cwd, depth + 1, {})
+            return (hit[0], "`%s run %s` runs %s" % (prog, name, hit[1])) if hit else None
+        if LIGHT_SCRIPT.match(name):
+            return None
+        if TEST_SCRIPT.search(name):
+            return ("test", "`%s %s`" % (prog, name))
+        if BUILD_SCRIPT.match(name):
+            return ("build", "`%s run %s`" % (prog, name))
+        return None
+    if SCRIPT_RUNNERS.match(prog):
+        if prog.startswith("python") and args[:2] in (["-m", "pytest"], ["-m", "unittest"]):
+            return ("test", "`%s -m %s`" % (prog, args[1]))
+        if prog in ("node", "nodejs", "deno", "bun") and "--test" in args:
+            return ("test", "`%s --test`" % prog)
+        if prog == "deno" and pos[:1] == ["test"]:
+            return ("test", "`deno test`")
+        code = [a for i, a in enumerate(args) if i and args[i - 1] in ("-e", "-c", "--eval")]
+        if any(BROWSER_TEXT.search(c) for c in code):
+            return ("browser", "inline `%s` code launches a browser or a 3D engine" % prog)
+        target = next((p for p in pos if p not in ("run", "-")), None)
+        if target is None or target == "-":
+            if any(BROWSER_TEXT.search(b) for dest, b in bodies if dest is None):
+                return ("browser", "a heredoc fed to `%s` launches a browser" % prog)
+            return None
+        return _script(prog, target, cwd, env, bodies)
+    return None
+
+
+def _script(prog, target, cwd, env, bodies):
+    path = _resolve(target, cwd, env)
+    if path and os.path.isfile(path) and script_launches_browser(path):
+        return ("browser", "`%s %s` launches a browser"
+                % (prog, os.path.basename(path)))
+    for dest, b in bodies:
+        if not dest or os.path.basename(_expand(dest, env)) != os.path.basename(target):
+            continue
+        if BROWSER_TEXT.search(b):
+            return ("browser", "`%s` runs a script this command writes, which launches a "
+                               "browser" % prog)
+        here = os.path.dirname(_resolve(dest, cwd, env) or path or "/")
+        for spec in REL_IMPORT.findall(b)[:20]:
+            dep = _resolve(spec, here, env)
+            if dep and os.path.isfile(dep) and script_launches_browser(dep, 0):
+                return ("browser", "`%s` runs a script that imports %s, which launches a "
+                                   "browser" % (prog, os.path.basename(dep)))
+    return None
+
+
+def detect(command, cwd=None, depth=0, env=None):
+    """(kind, why) when this Bash command is a heavy job, else None. kind is one of
+    `test`, `build`, `browser`."""
+    if not isinstance(command, str) or depth > 3 or not PREFILTER.search(command):
+        return None
+    env = dict(env or {})
+    env.setdefault("HOME", os.path.expanduser("~"))
+    bodies = []
+    for m in HEREDOC.finditer(command):
+        head = command[command.rfind("\n", 0, m.start()) + 1:m.start()]
+        w = WRITES_TO.search(head)
+        bodies.append((w.group(1) if w else None, m.group(3)))
+    code = HEREDOC.sub("\n", command)
+    quotes = []
+
+    def _hold(m):
+        quotes.append(m.group(0))
+        return "\x00%d\x00" % (len(quotes) - 1)
+    code = QUOTED.sub(_hold, code)
+    for seg in SEP.split(code):
+        words = _words(seg, quotes)
+        if not words:
+            continue
+        head = _strip_prefix(list(words), env)
+        if head[:1] == ["cd"]:
+            target = _resolve(head[1], cwd, env) if len(head) > 1 else env["HOME"]
+            if target:
+                cwd = target
+                env["PWD"] = target
+            continue
+        hit = _segment(words, cwd, env, bodies, depth)
+        if hit:
+            return hit
+    return None
+
+
+# ── the lane ────────────────────────────────────────────────────────────────────────────
+def setting():
+    """(slots, per_session), or None when the gate is off."""
+    raw = (os.environ.get(SETTING) or "").strip().lower()
+    if raw in ("off", "0", "false", "no", "none"):
+        return None
+    num, _, scope = raw.partition("/")
+    try:
+        n = int(num) if num else 1
+    except ValueError:
+        n = 1
+    return (max(1, min(n, 64)), scope.startswith("session")) if n > 0 else None
+
+
+def _safe_dir(path, create):
+    """True when `path` is a real 0700 directory this user owns, making it if asked."""
+    if create:
+        try:
+            os.mkdir(path, 0o700)
+        except FileExistsError:
+            pass
+        except OSError:
+            return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return (stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid()
+            and not st.st_mode & 0o077)
+
+
+def lane_base(create=True):
+    base = os.environ.get("WF_HEAVY_DIR")
+    if not base:
+        run = os.environ.get("XDG_RUNTIME_DIR")
+        base = (os.path.join(run, "wf-heavy") if run and os.path.isdir(run)
+                else os.path.join(tempfile.gettempdir(), "wf-heavy-%d" % os.getuid()))
+    return base if _safe_dir(base, create) else None
+
+
+def _prune_sessions(base):
+    """Remove the per-session lanes of Claude processes that have ended."""
+    import shutil
+    for name in os.listdir(base):
+        m = re.match(r"\As-(\d+)-(\d+)\Z", name)
+        if m and not _alive(int(m.group(1)), int(m.group(2))):
+            shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+
+
+def lane_dir(per_session=None, create=True):
+    """The lane: the machine-wide one, or this session's under it. None when unsafe."""
+    base = lane_base(create)
+    if not base:
+        return None
+    if per_session:
+        _prune_sessions(base)
+        base = os.path.join(base, "s-%d-%d" % per_session)
+        if not _safe_dir(base, create):
+            return None
+    q = os.path.join(base, "q")
+    return base if _safe_dir(q, create) else None
+
+
+def _open(path, flags=os.O_RDWR | os.O_CREAT):
+    return os.open(path, flags | NOFOLLOW | getattr(os, "O_CLOEXEC", 0), 0o600)
+
+
+def _try_lock(fd):
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _json(path):
+    try:
+        fd = _open(path, os.O_RDONLY)
+    except OSError:
+        return {}
+    try:
+        data = json.loads(os.read(fd, 65536).decode("utf-8", "replace") or "{}")
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+    finally:
+        os.close(fd)
+
+
+def _write_json(path, obj):
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = _open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+    try:
+        os.write(fd, json.dumps(obj).encode())
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+# ── processes (Linux /proc) ─────────────────────────────────────────────────────────────
+def _stat(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            raw = f.read().decode("utf-8", "replace")
+    except (OSError, ValueError):
+        return None
+    f = raw[raw.rfind(")") + 2:].split()
+    try:
+        return {"pid": pid, "comm": raw[raw.find("(") + 1:raw.rfind(")")], "state": f[0],
+                "ppid": int(f[1]), "sid": int(f[3]), "start": int(f[19]),
+                "cpu": sum(int(x) for x in f[11:15]) / TICK}
+    except (IndexError, ValueError):
+        return None
+
+
+def _alive(pid, start):
+    s = _stat(pid) if pid else None
+    return bool(s and s["start"] == start and s["state"] not in ("Z", "X"))
+
+
+def _cmdline(pid):
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            return f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def ancestry(pid=None):
+    """Stat rows from `pid` (default: this process's parent) up to init."""
+    out, pid, seen = [], pid or os.getppid(), set()
+    while pid > 1 and pid not in seen and len(out) < 64:
+        seen.add(pid)
+        s = _stat(pid)
+        if not s:
+            break
+        out.append(s)
+        pid = s["ppid"]
+    return out
+
+
+def owner(rows):
+    """The `claude` process that runs this hook: its parent, or the parent of the `sh -c` the
+    hook command runs through. Never further up: a `claude` higher than that is another
+    session, the one whose shell started this host."""
+    for s in rows[:2]:
+        if s["comm"] == "claude":
+            return s
+    return None
+
+
+def eval_text(command):
+    return "eval '" + command.replace("'", "'\"'\"'") + "'"
+
+
+def children(pid):
+    try:
+        with open("/proc/%d/task/%d/children" % (pid, pid)) as f:
+            return [int(x) for x in f.read().split()]
+    except (OSError, ValueError):
+        return []
+
+
+def _excused(pid, listening):
+    s = _stat(pid)
+    if not s or s["comm"] == "sleep":
+        return True
+    d = "/proc/%d/fd" % pid
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return False
+    for n in names:
+        try:
+            link = os.readlink(os.path.join(d, n))
+        except OSError:
+            continue
+        if link == "anon_inode:inotify" or (link.startswith("socket:[")
+                                            and link[8:-1] in listening):
+            return True
+    return False
+
+
+def _listening():
+    out = set()
+    for kind, want in (("tcp", "0A"), ("tcp6", "0A")):
+        try:
+            with open("/proc/net/" + kind) as f:
+                for line in f.read().splitlines()[1:]:
+                    p = line.split()
+                    if len(p) > 9 and p[3] == want:
+                        out.add(p[9])
+        except OSError:
+            pass
+    return out
+
+
+def orphaned_session(since):
+    """The session a call's shell left behind when it exited before it was seen: `(job &)`
+    returns at once and its job keeps the shell's session id. A live process of this user,
+    started after the holder, in a session whose leader is gone. None when there is none."""
+    mine = os.getuid()
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        s = _stat(int(n))
+        if (s and s["start"] >= since and s["sid"] != s["pid"] and s["state"] not in "ZX"
+                and not os.path.exists("/proc/%d" % s["sid"])):
+            try:
+                if os.stat("/proc/" + n).st_uid == mine:
+                    return {"pid": s["sid"], "start": since, "sid": s["sid"]}
+            except OSError:
+                pass
+    return None
+
+
+def session_members(sid, start):
+    """Live processes of this session id started no earlier than its leader was, that hold
+    a turn: not a server, not a watcher, not a bare `sleep`."""
+    mine, members = os.getuid(), []
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        s = _stat(int(n))
+        if (s and s["sid"] == sid and s["start"] >= start and s["state"] not in ("Z", "X")
+                and s["pid"] != os.getpid()):
+            try:
+                if os.stat("/proc/" + n).st_uid == mine:
+                    members.append(s["pid"])
+            except OSError:
+                pass
+    if not members:
+        return []
+    listening = _listening()
+    return [p for p in members if not _excused(p, listening)]
+
+
+# ── the gate (PreToolUse, through wf-dispatch-guard) ────────────────────────────────────
+def _span(seconds):
+    seconds = int(max(0, seconds))
+    return "%dm%02ds" % (seconds // 60, seconds % 60) if seconds >= 60 else "%ds" % seconds
+
+
+def _flat(text, n=160):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= n else text[:n - 1] + "…"
+
+
+def _who(info, payload):
+    same_session = info.get("session") == str(payload.get("session_id") or "")
+    if info.get("agent_id"):
+        who = "a `%s` subagent" % (info.get("agent_type") or "general")
+    else:
+        who = "the main thread"
+    if same_session and info.get("agent_id") == str(payload.get("agent_id") or ""):
+        return who + " (this same agent)"
+    return who + (" of this session" if same_session else " of another Claude session")
+
+
+def _what(info, payload):
+    """The holder's job as this caller may read it. ANOTHER SESSION'S COMMAND IS NEVER QUOTED:
+    it can carry a password or a token, so only its kind and its project's folder are named."""
+    if info.get("session") == str(payload.get("session_id") or ""):
+        return "`%s`" % _flat(info.get("command"), 120)
+    kind = {"test": "a test suite", "build": "a build", "browser": "a browser or 3D run"}.get(
+        info.get("kind"), "a heavy job")
+    project = os.path.basename(str(info.get("cwd") or "").rstrip("/"))
+    return kind + (" in `%s`" % _flat(project, 60) if project else "")
+
+
+def holders(lane):
+    out = []
+    for name in sorted(os.listdir(lane)):
+        if name.startswith("slot-") and name.endswith(".json"):
+            info = _json(os.path.join(lane, name))
+            if info:
+                out.append(info)
+    return out
+
+
+def _tickets(lane, mine_name, now):
+    """The live tickets in arrival order; prunes the dead ones. Called under lane.lock."""
+    q = os.path.join(lane, "q")
+    live = []
+    for name in sorted(os.listdir(q)):
+        if not name.startswith("t-"):
+            continue
+        if name == mine_name:
+            live.append(name)
+            continue
+        path = os.path.join(q, name)
+        try:
+            fd = _open(path, os.O_RDWR)
+        except OSError:
+            continue
+        try:
+            if not _try_lock(fd):
+                live.append(name)
+            else:
+                kept = _json(path).get("kept_until", 0)
+                if kept < now:
+                    os.unlink(path)
+        finally:
+            os.close(fd)
+    return live
+
+
+def _ticket(lane, key):
+    """(fd, name) of this caller's ticket: a kept one with the same key, or a new one."""
+    q = os.path.join(lane, "q")
+    for name in sorted(os.listdir(q)):
+        if name.startswith("t-") and name.endswith("-" + key):
+            try:
+                fd = _open(os.path.join(q, name), os.O_RDWR)
+            except OSError:
+                continue
+            if _try_lock(fd):
+                return fd, name
+            os.close(fd)
+    name = "t-%019d-%s" % (time.time_ns(), key)
+    fd = _open(os.path.join(q, name), os.O_RDWR | os.O_CREAT | os.O_EXCL)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    return fd, name
+
+
+def _deny(reason):
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                   "permissionDecision": "deny",
+                                   "permissionDecisionReason": reason}}
+
+
+MAIN_REASON = (
+    "Held for the heavy-job queue, then denied so this main session stays free: this computer "
+    "runs one heavy shell job at a time (test suites, builds, browser or 3D runs; this command "
+    "is one because %s). The slot is held by %s, started by %s, running for %s; %d waiting "
+    "ahead of this command. Hand this command to a background subagent, whose call waits its "
+    "turn by itself and starts when the slot frees, or re-issue it later: its place in the "
+    "queue is kept for %d minutes. Light commands are never held.")
+AGENT_REASON = (
+    "Still queued after %s: this computer runs one heavy shell job at a time (test suites, "
+    "builds, browser or 3D runs; this command is one because %s). The slot is busy and %d "
+    "other queued commands are ahead of this one. The slot is held by %s, started by %s, running for %s.%s Run the same command "
+    "again to keep waiting; its place in the queue is kept for %d minutes. Light commands "
+    "are never held.")
+SELF_NOTE = (" That job is this agent's own: if it is waiting on this command, stop it first "
+             "(KillShell or kill), or it holds the slot until it ends or sits idle for "
+             "%s." % _span(IDLE))
+
+
+def gate(payload):
+    """None to let the call run (after holding it for its turn), or a deny."""
+    conf = setting()
+    if conf is None or not os.path.isdir("/proc/self"):
+        return None
+    ti = payload.get("tool_input") or {}
+    command = ti.get("command") if isinstance(ti, dict) else None
+    hit = detect(command, payload.get("cwd") or os.getcwd())
+    if not hit:
+        return None
+    rows = ancestry()
+    me = owner(rows)
+    if not me:
+        return None
+    slots, per_session = conf
+    lane = lane_dir((me["pid"], me["start"]) if per_session else None)
+    if not lane:
+        return None
+    sids = {s["sid"] for s in rows}
+    for info in holders(lane):
+        if info.get("shell_sid") in sids:
+            return None      # inside a job that holds a slot: never queue behind itself
+    main = not payload.get("agent_id")
+    hold = MAIN_HOLD if main else AGENT_HOLD
+    key = hashlib.sha256(json.dumps([payload.get("session_id"), payload.get("agent_id"),
+                                     command]).encode()).hexdigest()[:16]
+    tfd, tname = _ticket(lane, key)
+    started = time.time()
+    try:
+        while True:
+            now = time.time()
+            lfd = _open(os.path.join(lane, "lane.lock"))
+            try:
+                fcntl.flock(lfd, fcntl.LOCK_EX)
+                live = _tickets(lane, tname, now)
+                ahead = live.index(tname) if tname in live else 0
+                free = []
+                for k in range(slots):
+                    sfd = _open(os.path.join(lane, "slot-%d" % k))
+                    if _try_lock(sfd):
+                        free.append((k, sfd))
+                    else:
+                        os.close(sfd)
+                if ahead < len(free):
+                    k, sfd = free.pop(0)
+                    for _k, other in free:
+                        os.close(other)
+                    _take(lane, k, sfd, payload, command, me, hit, slots)
+                    os.unlink(os.path.join(lane, "q", tname))
+                    return None
+                for _k, other in free:
+                    os.close(other)
+            finally:
+                os.close(lfd)
+            if now - started >= hold:
+                return _queued(lane, tfd, payload, hit, ahead, main, now - started)
+            time.sleep(POLL)
+    finally:
+        os.close(tfd)
+
+
+def _queued(lane, tfd, payload, hit, ahead, main, waited):
+    _write_json_fd(tfd, {"kept_until": time.time() + KEEP})
+    infos = holders(lane)
+    info = min(infos, key=lambda i: i.get("go", 0)) if infos else {}
+    cmd, who = _what(info, payload), _who(info, payload) if info else "another job"
+    running = _span(time.time() - info.get("go", time.time()))
+    idle = time.time() - info.get("busy", time.time())
+    if idle >= 2 * SAMPLE:
+        running += ", idle (no CPU) for the last %s; a job idle %s gives up its turn" % (
+            _span(idle), _span(IDLE))
+    if main:
+        return _deny(MAIN_REASON % (hit[1], cmd, who, running, ahead, KEEP // 60))
+    note = SELF_NOTE if "this same agent" in who else ""
+    return _deny(AGENT_REASON % (_span(waited), hit[1], ahead, cmd, who, running,
+                                 note, KEEP // 60))
+
+
+def _write_json_fd(fd, obj):
+    os.lseek(fd, 0, 0)
+    os.ftruncate(fd, 0)
+    os.write(fd, json.dumps(obj).encode())
+
+
+def _take(lane, k, sfd, payload, command, me, hit, slots):
+    """Hand slot k's lock to a detached holder, which keeps it while the job runs."""
+    info = {"slot": k, "command": _flat(command, 300), "eval": eval_text(command),
+            "kind": hit[0], "cwd": str(payload.get("cwd") or ""), "tool_use_id": str(payload.get("tool_use_id") or ""),
+            "session": str(payload.get("session_id") or ""),
+            "agent_id": str(payload.get("agent_id") or ""),
+            "agent_type": str(payload.get("agent_type") or ""),
+            "owner": me["pid"], "owner_start": me["start"], "go": time.time(),
+            "seen": children(me["pid"]), "slots": slots}
+    path = os.path.join(lane, "slot-%d.json" % k)
+    _write_json(path, info)
+    env = dict(os.environ, WF_HEAVY_SLOT_FD=str(sfd), WF_HEAVY_SLOT=path)
+    try:
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--hold"],
+                         pass_fds=(sfd,), env=env, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, cwd="/")
+    finally:
+        os.close(sfd)
+
+
+# ── the holder ──────────────────────────────────────────────────────────────────────────
+def job_cpu(sid, start):
+    """CPU seconds used so far by a job: every live process of its session started with it,
+    and every descendant of those, which keeps a browser that left the session (setsid) in
+    the count. Reaped children's time is in their parent's cutime and cstime."""
+    procs = {}
+    for n in os.listdir("/proc"):
+        if n.isdigit():
+            st = _stat(int(n))
+            if st:
+                procs[st["pid"]] = st
+    found = {p for p, st in procs.items() if st["sid"] == sid and st["start"] >= start}
+    grew = True
+    while grew:
+        more = {p for p, st in procs.items() if st["ppid"] in found and p not in found}
+        found |= more
+        grew = bool(more)
+    return sum(procs[p]["cpu"] for p in found)
+
+
+def _find_shell(owner_pid, seen, want):
+    for c in children(owner_pid):
+        if c not in seen:
+            seen.add(c)
+            if want in _cmdline(c):
+                return _stat(c)
+    return None
+
+
+def _late(info, lane, seen, want):
+    """After GRACE with no shell: the slot is already given back. Keep watching for the
+    call's shell (a permission prompt approved late); when it appears, take the next free
+    slot, so whatever runs beside it now is the only overlap. Returns (shell, fd) or None."""
+    owner_pid, owner_start = info.get("owner"), info.get("owner_start")
+    t0, shell = time.time(), None
+    while shell is None:
+        if time.time() - t0 > LATE or not _alive(owner_pid, owner_start):
+            return None
+        shell = _find_shell(owner_pid, seen, want)
+        if shell is None:
+            time.sleep(0.2)
+    # It is already running, so it goes to the head of the queue: a ticket that sorts first.
+    tname = "t-%019d-late%d" % (0, os.getpid())
+    tfd = _open(os.path.join(lane, "q", tname), os.O_RDWR | os.O_CREAT | os.O_EXCL)
+    fcntl.flock(tfd, fcntl.LOCK_EX)
+    try:
+        while _alive(shell["pid"], shell["start"]) or session_members(shell["sid"],
+                                                                      shell["start"]):
+            lfd = _open(os.path.join(lane, "lane.lock"))
+            try:
+                fcntl.flock(lfd, fcntl.LOCK_EX)
+                for k in range(int(info.get("slots") or 1)):
+                    fd = _open(os.path.join(lane, "slot-%d" % k))
+                    if _try_lock(fd):
+                        info.update(slot=k, go=time.time(), late=True)
+                        return shell, fd, os.path.join(lane, "slot-%d.json" % k)
+                    os.close(fd)
+            finally:
+                os.close(lfd)
+            time.sleep(POLL)
+        return None
+    finally:
+        _unlink(os.path.join(lane, "q", tname))
+        os.close(tfd)
+
+
+def hold():
+    """Keep the inherited slot lock while the call's job runs and works. Exits when the job
+    is over, has been idle for IDLE seconds, or never started."""
+    path = os.environ.get("WF_HEAVY_SLOT") or ""
+    info = _json(path)
+    try:
+        fd = int(os.environ.get("WF_HEAVY_SLOT_FD", ""))
+    except ValueError:
+        fd = None
+    if not info or fd is None:
+        return 0
+    lane = os.path.dirname(path)
+    done = os.path.join(lane, "done-" + _UNSAFE.sub("_", info.get("tool_use_id") or "")[:80])
+    owner_pid, owner_start = info.get("owner"), info.get("owner_start")
+    seen, want, t0 = set(info.get("seen") or []), info.get("eval") or "\0", time.time()
+    own_start = (_stat(os.getpid()) or {}).get("start", 0)
+    shell = None
+    try:
+        while shell is None:
+            if os.path.exists(done):
+                shell = orphaned_session(own_start)
+                if shell is None:
+                    return 0
+                break
+            if not _alive(owner_pid, owner_start):
+                return 0
+            if time.time() - t0 > GRACE:
+                os.close(fd)
+                fd = None
+                for p in (path, done):
+                    _unlink(p)
+                late = _late(info, lane, seen, want)
+                if late is None:
+                    return 0
+                shell, fd, path = late
+                break
+            shell = _find_shell(owner_pid, seen, want)
+            if shell is None:
+                time.sleep(0.02)
+        info.update(shell_pid=shell["pid"], shell_start=shell["start"], shell_sid=shell["sid"],
+                    busy=time.time())
+        _write_json(path, info)
+        last_cpu, last_t = job_cpu(shell["sid"], shell["start"]), time.time()
+        while time.time() - t0 < MAX_LIFE:
+            if not _alive(shell["pid"], shell["start"]) and \
+                    not session_members(shell["sid"], shell["start"]):
+                return 0
+            time.sleep(POLL if _alive(shell["pid"], shell["start"]) else 2)
+            now = time.time()
+            if now - last_t >= SAMPLE:
+                cpu = job_cpu(shell["sid"], shell["start"])
+                if cpu - last_cpu >= IDLE_FRACTION * (now - last_t):
+                    info["busy"] = now
+                    _write_json(path, info)
+                elif now - info["busy"] >= IDLE:
+                    return 0        # idle this long: the turn ends, the job keeps running
+                last_cpu, last_t = cpu, now
+        return 0
+    finally:
+        for p in (path, done):
+            _unlink(p)
+
+
+def _unlink(path):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+# ── release (PostToolUse / PostToolUseFailure on Bash) ──────────────────────────────────
+def release(payload):
+    """Tell the holder of this call's slot that the call returned, so a holder that never saw
+    the shell (a fast command) lets go at once. Costs one directory listing when idle."""
+    tuid = str(payload.get("tool_use_id") or "")
+    res = payload.get("tool_response")
+    if isinstance(res, dict) and res.get("backgroundTaskId"):
+        return      # a background shell holds its slot until its processes end
+    conf = setting()
+    if not tuid or conf is None or not os.path.isdir("/proc/self"):
+        return
+    base = lane_base(create=False)
+    if not base:
+        return
+    lanes = [base] + ([os.path.join(base, n) for n in os.listdir(base) if n.startswith("s-")]
+                      if conf[1] else [])
+    for lane in lanes:
+        for info in holders(lane):
+            if info.get("tool_use_id") == tuid:
+                fd = _open(os.path.join(lane, "done-" + _UNSAFE.sub("_", tuid)[:80]),
+                           os.O_WRONLY | os.O_CREAT)
+                os.close(fd)
+
+
+def status():
+    conf = setting()
+    if conf is None:
+        print("%s=off: no gate" % SETTING)
+        return 0
+    lane = lane_base(create=False)
+    if not lane:
+        print("no lane yet")
+        return 0
+    lanes = [lane] + [os.path.join(lane, n) for n in sorted(os.listdir(lane))
+                      if n.startswith("s-")]
+    for ln in lanes:
+        for info in holders(ln):
+            print("HOLDS slot-%s %s for %s, busy %s ago: %s" % (
+                info.get("slot"), info.get("session", "")[:8],
+                _span(time.time() - info.get("go", 0)),
+                _span(time.time() - info.get("busy", time.time())), _flat(info.get("command"), 100)))
+        q = os.path.join(ln, "q")
+        for name in sorted(os.listdir(q)) if os.path.isdir(q) else []:
+            print("QUEUED %s" % name)
+    return 0
+
+
+def main(argv):
+    if "--detect" in argv:
+        i = argv.index("--detect")
+        cwd = argv[argv.index("--cwd") + 1] if "--cwd" in argv else os.getcwd()
+        hit = detect(argv[i + 1] if i + 1 < len(argv) else "", cwd)
+        print("HEAVY %s: %s" % hit if hit else "LIGHT")
+        return 0
+    if "--status" in argv:
+        return status()
+    if "--hold" in argv:
+        try:
+            return hold()
+        except Exception:
+            return 0
+    try:
+        payload = json.load(sys.stdin)
+        if isinstance(payload, dict) and payload.get("tool_name") == "Bash" and \
+                payload.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
+            release(payload)
+    except Exception:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

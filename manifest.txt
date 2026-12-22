@@ -95,6 +95,11 @@ exec workforce/bin/wf-remainder
 exec workforce/bin/wf-seed
 exec workforce/bin/wf-model-lanes
 exec workforce/bin/wf-bg-watch
+exec workforce/bin/wf-heavy
+# wf-cpu-share confines each Claude session to its own share of the CPU at SessionStart
+# (`wf-heal` imports it) and moves it off a busy group at UserPromptSubmit (`wf-task-tag`);
+# `--plan` and `--rebalance` show what each would do. Issues i4 and i6, 2026-12-22.
+exec workforce/bin/wf-cpu-share
 exec workforce/bin/wf-ratchet
 exec workforce/bin/wf-apply
 exec workforce/bin/wf-preflight

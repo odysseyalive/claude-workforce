@@ -284,6 +284,14 @@ SHIPPED_HOOKS = {
     # design-file edit made on a model that is not the creative-visual lane's, in subagents
     # too, and names the design agent (2026-12-21).
     "wf-dispatch-guard": ("PreToolUse", "Bash|Edit|Write|MultiEdit|NotebookEdit"),
+    # ONE HEAVY SHELL JOB AT A TIME ON THE COMPUTER, AND THE SLOT FREED WHEN IT ENDS. User,
+    # 2026-12-22: "on graphically or cpu intense jobs in shell, there really should only be one
+    # going at a time" / "the rest need queued". `wf-dispatch-guard` above holds a heavy command
+    # for its turn; these two tell the slot's holder the call returned, so a fast command lets go
+    # at once. Two rows because a non-zero exit fires `PostToolUseFailure`, not `PostToolUse`
+    # (`platform.md` fact 22e). `Bash` alone; one directory listing when nothing is held.
+    "wf-heavy": ("PostToolUse", "Bash"),
+    "wf-heavy@failure": ("PostToolUseFailure", "Bash"),
     # A RULE SAVED TO CLAUDE MEMORY IS APPLIED IN THE PROJECT. User, 2026-11-26: memory items
     # "stashed where they can't be accessed by any account" must be "'caught' and applied
     # correctly within the project scope". At a memory write the session is told to apply the

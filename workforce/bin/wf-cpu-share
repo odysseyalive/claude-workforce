@@ -1,0 +1,515 @@
+#!/usr/bin/env python3
+"""wf-cpu-share — each Claude session runs on its own share of the CPU, never the whole machine.
+
+    wf-cpu-share --plan [--pid N]        what the session start would do for the session that
+                                         owns process N (this process by default)
+    wf-cpu-share --rebalance [--pid N]   what the next message's rebalance would do
+Both read and change nothing, and skip the one SessionStart-only test (step 1).
+
+THE ASK (user, 2026-12-22, issues i4 and i6): "too many agents running test scripts at a time
+... the computer overheated ... one session shouldn't probably take up my complete CPU, either,
+because I often have to work on more than one session at a time." "I need the ability to run
+five to six sessions concurrently", and "some sessions are done on live servers".
+
+THE MEASURED CASE, 2026-12-21: one session had up to 22 subagents active within ten
+minutes and 17 Chromium instances at once, running a 3D game's tests; load peaked at 68 on 32
+threads. Every agent had passed `--maxWorkers=3..6`, so each command was polite and the sum was
+not. The user: "it was the shell scripts and not the agents". Heavy shell jobs take turns
+through `wf-heavy`; this is the backstop for everything that queue does not catch.
+
+WHY AFFINITY, measured on that machine: a child of `taskset -c 0-7` keeps the mask through a
+`systemd-run --scope` move and inside Chromium, which moves itself into its own
+`app-org.chromium` scope and so escapes any cgroup `CPUQuota` set on the session. `nproc`,
+Python's `sched_getaffinity` and node's `os.availableParallelism()` then report the share, so
+test runners size themselves to it; `os.cpus()` and `os.cpu_count()` still report the machine,
+but the processes stay confined.
+
+WHAT IT DOES at `SessionStart` (`wf-heal` calls `session_start`):
+  1. Finds the Claude process that owns the hook (`owner_of`), and does nothing unless all
+     of these hold: the hook runs as a `SessionStart` hook, which alone is given
+     `CLAUDE_ENV_FILE`; its parent, or its parent's parent when a shell sits between, is
+     named `claude` (`is_claude`) and run by this user; and `CLAUDE_PID`, when the host sets
+     it, names that same process. MEASURED 2026-12-22 on Claude Code 2.1.354, one `claude -p`
+     in a throwaway project with a SessionStart hook dumping its ancestry and environment: the
+     hook's parent was `claude` itself, and the hook had `CLAUDE_PID` naming it and
+     `CLAUDE_ENV_FILE`, while a Bash tool command in a live session has `CLAUDE_PID` and no
+     `CLAUDE_ENV_FILE`. So a hand run, a test harness or a Bash call that feeds `wf-heal` a
+     SessionStart payload confines nothing, whichever session it runs under.
+  2. Takes the CPUs the session may use from the affinity of the process that started it, not
+     from every CPU the machine has, so a container's or a cgroup's cpuset is kept (`base`).
+  3. Builds the groups from the topology in /sys: whole physical cores with their SMT siblings,
+     taken from the first three quarters of those cores, so at least one core is always left to
+     the user and to anything else the machine runs, such as a live website. A group is a
+     quarter of the threads, at least MIN_SHARE, never more than that pool (`groups`). On 32
+     threads (16 cores, siblings N and N+16) that is three groups of 8; on a 2-core server it
+     is the first core. A one-core machine gets no group, only the niceness below.
+  4. Weighs the live top-level Claude sessions pinned into each group by how busy they are:
+     the CPU time of each one's processes over their age, read from /proc, with no state file
+     (`busy`). The session takes the group whose busy sessions use the least, then the one with
+     fewest sessions, then the lowest. Ten idle sessions in one group weigh nothing.
+  5. Sets that group on every thread of the owner and of every process below it (its MCP
+     servers, the hook's own shell), so every later child inherits it, and lowers the priority
+     of those threads to nice NICE, so the user's own programs and a server's site win the CPU
+     they contend for. Only this user's processes in that tree are touched.
+
+AT EVERY MESSAGE (`wf-task-tag` on UserPromptSubmit calls `rebalance`): a session placed in a
+group whose other sessions are busier, by more than MARGIN threads, than another group's, moves
+its tree there. Only an owner pinned exactly to one of the groups, which only step 5 does, and
+only a top-level one, so a session this never placed is never moved. Six busy sessions on 32
+threads end two to a group, 4 threads each; a session alone keeps its 8.
+
+WHAT IT LEAVES ALONE: an owner already confined to fewer CPUs than the process that started it
+(an earlier session start, the user's own `taskset`), which also makes a resume, clear or
+compact a no-op; a nested `claude`, which inherited its parent's share; a process below the
+owner that is confined further or run by another user; every process outside the owner's tree,
+which is never written to; and everything when the setting is off.
+
+NICENESS, AND WHAT IT CANNOT DO. Nice ranks threads that share one CPU group of the scheduler.
+On this desktop the tmux panes sit in user.slice with the cpu controller on at the root, so the
+sessions and the user's own programs compete by nice there (and autogroup, though enabled, does
+not apply outside the root group). On a systemd server the site's own slice and the user's slice
+share the CPU by cgroup weight, whatever the nice; there it is the free core that protects the
+site. Raising nice needs no privilege and cannot be undone by the same user, which is why it is
+only ever raised.
+
+WORK SENT OVER SSH runs on the other machine, outside this limit and outside `wf-heavy`'s queue.
+
+THE SETTING, by environment, as `WORKFORCE_DESIGN_GUARD` is: `WORKFORCE_CPU_SHARE` in the `env`
+of `settings.json`. A number is the share's size in threads, rounded up to whole cores; `off`
+(or `0`, `false`, `no`) turns it off, niceness included. Unset or unreadable is the default.
+
+SEAMS, for fixtures: `WF_PROC_ROOT` names the /proc tree to read (`wf-bg-watch`'s seam) and
+`WF_SYS_ROOT` the /sys tree; a seam tree's `proc/self` stands in for the hook. With either set,
+nothing is ever applied, because the pids are not real: the plan and its line are all.
+
+LINUX ONLY by nature. Elsewhere, or on any error, it does nothing, says nothing and raises
+nothing: a session start never waits on this. Exit 0 always.
+"""
+import os
+import sys
+
+PROC = os.environ.get("WF_PROC_ROOT") or "/proc"
+SYS = os.environ.get("WF_SYS_ROOT") or "/sys"
+SETTING = "WORKFORCE_CPU_SHARE"
+OFF_WORDS = ("off", "0", "false", "no")
+MIN_SHARE = 4             # threads; the smallest default share
+NICE = 5                  # the niceness a session's tree is raised to
+BUSY = 0.5                # CPUs; a session using less than this is idle
+MARGIN = 1.0              # CPUs; how much busier a group must be before a session moves
+MAX_DEPTH = 2             # ancestors walked from the hook to find its `claude`
+CHAIN_LIMIT = 64          # ancestors walked to tell a top-level session from a nested one
+READ_CAP = 4096
+try:
+    TICK = float(os.sysconf("SC_CLK_TCK"))
+except (AttributeError, ValueError, OSError):
+    TICK = 100.0
+LINE = ("CPU SHARE  This session runs on %d of this machine's %d CPU threads (%s), shared by "
+        "every agent and command it starts: give no command more than %d workers.")
+
+
+def _read(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(READ_CAP).decode("utf-8", "replace")
+    except OSError:
+        return None
+
+
+def parse_list(text):
+    """A kernel CPU list ("0-3,16-19") as a frozenset, or None when it is not one."""
+    out = set()
+    try:
+        for part in (text or "").strip().split(","):
+            lo, _, hi = part.partition("-")
+            lo, hi = int(lo), int(hi or lo)
+            if lo < 0 or hi < lo:
+                return None
+            out.update(range(lo, hi + 1))
+    except ValueError:
+        return None
+    return frozenset(out) or None
+
+
+def fmt_list(cpus):
+    """A set of CPUs in the kernel's own list form."""
+    runs, start, prev = [], None, None
+    for c in sorted(cpus):
+        if start is not None and c == prev + 1:
+            prev = c
+            continue
+        if start is not None:
+            runs.append(str(start) if start == prev else "%d-%d" % (start, prev))
+        start = prev = c
+    if start is not None:
+        runs.append(str(start) if start == prev else "%d-%d" % (start, prev))
+    return ",".join(runs)
+
+
+def setting():
+    """("off", None), ("default", None) or ("size", threads), from WORKFORCE_CPU_SHARE."""
+    raw = (os.environ.get(SETTING) or "").strip().lower()
+    if raw in OFF_WORDS:
+        return "off", None
+    try:
+        n = int(raw)
+    except ValueError:
+        return "default", None
+    return ("size", n) if n > 0 else ("default", None)
+
+
+def cores_of(base):
+    """The cores holding `base`'s CPUs, each the sorted tuple of its siblings within `base`, in
+    order of their lowest CPU. Without /sys topology every CPU is its own core."""
+    cpu = os.path.join(SYS, "devices", "system", "cpu")
+    online = parse_list(_read(os.path.join(cpu, "online")))
+    cpus = base & online if online else base
+    cores = set()
+    for c in cpus:
+        sib = parse_list(_read(os.path.join(cpu, "cpu%d" % c, "topology",
+                                            "thread_siblings_list")))
+        cores.add(tuple(sorted((sib or {c}) & cpus | {c})))
+    return sorted(cores)
+
+
+def groups(cores, choice):
+    """The shares sessions are placed in: whole cores taken in order until each holds the share
+    size, from the first three quarters of the cores (at least one core is always left out).
+    A size larger than that pool is the pool. [] on a machine of one core."""
+    pool = cores[:len(cores) - (-(-len(cores) // 4))]
+    if not pool:
+        return []
+    threads = sum(len(c) for c in cores)
+    share = choice[1] if choice[0] == "size" else max(MIN_SHARE, threads // 4)
+    out, cur = [], []
+    for core in pool:
+        cur.extend(core)
+        if len(cur) >= share:
+            out.append(frozenset(cur))
+            cur = []
+    return out or [frozenset(c for core in pool for c in core)]
+
+
+def stat(pid):
+    """(ppid, starttime, comm, cpu ticks) from /proc/<pid>/stat, or None."""
+    text = _read(os.path.join(PROC, str(pid), "stat"))
+    if not text or ")" not in text:
+        return None
+    head, _, rest = text.rpartition(")")
+    fields = rest.split()
+    try:
+        return (int(fields[1]), int(fields[19]), head.partition("(")[2],
+                int(fields[11]) + int(fields[12]))
+    except (IndexError, ValueError):
+        return None
+
+
+def status(pid):
+    """(real uid, affinity) from /proc/<pid>/status; either may be None."""
+    uid = aff = None
+    for line in (_read(os.path.join(PROC, str(pid), "status")) or "").splitlines():
+        key, _, val = line.partition(":")
+        if key == "Uid":
+            try:
+                uid = int(val.split()[0])
+            except (IndexError, ValueError):
+                pass
+        elif key == "Cpus_allowed_list":
+            aff = parse_list(val)
+    return uid, aff
+
+
+def is_claude(pid, comm):
+    """A Claude Code process: named `claude` (the native build, and node's process title), or
+    node running the npm package's entry point."""
+    if comm == "claude":
+        return True
+    if comm not in ("node", "bun"):
+        return False
+    argv = (_read(os.path.join(PROC, str(pid), "cmdline")) or "").split("\0")[:2]
+    return any(os.path.basename(a) == "claude" or "/@anthropic-ai/claude-code/" in a
+               for a in argv)
+
+
+def scan():
+    """{pid: stat(pid)} for every process /proc shows."""
+    out = {}
+    try:
+        names = os.listdir(PROC)
+    except OSError:
+        return out
+    for name in names:
+        if name.isdigit():
+            st = stat(int(name))
+            if st:
+                out[int(name)] = st
+    return out
+
+
+def owner_of(start, procs):
+    """The nearest `claude` ancestor of `start` within MAX_DEPTH, or None. When the host names
+    its own process in `CLAUDE_PID`, an ancestor it does not name is no owner."""
+    named = (os.environ.get("CLAUDE_PID") or "").strip()
+    st = procs.get(start) or stat(start)
+    for _ in range(MAX_DEPTH):
+        if not st or st[0] <= 1:
+            return None
+        pid = st[0]
+        st = procs.get(pid) or stat(pid)
+        if st and is_claude(pid, st[2]):
+            return pid if not named or named == str(pid) else None
+    return None
+
+
+def nested(pid, procs):
+    """The outermost `claude` above `pid`, or None when it is a top-level session."""
+    up, top = (procs[pid][0] if pid in procs else 0), None
+    for _ in range(CHAIN_LIMIT):
+        above = procs.get(up)
+        if not above or up <= 1:
+            break
+        if is_claude(up, above[2]):
+            top = up
+        up = above[0]
+    return top
+
+
+def tree(root, procs):
+    """`root` and every process below it, parents before children."""
+    kids = {}
+    for pid, st in procs.items():
+        kids.setdefault(st[0], []).append(pid)
+    out, i = [root], 0
+    while i < len(out):
+        out.extend(sorted(kids.get(out[i], ())))
+        i += 1
+    return out
+
+
+def busy(root, procs, uptime):
+    """The CPUs a session's processes have used on average over each one's life, the owner
+    itself left out: a test run started a minute ago at six cores counts six, a dev server or
+    an MCP server idle for hours counts nearly nothing."""
+    total = 0.0
+    for pid in tree(root, procs)[1:]:
+        st = procs.get(pid)
+        if st:
+            total += st[3] / TICK / max(0.5, uptime - st[1] / TICK)
+    return total
+
+
+def survey(owner, procs, found):
+    """[(busy CPUs of busy sessions, sessions)] per group, the owner's own session left out."""
+    try:
+        uptime = float((_read(os.path.join(PROC, "uptime")) or "0").split()[0])
+    except (IndexError, ValueError):
+        uptime = 0.0
+    out = [[0.0, 0] for _ in found]
+    for pid, st in procs.items():
+        if pid == owner or not is_claude(pid, st[2]) or nested(pid, procs) is not None:
+            continue
+        uid, aff = status(pid)
+        if uid != os.getuid() or not aff:                # another user's `claude` is not ours
+            continue
+        hit = [i for i, g in enumerate(found) if aff & g]
+        if len(hit) == len(found):
+            continue                                     # unconfined: in no group
+        load = busy(pid, procs, uptime)
+        for i in hit:
+            out[i][1] += 1
+            if load >= BUSY:
+                out[i][0] += load
+    return out
+
+
+def _context(start):
+    """(owner, procs, uid, owner affinity, base, cores, groups) or a verdict dict."""
+    choice = setting()
+    if choice[0] == "off":
+        return {"verdict": "off"}
+    procs = scan()
+    owner = owner_of(start, procs)
+    uid, aff = status(owner) if owner else (None, None)
+    if owner is None or uid != os.getuid() or not aff:
+        return {"verdict": "no-owner"}
+    procs.setdefault(owner, stat(owner) or (0, 0, "claude", 0))
+    base = status(procs[owner][0])[1] or aff
+    cores = cores_of(base)
+    return owner, procs, uid, aff, base, cores, groups(cores, choice)
+
+
+def plan(start):
+    """What the session start does for the session owning `start`, as a dict whose `verdict`
+    is one of off, no-owner, nested, restricted, nice, apply."""
+    ctx = _context(start)
+    if isinstance(ctx, dict):
+        return ctx
+    owner, procs, uid, aff, base, cores, found = ctx
+    out = {"owner": owner, "threads": sum(len(c) for c in cores), "groups": found}
+    top = nested(owner, procs)
+    if top:
+        outer = cores_of(status(procs[top][0])[1] or base)
+        out.update(verdict="nested", share=aff, threads=sum(len(c) for c in outer))
+        return out
+    if not aff >= base:
+        out.update(verdict="restricted", share=aff)
+        return out
+    pick, load = None, survey(owner, procs, found)
+    if found:
+        pick = min(range(len(found)), key=lambda i: (round(load[i][0]), load[i][1], i))
+    targets = []
+    for pid in tree(owner, procs):
+        p_uid, p_aff = status(pid)
+        if pid == owner or (p_uid == uid and p_aff and p_aff >= aff):
+            targets.append((pid, procs[pid][1]))
+    out.update(verdict="apply" if found else "nice", load=load, targets=targets, came=aff,
+               share=found[pick] if found else None)
+    return out
+
+
+def rebalance_plan(start):
+    """What the next message does: {"verdict": "move", "share": …, "targets": …} when this
+    session sits in a group whose other sessions are busier by MARGIN than another's."""
+    ctx = _context(start)
+    if isinstance(ctx, dict):
+        return ctx
+    owner, procs, uid, aff, _base, _cores, found = ctx
+    if aff not in found or nested(owner, procs) is not None:
+        return {"verdict": "unplaced", "owner": owner}
+    here = found.index(aff)
+    load = survey(owner, procs, found)
+    best = min(range(len(found)), key=lambda i: (load[i][0], load[i][1], i))
+    out = {"owner": owner, "groups": found, "load": load, "share": aff, "verdict": "stay"}
+    if load[best][0] + MARGIN > load[here][0]:
+        return out
+    targets = []
+    for pid in tree(owner, procs):
+        p_uid, p_aff = status(pid)
+        if p_uid == uid and p_aff and p_aff >= aff:
+            targets.append((pid, procs[pid][1]))
+    out.update(verdict="move", share=found[best], targets=targets, came=aff)
+    return out
+
+
+def _set(pid, started, share, nice):
+    """Every thread of `pid`, re-checked first to be the process the plan saw."""
+    st = stat(pid)
+    if not st or st[1] != started:
+        return False
+    try:
+        tids = [int(t) for t in os.listdir(os.path.join(PROC, str(pid), "task"))]
+    except (OSError, ValueError):
+        return False
+    for tid in tids:
+        try:
+            if share:
+                os.sched_setaffinity(tid, share)
+            if nice and os.getpriority(os.PRIO_PROCESS, tid) < nice:
+                os.setpriority(os.PRIO_PROCESS, tid, nice)
+        except (OSError, ValueError):
+            pass
+    return True
+
+
+def apply(p, nice=NICE):
+    """Set the plan's share and niceness on its targets, then once more on anything forked
+    below the owner while that ran. Against a seam tree the plan stands and nothing is
+    written."""
+    if p.get("verdict") not in ("apply", "nice", "move"):
+        return False
+    if PROC != "/proc" or SYS != "/sys":
+        return True
+    share = p.get("share")
+    first = {pid: started for pid, started in p["targets"]}
+    for pid, started in p["targets"]:
+        _set(pid, started, share, nice)
+    procs, uid, came = scan(), os.getuid(), p["came"]
+    for pid in tree(p["owner"], procs):
+        if pid in first or pid not in procs:
+            continue
+        p_uid, p_aff = status(pid)
+        if p_uid == uid and p_aff and p_aff >= came:
+            _set(pid, procs[pid][1], share, nice)
+    return True
+
+
+def line(p):
+    """The one context line for the session, or "" when it runs unconfined."""
+    share = p.get("share")
+    if p.get("verdict") not in ("apply", "restricted", "nested") or not share:
+        return ""
+    threads = p.get("threads", 0)
+    if len(share) >= threads:
+        return ""
+    return LINE % (len(share), threads, fmt_list(share), len(share))
+
+
+def _linux():
+    return sys.platform.startswith("linux") and hasattr(os, "sched_setaffinity")
+
+
+def session_start(start="self"):
+    """Apply this session's share and return its context line. Never raises. `self` is this
+    process as /proc names it, so a seam tree's `proc/self` stands in for the hook."""
+    try:
+        if not _linux() or not os.environ.get("CLAUDE_ENV_FILE"):   # step 1
+            return ""
+        p = plan(start)
+        if p.get("verdict") in ("apply", "nice") and not apply(p):
+            return ""
+        return line(p)
+    except Exception:                                    # noqa: BLE001 — see the docstring
+        return ""
+
+
+def rebalance(start="self"):
+    """At a message: move this session to a less busy group when its own is clearly busier.
+    Silent; never raises."""
+    try:
+        if _linux():
+            p = rebalance_plan(start)
+            if p.get("verdict") == "move":
+                apply(p, nice=0)
+    except Exception:                                    # noqa: BLE001 — see the docstring
+        pass
+    return ""
+
+
+def _print(p):
+    print("VERDICT %s" % p["verdict"])
+    if "threads" in p:
+        print("THREADS %d" % p["threads"])
+    if "owner" in p:
+        print("OWNER %d" % p["owner"])
+    if p.get("groups"):
+        print("GROUPS %s" % " | ".join(fmt_list(g) for g in p["groups"]))
+    if "load" in p:
+        print("BUSY %s" % " ".join("%.1f" % b for b, _ in p["load"]))
+        print("SESSIONS %s" % " ".join(str(n) for _, n in p["load"]))
+    if p.get("share"):
+        print("SHARE %s" % fmt_list(p["share"]))
+    if p.get("targets"):
+        print("APPLY %s" % " ".join(str(pid) for pid, _ in p["targets"]))
+    print(line(p) or "(no line)")
+
+
+def main(argv):
+    mode = "--plan" if "--plan" in argv else "--rebalance" if "--rebalance" in argv else ""
+    if not mode:
+        print(__doc__.split("\n\n")[0])
+        return 0
+    start = "self"
+    if "--pid" in argv:
+        try:
+            start = int(argv[argv.index("--pid") + 1])
+        except (IndexError, ValueError):
+            print("--pid takes a process id")
+            return 0
+    if not sys.platform.startswith("linux") and PROC == "/proc":
+        print("VERDICT unsupported")
+        return 0
+    _print(plan(start) if mode == "--plan" else rebalance_plan(start))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

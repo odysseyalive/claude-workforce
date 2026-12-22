@@ -15379,7 +15379,7 @@
           "This project has no workforce org, so no employee's handbook fits a job here",
           "linked to issue i2",
           "holds 3 still-open item(s)",
-          "With this many items open they are partitioned rather than worked one after another: grouped by the files or areas they touch, the groups that share no file go to parallel background subagents now, each told which files it owns and to stay out of the rest, or each in its own worktree when they edit the same checkout; only groups that overlap wait, one small item can be done inline, and an item an agent already holds stays with it."
+          "With this many items open they are partitioned rather than worked one after another: grouped by the files or areas they touch, the groups that share no file go to parallel background subagents now, each told which files it owns and to stay out of the rest, or each in its own worktree when they edit the same checkout; only groups that overlap wait, one small item can be done inline, and an item an agent already holds stays with it. Agents overlap freely: heavy shell jobs (full test suites, builds, browser or 3D runs) take turns through one queue for the whole computer by themselves."
       ]
   },
   "partition-line-with-org": {
@@ -15461,7 +15461,7 @@
       "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i1.json\"}, \"tool_response\": {}}",
       "want": [
           "\"additionalContext\": \"With this many items open they are partitioned rather than worked one after another",
-          "stays with it. Show the user this work list now",
+          "take turns through one queue for the whole computer by themselves. Show the user this work list now",
           "WORK LIST  i1  RunPod gateway"
       ]
   },
@@ -26807,6 +26807,9 @@
       "start",
       "--fresh"
     ],
+    "mtime": {
+      "cfg/projects/p/fx-A.jsonl": 0
+    },
     "exit": 3,
     "want": [
       "HELD",
@@ -26818,7 +26821,7 @@
       "RESUMED",
       "STARTED"
     ],
-    "_why": "wf-audit: a run held by a live session is never taken over, even with --fresh, and no second audit starts"
+    "_why": "wf-audit: a run held by a live session is never taken over, even with --fresh, and no second audit starts. The holder's transcript is dated now (`mtime` 0): without that the copied tree kept the checkout's date, and the case failed once the checkout was older than wf-prune's hold window (found 2026-12-22, a day after it passed)."
   },
   "audit-prerelease-norecord": {
     "script": "wf-audit",
@@ -27148,5 +27151,905 @@
         ]
       }
     }
+  },
+  "cpu-share-applied": {
+    "_why": "THE MEASURED MACHINE, 2026-12-21: 32 threads, 16 cores, SMT siblings N and N+16, where one session's shell jobs ran a load of 68 (issues i4, i6). With no other session pinned, the session that owns the hook takes the first of three 8-thread groups cut from whole cores in the first three quarters of the machine, so threads 12-15 and 28-31 stay the user's. The share and the niceness go on the owner and every process below it, parents first, and the session is told its share in one line. Planted defects: splitting SMT siblings (GROUPS 0-7), and taking the groups from the whole machine (a fourth group 12-15,28-31).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7100/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT apply",
+      "THREADS 32",
+      "OWNER 1000",
+      "GROUPS 0-3,16-19 | 4-7,20-23 | 8-11,24-27\n",
+      "BUSY 0.0 0.0 0.0",
+      "SESSIONS 0 0 0",
+      "SHARE 0-3,16-19",
+      "APPLY 1000 1100 1200 1150\n",
+      "CPU SHARE  This session runs on 8 of this machine's 32 CPU threads (0-3,16-19), shared by every agent and command it starts: give no command more than 8 workers."
+    ],
+    "not": [
+      "Traceback",
+      "12-15"
+    ]
+  },
+  "cpu-share-foreign-untouched": {
+    "_why": "NOTHING OUTSIDE THE OWNER'S TREE IS EVER WRITTEN, and inside it nothing someone else set. Another live session (claude 7001 and its MCP server 7002) and a browser the user started (firefox 7100) are not below the owner; a process below it run by another user (1300, a sudo) and one the user already confined with taskset (1400, CPUs 0-1) are below it and are left as they are. Planted defect: targeting every process of the user.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7100/status",
+      "proc/1400/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT apply",
+      "APPLY 1000 1100 1200 1150\n"
+    ],
+    "not": [
+      "Traceback",
+      "7001",
+      "7002",
+      "7100",
+      "1300",
+      "1400"
+    ]
+  },
+  "cpu-share-already-restricted": {
+    "_why": "SESSIONSTART FIRES AGAIN on resume, clear and compact. An owner already confined to fewer CPUs than the process that started it, here the second group from an earlier start, is left as it is: nothing is applied and the line names the share it already has. The user's own taskset reads the same way. Planted defect: re-placing a confined owner.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT restricted",
+      "SHARE 4-7,20-23",
+      "CPU SHARE  This session runs on 8 of this machine's 32 CPU threads (4-7,20-23), shared by every agent and command it starts: give no command more than 8 workers."
+    ],
+    "not": [
+      "Traceback",
+      "APPLY",
+      "SHARE 0-3,16-19"
+    ]
+  },
+  "cpu-share-nested-claude": {
+    "_why": "A CLAUDE STARTED INSIDE A SESSION KEEPS THE SHARE IT INHERITED. Its shell 600 sits under the outer session 590, pinned to the third group; the nested session is left there and told its share. Planted defect: dropping the nested test, which places it again inside its parent's group.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/590/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT nested",
+      "SHARE 8-11,24-27",
+      "CPU SHARE  This session runs on 8 of this machine's 32 CPU threads (8-11,24-27), shared by every agent and command it starts: give no command more than 8 workers."
+    ],
+    "not": [
+      "Traceback",
+      "APPLY"
+    ]
+  },
+  "cpu-share-off": {
+    "_why": "THE USER TURNS IT OFF with WORKFORCE_CPU_SHARE=off in the env of settings.json, the WORKFORCE_DESIGN_GUARD pattern. Nothing is read, nothing applied, no niceness, nothing said.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": "off"
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT off",
+      "(no line)"
+    ],
+    "not": [
+      "Traceback",
+      "APPLY",
+      "CPU SHARE"
+    ]
+  },
+  "cpu-share-size-setting": {
+    "_why": "THE USER SIZES IT in threads: WORKFORCE_CPU_SHARE=6 on the 32-thread machine is three whole cores with their siblings, and the first three quarters of the cores hold four such groups. Planted defect: ignoring the setting (GROUPS of 8).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": "6"
+    },
+    "exit": 0,
+    "want": [
+      "GROUPS 0-2,16-18 | 3-5,19-21 | 6-8,22-24 | 9-11,25-27\n",
+      "SHARE 0-2,16-18",
+      "runs on 6 of this machine's 32 CPU threads"
+    ],
+    "not": [
+      "Traceback",
+      "GROUPS 0-3,16-19"
+    ]
+  },
+  "cpu-share-small-server": {
+    "_why": "A LIVE SERVER WITH TWO CORES (issue i6): the session takes the first core with its sibling and the second core is left to the site (nginx 900, another user, untouched). The first draft of this change left a machine of 4 threads alone entirely. Planted defect: a pool with no core held back (SHARE 0-3).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT apply",
+      "THREADS 4",
+      "GROUPS 0,2\n",
+      "SHARE 0,2",
+      "APPLY 1000 1100 1200\n",
+      "runs on 2 of this machine's 4 CPU threads (0,2)"
+    ],
+    "not": [
+      "Traceback",
+      "900",
+      "SHARE 0-3"
+    ]
+  },
+  "cpu-share-one-core": {
+    "_why": "ONE CORE CANNOT BE SPLIT: no group, no affinity change and no line, but the session's tree is still lowered to nice 5 so whatever else the machine runs wins (verdict nice). Planted defect: a group of the whole core.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT nice",
+      "APPLY 1000 1200\n",
+      "(no line)"
+    ],
+    "not": [
+      "Traceback",
+      "SHARE",
+      "CPU SHARE"
+    ]
+  },
+  "cpu-share-container-cpuset": {
+    "_why": "A CPUSET IS KEPT (issue i6): the shell that started claude may use CPUs 0-7 only, as in a container or a cgroup cpuset, on the 32-thread machine. The session's CPUs come from that affinity, not from every online CPU: eight one-thread cores, a 4-thread group from the first six, CPUs 6-7 left free. Planted defect: building from /sys online (GROUPS 0-3,16-19).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT apply",
+      "THREADS 8",
+      "GROUPS 0-3\n",
+      "SHARE 0-3",
+      "runs on 4 of this machine's 8 CPU threads (0-3)"
+    ],
+    "not": [
+      "Traceback",
+      "16-19"
+    ]
+  },
+  "cpu-share-busy-not-count": {
+    "_why": "THE GROUP IS CHOSEN BY HOW BUSY ITS SESSIONS ARE, not how many there are (issue i6: ten live sessions, mostly idle). Group 0 holds five idle sessions; group 1 two sessions each running 3 CPUs of tests; group 2 one such session. The new session takes group 0. Planted defect: choosing by session count (group 2).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7011/status",
+      "proc/7012/status",
+      "proc/7021/status",
+      "proc/7022/status",
+      "proc/7031/status",
+      "proc/7032/status",
+      "proc/7041/status",
+      "proc/7042/status",
+      "proc/7101/status",
+      "proc/7102/status",
+      "proc/7111/status",
+      "proc/7112/status",
+      "proc/7201/status",
+      "proc/7202/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "BUSY 0.0 6.0 3.0",
+      "SESSIONS 5 2 1",
+      "SHARE 0-3,16-19",
+      "CPU SHARE  This session runs on 8 of this machine's 32 CPU threads (0-3,16-19), shared by every agent and command it starts: give no command more than 8 workers."
+    ],
+    "not": [
+      "Traceback",
+      "SHARE 8-11,24-27"
+    ]
+  },
+  "cpu-share-sixth-busy-session": {
+    "_why": "SIX BUSY SESSIONS ON 32 THREADS (issue i6: \"five to six sessions concurrently\"). Five busy sessions already sit two, two and one in the three groups, and six idle ones were also put in the third. The sixth busy session takes the third group, so every busy session shares a group with exactly one other: 4 of the 24 threads each, the fair part. Planted defect: choosing by session count (group 0, three busy sessions on 8 threads).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7011/status",
+      "proc/7012/status",
+      "proc/7101/status",
+      "proc/7102/status",
+      "proc/7111/status",
+      "proc/7112/status",
+      "proc/7201/status",
+      "proc/7202/status",
+      "proc/7301/status",
+      "proc/7302/status",
+      "proc/7311/status",
+      "proc/7312/status",
+      "proc/7321/status",
+      "proc/7322/status",
+      "proc/7331/status",
+      "proc/7332/status",
+      "proc/7341/status",
+      "proc/7342/status",
+      "proc/7351/status",
+      "proc/7352/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "BUSY 8.0 8.0 4.0",
+      "SESSIONS 2 2 7",
+      "SHARE 8-11,24-27"
+    ],
+    "not": [
+      "Traceback",
+      "SHARE 0-3,16-19"
+    ]
+  },
+  "cpu-share-other-users-claude": {
+    "_why": "ANOTHER USER'S PROCESS NAMED `claude` STEERS NOTHING. The tree of cpu-share-rebalance-moves with the two busy sessions in this one's group owned by someone else: they weigh nothing, so it stays. Planted defect: counting every uid (move).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--rebalance"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7101/status",
+      "proc/7102/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT stay",
+      "BUSY 0.0 2.0 0.0"
+    ],
+    "not": [
+      "Traceback",
+      "APPLY",
+      "move"
+    ]
+  },
+  "cpu-share-rebalance-moves": {
+    "_why": "A PLACED SESSION FOLLOWS THE LOAD at its next message. It sits in group 0 with two other sessions each running 3 CPUs; group 2 is idle. It moves there, with every process below it. Planted defect: never moving (stays).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--rebalance"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7011/status",
+      "proc/7012/status",
+      "proc/7101/status",
+      "proc/7102/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT move",
+      "BUSY 6.0 2.0 0.0",
+      "SHARE 8-11,24-27",
+      "APPLY 1000 1100 1200 1150\n"
+    ],
+    "not": [
+      "Traceback",
+      "7001",
+      "7002",
+      "7101"
+    ]
+  },
+  "cpu-share-rebalance-stays": {
+    "_why": "NO MOVE FOR LESS THAN A CPU'S DIFFERENCE, so sessions do not chase each other. The other session in group 0 uses 0.8 CPU, the other groups none. Planted defect: dropping the margin (move).",
+    "script": "wf-cpu-share",
+    "args": [
+      "--rebalance"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT stay",
+      "BUSY 0.8 0.0 0.0"
+    ],
+    "not": [
+      "Traceback",
+      "APPLY",
+      "move"
+    ]
+  },
+  "cpu-share-rebalance-unplaced": {
+    "_why": "A SESSION THIS NEVER PLACED IS NEVER MOVED: an owner on every CPU (a live session from before the update, or one whose start was a hand run) is left alone however busy the others are. Planted defect: dropping the placed test.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--rebalance"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7011/status",
+      "proc/7012/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT unplaced",
+      "(no line)"
+    ],
+    "not": [
+      "Traceback",
+      "APPLY",
+      "SHARE"
+    ]
+  },
+  "cpu-share-not-the-named-claude": {
+    "_why": "THE OWNER MUST BE THE CLAUDE THE HOST NAMES. CLAUDE_PID says 7001, and the hook's nearest claude is 1000, so no session is confined: a hook that cannot tell which session it serves does nothing. Planted defect: ignoring CLAUDE_PID.",
+    "script": "wf-cpu-share",
+    "args": [
+      "--plan"
+    ],
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status",
+      "proc/601/status",
+      "proc/7001/status",
+      "proc/7002/status",
+      "proc/7100/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "7001",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "VERDICT no-owner",
+      "(no line)"
+    ],
+    "not": [
+      "Traceback",
+      "APPLY"
+    ]
+  },
+  "heal-cpu-share-at-session-start": {
+    "_why": "THE WIRING: wf-heal, the SessionStart hook every install already registers, applies the share and tells the model its one line as additionalContext. The seam tree's proc/self stands in for the hook; CLAUDE_ENV_FILE, which the host gives SessionStart hooks alone (measured on 2.1.354), is set. On 1.116.0 wf-heal said nothing about the CPU.",
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": "${TREE}/env-file",
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [
+      "\"hookEventName\": \"SessionStart\"",
+      "\"additionalContext\": \"CPU SHARE  This session runs on 8 of this machine's 32 CPU threads (0-3,16-19), shared by every agent and command it starts: give no command more than 8 workers."
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "heal-cpu-share-not-from-a-hand-run": {
+    "_why": "A HAND RUN NEVER CONFINES A SESSION. The same tree and payload with no CLAUDE_ENV_FILE, which is how wf-heal looks when a Bash call, a test harness or a person feeds it a SessionStart payload from inside a live session: CLAUDE_PID is set there too, so it is the absent CLAUDE_ENV_FILE that keeps that session's affinity unchanged. Planted defect: dropping the CLAUDE_ENV_FILE test.",
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+    "subst": [
+      "proc/500/status",
+      "proc/600/status",
+      "proc/1000/status",
+      "proc/1100/status",
+      "proc/1150/status",
+      "proc/1200/status"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_SYS_ROOT": "${TREE}/sys",
+      "CLAUDE_PID": "1000",
+      "CLAUDE_ENV_FILE": null,
+      "WORKFORCE_CPU_SHARE": null
+    },
+    "exit": 0,
+    "want": [],
+    "not": [
+      "Traceback",
+      "CPU SHARE"
+    ]
+  },
+  "heavy-detect-suite": {
+    "_why": "A WHOLE SUITE IS HEAVY, however it is wrapped: `cd`, `timeout`, `npx`, a worker count and a pipe. The incident's 350 test runs passed --maxWorkers=3..6 each and still added up past the machine. Planted defect: vitest dropped from the runners.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && timeout 600 npx vitest run --maxWorkers=4 2>&1 | tail -20",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY test: a `vitest` test suite"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-detect-package-script": {
+    "_why": "A PACKAGE SCRIPT IS READ, not guessed from its name: `npm run e2e` runs the `e2e` script of the package.json in the directory the command changed to, and that is a playwright suite. Planted defect: package.json not read.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj; npm run e2e",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY test: `npm run e2e` runs a `playwright` test suite"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-detect-node-imports-browser": {
+    "_why": "THE INCIDENT'S COMMONEST HEAVY JOB: a small node script whose browser launch sits in a module it imports. shoot.mjs names no browser; drive.mjs, imported relative to it, spawns a headless chromium with a debugging port. Planted defect: direct relative imports not followed.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && PORT=5400 timeout 120 node tools/shoot.mjs harbor </dev/null",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node shoot.mjs` launches a browser"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-detect-heredoc-script": {
+    "_why": "A SCRIPT WRITTEN AND RUN IN ONE COMMAND is not on disk when the hook reads the command, so its heredoc is read instead, matched to the run by the file it is written to. Planted defect: heredoc bodies not read.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "S=/tmp/wf-heavy-fixture; mkdir -p $S; cat > $S/look.mjs <<'E'\nimport { chromium } from 'playwright';\nconst b = await chromium.launch();\nE\ntimeout 90 node $S/look.mjs quay",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node` runs a script this command writes, which launches a browser"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-detect-detached-suite": {
+    "_why": "A SUITE DETACHED INTO A SUBSHELL is still a suite, and the file its output is redirected to is not a named test file. Planted defect: a redirection target counted as one test file, which made this light.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "(nohup npx vitest run --maxWorkers=5 > /tmp/s/vitest.log 2>&1 </dev/null &)",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY test: a `vitest` test suite"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-one-test-file-given-long": {
+    "_why": "ONE TEST FILE GIVEN A LONG TIME IS A LONG JOB: a balance run of one file under `timeout 500` held the CPU for minutes in the incident. Planted defect: every single named file read as light.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "timeout 500 npx vitest run test/balance.test.ts",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY test: one test file given more than 120 s"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-light-one-test-file": {
+    "_why": "ONE NAMED TEST FILE IS LIGHT: a quick check of the file just changed does not wait behind a suite. Planted defect: every vitest run read as heavy.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "npx vitest run test/map.test.ts 2>&1 | tail -30",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
+  "heavy-light-typecheck-and-dev-server": {
+    "_why": "A TYPECHECK AND A DEV SERVER ARE LIGHT: `tsc --noEmit` is short and single-threaded, and `npm run dev` runs `vite`, a server that would hold the slot for hours. Planted defect: package scripts judged by name only, or `vite` alone read as a build.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && npx tsc --noEmit && npm run dev",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
+  "heavy-light-heredoc-not-run": {
+    "_why": "TEXT THAT ONLY NAMES A BROWSER IS NOT A LAUNCH: a heredoc written to a file that is never run, and a python edit script, are light. The first replay over the incident caught 29 such edits (`cat > road.js` holding a three.js import, python scripts editing JS). Planted defect: every heredoc body read as the run script.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cat > notes.md <<'E'\nimport { chromium } from 'playwright';\nE\npython3 - <<'E'\nprint(open('notes.md').read())\nE",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
+  "heavy-light-waits-on-a-suite": {
+    "_why": "A COMMAND THAT WAITS ON OR SEARCHES FOR A SUITE runs none: the suite's name is quoted text, not a program. Planted defect: names matched anywhere in the command.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "P=$(pgrep -f \"vitest run\" | head -1); timeout 590 tail --pid=$P -f /dev/null; grep -rn \"npm test\" docs | head",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
+  "heavy-light-plain-node-script": {
+    "_why": "A NODE SCRIPT THAT LAUNCHES NOTHING IS LIGHT: 479 of the incident's `node x.mjs` calls were scripts like this one. Planted defect: every node script read as heavy.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && node tools/count.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
+  "heavy-release-with-no-lane": {
+    "_why": "THE RELEASE HOOK FAILS OPEN AND SILENT: a PostToolUse on Bash with no lane on disk writes nothing, creates no lane and exits 0, so it costs a light call one stat. Planted defect: the release creating the lane.",
+    "script": "wf-heavy",
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"tool_use_id\": \"toolu_fixture1\", \"tool_input\": {\"command\": \"npm test\"}, \"tool_response\": {\"stdout\": \"\"}}",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null
+    },
+    "exit": 0,
+    "want": [],
+    "not": [
+      "Traceback",
+      "{"
+    ],
+    "after": {
+      "lane": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-detect-verbose-pytest": {
+    "_why": "A VERBOSE FLAG IS NOT A VERSION FLAG: `pytest -v` runs the whole suite, and so does `jest -w 4`, whose `-w` is a worker count. Planted defect: `-v` or `-w` read as light.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && python3 -m pytest -v tests/",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY test: `python3 -m pytest`"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
+  },
+  "heavy-detect-build-mode-dev": {
+    "_why": "A BUILD FOR A DEV MODE IS STILL A BUILD: `dev`, `serve`, `watch` and `preview` make a command light only as its first word. Planted defect: those words read as light anywhere in the first three arguments.",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && npx vite build --mode dev",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY build: `vite build`"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
   }
 }

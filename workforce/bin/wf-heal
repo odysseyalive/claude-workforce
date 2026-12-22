@@ -20,6 +20,10 @@ WHAT IT SAYS (`due_line`): in a project with an org chart, one `AUDIT DUE` line 
 when `wf-due` last found audit work, read from a cache under the personal config root and
 refreshed in a detached `wf-heal --due-refresh --root <dir>`, which can also be run by hand.
 
+WHAT IT CONFINES (`cpu_share`): on Linux, the Claude process that owns this hook and every
+process below it to one share of the CPU at nice 5, through `wf-cpu-share`, and tells the session its
+share on one line of model context. `WORKFORCE_CPU_SHARE` sizes it or turns it off.
+
 WHERE IT CAME FROM. This is the `SessionStart` half of `wf-commitments`, which kept a
 per-project list of what a turn said it would do and read it back at the next session.
 User, 2026-10-14: "Retire it, fold in". The list never closed an item and filled with
@@ -1272,6 +1276,17 @@ def _due_cli(argv):
     return 0
 
 
+def cpu_share():
+    """This session's CPU share applied, and the line telling the model, or "". Linux only, so
+    no other host pays the import; `wf-cpu-share` itself never raises."""
+    if not sys.platform.startswith("linux"):
+        return ""
+    try:
+        return _sibling("wf-cpu-share").session_start()
+    except Exception:                                    # noqa: BLE001 — never fail the start
+        return ""
+
+
 def main():
     # The refresh CLI only when asked for by name: any other argument is the hook as before,
     # which exits 0 whatever it is given.
@@ -1295,6 +1310,7 @@ def main():
     if root:
         work_ignore(root)
     jobs = jobs_context(root, payload.get("session_id")) if root else ""
+    share = cpu_share()
     # After every write above, so the key it stamps is the state this session starts in.
     due = due_line(root) if root else ""
     # ONE OBJECT, `systemMessage` FIRST: the heal and the AUDIT DUE line are the user's to
@@ -1304,9 +1320,10 @@ def main():
     said = "\n".join(x for x in (healed, due) if x)
     if said:
         out["systemMessage"] = said
-    if jobs:
+    context = "\n".join(x for x in (jobs, share) if x)
+    if context:
         out["hookSpecificOutput"] = {"hookEventName": "SessionStart",
-                                     "additionalContext": jobs}
+                                     "additionalContext": context}
     if out:
         print(json.dumps(out))
     return 0

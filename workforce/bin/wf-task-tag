@@ -717,16 +717,33 @@ def stall_line(payload):
             for r in roots if r):
         return ""
     try:
-        import importlib.machinery
-        import importlib.util
-        sys.dont_write_bytecode = True
-        spec = importlib.util.spec_from_loader(
-            "wf_bg_watch", importlib.machinery.SourceFileLoader("wf_bg_watch", path))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod.pending(payload)
+        return _sibling_module(path).pending(payload)
     except Exception:
         return ""
+
+
+def _sibling_module(path):
+    """A sibling script loaded as a module, with no bytecode left in the shipped directory."""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    name = os.path.basename(path).replace("-", "_")
+    spec = importlib.util.spec_from_loader(
+        name, importlib.machinery.SourceFileLoader(name, path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def cpu_rebalance():
+    """`wf-cpu-share.rebalance` for the session this hook serves; nothing off Linux."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wf-cpu-share")
+    if not sys.platform.startswith("linux") or not os.path.isfile(path):
+        return
+    try:
+        _sibling_module(path).rebalance()
+    except Exception:
+        pass
 
 
 # `hearing` named `workforce/changes/` as its record until 2026-11-10. That is this
@@ -3560,13 +3577,20 @@ AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged
 # frees the session hears it too. Who each subagent is stays the dispatch line's to say:
 # `DISPATCH_LINE` where there is an org, `DISPATCH_NO_ORG` where there is none.
 # ADVISORY, NEVER A GATE, for the reason the checklist display gives (ef16aca).
+# THE LAST SENTENCE, issue i6 (2026-12-22): this line was said many times in the session
+# that overheated the machine, and the user found "it was the shell scripts and not the agents".
+# So it says the agents still overlap and the heavy jobs queue on their own (`wf-heavy`), and
+# asks nothing of the agents.
 PARTITION_MIN = 3
 PARTITION_LINE = ("With this many items open they are partitioned rather than worked one "
                   "after another: grouped by the files or areas they touch, the groups that "
                   "share no file go to parallel background subagents now, each told which "
                   "files it owns and to stay out of the rest, or each in its own worktree when "
                   "they edit the same checkout; only groups that overlap wait, one small item "
-                  "can be done inline, and an item an agent already holds stays with it.")
+                  "can be done inline, and an item an agent already holds stays with it. "
+                  "Agents overlap freely: heavy shell jobs (full test suites, builds, browser "
+                  "or 3D runs) take turns through one queue for the whole computer by "
+                  "themselves.")
 # THE LAST TURN IGNORED THE PARTITION LINE, said back to the model at the next submit, ahead
 # of the line itself. `wf-widen.worked_inline` decides it at Stop and leaves the mark under
 # `INLINE_KEY` on the ledger; the Stop after this one rewrites or clears it. MEASURED
@@ -4986,6 +5010,12 @@ def main():
                 x for x in (USER_WORDS, CLEANUP_RULE, TASK_SCOPE_RULE, _dir_line) if x),
         }}))
         return 0
+
+    # THE CPU SHARE FOLLOWS THE LOAD (issue i6): a session `wf-cpu-share` placed in a group whose
+    # other sessions are clearly busier than another group's moves there before its turn
+    # starts. Linux only; silent; a failure changes nothing.
+    if payload.get("hook_event_name") == "UserPromptSubmit":
+        cpu_rebalance()
 
     # A PEER SESSION'S REQUEST IS READ AS ITS BODY FROM HERE ON (`peer_request`), so every
     # gate below — `opens_issue`, `classify`, `count_asks`, the checklist and the issue — sees
