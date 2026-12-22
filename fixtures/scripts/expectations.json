@@ -26994,5 +26994,159 @@
       "Traceback"
     ],
     "_why": "wf-prune keeps an unfinished audit run whole, so it can be continued"
+  },
+  "issues-closed-issue-reopens-when-its-list-gains-open-work": {
+    "_why": "MEASURED 2026-12-21 in this repository's session 2ecfe6cb: i1's items were all done, so its Stop closed it; the same message's list then gained five builds the user picked, and the next submit landed them on the closed i1, where carry_forward and judge_ledger, which read open issues only, never showed them again. Here i1 closes at its Stop, its list then gains one open item, and the next message's submit must reopen i1 and carry that item. Fails on the 1.115.0 wf-task-tag: i1 stays closed holding the open item, and the carried list is empty.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please evaluate this project, and especially the audit, and tell me which improvements you would make and why.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Evaluate the project\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"Stop\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"Here is the evaluation, with the five improvements I would make and why.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Evaluate the project\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}, {\"ask\": \"build the length fix\", \"status\": \"open\"}], \"carried\": []}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please also have a look at the unrelated readme wording and tell me what you think of its first paragraph.\"}",
+    "exit": 0,
+    "want": [
+      "issue i2",
+      "holds 1 still-open item(s) from this session's earlier issues"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-asks.s1.i2.json": {
+        "want": [
+          "\"carried\": [{\"issue\": \"i1\", \"ask\": \"build the length fix\", \"status\": \"open\"}]"
+        ]
+      },
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"open\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}, {\"ask\": \"build the length fix\", \"status\": \"open\"}]"
+        ],
+        "not": [
+          "\"closed_at\""
+        ]
+      }
+    }
+  },
+  "issues-closed-issue-reopens-at-the-mid-turn-display": {
+    "_why": "THE SAME DEFECT, CAUGHT WHEN THE LIST IS WRITTEN rather than at the next message. sync_list landed a list mid-turn only onto an open issue, so an item added after the Stop that closed i1 waited for the next submit. Here i1 closes at its Stop, its list gains one open item, and the PostToolUse display of that list must reopen i1 at once, with no further submit: the ledger holds i1 open with both items and the index counts 1 open. Fails on the 1.115.0 wf-task-tag: i1 stays closed and the index has no row for it.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please evaluate this project, and especially the audit, and tell me which improvements you would make and why.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Evaluate the project\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"Stop\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"Here is the evaluation, with the five improvements I would make and why.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Evaluate the project\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}, {\"ask\": \"build the length fix\", \"status\": \"open\"}], \"carried\": []}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-turn-budget",
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i1.json\"}, \"tool_response\": {}}",
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"open\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}, {\"ask\": \"build the length fix\", \"status\": \"open\"}]"
+        ],
+        "not": [
+          "\"closed_at\""
+        ]
+      },
+      ".claude/workforce/issues/index.json": {
+        "want": [
+          "\"id\": \"i1\"",
+          "\"items_open\": 1"
+        ]
+      }
+    }
+  },
+  "issues-closed-issue-stale-open-row-stays-closed": {
+    "_why": "A STALE ROW CANNOT REOPEN FINISHED WORK. The reopen in absorb_items is for an item the closed issue has not finished; a list row saying open against an item the issue already finished is older than the mark that finished it, so the item keeps its finished status and nothing reopens. Here i1 closes at its Stop with its one item answered, the list is then rewritten with that item open, and both the PostToolUse display and the next submit must leave i1 closed, its item answered, and carry nothing.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please evaluate this project, and especially the audit, and tell me which improvements you would make and why.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Evaluate the project\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-widen",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"Stop\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"Here is the evaluation, with the five improvements I would make and why.\"}"
+      },
+      {
+        "path_from": 0,
+        "path_rx": "/[^\\s\"]*wf-asks\\.[A-Za-z0-9_.-]+?\\.json",
+        "write": "{\"title\": \"Evaluate the project\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"open\"}], \"carried\": []}"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i1.json\"}, \"tool_response\": {}}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please also have a look at the unrelated readme wording and tell me what you think of its first paragraph.\"}",
+    "exit": 0,
+    "want": [
+      "issue i2"
+    ],
+    "not": [
+      "Traceback",
+      "still-open item(s)"
+    ],
+    "after": {
+      "wf-asks.s1.i2.json": {
+        "want": [
+          "\"carried\": []"
+        ]
+      },
+      ".claude/workforce/issues/s1.json": {
+        "want": [
+          "\"state\": \"closed\", \"items\": [{\"ask\": \"evaluate the project\", \"status\": \"answered\"}]"
+        ],
+        "not": [
+          "{\"ask\": \"evaluate the project\", \"status\": \"open\"}"
+        ]
+      }
+    }
   }
 }

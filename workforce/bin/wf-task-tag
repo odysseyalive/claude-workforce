@@ -2052,6 +2052,16 @@ def absorb_items(led, issue_id, items, title=""):
     no items has no live view to replace it with, and erasing it here would make the turn
     after `/agenda today` forget what that turn was working on. Items the session DID write
     replace it, because they say the same thing better.
+
+    A CLOSED ISSUE WHOSE LIST GAINS OPEN WORK IS REOPENED. MEASURED 2026-12-21 in this
+    repository's session `2ecfe6cb`: i1's items were all done, so its Stop closed it; the
+    same message's list then gained five builds the user picked, the next submit landed them
+    on the closed i1, and `carry_forward` and `judge_ledger`, which read `open_issues` only,
+    never showed them again. A list that leaves an item the session wrote open now reopens
+    its issue (`reopen_issue`). AND A STALE ROW CANNOT DO IT: on a closed issue an item already
+    finished keeps its finished status when the list says otherwise, because that row is
+    older than the mark that finished it (`absorb_carried`'s rule), so only an item the
+    issue has not finished can reopen it.
     """
     if not issue_id:
         return
@@ -2080,10 +2090,15 @@ def absorb_items(led, issue_id, items, title=""):
     # the issue's own fallback items marked so, and only a mark matching one still there is
     # kept, so no item the session wrote can make itself the hook's.
     fallbacks = {i["ask"] for i in issue_items(own) if i.get("fallback") is True}
+    closed = own.get("state") == "closed"
+    finished = {i["ask"]: i["status"] for i in issue_items(own) if item_done(i)} \
+        if closed else {}
     mine = []
     for it in items:
         row = {"ask": it["ask"],
                "status": it["status"] if isinstance(it.get("status"), str) else "open"}
+        if it["ask"] in finished and not item_done(row):
+            row["status"] = finished[it["ask"]]
         if it.get("fallback") is True and it["ask"] in fallbacks:
             row["fallback"] = True
         link = it.get("issue")
@@ -2095,6 +2110,12 @@ def absorb_items(led, issue_id, items, title=""):
         own["title"] = title
     if mine and own.pop("merged", None):
         reopen_issue(own, None)
+    # ONLY AN ITEM THE SESSION WROTE REOPENS, which is `judge_issue`'s rule: an issue closes
+    # with every `session_items` entry done, so an open fallback handed back on a
+    # continuation's list is not new work and never reopens it.
+    if own.get("state") == "closed" and any(
+            not item_done(r) and r.get("fallback") is not True for r in mine):
+        reopen_issue(own)
     if not mine and any(i.get("fallback") is True for i in issue_items(own)):
         return
     # AN EMPTY LIST NEVER ERASES ITEMS THE SESSION WROTE. MEASURED 2026-10-28, mutze session
@@ -3670,7 +3691,7 @@ def checklist_display(payload):
 
 def sync_list(at, iid, cl):
     """Land the list's items and titles on the ledger NOW, when they differ from it, and
-    return the ledger. Only onto issue `iid` while it is open.
+    return the ledger. Only onto issue `iid`, open or closed.
 
     WHAT THE SESSION WROTE MID-TURN WAS ON DISK ONLY IN THE SCRATCHPAD UNTIL THE STOP.
     MEASURED 2026-11-23 in odyssey-alive `6d306850`: i15's title, its split items and an item
@@ -3681,10 +3702,15 @@ def sync_list(at, iid, cl):
     the ledger says what the user was just shown. Nothing is judged or closed here: that
     stays the Stop's, so the issue an agent spawned next is linked to does not move.
     Written only when something changed, since a spawn's `SubagentStart` writes this file
-    too."""
+    too.
+
+    A CLOSED ISSUE IS NOT SKIPPED. An issue its Stop closed whose list then gains an open
+    item is reopened here, at once (`absorb_items`), rather than at the next submit; a list
+    that leaves every item finished changes nothing on it. MEASURED 2026-12-21 in this
+    repository's session `2ecfe6cb`: five builds added to closed i1's list were never shown."""
     led = load_ledger(at)
     if not iid or not isinstance(cl, dict) or not any(
-            i.get("id") == iid for i in open_issues(led)):
+            isinstance(i, dict) and i.get("id") == iid for i in led.get("issues", [])):
         return led
     before = json.dumps(led, sort_keys=True)
     absorb_items(led, iid, checklist_items(cl), checklist_title(cl))
