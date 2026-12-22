@@ -51,7 +51,7 @@ it. Both were found the same way: copy one real project, run the command, read t
 
 ```bash
 bin/corpus snapshot /path/to/project   # copies its .claude/ (+ CLAUDE.md) into corpus/<name>/
-bin/corpus list                        # snapshots, and the 27 cases with their citations
+bin/corpus list                        # snapshots, and the 26 cases: each cites a file, and the lines naming its script now
 bin/corpus run                         # every case against a throwaway copy, diffed
 bin/corpus run --case catalog-migrate  # one case
 bin/corpus run --accept                # re-record the goldens

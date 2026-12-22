@@ -2,7 +2,8 @@
 """corpus — run this distribution's read-only scripts against a REAL customized org.
 
     bin/corpus snapshot <project-dir>...   copy each project's .claude/ (+ CLAUDE.md) in
-    bin/corpus list                        what is snapshotted, and when
+    bin/corpus list                        what is snapshotted, and when; every case, with the
+                                           lines of its cited file that name its script
     bin/corpus run [name ...]              run every case, diff against the goldens
     bin/corpus run --accept                re-record the goldens instead of diffing
     bin/corpus run --quiet                 one line unless something fails
@@ -34,11 +35,15 @@ throwaway tree, runs everything against the COPY, and removes it in a `finally` 
 traceback, a failing case and a Ctrl-C all still clean up. The real project is never an
 argument to any case.
 
-THE CASES ARE DERIVED, NOT INVENTED. Every row in `CASES` cites the line of
-`references/procedures/audit/*.md` or `references/audit-setup.md` where the audit makes that
-call in display mode. `bin/check` re-read each citation until it was retired on 2026-10-14,
-so a procedure that stopped making a call, or renamed its script, failed this list. Nothing
-re-reads them now: `bin/corpus list` prints each citation, and checking it is by hand.
+THE CASES ARE DERIVED, NOT INVENTED. Every row in `CASES` cites the file of
+`references/procedures/audit/*.md`, `references/procedures/verify.md` or
+`references/audit-setup.md` where the audit makes that call. A citation is a FILE, not a line:
+measured 2026-12-21, 11 of the 26 line citations had gone stale as the procedures grew, and a
+renumbered list goes stale again with the next edit. `bin/corpus list` finds and prints the
+lines of that file that name the script now, or `NOT NAMED` when none does; a case reading
+`NOT NAMED` cites a procedure that stopped making the call, which is the case to re-cite or
+drop. It is read by hand: `bin/check` re-read the citations until it was retired on
+2026-10-14, and nothing here is a gate.
 """
 
 import argparse
@@ -59,74 +64,76 @@ TREE, GOLDEN, PROV = "tree", "golden", "SNAPSHOT.md"
 # display-mode: no `--execute`, no `--apply`, no `--capture`, no `--stamp`. `rc` is the exit
 # code a HEALTHY run gives — `wf-companion --objective` exits 1 on a placeholder objective by
 # design, and `wf-catalog --grep` exits 1 on no match, so "nonzero" is not the failure signal.
-# `cite` is a file:line where the audit's own procedure NAMES this script. `bin/check` read each
-# one back until it was retired on 2026-10-14, so a procedure that stopped naming a script, or
-# renamed it, failed there rather than leaving this list measuring one author's memory of the
-# audit. Nothing reads them back now. Where the audit only ever calls a
-# script in write mode — `wf-permissions --apply`, `wf-settings-apply --execute` — the citation is
-# that line and the case still runs the DISPLAY form, because a display run is the only form it is
-# safe to point at a snapshot. `wf-ledger` was dropped for the opposite reason: no audit procedure
-# names it, so a case for it would have been this file inventing a step.
+# `cite` is the file where the audit's own procedure NAMES this script, and `bin/corpus list`
+# prints the lines that name it there now (`named_lines`), so this list never measures one
+# author's memory of the audit. A file, not a line, because line citations went stale (the
+# header says how many). Where the audit only ever calls a script in write mode —
+# `wf-permissions --apply`, `wf-settings-apply --execute` — the citation is that file and the
+# case still runs the DISPLAY form, because a display run is the only form it is safe to point
+# at a snapshot. `wf-ledger` was dropped for the opposite reason: no audit procedure names it,
+# so a case for it would have been this file inventing a step. `wf-live` is named by
+# `procedures/verify.md` § The liveness registry, which the audit runs in Step 6's `verify` slot
+# (`procedures/audit/step-6-execute.md`, Contract), so its case cites that file.
 CASES = [
     ("census",              "wf-census",       ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-1-survey.md:10"),
+     "workforce/references/procedures/audit/step-1-survey.md"),
     ("census-json",         "wf-census",       ["--root", "<TREE>", "--json",
                                                 "<TREE>/.claude/workforce/census.json"], (0, 1),
-     "workforce/references/procedures/audit/step-1b-census.md:12"),
+     "workforce/references/procedures/audit/step-1b-census.md"),
     ("context",             "wf-context",      ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-1-survey.md:10"),
+     "workforce/references/procedures/audit/step-1-survey.md"),
     ("claude-md",           "wf-claude-md",    ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-1-survey.md:10"),
+     "workforce/references/procedures/audit/step-1-survey.md"),
     ("claude-md-evacuate",  "wf-claude-md",    ["--root", "<TREE>", "--evacuate"], (0, 1),
-     "workforce/references/procedures/audit/step-1b-census.md:70"),
+     "workforce/references/procedures/audit/step-1b-census.md"),
     ("remainder-dead-scripts", "wf-remainder", ["--root", "<TREE>", "--dead-scripts"], (0, 1),
-     "workforce/references/procedures/audit/step-1b-census.md:45"),
+     "workforce/references/procedures/audit/step-1b-census.md"),
     ("remainder-swept-refs", "wf-remainder",   ["--root", "<TREE>", "--swept-refs"], (0, 1),
-     "workforce/references/procedures/audit/step-6c-sweep.md:9"),
+     "workforce/references/procedures/audit/step-6c-sweep.md"),
     ("ratchet",             "wf-ratchet",      ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-1b-census.md:13"),
+     "workforce/references/procedures/audit/step-1b-census.md"),
     ("apply",               "wf-apply",        ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-1b-census.md:13"),
+     "workforce/references/procedures/audit/step-1b-census.md"),
     ("companion",           "wf-companion",    ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-1c-objective.md:10"),
+     "workforce/references/procedures/audit/step-1c-objective.md"),
     ("companion-objective", "wf-companion",    ["--root", "<TREE>", "--objective"], (0, 1),
-     "workforce/references/procedures/audit/step-1c-objective.md:29"),
+     "workforce/references/procedures/audit/step-1c-objective.md"),
     ("catalog",             "wf-catalog",      ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:34"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("catalog-json",        "wf-catalog",      ["--root", "<TREE>", "--json"], (0, 1),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:34"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("catalog-house-rules", "wf-catalog",      ["--root", "<TREE>", "--house-rules"], (0,),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:81"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("catalog-migrate",     "wf-catalog",      ["--root", "<TREE>", "--migrate"], (0, 1),
-     "workforce/references/procedures/audit/step-6-f-evaluator-retire.md:34"),
+     "workforce/references/procedures/audit/step-6-f-evaluator-retire.md"),
     # The tier-3 read every IC makes, and the one that was answering `no match` for a row
     # sitting in a file the migration had kept (`grep_sources`). One kind per case, because a
     # combined pattern would hide which layer answered.
     ("catalog-grep-text",   "wf-catalog",      ["--root", "<TREE>", "--kind", "text",
                                                 "--grep", "em-dash"], (0, 1),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:34"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     # The `image` kind was removed on 2026-11-10 with image-eval, so the second kind is `ui`.
     ("catalog-grep-ui",     "wf-catalog",      ["--root", "<TREE>", "--kind", "ui",
                                                 "--grep", "placeholder"], (0, 1),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:34"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("seed",                "wf-seed",         ["--root", "<TREE>"], (0, 3),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:81"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("stamp",               "wf-stamp",        ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:188"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("stamp-directives",    "wf-stamp",        ["--root", "<TREE>", "--directives"], (0, 1),
-     "workforce/references/procedures/audit/step-4-chain-of-command.md:188"),
+     "workforce/references/procedures/audit/step-4-chain-of-command.md"),
     ("conform",             "wf-conform",      ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-3-dispositions.md:244"),
+     "workforce/references/procedures/audit/step-3-dispositions.md"),
     ("live",                "wf-live",         ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-6-g-pin-guard-retired.md:61"),
+     "workforce/references/procedures/verify.md"),
     ("code-eval",           "wf-code-eval",    ["--root", "<TREE>"], (0, 1),
-     "workforce/references/procedures/audit/step-6-f-evaluator-retire.md:64"),
+     "workforce/references/procedures/audit/step-6-f-evaluator-retire.md"),
     ("preflight-json",      "wf-preflight",    ["--root", "<TREE>", "--json"], (0, 1),
-     "workforce/references/audit-setup.md:265"),
+     "workforce/references/audit-setup.md"),
     ("permissions",         "wf-permissions",  ["--root", "<TREE>"], (0, 1),
-     "workforce/references/audit-setup.md:1034"),
+     "workforce/references/audit-setup.md"),
     ("settings-apply",      "wf-settings-apply", ["--root", "<TREE>"], (0, 1, 2),
-     "workforce/references/audit-setup.md:1266"),
+     "workforce/references/audit-setup.md"),
 ]
 
 # A traceback is ALWAYS a failure, whatever the exit code and whatever the golden says. Both
@@ -365,7 +372,6 @@ def do_list():
     names = snapshots()
     if not names:
         print("no snapshots. `bin/corpus snapshot <project-dir>` records one.")
-        return 0
     for n in names:
         prov = os.path.join(CORPUS, n, PROV)
         head = ""
@@ -376,12 +382,27 @@ def do_list():
         golden = os.path.join(CORPUS, n, GOLDEN)
         g = len(os.listdir(golden)) if os.path.isdir(golden) else 0
         print("  %-24s %2d golden(s)  %s" % (n, g, head))
-    print("\n%d case(s), each citing where the audit makes the call:" % len(CASES))
+    print("\n%d case(s), each citing the file where the audit makes the call, and the lines "
+          "of it that name the script now:" % len(CASES))
     for label, script, cargs, rc, cite in CASES:
-        print("  %-24s %-18s %-34s rc%s  %s"
+        lines = named_lines(cite, script)
+        print("  %-24s %-18s %-34s rc%s  %s%s"
               % (label, script, " ".join(a for a in cargs if a != "--root"),
-                 "/".join(str(x) for x in rc), cite))
+                 "/".join(str(x) for x in rc), cite,
+                 ":" + ",".join(map(str, lines)) if lines else "  NOT NAMED"))
     return 0
+
+
+def named_lines(cite, script):
+    """The 1-based lines of `cite` (a path under ROOT) that name `script` as a whole word, so
+    `wf-catalog` is not read inside a longer name. [] when none does or the file is gone, which
+    `do_list` prints as NOT NAMED."""
+    rx = re.compile(r"(?<![\w-])%s(?![\w-])" % re.escape(script))
+    try:
+        with open(os.path.join(ROOT, cite), encoding="utf-8") as fh:
+            return [n for n, line in enumerate(fh, 1) if rx.search(line)]
+    except OSError:
+        return []
 
 
 def build_install():
@@ -533,7 +554,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("snapshot", help="copy a project's .claude/ into corpus/")
     s.add_argument("project", nargs="+")
-    sub.add_parser("list", help="what is snapshotted")
+    sub.add_parser("list", help="what is snapshotted, and each case's citation")
     r = sub.add_parser("run", help="run every case against a throwaway copy")
     r.add_argument("name", nargs="*", help="snapshot name(s); default every snapshot")
     r.add_argument("--case", action="append", default=[], metavar="LABEL",

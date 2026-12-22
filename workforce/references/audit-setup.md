@@ -722,15 +722,10 @@ label the recorded value `(current)` on a re-audit ({R}). Where the project's ow
 `org-config.md` carries a `## Model statics` section, report it as a stale legacy artifact and read
 past it — never clobber it, and never read the pool from it.
 
-*Until the simplification release this was emitted by `wf-model-budget`, a shipped script that made the
-derivation a pure function of the template. It was removed on the user's explicit marks
-(`changes/1.30.2.md`), so the rule is prose again and the reader performs the derivation. The history
-is kept because it is the reason the rule is worded this tightly:* the sole-source rule stood as prose
-alone until 2026-08-20, when a re-audit read the project's stale section and rendered the pool the
-template had since dropped — a superseded static shown as an option, the lower-cost IC static absent,
-and the analytical recommendation left undifferentiated rather than split by tier. A prose rule bites
-only the inputs a reader happens to read correctly, which is why the drift was inconsistent across
-projects. Regression fixture: `modelbudget-stale-reaudit`.
+*The reader performs the derivation; its emitter was removed on the user's explicit marks
+(`changes/1.30.2.md`). The rule is worded this tightly because a re-audit that reads the project's
+stale section renders a pool the template has since dropped, and a prose rule bites only the inputs a
+reader happens to read correctly.*
 
 **There is no mechanical floor under this rule, and that is a stated gap rather than an omission.**
 The guard hook that once enforced it went with the emitters it read (`changes/1.30.2.md`). This rule
@@ -834,7 +829,7 @@ render both calls whole, deriving no ladder, no window and no question text from
 a project's own file: a session rebuilding the budget questions reproduces the stale lane structure it
 finds in an instantiated `org-config.md`.
 A lane's ladder depends on the model that lane resolved to, which is precisely the part a reader
-reconstructs wrongly. Regression fixtures: `effortbudget-drift-regression`, `effortbudget-stale-embedded`.
+reconstructs wrongly.
 
 **The pre-check cannot come from the Step 2 panel**, which has not run yet — this gate fires in setup
 and Step 2 designs the org later (`procedures/audit/step-2-design.md` § Step 2). Seed it from
