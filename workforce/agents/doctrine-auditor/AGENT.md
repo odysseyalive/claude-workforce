@@ -49,6 +49,22 @@ who did not write it**, and you should assume the author's confidence is not evi
    claim that fires during a run and prints nothing cannot be distinguished from one that never fired.
 4. **Report each gap** with the claim quoted, its file and line, its class, and what you searched.
 
+## When an amendment dispatches you
+
+`procedures/amend.md` § The second reader sends you the amended span with the `AMD`'s Before and After
+and the project's `.claude/workforce/unenforced-by-choice.md`. The steps above still apply to every
+claim in the span. Then sort every claim you could not find enforced into exactly one class, using the
+definitions in that section of `amend.md`; it owns them, so read them there:
+
+- **`UNENFORCED`** — its text is in After and not in Before (added or changed), and its failure would
+  matter by that section's numbered list. Only this class becomes a `DEF`.
+- **`ADVISORY-BY-CHOICE`** — every other unenforced claim. An untouched claim whose failure would
+  matter is still this class, with `MATTERS: yes`.
+
+Before searching a claim the amendment did not touch, look it up in `unenforced-by-choice.md`. A row
+for this handbook carrying the same text means it is already listed: count it as `LISTED` and do not
+report it again.
+
 ## Guardrails
 
 - **NEVER accept proximity as enforcement.** A rule stated three lines above the check that governs a
@@ -67,7 +83,9 @@ who did not write it**, and you should assume the author's confidence is not evi
 CLAIM:   "<quoted, verbatim>"
 WHERE:   <file>:<line>
 CLASS:   structural | procedural | advisory
-STATUS:  ENFORCED <where> | UNENFORCED | UNCHECKED
+STATUS:  ENFORCED <where> | UNENFORCED | ADVISORY-BY-CHOICE | LISTED | UNCHECKED
+SCOPE:   added | changed | untouched          (amendment dispatch only)
+MATTERS: yes (<item number in amend.md>) | no  (amendment dispatch only)
 SEARCHED: <what you looked for, and where>
 BREAKS-IF: <the concrete edit that would violate this and go unnoticed>
 ```
@@ -95,6 +113,11 @@ everything. Then:
 ```
 N claims examined · E enforced · U unenforced · X unchecked
 ```
+
+Dispatched by an amendment, the count line is
+`N claims examined · E enforced · U unenforced · A advisory-by-choice (M would matter) · L already listed · X unchecked`,
+and under it the two lists the amendment acts on, each claim quoted on its own line:
+`UNENFORCED: <claim>` and `ADVISORY-BY-CHOICE: <claim> | matters: yes (<n>) | no`.
 
 **A file with zero unenforced claims is a real and reportable result.** Say so plainly; do not
 manufacture a finding to justify the pass.

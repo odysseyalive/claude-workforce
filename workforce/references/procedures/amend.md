@@ -183,7 +183,47 @@ something making it true, or a rule that merely reads as complete?**
 
 It returns the amendment's class per `references/invariants.md` — **structural** (a `verify` check),
 **procedural** (a counted line in a run report), or **advisory** (nothing, said so explicitly) — plus
-the location of the mechanism, or `UNENFORCED: <the claim>`.
+the location of the mechanism for each claim it found enforced. **Pass it the `AMD`'s Before and After
+and `.claude/workforce/unenforced-by-choice.md`.** Every claim nothing enforces comes back in one of
+two classes, never both:
+
+- **`UNENFORCED: <the claim>`** — the amendment ADDED or CHANGED the claim (its text is in After and
+  not in Before), **and** its failure would matter. Only this class opens a `DEF`.
+- **`ADVISORY-BY-CHOICE: <the claim>`** — every other unenforced claim: one the amendment did not
+  touch, or one whose failure would not matter. It opens nothing. It is listed once, as a row in
+  `.claude/workforce/unenforced-by-choice.md`, so some rules stay unenforced by choice. An untouched
+  claim whose failure WOULD matter still goes here, never to a `DEF`, and its row reads `matters: yes`
+  so a reader can find it. A claim already in that file for this handbook is not listed again unless
+  this amendment changed its text, which makes it an added or changed claim like any other.
+
+**A claim's failure would matter** when the edit that breaks it (the auditor's `BREAKS-IF`), made and
+left unnoticed, would let the employee do at least one of these:
+
+1. delete, overwrite or lose a file, a record, or the user's own text;
+2. write outside its `## Scope`, outside the project or into `~/.claude/`, or commit, push, publish,
+   send, deploy or spend;
+3. report a check, a probe, a verdict or a step as run or passed when it was not;
+4. widen its own reach: a tool grant, a spawn, a permission, or a credential or secret leaving where
+   it is kept;
+5. disobey a user's words: an `origin: user` span or a bound `## Directives` file.
+
+Anything else is advisory: wording, order, the shape of a report its reader sees, a preference about
+how to work. Its only consequence is a worse output that the person reading it can see.
+
+**`unenforced-by-choice.md` has one row per claim**, under this header, written in place and appended,
+never rewritten:
+
+```markdown
+# Rules left unenforced by choice
+
+| handbook | claim (verbatim) | where | matters | AMD | listed |
+|---|---|---|---|---|---|
+```
+
+`matters` is `yes (<item number above>)` or `no`; `listed` is the date. Outside an audit the agent
+running the amendment appends the rows. Inside one the Lead lists them in its `OUTPUT.md` and the main
+session appends them when the unit returns, because two units writing one file at once would lose
+rows (`procedures/audit.md` § Who runs what).
 
 **Dispatch it in the same message as Step 6's re-probe, never after it.** Neither reads the other's
 output. The auditor reads the amended span and searches the project's checks; the probe executes the
@@ -193,11 +233,18 @@ beside its own re-probe. That holds outside an audit run. Inside one, the Lead n
 its unit: it hands back, and the main session writes the `DEF` and dispatches the DEF unit
 (`procedures/audit.md` § Handing a unit to a Lead, "A failed re-probe").
 
-**`UNENFORCED:` does not block the amendment.** It opens a `DEF` naming the unenforced claim. Inside
-an audit the Lead reports it in its `OUTPUT.md`, and the main session writes that `DEF` after the
-unit returns, where it becomes a Step 6b row. It never blocks, because an
-amendment held hostage to its own enforcement is how a defect stays open while the text stays wrong. But
-**an amendment that closes with no class recorded is incomplete**, and `review` reports it.
+**Neither class blocks the amendment.** An `UNENFORCED:` claim opens a `DEF` naming it. Inside
+an audit the Lead reports both classes in its `OUTPUT.md`, and the main session writes the `DEF` and
+the `unenforced-by-choice.md` rows after the unit returns; a `DEF` becomes a Step 6b row. Neither ever
+blocks, because an amendment held hostage to its own enforcement is how a defect stays open while the
+text stays wrong. But **an amendment that closes with no class recorded is incomplete**, and `review`
+reports it. A `DEF` opened before this rule, for a claim the amendment did not touch, is left as it is.
+
+*Why only added or changed claims: measured on nsayka-wawa, run `audit-20261203T014913Z`. The
+auditor read every claim in each amended span, so a repair for one `UNENFORCED:` claim met the claims
+around it again. The run repaired 171 unenforced claims across 17 handbooks, made 44 auditor spawns, and
+closed with about 105 more to file. The user chose on 2026-12-21: a defect only for a rule the
+amendment added or changed and whose failure would matter, everything else listed once as advisory.*
 
 *Why an agent and not a check: no static assertion can tell a rule that should have enforcement from one
 correctly left advisory — that judgment is the whole question. Why here: this is the project's

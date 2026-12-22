@@ -9,7 +9,7 @@ be enforced.** Filing a claim under the wrong kind is how a rule ends up written
 |---|---|---|---|
 | **Structural** — a property of files | marker pairing, an orphaned reference, a restated constant | a **`/workforce verify`** check | a demonstration on a throwaway project, read by an independent reviewer |
 | **Procedural** — a property of a *run* | backup before the first write, extraction before deletion | **a counted line in the run report** |
-| **Advisory** — guidance for a reader | "prefer the explicit `Read` for narrow needs" | nothing, and it says so |
+| **Advisory** — guidance for a reader | "prefer the explicit `Read` for narrow needs" | nothing, and it says so; a handbook rule an amendment's auditor found unenforced and left that way is listed in `.claude/workforce/unenforced-by-choice.md` (`procedures/amend.md` § The second reader) |
 
 **On a host the structural mechanism is `verify`**, which ships and whose whole job is detecting
 silent-failure classes. In this repository the maintainer-side mechanism was `bin/check` until

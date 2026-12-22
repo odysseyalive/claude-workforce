@@ -102,8 +102,9 @@ dispatched and not yet handed back. It blocks only writes to the files it writes
 session makes the slot's other writes meanwhile. A unit writes only the handbook it amends, that
 IC's `AMD` and `EMP` records (`procedures/amend.md` Steps 5 to 7), appends to the stamp ledger, and
 files under its own unit directory, so no unit needs a declared write set. **Personnel records
-other than those, a `DEF`, an `ORG` and `personnel/index.md`, are written only by the main
-session**, after the unit that owes one has returned. **What the order governs is the main session's own
+other than those, a `DEF`, an `ORG`, `personnel/index.md` and `unenforced-by-choice.md` are written
+only by the main session**, after the unit that owes one has returned. The last is one file every
+unit's doctrine auditor feeds, so two units writing it at once would lose rows. **What the order governs is the main session's own
 slots.** It never starts a slot before the previous slot is finished. **A slot is finished when all
 of its own work is done:** its writes, its T5 registrations, the return of every unit it
 dispatched, and every write an outstanding unit blocked, made after that unit returned. So a
@@ -321,8 +322,8 @@ fields the Lead's handbook requires:
 > (a probe takes `_<n>` and its run-level `probe-<name>[_<n>]/` instead); never `report.md`, which the orchestrating session writes at
 > Step 7. A question these files settle is not one for the user: apply the answer they give. If
 > your re-probe returns `FAIL:` or `AMBIGUOUS:`, do not amend again: hand back with the verdict.
-> Report a doctrine auditor's `UNENFORCED:` in your `OUTPUT.md`, and write no `DEF`, no `ORG` and
-> no `personnel/index.md`. Name an `AMD` you write `AMD-YYYY-MM-DD-<slug>-<unit-label>`, its slug holding the IC's name
+> Report a doctrine auditor's `UNENFORCED:` and `ADVISORY-BY-CHOICE:` lists in your `OUTPUT.md`, and
+> write no `DEF`, no `ORG`, no `personnel/index.md` and no `unenforced-by-choice.md`. Name an `AMD` you write `AMD-YYYY-MM-DD-<slug>-<unit-label>`, its slug holding the IC's name
 > (`personnel-templates.md` § AMD). If this unit writes the handbook, run `amend.md` Step 6 yourself
 > and dispatch your own re-probe with the doctrine auditor beside it. At `amend.md` Step 7, list in
 > your `OUTPUT.md` the `review` to queue and the record to close; the main session writes both.
