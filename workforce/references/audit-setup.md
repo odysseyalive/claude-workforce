@@ -24,7 +24,7 @@ budget each render as **two calls** (five lanes overflow one call), so the surfa
 | # | Step | What happens | Calls | Objects |
 |---|---|---|---|---|
 | 1 | 0 | Consent — proceed with this audit, or stop | **1** | 1 |
-| 2 | 0.2 | Backup — copy the project first · **and the session advisor** · **and your time zone** | **1** | 3 |
+| 2 | 0.2 | Backup — copy the project first · **and your time zone** | **1** | 2 |
 | — | 0.3 | Absent companions materialized from doctrine automatically | 0 | — |
 | 3 | 0.4a | Model budget — Call A: analytical Lead/IC, code | **1** | 3 |
 | 4 | 0.4b | Model budget — Call B: creative-text, creative-visual | **1** | 2 |
@@ -70,17 +70,11 @@ headless, non-interactive and `--quick` runs:** those render nothing, write no m
 nothing that was not already authorized. A `DECIDED` row or a hand-back such a run cannot ask is held
 for the next full interactive audit (`procedures/audit/step-6b-discharge.md`, Settled here).
 
-**The advisor is an object on the BACKUP call, not a question of its own and not a lane.** It is one of
-the four things managed separately, but it is not one of the four *lanes* — `org-config.template.md`
-§ The four lanes says so itself: *"Not a lane employees run in — it reaches no employee."* It rides an
-existing call rather than taking one, because a fourth call asking one thing is a stop the user pays for
-and learns nothing from.
-
-*It is off the model call for two reasons. **`AskUserQuestion` accepts at most FOUR objects per
-call.** **And the two budgets must offer the SAME categories**, which they never could with the advisor
-among them, because the advisor has no effort object and never will (§ Step 0.4a). The same five lanes grouped identically across both budgets — a structural call of three
-(analytical Lead, analytical IC, code) and a creative call of two (creative-text, creative-visual) — is
-the only arrangement where the two questions agree about what a lane is.*
+**The host's built-in advisor is not asked about.** Until 1.118.0 the backup call carried a second
+object that set the `advisorModel` settings key. Claude Code turns that advisor off on January 5, and
+its successor is the shipped `workforce-advisor` agent, so the audit no longer offers it and workforce
+removes the key once that agent is installed (user decision 2026-12-22, `org-config.template.md`
+§ Session advisor). The two budgets still offer the same five lanes grouped identically (§ Step 0.4).
 
 **Six questions is the whole setup surface, and it is a design constraint rather than a current
 count.** The asks after setup are only those the list above counts.
@@ -108,7 +102,7 @@ instead.
 
 **BLOCKING — when more than one `AskUserQuestion` call is owed, each call is the ONLY tool call in its
 message, and the next is issued only after the previous one is answered.** The table above is the
-order: consent, then the backup, advisor and time zone, then model A, model B, effort A, effort B. This deliberately
+order: consent, then the backup and time zone, then model A, model B, effort A, effort B. This deliberately
 overrides the general habit of batching independent tool calls into one message, because these calls are
 **not** independent:
 
@@ -137,7 +131,7 @@ keeping the current value costs **one click**, and an in-pool current value **ne
 | the lane's shipped default, with nothing recorded (a first run), and it is also the recommendation | that option, labelled `(recommended)`, where the cost order puts it |
 | the lane's shipped default, with nothing recorded (a first run), and the recommendation is another model (no object as shipped since 2026-12-21; kept for a template that separates them again) | two options: the default labelled `(default)` and the recommendation labelled `(recommended)`, each where the cost order puts it |
 | a recorded value that is also the recommendation | one option, labelled `(current · recommended)` |
-| a recorded value **outside** the pool (e.g. an advisor still on a model the pool has since replaced) | an extra option **placed LAST**, after the cost-ranked pool, labelled `(current — not in the pool)`; to fit the four-option cap, drop the cheapest pool row that is not the recommendation |
+| a recorded value **outside** the pool (e.g. a lane still on a model the pool has since replaced) | an extra option **placed LAST**, after the cost-ranked pool, labelled `(current — not in the pool)`; to fit the four-option cap, drop the cheapest pool row that is not the recommendation |
 
 **The out-of-pool current goes last, not first.** Leading with it breaks the cost ranking every object
 shares, which is exactly what `org-config.template.md` § Model statics forbids a recommendation to do;
@@ -398,35 +392,9 @@ defect above:
 >    where they are instead of being cleaned up, so a few jobs will have two copies until you delete
 >    the old ones yourself.
 
-**Second object on this call — the session advisor**, its current `advisorModel` (Step 0.3) rendered as the
-one-click `(current)` option (§ What "pre-selected" means on screen):
-
-> **An advisor for you?**
-> It runs alongside you, not inside any agent — a second opinion on what you are doing. Pick the blank
-> field and type **none** if you do not want one.
-
-It offers the same model pool as the model budget, in the same cost order, and **takes as its
-recommendation the pool row whose Notes cell names the session advisor** (`org-config.template.md`
-§ Model statics, row 1 as shipped, `claude-fable-5-2`), marked `(recommended)` in place. On a first run
-its default is the shipped cell in `org-config.template.md` § Session advisor — `claude-fable-5-2` as
-shipped since 2026-12-21, the recommendation itself, so it renders once as `(recommended)` (§ Step 0.4a;
-§ What "pre-selected" means on screen); a
-recorded `advisorModel` is the `(current)` option instead (Step 0.3), placed last
-if the pool no longer carries it. Typing
-**none** in the blank field removes the `advisorModel` key from settings
-entirely (§ Step 0.4a; `org-config.template.md` § Session advisor) — it is never written as an empty or
-sentinel value. It sits here rather than with the lanes because it is not a lane: it reaches no
-employee, it has no effort setting, and putting it among the four made the two budgets offer different
-categories — which is the mismatch this arrangement exists to remove.
-
-**This object sets the host's built-in advisor, which Claude Code says is deprecated and turns off on
-January 5** (read on 2.1.354, 2026-12-21). Until then the question and the key work as described. The
-second opinion that does not depend on it is the shipped `workforce-advisor` agent
-(`org-config.template.md` § Session advisor), which no question here sets.
-
-**Third object on this call — your time zone.** It sets the zone Claude Code shows times in, such as
-the `done 7:55 PM` at the end of a turn (`platform.md` § Fact 27). Like the advisor it is not a lane and
-reaches no employee, so it rides this call rather than taking a seventh question. User request,
+**Second object on this call — your time zone.** It sets the zone Claude Code shows times in, such as
+the `done 7:55 PM` at the end of a turn (`platform.md` § Fact 27). It is not a lane and reaches no
+employee, so it rides this call rather than taking a seventh question. User request,
 2026-10-20: *"could we add a timezone picker in the audit questions?"*
 
 Before rendering, run the shipped script for its candidates:
@@ -629,10 +597,6 @@ and forcible append (`evaluators.md` § Forcible propagation) are maintenance of
 installed, not a new install, so they run whether or not anything was checked. A growing catalog that does
 not reach installed copies only ever helps new projects.
 
-**Read the current `advisorModel` from the project's settings** (both `.claude/settings.json` and
-`.claude/settings.local.json`). Its value is the advisor object's `(current)` option on the backup call (Step 0.2). The budget
-decides what happens — not this gate.
-
 ## Step 0.4 — Model budget, effort budget
 
 **Before the first budget call, move every recorded choice of a superseded model to its successor**
@@ -663,8 +627,7 @@ one is added to both in the same change, or the two budgets disagree about what 
 (`SKILL.md` Core Principle 7c). The grouping is identical for model and effort so the two budgets offer
 the same categories in the same order.
 
-**No call may carry more than four objects — `AskUserQuestion` accepts at most four.** The advisor is an
-object on the backup call (§ Step 0.2), never the model call, because the advisor is not a lane. The creative lane split
+**No call may carry more than four objects — `AskUserQuestion` accepts at most four.** The creative lane split
 took the lanes to five, which is itself over the cap — hence the two-call split for each budget.
 
 **Every one of these four calls reads its header and body from `org-config.template.md` § Budget
@@ -741,14 +704,13 @@ and the cheapest pool model is dropped from that lane's slate to fit the four-op
 **Never promote an in-pool recommendation to the first position.** The host convention is that a
 recommended option leads the list; for the pool that convention is wrong here and is overridden on
 purpose, because the list is ranked by price and the ranking is what lets a user read the cost of a
-choice at a glance. The out-of-pool exception is the case noted just above. The advisor object takes
-the recommendation § Model statics names for it (§ Step 0.2). Never move a row to express one, and never re-annotate the Notes column to shift which
+choice at a glance. The out-of-pool exception is the case noted just above. Never move a row to express one, and never re-annotate the Notes column to shift which
 model reads as recommended — that is a change to the question the user sees, and it is theirs to make.
 
 **On a first run there is no recorded value, and the default is still deterministic.**
 Resolve each object's default in priority order: (1) the value in this project's `org-config.md` when one
 is present — a re-audit; ELSE (2) the lane's **shipped default**, its cell in `org-config.template.md`
-§ The four lanes (the advisor's in § Session advisor). There is no third fallback —
+§ The four lanes. There is no third fallback —
 **a first run defaults to the shipped default** —
 never the first or most-expensive static, and never unset, so the shipped default is the forced budget
 selection unless the user overrides it, identically on every project. This is a VALUE default and is
@@ -759,17 +721,11 @@ pick — STANDS.
 **The shipped default and the recommendation are two things, and as shipped they agree on every
 object.** The recommendation is the Notes-column label (§ Model statics); the shipped default is what a
 project that has never been audited already runs on. Since 2026-12-21 they name the same model on every
-lane and on the advisor (`org-config.template.md` § Model statics, *A recommendation is not a default
+lane (`org-config.template.md` § Model statics, *A recommendation is not a default
 either*), so a first run shows each object's one model as `(recommended)`. An object whose two differ
 would show both labels (§ What "pre-selected" means on screen); that rendering is kept for a template
 that separates them again and is not exercised as shipped. *Every shipped default is its recommendation, the advisor's included, at the user's request of
 2026-12-21.*
-
-**The advisor object lives on the backup call** (§ Step 0.2), its `(current)` option read from
-`advisorModel` in project settings (Step 0.3). Choosing a model writes `advisorModel`;
-typing **none** in the blank field removes the key entirely. It runs only in the main session and does not compound with spawned
-employees, **which is why it has no effort object** — nothing spawns at an effort level it controls, and
-that permanent asymmetry is exactly why it may not sit among the lanes.
 
 ### Step 0.4c — Effort budget, Call A  (question 5 of 6 · 3 objects)
 

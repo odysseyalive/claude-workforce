@@ -12047,7 +12047,7 @@
       ]
   },
   "model-supersede-session-heal": {
-      "_why": "THE SESSION MOVES EVERY RECORDED CHOICE OF A SUPERSEDED MODEL, ONCE, AND SAYS SO. User decision 2026-11-09: a project that picked Fable 5.1 at an earlier audit is moved to 5.2 at its next session, with no audit. Every place a choice is recorded moves: org-config table rows (a `## The lanes` row the lineup reader cannot see included), the employee override, the Advisor model cell, the prose `advisorModel:` line, an agent's `model:`, a SYMLINKED agent written through its link (the AGENT.md target changes; a rename-in-place write would leave it on 5.1), and the settings `advisorModel` with every other byte as it was (a load-and-dump would reformat the compact `permissions` line). Never moved: the legacy statics copy, prose history, a fenced block, `claude-fable-5-10`, an agent on another model. The marker records the move so a later hand re-pick stands.",
+      "_why": "THE SESSION MOVES EVERY RECORDED CHOICE OF A SUPERSEDED MODEL, ONCE, AND SAYS SO. User decision 2026-11-09: a project that picked Fable 5.1 at an earlier audit is moved to 5.2 at its next session, with no audit. Every place a choice is recorded moves: org-config table rows (a `## The lanes` row the lineup reader cannot see included), the employee override, the Advisor model cell, the prose `advisorModel:` line, an agent's `model:`, a SYMLINKED agent written through its link (the AGENT.md target changes; a rename-in-place write would leave it on 5.1), and nothing in settings: since 1.118.0 the settings `advisorModel` is removed once workforce-advisor is installed (`advisor-retire-*`), never moved, so this project's `settings.local.json`, with no agent installed, keeps every byte. Never moved: the legacy statics copy, prose history, a fenced block, `claude-fable-5-10`, an agent on another model. The marker records the move so a later hand re-pick stands.",
       "script": "wf-heal",
       "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
       "exit": 0,
@@ -12058,7 +12058,6 @@
           "MODEL MOVED  .claude/workforce/org-config.md:31 (Advisor model): claude-fable-5-1 \\u2192 claude-fable-5-2",
           "MODEL MOVED  .claude/workforce/org-config.md:38 (design-critic): claude-fable-5-1 \\u2192 claude-fable-5-2",
           "MODEL MOVED  .claude/workforce/org-config.md:42 (advisorModel): claude-fable-5-1 \\u2192 claude-fable-5-2",
-          "MODEL MOVED  .claude/settings.local.json (advisorModel): claude-fable-5-1 \\u2192 claude-fable-5-2",
           "MODEL MOVED  claude-fable-5-1 was superseded by claude-fable-5-2 on 2026-11-09, so each choice of it above moved, once. Choose claude-fable-5-1 again by hand (/workforce model-map) and it stays."
       ],
       "not": [
@@ -12086,9 +12085,7 @@
               ]
           },
           ".claude/settings.local.json": {
-              "want": [
-                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n    \"advisorModel\":   \"claude-fable-5-2\",\n  \"x\": 1\n}\n"
-              ]
+              "unchanged": true
           },
           ".claude/workforce/org-config.md": {
               "want": [
@@ -12115,7 +12112,7 @@
       }
   },
   "model-supersede-hand-repick": {
-      "_why": "A HAND RE-PICK STANDS. The user's decision: \"a project can still pick 5.1 by hand afterward\". This project was already moved off claude-fable-5-1 (the marker says so) and has since chosen it again in org-config, an agent and settings. A new release changed the template (the marker's digest is stale), so the session scans again, and moves nothing: the ID is listed as moved, and a listed ID is never moved twice. The refreshed digest proves the scan ran rather than the gate stopping it. Fails when the heal ignores the marker.",
+      "_why": "A HAND RE-PICK STANDS. The user's decision: \"a project can still pick 5.1 by hand afterward\". This project was already moved off claude-fable-5-1 (the marker says so) and has since chosen it again in org-config and an agent (and its settings `advisorModel` is left alone: no heal moves that key since 1.118.0). A new release changed the template (the marker's digest is stale), so the session scans again, and moves nothing: the ID is listed as moved, and a listed ID is never moved twice. The refreshed digest proves the scan ran rather than the gate stopping it. Fails when the heal ignores the marker.",
       "script": "wf-heal",
       "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
       "exit": 0,
@@ -12161,11 +12158,11 @@
           "✗ SUPERSEDED  .claude/agents/design-critic.md (model:): claude-fable-5-1 → successor claude-fable-5-2 (since 2026-11-09), not yet moved",
           "✗ SUPERSEDED  .claude/workforce/org-config.md:5 (Creative-visual model): claude-fable-5-1 → successor claude-fable-5-2",
           "✗ SUPERSEDED  .claude/workforce/org-config.md:11 (Advisor model): claude-fable-5-1 → successor claude-fable-5-2",
-          "✗ SUPERSEDED  .claude/settings.json (advisorModel): claude-fable-5-1 → successor claude-fable-5-2",
-          "INV-SUPERSEDED  4 pending · 0 kept by hand"
+          "INV-SUPERSEDED  3 pending · 0 kept by hand"
       ],
       "not": [
           "SUPERSEDED-KEPT",
+          "(advisorModel)",
           "Traceback"
       ]
   },
@@ -12177,17 +12174,17 @@
       ],
       "exit": 0,
       "want": [
-          "= SUPERSEDED-KEPT  .claude/settings.json (advisorModel): claude-fable-5-1, chosen again after the 2026-11-09 move to claude-fable-5-2 — stands",
           "= SUPERSEDED-KEPT  .claude/agents/design-critic.md (model:)",
-          "INV-SUPERSEDED  0 pending · 4 kept by hand"
+          "INV-SUPERSEDED  0 pending · 3 kept by hand"
       ],
       "not": [
           "✗ SUPERSEDED",
+          "(advisorModel)",
           "Traceback"
       ]
   },
   "model-supersede-verify-heal": {
-      "_why": "THE VERIFY AND AUDIT PATH. `wf-settings-apply --heal --execute` is what `verify` § Hook wiring and `audit` Step 6-G already run; its model half moves a superseded choice exactly as the session start does, prints the count including zero, and writes the marker.",
+      "_why": "THE VERIFY AND AUDIT PATH. `wf-settings-apply --heal --execute` is what `verify` § Hook wiring and `audit` Step 6-G already run. Its model half moves the org-config's recorded choices of a superseded model exactly as the session start does, prints the count including zero, and writes the marker. Its advisor half removes the settings `advisorModel`, because `workforce-advisor` is installed in this project: the key is cut, not moved to the successor, and every other byte of the file stays (the three spaces of odd indentation on the removed line go with it; the compact `permissions` line stays). Fails when the supersede heal goes back to moving the settings key, or when `--heal` stops running the advisor half.",
       "script": "wf-settings-apply",
       "args": [
           "--heal",
@@ -12195,38 +12192,46 @@
       ],
       "exit": 0,
       "want": [
-          "MODELS 3 superseded model choice(s) moved · 0 not moved",
-          "MODEL MOVED  .claude/settings.json (advisorModel): claude-fable-5-1 → claude-fable-5-2",
-          "MODEL MOVED  .claude/workforce/org-config.md:11 (Advisor model): claude-fable-5-1 → claude-fable-5-2"
+          "MODELS 2 superseded model choice(s) moved · 0 not moved",
+          "MODEL MOVED  .claude/workforce/org-config.md:11 (Advisor model): claude-fable-5-1 → claude-fable-5-2",
+          "ADVISOR 1 built-in advisor setting(s) removed",
+          "ADVISOR  removed \"advisorModel\": \"claude-fable-5-1\" from .claude/settings.json."
       ],
       "not": [
           "Traceback",
-          "NOT MOVED"
+          "NOT MOVED",
+          "(advisorModel)",
+          "could not remove"
       ],
       "after": {
           ".claude/settings.json": {
               "want": [
-                  "\"advisorModel\":   \"claude-fable-5-2\""
+                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n  \"x\": 1\n}\n"
               ]
           },
           ".claude/workforce/.models-superseded.json": {
               "want": [
                   "\"to\": \"claude-fable-5-2\""
               ]
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "want": [
+                  "\"settings\": \".claude/settings.json\",\n      \"previous\": \"claude-fable-5-1\""
+              ]
           }
       }
   },
-  "model-supersede-refused-hardlink": {
-      "_why": "A REFUSED VALUE STAYS PENDING. The settings file has a second hard link, a name that may live outside the project, so `wf-settings-apply`'s own refusal keeps the heal from writing it; the line says so and names the successor. The org-config cells still move. claude-fable-5-1 is NOT recorded as moved and the digest is not stamped, so the next session tries again rather than freezing the project half-moved and `--check` reporting the leftover as a hand re-pick.",
+  "model-supersede-refused-outside": {
+      "_why": "A REFUSED VALUE STAYS PENDING. The project is `proj/`, and its agent `shared-critic.md` is a link to a file outside it, in a folder several projects share, so the heal may not write it: the line says so and names the successor. The org-config cells still move. claude-fable-5-1 is NOT recorded as moved and the digest is not stamped, so the next session tries again rather than freezing the project half-moved and `--check` reporting the leftover as a hand re-pick. Until 1.118.0 this case refused a hard-linked settings file; the settings `advisorModel` is no longer moved (`advisor-retire-*`), so the refusal is shown on the one other writable kind of recorded choice.",
       "script": "wf-heal",
       "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
-      "hardlink": {
-          "other-name.json": ".claude/settings.local.json"
+      "env": {
+          "CLAUDE_PROJECT_DIR": "${TREE}/proj"
       },
       "exit": 0,
       "want": [
-          "MODEL NOT MOVED  .claude/settings.local.json (advisorModel): claude-fable-5-1 stays \\u2014 it has 2 hard links",
-          "Its successor is claude-fable-5-2; run /workforce verify.",
+          "MODEL NOT MOVED  .claude/agents/shared-critic.md (model:): claude-fable-5-1 stays \\u2014 it links to ",
+          "/shared/shared-critic.md, outside this project. Its successor is claude-fable-5-2; run /workforce verify.",
           "MODEL MOVED  .claude/workforce/org-config.md:11 (Advisor model): claude-fable-5-1 \\u2192 claude-fable-5-2"
       ],
       "not": [
@@ -12234,12 +12239,10 @@
           "was superseded by"
       ],
       "after": {
-          ".claude/settings.local.json": {
-              "want": [
-                  "\"advisorModel\":   \"claude-fable-5-1\""
-              ]
+          "shared/shared-critic.md": {
+              "unchanged": true
           },
-          ".claude/workforce/.models-superseded.json": {
+          "proj/.claude/workforce/.models-superseded.json": {
               "want": [
                   "\"template\": null",
                   "\"moved\": {}"
@@ -12247,72 +12250,8 @@
           }
       }
   },
-  "model-supersede-user-session": {
-      "_why": "THE USER-SCOPE CHOICE MOVES AT SESSION START, ONCE, AND SAYS SO. The project heal refuses user scope, so `~/.claude/settings.json` kept `\"advisorModel\": \"claude-fable-5-1\"` on the author's workstation after every project moved (measured 2026-11-09). The user's decision covers every 5.1 choice, and a machine updated by `bin/sync` runs no `--wire-defaults`, so the session start must reach it. Only the value's characters change: the compact `permissions` line and the odd indentation survive, which a load-and-dump would reformat. The marker lands under the config root, not the project. No project org here, so the user pass alone runs.",
-      "script": "wf-heal",
-      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
-      "env": {
-          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
-      },
-      "exit": 0,
-      "want": [
-          "/cfg/settings.json (advisorModel): claude-fable-5-1 \\u2192 claude-fable-5-2",
-          "MODEL MOVED  claude-fable-5-1 was superseded by claude-fable-5-2 on 2026-11-09, so your user-scope advisorModel moved, once. Set it to claude-fable-5-1 again by hand and it stays."
-      ],
-      "not": [
-          "Traceback",
-          "NOT MOVED",
-          "INTERRUPTED"
-      ],
-      "after": {
-          "cfg/settings.json": {
-              "want": [
-                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n    \"advisorModel\":   \"claude-fable-5-2\",\n  \"x\": 1\n}\n"
-              ]
-          },
-          "cfg/workforce/.models-superseded.json": {
-              "want": [
-                  "\"claude-fable-5-1\": {\n      \"to\": \"claude-fable-5-2\""
-              ],
-              "not": [
-                  "\"template\": null"
-              ]
-          },
-          ".claude/workforce/.models-superseded.json": {
-              "absent": true
-          }
-      }
-  },
-  "model-supersede-user-repick": {
-      "_why": "A HAND RE-PICK AT USER SCOPE STANDS. The config root's marker says it was already moved off claude-fable-5-1, and the user has since chosen it again. A new release changed the template (the marker's digest is stale), so the session scans, and moves nothing. The refreshed digest proves the scan ran rather than the gate stopping it. Fails when the user pass ignores its marker.",
-      "script": "wf-heal",
-      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
-      "env": {
-          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
-      },
-      "exit": 0,
-      "not": [
-          "MODEL",
-          "Traceback"
-      ],
-      "after": {
-          "cfg/settings.json": {
-              "want": [
-                  "\"advisorModel\":   \"claude-fable-5-1\""
-              ]
-          },
-          "cfg/workforce/.models-superseded.json": {
-              "want": [
-                  "\"on\": \"2026-11-09\""
-              ],
-              "not": [
-                  "\"template\": \"0000\""
-              ]
-          }
-      }
-  },
-  "model-supersede-user-wire": {
-      "_why": "THE UPDATE PATH MOVES IT TOO. `--scope user --wire-defaults --execute` is what every `--user` install and update runs; beside the retired output-style clear it moves a superseded user-scope advisorModel, prints the line, and writes the config root's marker. The same run registers the agent hook in that file, and the user's own spacing survives it: the three spaces after `\"advisorModel\":` and the one-line `permissions` object. Measured 2026-11-09 before the surgical writes: the hook write re-dumped the whole file and both came back in `json.dump` style.",
+  "advisor-retire-user-wire": {
+      "_why": "THE UPDATE PATH REMOVES THE USER-SCOPE KEY. `--scope user --wire-defaults --execute` is what every `--user` install and update runs. With `workforce-advisor` in the config root's agents folder, it removes the top-level `advisorModel` from `<config root>/settings.json`, prints one line naming the file, the value and how to put it back, and records the removal in the config root's `.settings-owned.json`. The same run registers the agent hook in that file, and the user's own spacing survives both writes: the one-line `permissions` object stays. User decision 2026-12-22: \"Workforce removes the old setting ... once workforce-advisor is installed ... Applies to everyone who updates.\" Until 1.118.0 this case moved the key to a superseded model's successor instead.",
       "script": "wf-settings-apply",
       "args": [
           "--scope",
@@ -12325,27 +12264,315 @@
       },
       "exit": 0,
       "want": [
-          "/cfg/settings.json (advisorModel): claude-fable-5-1 → claude-fable-5-2",
-          "so your user-scope advisorModel moved, once"
+          "ADVISOR  removed \"advisorModel\": \"claude-fable-5-1\" from ",
+          "/cfg/settings.json. That is Claude Code's built-in advisor, which turns off on January 5; the workforce-advisor agent replaces it. To put it back, add that line to the file again; it will not be removed twice."
       ],
       "not": [
           "Traceback",
-          "NOT MOVED"
+          "could not remove",
+          "MODEL MOVED"
       ],
       "after": {
           "cfg/settings.json": {
               "want": [
-                  "\"advisorModel\":   \"claude-fable-5-2\"",
-                  "  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},",
+                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n  \"x\": 1",
                   "wf-widen-flag"
               ],
               "not": [
-                  "claude-fable-5-1"
+                  "advisorModel"
               ]
           },
-          "cfg/workforce/.models-superseded.json": {
+          "cfg/workforce/.settings-owned.json": {
               "want": [
-                  "\"to\": \"claude-fable-5-2\""
+                  "\"advisor_model_removed\": [",
+                  "/cfg/settings.json\",\n      \"previous\": \"claude-fable-5-1\""
+              ]
+          }
+      }
+  },
+  "advisor-retire-session": {
+      "_why": "THE SESSION START REMOVES THE HOST'S BUILT-IN ADVISOR KEY FROM ALL THREE FILES, ONCE, AND SAYS SO. User decision 2026-12-22: \"we don't need two advisors running\" and \"Workforce removes the old setting from a project once workforce-advisor is installed ... Applies to everyone who updates.\" `workforce-advisor` is in the config root's agents folder, which counts for both scopes. The key is cut from the project's `settings.json` (a middle member, oddly indented), its `settings.local.json` (the first member, on one line) and the user's `<config root>/settings.json` (the last member), and every other byte of each file stays as it was. Each removal is one line naming the file, the value and how to put it back, and is recorded in its scope's `.settings-owned.json`. Fails when the removal reformats a file, takes a neighbour with it, or goes unrecorded.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "exit": 0,
+      "want": [
+          "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-fable-5-2\\\" from .claude/settings.json. That is Claude Code's built-in advisor, which turns off on January 5; the workforce-advisor agent replaces it. To put it back, add that line to the file again; it will not be removed twice.",
+          "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-opus-5-5\\\" from .claude/settings.local.json.",
+          "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-fable-5-1\\\" from ",
+          "/cfg/settings.json."
+      ],
+      "not": [
+          "Traceback",
+          "could not remove",
+          "INTERRUPTED"
+      ],
+      "after": {
+          ".claude/settings.json": {
+              "want": [
+                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n  \"x\": 1\n}\n"
+              ]
+          },
+          ".claude/settings.local.json": {
+              "want": [
+                  "{\"env\": {\"A\": \"1\"}}\n"
+              ]
+          },
+          "cfg/settings.json": {
+              "want": [
+                  "{\n  \"theme\": \"dark\"\n}\n"
+              ]
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "want": [
+                  "\"settings\": \".claude/settings.json\",\n      \"previous\": \"claude-fable-5-2\"",
+                  "\"settings\": \".claude/settings.local.json\",\n      \"previous\": \"claude-opus-5-5\""
+              ]
+          },
+          "cfg/workforce/.settings-owned.json": {
+              "want": [
+                  "/cfg/settings.json\",\n      \"previous\": \"claude-fable-5-1\""
+              ]
+          }
+      }
+  },
+  "advisor-retire-kept-no-agent": {
+      "_why": "NO WORKFORCE-ADVISOR, NO REMOVAL. The same three files as `advisor-retire-session`, and no `workforce-advisor.md` in the project's agents folder or the user's: a person who deleted the agent to decline it keeps the built-in advisor. Nothing is said, no file changes by a byte or an inode, and no record is written. Fails when the removal stops asking whether the agent is installed.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "exit": 0,
+      "not": [
+          "ADVISOR",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/settings.json": {
+              "unchanged": true
+          },
+          ".claude/settings.local.json": {
+              "unchanged": true
+          },
+          "cfg/settings.json": {
+              "unchanged": true
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "absent": true
+          },
+          "cfg/workforce/.settings-owned.json": {
+              "absent": true
+          }
+      }
+  },
+  "advisor-retire-user-needs-user-agent": {
+      "_why": "A PROJECT'S AGENT REMOVES ONLY THE PROJECT'S KEYS. `workforce-advisor` is installed in this project's `.claude/agents/` and not in the user's. The user-scope `advisorModel` reaches every project, and the others may not have the agent, so it stays; this project's two keys go. Fails when one project's agent is taken as leave to remove the user's setting.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "exit": 0,
+      "want": [
+          "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-fable-5-2\\\" from .claude/settings.json.",
+          "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-opus-5-5\\\" from .claude/settings.local.json."
+      ],
+      "not": [
+          "/cfg/settings.json",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/settings.json": {
+              "want": [
+                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n  \"x\": 1\n}\n"
+              ]
+          },
+          "cfg/settings.json": {
+              "unchanged": true
+          },
+          "cfg/workforce/.settings-owned.json": {
+              "absent": true
+          }
+      }
+  },
+  "advisor-retire-set-again": {
+      "_why": "A KEY SET AGAIN AFTER THE REMOVAL STAYS. The first session start removes the key from the project's `settings.json` and the user's `settings.json` and records both. The person then puts it back in both files by hand, which is what the removal line tells them to do if they want it. The next session start reads the record, says nothing and writes nothing: each file keeps its bytes, mtime and inode. Fails when the removal is not once per file.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "before": [
+          {
+              "script": "wf-heal",
+              "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+              "want": [
+                  "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-fable-5-2\\\" from .claude/settings.json.",
+                  "/cfg/settings.json."
+              ],
+              "after": {
+                  ".claude/settings.json": {
+                      "not": [
+                          "advisorModel"
+                      ]
+                  },
+                  "cfg/settings.json": {
+                      "not": [
+                          "advisorModel"
+                      ]
+                  }
+              }
+          },
+          {
+              "write": "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n    \"advisorModel\":   \"claude-fable-5-2\",\n  \"x\": 1\n}\n",
+              "path": ".claude/settings.json"
+          },
+          {
+              "write": "{\n  \"theme\": \"dark\",\n  \"advisorModel\": \"claude-fable-5-2\"\n}\n",
+              "path": "cfg/settings.json"
+          }
+      ],
+      "exit": 0,
+      "not": [
+          "ADVISOR",
+          "Traceback"
+      ],
+      "after": {
+          ".claude/settings.json": {
+              "unchanged": true,
+              "want": [
+                  "\"advisorModel\":   \"claude-fable-5-2\""
+              ]
+          },
+          "cfg/settings.json": {
+              "unchanged": true,
+              "want": [
+                  "\"advisorModel\": \"claude-fable-5-2\""
+              ]
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "once": [
+                  "\"settings\": \".claude/settings.json\""
+              ]
+          }
+      }
+  },
+  "advisor-retire-symlink-refused": {
+      "_why": "A SYMLINKED PROJECT SETTINGS FILE IS NEVER WRITTEN THROUGH, AND THE REFUSAL IS SAID ONCE. The project's `settings.json` is a link to `shared/settings.json`; `write_refusal` refuses a link at the name whatever it points to (CWE-59). The first session start leaves its key, says so with the value and the reason, and records the refusal; `settings.local.json` beside it is a plain file and loses its key in the same run, so the refusal is per file. The second session start says nothing. Fails when the removal follows the link, or repeats the refusal at every session start.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "before": [
+          {
+              "script": "wf-heal",
+              "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+              "want": [
+                  "ADVISOR  left \\\"advisorModel\\\": \\\"claude-fable-5-2\\\" in .claude/settings.json: ",
+                  "is a symlink; a write is never made through one. Workforce uses workforce-advisor instead; delete that line yourself if you want one advisor. This is said once.",
+                  "ADVISOR  removed \\\"advisorModel\\\": \\\"claude-opus-5-5\\\" from .claude/settings.local.json."
+              ]
+          }
+      ],
+      "exit": 0,
+      "not": [
+          "ADVISOR",
+          "Traceback"
+      ],
+      "after": {
+          "shared/settings.json": {
+              "unchanged": true,
+              "want": [
+                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n    \"advisorModel\":   \"claude-fable-5-2\",\n  \"x\": 1\n}\n"
+              ]
+          },
+          ".claude/settings.local.json": {
+              "want": [
+                  "{\"env\": {\"A\": \"1\"}}\n"
+              ]
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "want": [
+                  "\"settings\": \".claude/settings.json\",\n      \"previous\": \"claude-fable-5-2\",",
+                  "\"refused\": "
+              ]
+          }
+      }
+  },
+  "advisor-retire-nothing-silent": {
+      "_why": "NOTHING TO DO IS SILENT, AND ONLY THE TOP-LEVEL KEY COUNTS. `workforce-advisor` is installed in both agents folders, and no settings file carries a top-level `advisorModel`. The word appears once, as a value nested in `env` of `settings.local.json`, which opens the session-start gate's substring test and must still change nothing. Nothing is said, no file changes, and no record is written.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "exit": 0,
+      "not": [
+          "ADVISOR",
+          "Traceback",
+          "INTERRUPTED"
+      ],
+      "after": {
+          ".claude/settings.json": {
+              "unchanged": true
+          },
+          ".claude/settings.local.json": {
+              "unchanged": true
+          },
+          "cfg/settings.json": {
+              "unchanged": true
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "absent": true
+          },
+          "cfg/workforce/.settings-owned.json": {
+              "absent": true
+          }
+      }
+  },
+  "advisor-retire-concurrent": {
+      "_why": "SIX SESSIONS STARTING AT ONCE REMOVE EACH KEY ONCE. The removal runs at every session start, and several opening together is ordinary. Under the scope's lock each one reads the record again before writing, so each file loses its key once, the record names each file once, and no session reports a failure for a key another one already removed.",
+      "script": "wf-heal",
+      "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+      "env": {
+          "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "concurrent": 6,
+      "exit": 0,
+      "not": [
+          "could not remove",
+          "Traceback",
+          "INTERRUPTED"
+      ],
+      "after": {
+          ".claude/settings.json": {
+              "want": [
+                  "{\n  \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n  \"x\": 1\n}\n"
+              ]
+          },
+          ".claude/settings.local.json": {
+              "want": [
+                  "{\"env\": {\"A\": \"1\"}}\n"
+              ]
+          },
+          "cfg/settings.json": {
+              "want": [
+                  "{\n  \"theme\": \"dark\"\n}\n"
+              ]
+          },
+          ".claude/workforce/.settings-owned.json": {
+              "once": [
+                  "\"settings\": \".claude/settings.json\"",
+                  "\"settings\": \".claude/settings.local.json\""
+              ]
+          },
+          "cfg/workforce/.settings-owned.json": {
+              "once": [
+                  "/cfg/settings.json\""
               ]
           }
       }

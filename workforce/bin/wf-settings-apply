@@ -39,7 +39,10 @@ audit-setup.md` § 856 said this producer "could be built"; it is built.
                         nothing removed it from a project that already had it. And it runs
                         the MODEL half: every recorded choice of a model the pool superseded
                         moves to its successor, once per project (`wf-model-lanes`
-                        `heal_superseded`), so `verify` and `audit` move it too.
+                        `heal_superseded`), so `verify` and `audit` move it too. And the
+                        ADVISOR half: the host's built-in `advisorModel` key, removed once
+                        per file when `workforce-advisor` is installed
+                        (`retire_advisor_model`).
     --installer-rule    allow the ONE exact update command for the scope (INSTALLER_RULES),
                         so `/workforce update` runs the installer without a prompt.
                         `--wire-defaults` performs the same write; without `--execute`
@@ -1204,7 +1207,9 @@ def do_wire_defaults(root, scope, execute):
     rc = prune_dead_hooks(root, scope, execute)
     if scope == "user":
         rc = max(rc, clear_retired_style(root, execute))
-        rc = max(rc, move_superseded_advisor(execute))
+    # THE HOST'S BUILT-IN ADVISOR KEY, at whichever scope this run wires: every `--user`
+    # install and update runs this at user scope, a project install at project scope.
+    rc = max(rc, print_retire_advisor(root, scope, execute)["rc"])
     rc = max(rc, do_installer_rule(root, scope, execute))
     for name in DEFAULT_HOOKS:
         rc = max(rc, do_wire_hook(root, name, execute, scope=scope, quiet=True))
@@ -1503,18 +1508,204 @@ def clear_retired_style(root, execute):
     return 0
 
 
-def move_superseded_advisor(execute):
-    """Move a USER-SCOPE `advisorModel` that names a superseded model to its successor, once
-    per config root, printing each `MODEL MOVED` line. The decision, the one-value edit and the
-    marker are `wf-model-lanes`'s (`heal_superseded_user`), shared with `wf-heal` at session
-    start. Runs here, beside `clear_retired_style`, for the same reason: `--scope user
-    --wire-defaults` is what every `--user` install and update runs, so the update that ships
-    a new Superseded row moves the user's choice in the same run. Silent when there is nothing
-    to move."""
-    res = _sibling("wf-model-lanes").heal_superseded_user(execute)
+# ─────────────────────── the host's built-in advisor key, removed once workforce-advisor is in
+#
+# USER DECISION, 2026-12-22: "we don't need two advisors running", then "Workforce removes the
+# old setting from a project once workforce-advisor is installed, and the audit stops offering
+# it. Applies to everyone who updates." Claude Code's built-in advisor is the top-level
+# `advisorModel` key, and the host turns it off on January 5. The shipped `workforce-advisor`
+# agent is its successor. Ships in 1.118.0.
+ADVISOR_KEY = "advisorModel"
+ADVISOR_AGENT = "workforce-advisor"
+# The list in `.settings-owned.json` that records each removal. `wf-heal` spells it too, so
+# its session-start gate can read the record without importing this file.
+ADVISOR_RECORD = "advisor_model_removed"
+
+
+def _advisor_targets(root, scope):
+    """`(settings files, record key per file, owned path, lock dir, file refusal, silent)`.
+
+    `silent` is why this scope has nothing to do at all, said by nobody: no project here, a
+    project with no `.claude/workforce` (workforce never set up there, and creating the folder
+    would make a non-org project look like one to every other heal), or a project whose
+    `.claude` IS a personal config root, whose `settings.json` the user pass already owns."""
+    if scope == "user":
+        cfg = config_root()
+        spath = user_settings_path()
+        return ([spath], {spath: spath}, os.path.join(cfg, "workforce", ".settings-owned.json"),
+                os.path.realpath(cfg), _user_refusal, None)
+    claude = os.path.join(root or "", ".claude")
+    wfdir = os.path.join(claude, "workforce")
+    if not root or not os.path.isdir(wfdir) or os.path.islink(wfdir):
+        return [], {}, None, None, None, "no .claude/workforce here"
+    home = os.path.join(os.path.expanduser("~"), ".claude")
+    if os.path.realpath(claude) in {os.path.realpath(config_root()), os.path.realpath(home)}:
+        return [], {}, None, None, None, "this .claude is a personal config root"
+    files = [os.path.join(claude, n) for n in ("settings.json", "settings.local.json")]
+    return (files, {p: os.path.join(".claude", os.path.basename(p)) for p in files},
+            os.path.join(root, OWNED_REL), os.path.realpath(claude),
+            lambda p: write_refusal(root, p), None)
+
+
+def _advisor_recorded(owned_path, key):
+    """True when the record already names `key`: removed once, or refused once. Either way it
+    is never acted on again, so a key the user puts back stays."""
+    data, _t, err = _load_strict(owned_path) if os.path.lexists(owned_path) else ({}, "", None)
+    rows = data.get(ADVISOR_RECORD) if isinstance(data, dict) and not err else None
+    return isinstance(rows, list) and any(isinstance(r, dict) and r.get("settings") == key
+                                          for r in rows)
+
+
+def _advisor_record(owned_path, entry):
+    data, text, err = _load_strict(owned_path) if os.path.lexists(owned_path) else ({}, "", None)
+    if err or not isinstance(data, dict):
+        raise ValueError(f"{owned_path} stopped parsing as a JSON object: {err}")
+    if not isinstance(data.get(ADVISOR_RECORD), list):
+        data[ADVISOR_RECORD] = []
+    data[ADVISOR_RECORD].append(entry)
+    os.makedirs(os.path.dirname(owned_path), exist_ok=True)
+    _atomic_write(owned_path, _render(data, text or "{\n  }\n"))
+
+
+def _cut_member(text, key):
+    """`text` without the top-level member `key`, every other character as it was. A member
+    after the first takes the separator BEFORE it, so the next member keeps its own
+    indentation; the first takes the one after it; a lone member leaves `{` and `}`."""
+    top = _spans(text)
+    idx, node = _member(top, key)
+    if node is None:
+        raise ValueError(f"no top-level {key!r}")
+    kids = top["c"]
+    if idx > 0:
+        start, end = kids[idx - 1][2]["e"], node["e"]
+    elif len(kids) > 1:
+        start, end = kids[0][1], kids[1][1]
+    else:
+        start, end = top["s"] + 1, top["e"] - 1
+    return text[:start] + text[end:]
+
+
+def retire_advisor_model(root, scope, execute, installed=None, session=False):
+    """Remove the top-level `advisorModel` key, and nothing else, from this scope's settings:
+    the project's `.claude/settings.json` and `.claude/settings.local.json`, or user scope's
+    `<config root>/settings.json`. Returns `{"lines", "removed", "to_remove", "rc", "wrote"}`;
+    `to_remove` counts what a run without `execute` would remove.
+
+    ONLY WHEN `workforce-advisor` IS INSTALLED, by `wf-task-tag`'s own test (`agent_installed`):
+    a project file counts the project's agents folder and the user's, the user file only the
+    user's, because a user-scope key reaches every project. A person who deleted the agent
+    to decline it keeps their key.
+
+    ONCE PER SETTINGS FILE. Each removal is recorded in the scope's `.settings-owned.json`
+    § `advisor_model_removed` with the value it held, after the file is written and re-read;
+    a file named there is never acted on again, so a key set again by hand stays. A file this
+    may not write is recorded the same way with `refused`, so its line is said once.
+
+    THE SAFEGUARDS EVERY SETTINGS WRITE HERE TAKES. A project file is refused when it is a
+    symlink, resolves outside the project or has a second hard link (`write_refusal`); the
+    user's own file is written where its name resolves, as `clear_retired_style` writes it,
+    and refused only for a second hard link (`_user_refusal`). A file that is not strict JSON
+    is left with nothing said and nothing recorded. The key is cut character by character
+    (`_cut_member`), the result must parse to the file minus that key, the write is atomic
+    under the scope's lock, the re-read must show the key gone, and nothing is committed.
+
+    `session` is the session-start caller: a refusal it cannot record (the record itself is
+    refused) is not said, because it would be said at every session start.
+    """
+    res = {"lines": [], "removed": 0, "to_remove": 0, "rc": 0, "wrote": []}
+    files, keys, owned_path, lock_dir, file_refusal, silent = _advisor_targets(root, scope)
+    if silent:
+        return res
+    import datetime
+    today = datetime.date.today().isoformat()
+    for spath in files:
+        if not os.path.lexists(spath):
+            continue
+        data, _text, err = _load_strict(spath)
+        if err or not isinstance(data, dict) or ADVISOR_KEY not in data:
+            continue
+        if installed is None:
+            installed = _sibling("wf-task-tag").agent_installed
+        if not installed(root if scope != "user" else None, ADVISOR_AGENT):
+            continue
+        key = keys[spath]
+        if _advisor_recorded(owned_path, key):
+            continue
+        value = data[ADVISOR_KEY]
+        # SHOWN, NOT TRUSTED: a cloned project's settings choose this value, and it lands in
+        # the session's message. ASCII-escaped (no control or bidi character survives) and
+        # capped; the record keeps it whole, so it can still be put back exactly.
+        shown = json.dumps(value)
+        line_kv = f'"{ADVISOR_KEY}": ' + (shown if len(shown) <= 80 else shown[:76] + '..."')
+        rec_why = (_project_refusal(root, owned_path) if scope != "user"
+                   else _record_refusal(owned_path, os.path.join(lock_dir, "workforce")))
+        if rec_why:
+            if not session:
+                res["lines"].append(f"ADVISOR  left {line_kv} in {key}: {rec_why}.")
+            continue
+        why = file_refusal(spath)
+        if not execute:
+            res["to_remove"] += 0 if why else 1
+            res["lines"].append(
+                f"ADVISOR  would {'leave' if why else 'remove'} {line_kv} "
+                f"{'in' if why else 'from'} {key}" + (f": {why}." if why else
+                                                       f", because {ADVISOR_AGENT} is installed."))
+            continue
+        try:
+            with _Lock(lock_dir):
+                # UNDER THE LOCK, READ AGAIN: a second session starting at the same moment
+                # may have removed it and recorded it already, and then there is nothing to say.
+                if _advisor_recorded(owned_path, key):
+                    continue
+                if why:
+                    _advisor_record(owned_path, {"settings": key, "previous": value,
+                                                 "on": today, "refused": why})
+                    res["wrote"].append(owned_path)
+                    res["lines"].append(
+                        f"ADVISOR  left {line_kv} in {key}: {why}. Workforce uses "
+                        f"{ADVISOR_AGENT} instead; delete that line yourself if you want one "
+                        f"advisor. This is said once.")
+                    continue
+                data, text, err = _load_strict(spath)
+                if err or not isinstance(data, dict) or data.get(ADVISOR_KEY, object()) != value:
+                    raise RuntimeError(f"{key} changed while it was being read; left alone")
+                new = _cut_member(text, ADVISOR_KEY)
+                want = {k: v for k, v in data.items() if k != ADVISOR_KEY}
+                if json.loads(new) != want:
+                    raise RuntimeError("the edit would change more than the one key; left alone")
+                _atomic_write(os.path.realpath(spath), new, text)
+                res["wrote"].append(spath)
+                back, _t, _e = _load_strict(spath)
+                if not isinstance(back, dict) or ADVISOR_KEY in back or back != want:
+                    raise RuntimeError(f"the re-read of {key} does not show the key removed")
+        except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
+            res["rc"] = 1
+            res["lines"].append(f"ADVISOR  could not remove {line_kv} from {key}: "
+                                f"{exc.__class__.__name__}: {exc}. The next session tries again.")
+            continue
+        res["removed"] += 1
+        said = (f"ADVISOR  removed {line_kv} from {key}. That is Claude Code's built-in advisor, "
+                f"which turns off on January 5; the {ADVISOR_AGENT} agent replaces it. To put "
+                f"it back, add that line to the file again; it will not be removed twice.")
+        # THE KEY IS GONE FROM HERE ON, so a failed record is said as a removal nobody
+        # recorded, never as "could not remove" (the `clear_retired_style` rule).
+        try:
+            _advisor_record(owned_path, {"settings": key, "previous": value, "on": today})
+            res["wrote"].append(owned_path)
+        except (OSError, ValueError, RuntimeError) as exc:
+            res["rc"] = 1
+            said += (f" The record could not be written to {owned_path} ({exc}), so a line "
+                     f"put back may be removed again.")
+        res["lines"].append(said)
+    return res
+
+
+def print_retire_advisor(root, scope, execute):
+    """`retire_advisor_model` for the CLI callers, each line indented under its run."""
+    res = retire_advisor_model(root, scope, execute)
     for line in res["lines"]:
         print(f"  {line}")
-    return res["rc"]
+    return res
 
 
 def known_roots(root):
@@ -1794,12 +1985,12 @@ def _strip_rows(text, root, doomed=None):
 #
 # EVERY WRITE TO A SETTINGS FILE CHANGES ONLY WHAT IT CHANGES. The writers below used to
 # reload the file and `dump()` it whole, so every `--user` install and update re-indented
-# the user's entire `settings.json`. MEASURED 2026-11-09 on `model-supersede-user-wire`:
+# the user's entire `settings.json`. MEASURED 2026-11-09 on `model-supersede-user-wire` (now `advisor-retire-user-wire`):
 # `"advisorModel":   ` (the user's three spaces) came back as `"advisorModel": `, in a
 # run whose only real change was one hook row. Each writer still builds the settings it
 # wants as a dict, exactly as before; `_write_settings` turns the difference between that
 # dict and the file into character edits, and refuses when the edited text does not parse
-# to that dict. `_strip_rows` (removal) and `_swap_advisor` (one value) are the same rule.
+# to that dict. `_strip_rows` (rows) and `_cut_member` (one top-level key) are the same rule.
 
 
 def load_text(path):
@@ -3206,6 +3397,15 @@ def do_heal(root, execute):
         for line in sup["lines"]:
             print(f"  {line}")
     rc = sup["rc"] or rc
+    # THE ADVISOR HALF: the host's built-in advisor key, removed from this project's settings
+    # once `workforce-advisor` is installed, once per file (`retire_advisor_model`). Shared
+    # with the session-start carrier (`wf-heal`) and `--wire-defaults`.
+    adv = retire_advisor_model(root, "project", execute)
+    print(f"ADVISOR {adv['removed'] if execute else adv['to_remove']} built-in advisor "
+          f"setting(s) {'removed' if execute else 'to remove'}")
+    for line in adv["lines"]:
+        print(f"  {line}")
+    rc = adv["rc"] or rc
     # THE SIDECAR HALF: a `.directives.sha` still keyed by position is rewritten by content,
     # every digest carried. The decision and the write are `wf-stamp`'s (`migrate_sidecar`),
     # shared with the session-start carrier (`wf-heal`) and `wf-stamp --directives --execute`.
@@ -3704,8 +3904,8 @@ def main(argv=None):
     if args.scope == "user" and (args.grants or args.wire_hook or args.heal):
         print("wf-settings-apply: --scope user applies to --wire-defaults, "
               "--unwire-defaults, --unwire-copy and --installer-rule only. --heal never writes a "
-              "user-scope file; the one user-scope value a release moves, a superseded "
-              "advisorModel, moves through --wire-defaults.",
+              "user-scope file; the one user-scope key a release removes, the built-in "
+              "advisorModel, is removed through --wire-defaults.",
               file=sys.stderr)
         return 2
 

@@ -66,17 +66,15 @@ accepts any model ID typed by hand — this is how a project reaches a model not
 effort setting**), `claude-opus-5-5` ($4/$20), the code pick between 2026-09-22 and 2026-12-21,
 `claude-opus-4-6` ($5/$25), the creative-text pick until 2026-12-21, `claude-opus-5` ($5/$25), the
 code pick this pool carried between 2026-09-05 and 2026-09-22, or `claude-fable-5-1` ($10/$50), the
-row-1 frontier model between 2026-09-02 and 2026-11-09, now a legacy model the API still serves. On the advisor
-object, the blank field is where the user types **none** to decline one — which removes the `advisorModel`
-key entirely (§ Session advisor).
+row-1 frontier model between 2026-09-02 and 2026-11-09, now a legacy model the API still serves.
 
 **A recommendation is a label, never a position.** Mark the recommended model where the cost order
 already puts it; it is never promoted to the top of the list. This deliberately overrides the host
 convention that a recommended option leads the list, because here the order carries information of its
 own: a reader pricing a choice needs the list ranked by cost and by nothing else. Promoting one option
 to surface it destroys that ranking for every object that shares the pool — and the pool is shared by
-all four lane objects (the advisor draws from it too, and takes the pick row 1 names for it, § Session
-advisor).
+all the lane objects (the `workforce-advisor` agent's cell takes the pick row 1 names for it, § Session
+advisor, and no question offers it).
 
 **A recommendation is not a default either.** The DEFAULT is the model a lane runs before anyone has
 answered the budget: the cell in § The four lanes (the advisor's in § Session advisor). It is what a
@@ -99,9 +97,10 @@ still holds: the shipped defaults are what `--lineup` shows before any audit.
 *User decision, 2026-12-21, which supersedes it: "please make the current changes, all these models
 should be the default and recommended option: Agents that coordinate: claude-sonnet-5-6, Agents that do
 the work: claude-sonnet-5-6, Code: claude-opus-5-6, Writing & Copy: claude-sonnet-5-6, Graphics &
-Frontend: claude-opus-5-6, Advisor: claude-fable-5-2".* The advisor therefore ships on Fable. An account
-without access to it is still never written one by `install` or `update`: the advisor default reaches
-settings only as an answer the user picks at the audit or in `model-map` (§ Session advisor).
+Frontend: claude-opus-5-6, Advisor: claude-fable-5-2".* The advisor therefore ships on Fable, as the
+`workforce-advisor` agent's pin. No release writes a model into anyone's `advisorModel` settings key:
+since 1.118.0 no question sets it, and workforce removes it once that agent is installed (§ Session
+advisor).
 
 *The per-lane recommendations were reviewed against published third-party benchmarks (SWE-bench,
 Terminal-Bench, and the Anthropic model reference) on 2026-08-17, and again against the Anthropic model
@@ -196,10 +195,11 @@ that decision adds no row, and projects keep what they recorded (the 2026-12-21 
 
 **What is moved.** Everywhere a project records a model choice: every table row and every
 `advisorModel:` line of `.claude/workforce/org-config.md` (never prose, never a section whose heading
-names `statics`, never a fenced block); the `model:` line of every model-pinned file
+names `statics`, never a fenced block); and the `model:` line of every model-pinned file
 `wf-model-lanes` enumerates (`.claude/agents/**`, a symlinked one written through its link,
-`.claude/skills/*/agents/*/AGENT.md`, `.claude/skills/*/SKILL.md`); and the top-level `advisorModel` key
-of the project's `.claude/settings.json` and `.claude/settings.local.json`. A shipped file, a file that
+`.claude/skills/*/agents/*/AGENT.md`, `.claude/skills/*/SKILL.md`). **The settings key `advisorModel` is
+not moved**, at project or user scope: since 1.118.0 it is removed once `workforce-advisor` is installed
+(§ Session advisor), and a second mechanism moving it would race that one. A shipped file, a file that
 resolves outside the project, and a project whose `.claude` is the personal config root are never
 written by the project heal. History is not a choice and is not moved: personnel records, work directories,
 and staged drafts keep the ID they recorded. `org-chart.md` is a rendering of the frontmatter, and the
@@ -211,15 +211,6 @@ in this project, so a user who picks `claude-fable-5-1` by hand afterward keeps 
 only when every value it was found in moved and re-read correctly; a refused or failed write leaves it
 unrecorded, so the next session tries again and says so. Only a project with a `.claude/workforce/`
 directory is moved, because only an org has recorded a choice.
-
-**User scope moves too, once per config root.** The one model choice user scope records, the top-level
-`advisorModel` of `<config root>/settings.json`, moves by the same one-value edit, written to where that
-name resolves (it is the user's own file, often linked into a dotfiles repository). Its marker is
-`<config root>/workforce/.models-superseded.json`, in the same format, so a hand re-pick there stands
-too. It runs from `wf-heal` at every session start and from `wf-settings-apply --scope user
---wire-defaults`, which every `--user` install and update runs (`wf-model-lanes`
-`heal_superseded_user`). At a project rooted at `$HOME` the two markers are one file on purpose: the
-project heal refuses that `.claude`, so the user-scope pass is its only writer.
 
 **Three paths, no command typed** (SKILL.md § Directives, 2026-09-07): `wf-heal` at every session start;
 `audit` before its first budget question (`audit-setup.md` § Step 0.4); and `wf-settings-apply --heal`,
@@ -330,13 +321,13 @@ read for earlier models.** The effort page says Opus 5.6's levels are calibrated
 Opus 5.5's, and no curve has been read for Opus 5.6 or Sonnet 5.6, so the rungs kept on 2026-12-21
 are carried over, not re-derived.
 The Leads' `high` and the ICs' `medium` are the spawn-count argument in § The
-four lanes. The advisor has no rung at all, because it runs in the main session, not in a spawn (§ Session
-advisor). Re-read the curves when the pool changes; they are per-model and per-workload.
+four lanes. The advisor takes no budget rung: the `workforce-advisor` agent's effort is its own cell in
+§ Session advisor, and no question sets it. Re-read the curves when the pool changes; they are per-model and per-workload.
 
 **Availability is not uniform, and the budget offers only rungs the lane's selected model supports.**
 Every model in this pool accepts all five rungs — `claude-sonnet-5-6` (both analytical tiers and
 creative-text), `claude-opus-5-6` (code and creative-visual), `claude-opus-4-8`, and `claude-fable-5-2`
-(the advisor, which takes no rung) — so the budget offers the four nearest each lane's recommendation:
+(the advisor, which no budget question offers) — so the budget offers the four nearest each lane's recommendation:
 for a `medium` lane (analytical IC, creative-text, creative-visual) that is `xhigh`/`high`/`medium`/`low`,
 dropping the far `max` end; for a `high` lane (analytical Lead, code) it is `max`/`xhigh`/`high`/`medium`,
 dropping `low` (`references/platform.md` facts 12c and 12d, DOCUMENTED and unverified). Two that bite
@@ -424,7 +415,7 @@ into two calls instead: a structural call (analytical Lead, analytical IC, code)
 *Corrected 2026-08-04. The model budget carried a fifth object, the advisor, and the effort budget
 carried four — so the two questions rendered with different categories back to back, which is how a user
 noticed. The advisor is not a lane (see the table's own last row), has no effort object and never will,
-and now rides the backup call.*
+and rode the backup call until 1.118.0, when the audit stopped asking about it (§ Session advisor).*
 
 Five employee-bearing lanes plus the advisor, each addressed and managed separately:
 
@@ -434,7 +425,7 @@ Five employee-bearing lanes plus the advisor, each addressed and managed separat
 | **Creative-text** | generative writing and copy (see the hard floor below) | no — one model for the lane |
 | **Creative-visual** | graphics, visual design, and frontend design (see the hard floor below) | no — one model for the lane |
 | **Code** | writing, testing, and refactoring software | no — one model for the lane |
-| **Advisor** | the main session's advisor. Not a lane employees run in — it reaches no employee | no |
+| **Advisor** | the workforce-advisor agent the main session consults (no backticks here: a backticked cell in this row is read as its model). Not a lane employees run in — it reaches no employee | no |
 
 ### Analytical — the baseline  (EDIT THESE FREELY)
 
@@ -579,41 +570,56 @@ for any employee on code — an IC on this lane runs `high`, not the IC row's `m
 
 ### Session advisor
 
-The advisor model runs alongside the main session only — it does not reach spawned employees, which is
-why it has no effort setting: nothing spawns at an effort level it controls. **Its recommendation is the
-pool row whose Notes cell names the session advisor** (§ Model statics, row 1 as shipped:
-`claude-fable-5-2`, the one seat where the frontier model is recommended over the code lane's
-`claude-opus-5-6`, because the advisor is a second opinion on the main session's own reasoning and
-that is where capability pays), marked `(recommended)` in place in the cost order. **Its first-run
-default is the cell below** — `claude-fable-5-2` as shipped since 2026-12-21, the same model as the
-recommendation, so a first run shows it once, `(recommended)`, exactly as a lane whose default and
-recommendation agree (user decision 2026-12-21, which superseded the 2026-11-05 account reason that
-kept the cell on `claude-opus-5-5`; § Model statics). On a re-audit the recorded `advisorModel` is the `(current)` option instead (`audit-setup.md` § Step 0.2, and § What "pre-selected" means on screen for
-a recorded model the pool no longer carries). Its object carries a blank field where the user types **none** to
-decline one; **`none` removes the `advisorModel` key from `.claude/settings.json` (or
-`.claude/settings.local.json`, whichever carried it) entirely** — it is never written as an empty string
-or a sentinel value. The cell below is the shipped default; an instantiated copy records what was chosen,
-and blank there means the user declined one. **`install` and `update` never write the shipped default into
-anyone's settings:** an absent `advisorModel` key is how a declined advisor is recorded, so writing one
-would overwrite that choice. The default reaches settings only as the audit's or `model-map`'s answer,
-so an account without access to Fable is never written it unasked: every other pool row and **none**
-stay one click away on the same object.
+**The advisor is the shipped `workforce-advisor` agent** (user decision 2026-12-21): a read-only second
+opinion the main session consults, which reaches no employee and so is not a lane. **Its model is the
+cell below**, which is also the pool row whose Notes cell names the session advisor (§ Model statics,
+row 1 as shipped: `claude-fable-5-2`, the one seat where the frontier model is recommended over the code
+lane's `claude-opus-5-6`, because the advisor is a second opinion on the main session's own reasoning
+and that is where capability pays). **Its effort is `high`** because it is called rarely and for
+decisions where a shallow answer costs more than the thinking; `xhigh` and `max` are not used because
+the user is waiting on the answer. The shipped agent's `model:` and `effort:` are held to these two
+cells at release (`wf-model-lanes --shipped-pins`, § Shipped agents), and no budget question sets
+them. To run it on another model, put a copy in the project's `.claude/agents/`, which the host prefers.
+Deleting `workforce-advisor.md` declines it (§ Shipped agents).
 
 | Advisor model | `claude-fable-5-2` |
 |---|---|
 | Advisor agent effort | high |
 
-**The advisor every project has is an agent, `workforce-advisor`** (user decision 2026-12-21). Claude
-Code says its built-in advisor, the one `advisorModel` sets, is deprecated and turns off on January 5
-(read on 2.1.354, 2026-12-21), so the shipped second opinion does not rest on it. The agent is pinned to the model in the cell
-above and is read-only. A session is told to consult it before a decision that is hard and costly to
-reverse, or when a problem has beaten two attempts (`wf-task-tag` § `ADVISOR_LINE`). Two differences
-from the built-in one: it sees only what its order carries, and the session has to choose to call it.
-**Its effort is `high`** because it is called rarely and for decisions where a shallow answer costs
-more than the thinking; `xhigh` and `max` are not used because the user is waiting on the answer.
-Deleting `workforce-advisor.md` declines it (§ Shipped agents). To run it on another model, put a copy
-in the project's `.claude/agents/`, which the host prefers. An existing `advisorModel` key, and the
-audit's and `model-map`'s question about it, keep working until the host turns the feature off.
+A session is told to consult it before a decision that is hard and costly to reverse, or when a problem
+has beaten two attempts (`wf-task-tag` § `ADVISOR_LINE`). Two differences from the host's built-in
+advisor: it sees only what its order carries, and the session has to choose to call it.
+
+**The host's built-in advisor is removed, not offered** (user decision 2026-12-22: "we don't need two
+advisors running", and "Workforce removes the old setting from a project once workforce-advisor is
+installed, and the audit stops offering it. Applies to everyone who updates."). Claude Code's built-in
+advisor is the top-level `advisorModel` settings key; Claude Code says it is deprecated and turns off on
+January 5 (read on 2.1.354, 2026-12-21). Since 1.118.0:
+
+- **No question asks about it or writes it** — not the audit's backup call, not `model-map`.
+- **Workforce removes the key once `workforce-advisor.md` is installed** (`wf-task-tag`
+  `agent_installed`): from the project's `.claude/settings.json` and `.claude/settings.local.json` when
+  the project's agents folder or the user's has it, and from `<config root>/settings.json` when the
+  user's has it, because a user-scope key reaches every project. Only that key goes; every other byte
+  of the file stays. Each removal prints one line naming the file, the value and how to put it back.
+- **Once per file.** The removal is recorded with the value it held in the scope's
+  `.settings-owned.json` § `advisor_model_removed`, and a file named there is never acted on again, so a
+  key put back by hand stays.
+- **The settings write safeguards hold.** A project file that is a symlink, leads outside the project
+  or has a second hard link is left alone, and that is said once. The user's own file is written where
+  its name resolves, as every user-scope write here is. A file that is not strict JSON is left alone.
+  Only a project with a `.claude/workforce/` folder is touched, and a project whose `.claude` is the
+  personal config root is left to the user-scope pass. Nothing is committed.
+- **Three paths, no command typed:** `wf-heal` at every session start; `wf-settings-apply
+  --wire-defaults`, which every install and update runs at its scope; and `wf-settings-apply --heal`,
+  which `verify` § Hook wiring and `audit` Step 6-G run (`retire_advisor_model`).
+
+Someone who deleted the agent to decline it keeps their key until the host turns it off.
+
+*Until 1.118.0 the backup call carried an "An advisor for you?" object, and `model-map` a fifth call,
+that wrote or removed `advisorModel`, and an instantiated config's `Advisor model` cell recorded that
+answer. A cell recorded then is still read by `wf-model-lanes --lineup`, and a superseded ID in it still
+moves (§ Superseded models).*
 
 ### Lane assignment is total, and its residual is reported
 

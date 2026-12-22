@@ -136,7 +136,6 @@ Budget Receipt
 | creative-text        | <id>   | medium | asked this run           |
 | creative-visual      | <id>   | medium | asked this run           |
 | code                 | <id>   | medium | blank -> analytical      |
-| advisor              | <id>   | --     | unchanged, pre-selected  |
 | time zone            | <zone> | --     | verified on disk · restart Claude Code to see it |
 
 Lane assignment (per employee)

@@ -23,9 +23,10 @@ proceed, whether to archive first, and which model and effort each lane runs at
 (`references/audit-setup.md` § The question budget). The only questions after those are the
 charter question on a bare project and Step 6b's one prompt for the rows no evidence can settle,
 and the budget counts both, with the `!` hand-backs (the same section). The lanes the budgets manage separately are
-**analytical, creative-text, creative-visual, code**, plus the advisor; the advisor is an object on the
-backup call, not a lane and not a call of its own, and so is the user's time zone
-(`audit-setup.md` § Step 0.2, applied there by `wf-timezone`). Everything else is resolved by agent panels. Failures
+**analytical, creative-text, creative-visual, code**. The user's time zone is an object on the backup
+call, not a lane and not a call of its own (`audit-setup.md` § Step 0.2, applied there by
+`wf-timezone`). The host's built-in advisor is not asked about: workforce removes its `advisorModel`
+key once `workforce-advisor` is installed (`org-config.template.md` § Session advisor). Everything else is resolved by agent panels. Failures
 land as ✗ in the Execution Summary with the step they failed at, never as "run this command yourself."
 
 ## The fast path

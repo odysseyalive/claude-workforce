@@ -4283,10 +4283,12 @@ ADVISOR_LINE = (" Before a decision that is hard and costly to reverse, or once 
 
 
 def agent_installed(root, name):
-    """True when the project or the user has an agent file of this name."""
+    """True when the project or the user has an agent file of this name. With no `root`, the
+    user's agents folder alone: `wf-settings-apply.retire_advisor_model` asks this about a
+    user-scope setting, which reaches every project."""
     user = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     return any(os.path.isfile(os.path.join(d, "agents", name + ".md"))
-               for d in (os.path.join(root, ".claude"), user))
+               for d in ([os.path.join(root, ".claude")] if root else []) + [user])
 
 
 def dispatch_line(payload, issue_id):

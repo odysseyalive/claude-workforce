@@ -11,13 +11,13 @@ Spec: `references/org-config.template.md`.
 
 ## The budgets
 
-**`model-map` is the standalone editor for every budget value — model, effort, and the advisor —
+**`model-map` is the standalone editor for every budget value — model and effort —
 changeable without a full audit and without either gate question** (there is nothing to consent to and
-nothing to archive, because it writes only the config and the frontmatter it names). It renders **five
-`AskUserQuestion` calls** — model budget as two, effort budget as two, and the advisor — fixed regardless
+nothing to archive, because it writes only the config and the frontmatter it names). It renders **four
+`AskUserQuestion` calls** — model budget as two, effort budget as two — fixed regardless
 of headcount. `AskUserQuestion` caps options at four objects per call, and the five lanes overflow it, so
 each budget renders as two calls, grouped identically to `audit-setup.md` § Step 0.4, **each call alone
-in its message and asked in that order, advisor last** (`audit-setup.md` § Rendering the calls):
+in its message and asked in that order** (`audit-setup.md` § Rendering the calls):
 
 - **Model budget — two calls, six objects:** Call A (3 objects) = `analytical · Lead`, `analytical · IC`,
   `code`; Call B (2 objects) = `creative-text`, `creative-visual`
@@ -35,17 +35,12 @@ in its message and asked in that order, advisor last** (`audit-setup.md` § Rend
 - **Effort budget — two calls, six objects:** the same lanes grouped identically to the model budget,
   each marking its recommended rung `(recommended)` (`audit-setup.md` § Step 0.4b) and offering only rungs
   the lane's selected model supports — at most four, because `AskUserQuestion` caps options at four.
-- **Advisor — 1 object:** `advisorModel` from settings is its `(current)` option on a re-audit (`audit-setup.md` § What "pre-selected" means on screen); same model pool,
-  marking `(recommended)` the pool row whose Notes cell names the session advisor
-  (`org-config.template.md` § Model statics) in place in the cost order like any lane's; on a first run
-  its default is the shipped cell in § Session advisor, which as shipped since 2026-12-21 is the
-  recommendation itself, so it renders once as `(recommended)` (`audit-setup.md` § Step 0.4a). Its **blank field is where the user types `none` to remove the `advisorModel` key
-  entirely**. It rides its own call because `model-map` has no backup/consent call for it to sit on (in a
-  full `audit` it is the second of the backup call's three objects, `audit-setup.md` § Step 0.2), and because
-  every budget call is already at its object cap.
-  The built-in advisor this sets is deprecated and turns off on January 5, by Claude Code's own notice
-  (read on 2.1.354, 2026-12-21); the shipped `workforce-advisor` agent does not depend on it
-  (`org-config.template.md` § Session advisor).
+- **No advisor call.** Until 1.118.0 a fifth call set the host's built-in advisor, the `advisorModel`
+  settings key. Claude Code turns it off on January 5 and its successor is the shipped
+  `workforce-advisor` agent, so `model-map` no longer asks about it, and workforce removes the key once
+  that agent is installed (user decision 2026-12-22, `org-config.template.md` § Session advisor). The
+  agent's model and effort are the `Advisor model` and `Advisor agent effort` cells of that section,
+  which no question sets.
 
 Lane membership is derived from the work **per employee**, never asked (`audit-setup.md` § Which
 departments are in which lane is NOT a question) — `model-map` does not re-derive it; it edits the values
@@ -114,10 +109,6 @@ a file the script marks `JUDGE` is named in the report and left for the next `au
 **A queued rewrite still requires `--execute`.** The queue decides that the work happens, never how,
 and it is never a route around a gate.
 
-A changed advisor model writes or removes `advisorModel` in the project's `.claude/settings.json`
-(or `.claude/settings.local.json`, whichever carried it). Typing **`none`** in the blank field removes the
-key entirely — never an empty string or sentinel value.
-
 Nothing else in a handbook is touched. A model change is not an amendment and does not go through
 dual key — it changes what an employee runs on, not what it does.
 
@@ -130,7 +121,6 @@ Print the resolved table with the **source of every value**:
 | Lead                   | <id>  | medium | asked this run            |
 | IC / content           | <id>  | medium | department override       |
 | IC / eng / <employee>  | <id>  | medium | employee override (pinned) |
-| Advisor                | <id>  |        | asked this run            |
 ```
 
 **Every level that resolved a value appears by name** — including `shipped default (first run)`,
