@@ -126,7 +126,9 @@ measurement; a missing line is silence, and silence reads as a pass
 being skipped — an unstamped handbook is unmeasured, which is the state being counted.
 
 **8. Bloat.** Length against the ceiling. Over → the split is **performed this run**, not proposed:
-move the heavy material into its grounding library and leave a lean core that references it on demand
+move the heavy material verbatim into its grounding library, down to the line count `wf-conform`'s length
+row names (the ceiling, or an IC's reachable floor when the ceiling is out of reach; a row that
+OBSERVES the length orders nothing), and leave a lean core that references it on demand
 (`procedure-for-procedures.md` § The handbook length ceiling). **Never resolved by accepting a longer
 handbook, and never by trimming, condensing, or compressing the prose** — that risks dropping the
 user's verbiage, and directive one is retention. `review` opens the DISCHARGE; it never hands the

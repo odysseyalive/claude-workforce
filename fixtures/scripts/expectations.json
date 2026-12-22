@@ -2029,6 +2029,57 @@
       "✗ "
     ]
   },
+  "conform-ic-near-floor-observed": {
+    "_why": "The near side of NEAR_FLOOR_RATIO (1.75), at its edge. The nc-audit handbook from conform-ic-over-ceiling-unreachable with 33 Procedure steps added: 330 lines against a reachable floor of 189, and 189 x 1.75 = 330.75, so it is still under the margin. A handbook this close to its computed floor may already be at its real one (relocated ICs were measured at 1.12 to 1.70 times theirs), so the row observes it and orders nothing. Paired with conform-ic-far-floor-ordered, one line longer.",
+    "exit": 0,
+    "script": "wf-conform",
+    "want": [
+      "platform-security-evaluator.md: IC handbook length OBSERVED — the required content alone exceeds the ceiling",
+      "it would be 189 lines, over 172, so no relocation is ordered",
+      "at under 1.75 times that floor (an order starts at 331 lines)",
+      "ADVISORY: this row blocks nothing"
+    ],
+    "not": [
+      "over its reachable floor",
+      "`/workforce audit` performs it",
+      "✗ "
+    ]
+  },
+  "conform-ic-far-floor-ordered": {
+    "_why": "The far side of NEAR_FLOOR_RATIO, and the defect it ends. MEASURED 2026-12-21: 42 IC handbooks on mutze-studio (33) and amishwbf.com (9) were observed with no relocation ordered because their computed floor was over 172, at 25,775 lines against 12,717 reachable; mutze-studio's accountant.md at 657 against 313. This is the conform-ic-near-floor-observed handbook one Procedure step longer: 331 lines, 1.75 times its 189-line floor. The row orders the split down to 189 lines, verbatim, and never names 172 as the target, since that cannot be reached. Still advisory, so exit 0 and no failure mark.",
+    "exit": 0,
+    "script": "wf-conform",
+    "want": [
+      "platform-security-evaluator.md: IC handbook length over its reachable floor",
+      "it would be 189 lines, its reachable floor, and 331 is at least 1.75 times that",
+      "the split is owed, and `/workforce audit` performs it",
+      "verbatim into the grounding library or a data skill, down to 189 lines, leaving a lean core",
+      "Never trimmed, never condensed",
+      "ADVISORY: this row blocks nothing"
+    ],
+    "not": [
+      "IC handbook length OBSERVED",
+      "against 172",
+      "within the 172-line ceiling",
+      "✗ "
+    ]
+  },
+  "conform-ic-far-floor-recorded": {
+    "_why": "A recorded floor still silences the order on the far side. The conform-ic-far-floor-ordered handbook with a floor written by the real `wf-stamp --floor` (304 lines / 9,396 B of authored body, basis authored) and its evidence file on disk: the row reports the measured floor and orders nothing, as it does for an IC under a reachable ceiling (conform-floor-survives-restamp).",
+    "exit": 0,
+    "script": "wf-conform",
+    "want": [
+      "platform-security-evaluator.md: IC handbook length at its MEASURED FLOOR — no split ordered",
+      "304 lines / 9,396 B of authored body",
+      "ADVISORY: this row blocks nothing"
+    ],
+    "not": [
+      "the split is owed",
+      "over its reachable floor",
+      "IC handbook length OBSERVED",
+      "✗ "
+    ]
+  },
   "conform-over-ceiling": {
     "_why": "TWO defects in one row, both measured. (1) CHANNEL: delegation-budget.md has always said over the ceiling is never a refusal, but the row was wired to the blocking channel, so 14 of them set a non-zero exit on odyssey-alive (2026-08-05) and INV-VERIFY read that exit as the org failing to verify. The advisory marker plus exit 0 plus no '\u2717 ' anywhere is what pins it to res.advise(). (2) WORDING: the message read 'a structural finding proposing a split', and 'proposing' is a hand-back \u2014 it was being cashed out as an optional 'want me to split these?' offer and an AskUserQuestion picker offering 'leave as-is' or 'trim', which the no-standing-queue directive (2026-08-10) forbids and which risks dropping the user's verbiage (directive one is retention). The run PERFORMS the split by relocation this run, so 'proposing' must NOT appear and the performed/relocated wording must. (4) WHO PERFORMS IT (DEF-Q-23, 2026-09-16): the row said 'the split is PERFORMED this run' inside read-only verify. It now names `/workforce audit` as the command that performs the split, and the old sentence must not appear. Paired with conform-under-ceiling: drop the advisory and this half fails; fire it unconditionally and that half fails. (3) THE NUMBER: this row read 150 until 2026-09-07, four days after delegation-budget.md measured the floor at 172 and retired 150 outright \u2014 the fixture was asserting a number its own doctrine had dropped. bin/check now compares wf-conform's constant against the sentence in delegation-budget.md that retires 150, so the two cannot drift again; the fixture handbook is 230 lines so it clears the higher ceiling and the case still fires.",
     "exit": 0,

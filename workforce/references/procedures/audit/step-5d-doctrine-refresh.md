@@ -145,7 +145,8 @@ Per **governed** handbook (adopted agents stay exempt until their first amendmen
    judgment is NEVER rewritten here** — a refresh that touches `## Procedure` prose has exceeded this
    step and is a defect in the run. *This bars REWRITING, not RELOCATING, and the two are separate acts
    with separate authority.* A handbook over the length ceiling is split — heavy material moved verbatim
-   into the grounding library, the core left reading it on demand — and Step 7 forbids handing that back
+   into the grounding library, the core left reading it on demand, down to the line count `wf-conform`'s
+   length row names (the ceiling, or for an IC that cannot reach it, its reachable floor) — and Step 7 forbids handing that back
    in any form. The split preserves every word by construction, which is why it is not a rewrite and why
    directive one permits it where trimming is forbidden. **Do not read this clause as a refusal to
    relocate**; a run that leaves a 95,832 B handbook in place citing it has inverted the rule. A pass

@@ -28,6 +28,7 @@ import fnmatch
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -382,6 +383,17 @@ DEFAULT_LENGTH_CEILING = 172
 # retired on 2026-10-14;
 # nothing keeps them in agreement now.
 MEASURED_BYTES_PER_LINE = 113
+
+# HOW FAR ABOVE ITS REACHABLE FLOOR AN IC MAY SIT BEFORE RELOCATION IS ORDERED TO THAT FLOOR.
+# `_ic_floor` is a lower bound: it takes every relocatable section to its residue, and a real
+# relocation pass keeps some binding prose in them. MEASURED 2026-12-21 across five hosts: the
+# ICs whose relocation pass stopped at a recorded floor sit 1.12 to 1.70 times their computed
+# floor, and the 2026-09-15 nc-audit handbook sat at 297 against 189, 1.57 times. Under this
+# ratio a handbook may already be at its real floor, so the row observes it; at or over it,
+# none relocated has been measured, so the split is ordered down to the computed floor. Stated
+# here and in procedure-for-procedures.md § The handbook length ceiling; nothing keeps the two
+# in agreement.
+NEAR_FLOOR_RATIO = 1.75
 
 # A MEASURED FLOOR, RECORDED ONCE, READ ON EVERY RUN (apps-odyssey-alive DEF-Q-23, 2026-09-16).
 # A relocation pass that stops at a floor it measured writes the floor down with
@@ -1203,6 +1215,8 @@ def check_handbook(path, body, res, ceiling, floors=None):
                     f"mandated clauses not counted (procedure-for-procedures.md § A mandated "
                     f"section is allowance)")
     _density += _clause_note
+    # (floor, required lines, per-section breakdown), read by both IC branches below.
+    _f, _m, _b = _ic_floor(_counted)
     _tier_m = TIER_RX.search(body)
     if _tier_m and _tier_m.group(1) == "2":
         res.advise(
@@ -1220,7 +1234,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
             f"this row blocks nothing")
     elif body_lines <= ceiling and not _over_bytes:
         res.add(True, f"{n}: within the {ceiling}-line ceiling")
-    elif body_lines > ceiling and _ic_floor(_counted)[0] > ceiling:
+    elif body_lines > ceiling and ceiling < _f and body_lines < NEAR_FLOOR_RATIO * _f:
         # THE IC BRANCH OF THE SAME REASONING AS THE LEAD BRANCH ABOVE. MEASURED 2026-09-15
         # on a customer host (nc-audit, Nevada Classics): three IC handbooks at 297, 231
         # and 296 lines, still over after verbatim relocation. The 297 carries no user
@@ -1229,18 +1243,28 @@ def check_handbook(path, body, res, ceiling, floors=None):
         # Probe and Reporting for a report-only reviewer. An order to relocate to 172 could
         # not be followed. So the row states what it measured, section by section, and
         # orders nothing it cannot reach.
-        _floor, _mand, _brk = _ic_floor(_counted)
+        #
+        # NEAR ITS FLOOR ONLY. Until 2026-12-21 this branch took every IC whose floor was over
+        # the ceiling, however far above that floor it sat: 42 handbooks on two hosts
+        # (mutze-studio 33, amishwbf.com 9) were observed at 25,775 lines against 12,717
+        # reachable, mutze-studio's accountant.md at 657 against 313. Only a handbook under
+        # NEAR_FLOOR_RATIO times its floor lands here now; the rest are ordered below, to the
+        # floor and never to the ceiling.
         res.advise(
             f"{n}: IC handbook length OBSERVED — the required content alone exceeds the "
             f"ceiling",
-            f"{body_lines} lines, {_density}: {_mand} are lines this check itself requires "
+            f"{body_lines} lines, {_density}: {_m} are lines this check itself requires "
             f"(frontmatter, ORG-* blocks, the tier-ceiling line, the Probe rows citing a "
-            f"section), and {body_lines - _mand} are authored. With the relocatable "
+            f"section), and {body_lines - _m} are authored. With the relocatable "
             f"sections reduced to the heading, a pointer and Verification's Check/Negative "
-            f"lines \u2014 the least this script will still pass \u2014 it would be {_floor} lines, over "
-            f"{ceiling}, so no relocation is ordered: it cannot reach the target. By section: "
-            f"{_brk}. The {ceiling}-line figure was measured on one IC; why that does not "
-            f"bind this one: procedure-for-procedures.md § The handbook length ceiling. "
+            f"lines \u2014 the least this script will still pass \u2014 it would be {_f} lines, over "
+            f"{ceiling}, so no relocation is ordered: it cannot reach the ceiling, and at "
+            f"under {NEAR_FLOOR_RATIO:g} times that floor (an order starts at "
+            f"{math.ceil(_f * NEAR_FLOOR_RATIO)} lines) "
+            f"it may already be at its real one. By section: "
+            f"{_b}. The {ceiling}-line figure was measured on one IC; why that does not "
+            f"bind this one, and where the {NEAR_FLOOR_RATIO:g} comes from: "
+            f"procedure-for-procedures.md § The handbook length ceiling. "
             f"ADVISORY: this row blocks nothing")
     else:
         # WHICH BUDGET WAS BLOWN CHANGES NOTHING ABOUT THE REMEDY — relocation is the
@@ -1248,7 +1272,18 @@ def check_handbook(path, body, res, ceiling, floors=None):
         # row says which. A handbook under the line count and over the byte budget is
         # carrying its weight in a few enormous lines, and skimming it for "long
         # sections" will find nothing.
-        if body_lines > ceiling and _over_bytes:
+        # FAR ABOVE A FLOOR THAT IS ITSELF OVER THE CEILING, the target is that floor. The
+        # ceiling is not named as a target here, because no relocation can reach it; the
+        # floor can be reached, which is what makes the order one an author can follow.
+        _to_floor = body_lines > ceiling and _f > ceiling
+        if _to_floor:
+            _why = (f"{body_lines} lines, {_density}. The ceiling is out of reach: with the "
+                    f"relocatable sections reduced to the heading, a pointer and "
+                    f"Verification's Check/Negative lines it would be {_f} lines, its reachable "
+                    f"floor, and {body_lines} is at least {NEAR_FLOOR_RATIO:g} times that, so the "
+                    f"floor is the target ({_m} lines required by this check, "
+                    f"{body_lines - _m} authored. By section: {_b})")
+        elif body_lines > ceiling and _over_bytes:
             _why = (f"{body_lines} lines AND {_density}, against {ceiling} lines / "
                     f"{byte_budget:,} B")
         elif body_lines > ceiling:
@@ -1267,8 +1302,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
             _why = (f"{_density} — WITHIN the {ceiling}-line count and over the "
                     f"{byte_budget:,} B the same ceiling buys at the density it was "
                     f"measured at ({MEASURED_BYTES_PER_LINE} B/line); {_shape}")
-        if body_lines > ceiling:
-            _f, _m, _b = _ic_floor(_counted)
+        if body_lines > ceiling and not _to_floor:
             _why += (f" ({_m} of them required by this check, {body_lines - _m} authored; "
                      f"{_f} with the relocatable sections at their irreducible residue. By section: {_b})")
         # A RECORDED FLOOR REPLACES THE ORDER WHILE IT HOLDS (DEF-Q-23, see LENGTH_FLOORS_REL).
@@ -1304,11 +1338,16 @@ def check_handbook(path, body, res, ceiling, floors=None):
             # WHO PERFORMS THE SPLIT IS NAMED, because this script runs inside read-only
             # commands too. The row said "the split is PERFORMED this run" inside `verify`,
             # which performs nothing (DEF-Q-23). `audit` Step 5d performs it.
-            res.advise(f"{n}: within the {ceiling}-line ceiling",
+            # The check is named for what it holds the handbook to, so a handbook ordered to
+            # its floor is not told it failed a ceiling the row says it cannot reach.
+            _check = (f"{n}: IC handbook length over its reachable floor" if _to_floor
+                      else f"{n}: within the {ceiling}-line ceiling")
+            _target = f", down to {_f} lines," if _to_floor else ","
+            res.advise(_check,
                        f"{_why} — {_floor_note}the split is owed, and `/workforce audit` "
                        f"performs it (procedures/audit/step-5d-doctrine-refresh.md Step 5d): relocate the "
-                       f"heavy material (worked examples, mapping tables, reference data) into "
-                       f"the grounding library or a data skill, leaving a lean core that reads "
+                       f"heavy material (worked examples, mapping tables, reference data) verbatim into "
+                       f"the grounding library or a data skill{_target} leaving a lean core that reads "
                        f"it on demand. Never trimmed, never condensed, never handed back as a "
                        f"question. This check changes nothing, so a read-only command such as "
                        f"`/workforce verify` only reports it. When a relocation pass has already "

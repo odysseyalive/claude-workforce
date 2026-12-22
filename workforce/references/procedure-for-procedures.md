@@ -370,8 +370,31 @@ breakdown and counts the lines it itself requires (frontmatter, `ORG-*` blocks, 
 the Probe rows citing a section) as their own component, apart from the authored lines. It orders the
 split only when reducing `## Scope`, `## Sources`, `## Procedure` and `## Verification` to their
 RESIDUE — the mandated heading, a pointer line, and Verification's `Check:`/`Negative:` lines — would
-bring the handbook to the ceiling. When even that cannot, the row says the required content alone
-exceeds the ceiling and orders nothing. *Residue, not removal, since 2026-09-17: an understated floor
+bring the handbook to the ceiling. When even that cannot, the result is the handbook's **reachable
+floor**, and what the row does depends on how far above it the handbook sits:
+
+- **Under 1.75 times its reachable floor, the row OBSERVES it** and orders nothing: the required
+  content alone exceeds the ceiling, and the handbook may already be at its real floor.
+- **At 1.75 times its reachable floor or more, the split is ordered down to that floor**, and the row
+  names the floor's line count as the target. It never names the ceiling there, because no relocation
+  can reach it. The split is the same act as below: verbatim relocation, never condensation, performed
+  by `audit` Step 5d, and a recorded floor replaces the order while it holds.
+
+**1.75 is the margin, and this is the only place it is written** (`wf-conform` carries it as
+`NEAR_FLOOR_RATIO`, and nothing keeps the two in agreement). The computed floor is a lower bound: it
+takes every relocatable section to its residue, and a real relocation pass keeps some binding prose
+there. *MEASURED 2026-12-21 across five hosts (hither-lands, tmux-revive, apps-odyssey-alive,
+amishwbf.com, odyssey-alive): every IC whose relocation pass stopped at a recorded floor sits 1.12 to
+1.70 times its computed floor, and the 297-line `nc-audit` handbook above sits 1.57 times its 189.
+Under 1.75 a handbook cannot be told from one already relocated, so ordering it risks the order no
+one can follow; above 1.75 no relocated handbook has been measured. On the same day 42 ICs on
+mutze-studio (33) and amishwbf.com (9) were observed with nothing ordered because their floor was over
+172: 25,775 lines against 12,717 reachable, mutze-studio's `accountant.md` at 657 against 313. Under
+the margin 5 of them stay observed.* A wrong order costs one relocation pass and a recorded floor; a
+wrong exemption leaves every spawn paying for the excess, so the margin sits just above the highest
+measurement rather than far above it.
+
+*Residue, not removal, since 2026-09-17: an understated floor
 does not merely misreport, it makes this branch fire too RARELY, so a handbook that cannot reach the
 ceiling gets ordered to split anyway — the defect this paragraph exists to end, surviving in the
 arithmetic beneath it.* Immutable user spans were not the cause here; the
