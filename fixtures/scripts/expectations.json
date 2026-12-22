@@ -27978,6 +27978,24 @@
       "HEAVY"
     ]
   },
+  "heavy-light-own-script": {
+    "_why": "THE QUEUE'S OWN SCRIPT IS LIGHT. Its source names every browser launch it looks for, so on the first install `python3 .../wf-heavy --status` was held as a browser run. Planted defect: no exception for it (HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "python3 bin/wf-heavy --status",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
   "heavy-light-plain-node-script": {
     "_why": "A NODE SCRIPT THAT LAUNCHES NOTHING IS LIGHT: 479 of the incident's `node x.mjs` calls were scripts like this one. Planted defect: every node script read as heavy.",
     "script": "wf-heavy",

@@ -215,6 +215,9 @@ def _resolve(word, cwd, env):
 def script_launches_browser(path, depth=1):
     """True when this script, or a relative module it imports directly, launches a browser
     or loads a 3D engine."""
+    # THIS FILE names every browser it looks for, so `wf-heavy --status` read as a launch.
+    if os.path.basename(path) == "wf-heavy":
+        return False
     text = _read_text(path)
     if BROWSER_TEXT.search(text):
         return True
