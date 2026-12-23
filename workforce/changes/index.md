@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.118.0 | 2026-12-23 | audit, verify, changes, hooks, scripts | **yes** | Release 1.118.0: the heavy-job queue watches the graphics chip and names browsers left running; the built-in advisor setting is removed once workforce-advisor is installed |
 | 1.117.0 | 2026-12-22 | changes, hooks, scripts, installer, platform | no | Release 1.117.0: each session is kept to a share of the CPU, and test suites, builds and browser runs take turns across the whole computer; Linux only |
 | 1.116.0 | 2026-12-21 | audit, update, changes, scripts, installer | no | Release 1.116.0: a stopped audit resumes where it left off, the closing report shows what never ran, over-long handbooks get a line target, and installs take the latest published release; the Windows installer is untested |
 | 1.115.0 | 2026-12-21 | audit, verify, update, changes, hooks, scripts, installer, platform | **yes** | Release 1.115.0: the recommended models apply without an audit: six generic agents including a Fable 5.2 advisor, a model set on general spawns, and design files edited only on the design model; the Windows installer change is untested |
