@@ -28296,5 +28296,307 @@
       "Traceback",
       "LIGHT"
     ]
+  },
+  "heavy-gpu-own-load-told-once": {
+    "_why": "GRAPHICS LOAD IS TOLD ONCE, AND ONLY WHEN IT LASTS (relayed by a peer session, 2026-12-23: headless browser runs held a graphics chip that also draws the desktop at 100% while the processor was nearly idle, and nobody was told). The job's GPU process holds a DRM client running 95% busy on its own counters; a desktop process outside the job draws 100% and is not counted. The first reading is the baseline, the second (95%) is one reading and stays silent, the third tells the agent, naming the job, and the fourth says nothing again. Planted defect: one reading over 80% is enough (step 2 tells), or the notice repeats every sample (the last step tells).",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/no-drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: none",
+          "browsers: 5102 5103"
+        ],
+        "not": [
+          "NOTICE"
+        ]
+      },
+      {
+        "copy": "staged/v2/5103-17",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "copy": "staged/v2/6000-20",
+        "path": "proc/6000/fdinfo/20"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job",
+          "graphics keeps the job busy: yes"
+        ],
+        "not": [
+          "NOTICE"
+        ]
+      },
+      {
+        "copy": "staged/v3/5103-17",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "copy": "staged/v3/6000-20",
+        "path": "proc/6000/fdinfo/20"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "NOTICE Graphics load, advice only (nothing was stopped): this agent's heavy job `node shots.mjs` kept the graphics chip over 80% busy for at least 10s with its own drawing (peak 95%, read from its processes' GPU time).",
+          "Run one browser at a time in this session",
+          "not yet measured to help"
+        ]
+      },
+      {
+        "copy": "staged/v4/5103-17",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "copy": "staged/v4/6000-20",
+        "path": "proc/6000/fdinfo/20"
+      }
+    ],
+    "exit": 0,
+    "want": [
+      "graphics: 95.0% job"
+    ],
+    "not": [
+      "NOTICE",
+      "100.0%",
+      "Traceback"
+    ]
+  },
+  "heavy-gpu-client-counted-once": {
+    "_why": "ONE GRAPHICS CLIENT IS COUNTED ONCE, however many handles hold it: a browser's GPU process keeps several descriptors on one DRM client and passes one to a child, and each fdinfo repeats the same counters. Three handles on client 77, 5 s of GPU time in a 10 s sample, read as 50%. Planted defect: the counters summed per handle (150%, shown as 100.0%).",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/no-drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null
+    },
+    "exit": 0,
+    "want": [
+      "graphics: 50.0% job"
+    ],
+    "not": [
+      "100.0%",
+      "NOTICE",
+      "Traceback"
+    ]
+  },
+  "heavy-gpu-chip-load-is-hedged": {
+    "_why": "WHEN THE JOB'S OWN GPU TIME CANNOT BE READ, THE WHOLE CHIP IS, AND THE NOTICE SAYS SO. The job's DRM handle carries no per-client counters, so its share is unknown; the chip reports 92% twice in a row, and the notice says the chip was busy while the job ran and that this does not prove the job caused it. A chip the kernel has powered down (card1, 100%) is not read, since reading it would wake it. Chip load never counts as the job being busy, or a desktop or a game would keep a hung job's turn forever. Planted defects: chip load counted as busy (`yes`), the suspended chip read (`peak 100%`), or the notice worded as the job's own drawing.",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: none"
+        ],
+        "not": [
+          "NOTICE"
+        ]
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 92% chip",
+          "graphics keeps the job busy: no"
+        ],
+        "not": [
+          "NOTICE"
+        ]
+      }
+    ],
+    "exit": 0,
+    "want": [
+      "graphics keeps the job busy: no",
+      "NOTICE Graphics load, advice only (nothing was stopped): the graphics chip (card0) was over 80% busy for at least 10s while this agent's heavy job `node shots.mjs` ran (peak 92%). That does not prove the job caused it: its processes' own GPU time could not be read here, so this is the whole chip's load, and another program may have been drawing."
+    ],
+    "not": [
+      "peak 100%",
+      "with its own drawing",
+      "Traceback"
+    ]
+  },
+  "heavy-gpu-unreadable-says-nothing": {
+    "_why": "WHERE NEITHER THE JOB'S GPU TIME NOR THE CHIP'S LOAD CAN BE READ, NOTHING IS SAID: the job's browser holds a graphics device the kernel keeps no per-client counters for, and there is no DRM sysfs to read. Planted defect: an uncounted device read as the job drawing nothing (`0.0% job`).",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/no-drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null
+    },
+    "exit": 0,
+    "want": [
+      "graphics: none",
+      "graphics keeps the job busy: no"
+    ],
+    "not": [
+      "% job",
+      "NOTICE",
+      "Traceback"
+    ]
+  },
+  "heavy-browsers-left-named-by-root": {
+    "_why": "BROWSERS LEFT RUNNING ARE NAMED BY THE PROCESS THAT CLOSES THEM, and only the job's own: chrome 7001 and its two children are one browser, headless_shell 7200 is another, pid 7100 now belongs to a different process (its start time differs) and chrome 7300 was never this job's. Nothing is killed; the agent is told the pids. Planted defect: a pid matched without its start time (7100 named), or every process listed rather than the roots.",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json",
+      "--ended"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc"
+    },
+    "exit": 0,
+    "want": [
+      "NOTICE Browsers left running: this agent's heavy job `node shots.mjs` has ended, and browser processes it started still run: pid 7001 (chrome, with 2 more processes), pid 7200 (headless_shell). They are this agent's own; close the ones it no longer needs (`kill 7001 7200`). Nothing was stopped."
+    ],
+    "not": [
+      "7100",
+      "7300",
+      "pid 7002",
+      "Traceback"
+    ]
+  },
+  "heavy-browser-remembered-after-parent-dies": {
+    "_why": "A BROWSER IS REMEMBERED AFTER IT LEAVES THE JOB'S TREE. Chrome 7001 started its own session (setsid) under the job's node script; when node and the shell die it is reparented to init and is no longer in the session or below it, so only the holder's memory of it (pid and start time, taken while it was in the tree) can name it. Planted defect: browsers read from the tree only at the end (`no browsers left`).",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json",
+      "--ended"
+    ],
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_HEAVY_SAMPLE_SECONDS": "10"
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "browsers: 7001 7002"
+        ]
+      },
+      {
+        "copy": "staged/dead",
+        "path": "proc/5101/stat"
+      },
+      {
+        "copy": "staged/dead",
+        "path": "proc/5100/stat"
+      },
+      {
+        "copy": "staged/7001-orphan",
+        "path": "proc/7001/stat"
+      }
+    ],
+    "exit": 0,
+    "want": [
+      "still run: pid 7001 (chrome, with 1 more process)",
+      "`kill 7001`"
+    ],
+    "not": [
+      "no browsers left",
+      "Traceback"
+    ]
+  },
+  "heavy-notice-goes-to-its-agent-once": {
+    "_why": "A JOB'S NOTICE GOES TO THE AGENT THAT STARTED IT, ONCE, on that agent's next Bash call (a failing one included, whose event is PostToolUseFailure), and never to another session, which would read the job's command. Planted defect: notices handed to any caller (step 1 shows it), or left in place after they are handed over.",
+    "script": "wf-heavy",
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUseFailure\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_fx9\", \"tool_input\": {\"command\": \"ls\"}, \"error\": \"Exit code 1\"}",
+    "chmod": {
+      "lane": "0700"
+    },
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_fx8\", \"tool_input\": {\"command\": \"ls\"}, \"tool_response\": {\"stdout\": \"\"}}",
+        "want": [],
+        "not": [
+          "Graphics load",
+          "{"
+        ],
+        "after": {
+          "lane/note-fc312e5917cabaae-toolu_fx1-gpu.json": {
+            "want": [
+              "node shots.mjs"
+            ]
+          }
+        }
+      }
+    ],
+    "exit": 0,
+    "want": [
+      "\"hookEventName\": \"PostToolUseFailure\"",
+      "this agent's heavy job `node shots.mjs` kept the graphics chip over 80% busy"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/note-fc312e5917cabaae-toolu_fx1-gpu.json": {
+        "absent": true
+      }
+    }
   }
 }

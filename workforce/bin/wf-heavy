@@ -56,8 +56,51 @@ the job's whole tree: its session's processes and every descendant of them, whic
 browser that left the session in the count. When that tree has used under 0.5% of one CPU for
 IDLE (300 s), the turn ends and the next job starts; the job's processes are not touched. The
 threshold is low because a browser rendering on the GPU still spends some CPU, and a hung test
-or a shell that only waits spends none. The waiting message says how long the holder has been
-idle. `WF_HEAVY_IDLE_SECONDS` and `WF_HEAVY_SAMPLE_SECONDS` set both, for proofs.
+or a shell that only waits spends none. The job's OWN graphics time (below) also counts as busy;
+the whole chip's load never does, or a desktop or a game would keep a hung job's turn forever.
+The waiting message says how long the holder has been idle. `WF_HEAVY_IDLE_SECONDS` and
+`WF_HEAVY_SAMPLE_SECONDS` set both, for proofs.
+
+GRAPHICS LOAD (relayed by a peer session, 2026-12-23). On a computer whose one graphics chip
+also draws the desktop, headless browser runs held that chip at 100% for long stretches while
+the processor was nearly idle, and the desktop stalled; the person had to notice it. The queue
+did not prevent it: it counts jobs, not load, one job can start several browsers, a headless
+page has no screen to wait for so it draws without limit, and nothing read the chip. Now every
+SAMPLE the holder reads the job's graphics load. Its own: the `drm-engine-<name>: <n> ns`
+counters in `/proc/<pid>/fdinfo` of every `/dev/dri` handle in the job's tree, each DRM client
+counted once by `drm-pdev` and `drm-client-id` (a browser's GPU process holds several handles
+on one client and can pass one to a child), as the busiest engine's share of the interval.
+MEASURED 2026-12-23 on the maintainer's machine (amdgpu, kernel 7.3): a sandboxed headless
+Chromium's GPU process, started with GPU drawing turned on, held `renderD128` and its fdinfo
+was readable by the same user; with default flags headless Chromium drew in software and held
+no DRM handle. When a process of the tree cannot be read, or holds a handle with no
+per-client counters (`/dev/nvidia*`, a driver without fdinfo stats), and what could be read is
+not over the line, the WHOLE chip's `/sys/class/drm/card*/device/gpu_busy_percent` is read
+instead (the busiest chip; one the kernel has powered down is skipped, since reading it would
+wake it), and the notice says only that the chip was busy while the job ran. Neither
+readable: nothing is said. No vendor tool is started. When readings over GPU_PERCENT (80) run
+unbroken for GPU_SECONDS (10 s), which takes two readings at least so one spike never counts,
+the holder records it once per job and leaves a notice for the agent that started the job:
+advice, never a deny.
+
+BROWSERS LEFT RUNNING. Every BROWSER_EVERY (2 s) the holder remembers the job's browser
+processes (`chrome`, `headless_shell`, `firefox`, ... by kernel name) with their start times,
+since one that left the session is reparented out of the job's tree once its parent dies; a
+remembered browser that still runs stays in the job's CPU and graphics count. When the job's
+shell has ended (the job is over, or it gave up its turn idle) and some still run, the agent is
+told their pids, one per browser (the process whose parent is not one of them), so it can close
+its own. Nothing is killed. Dev servers and watchers are not browsers and are never named.
+
+HOW A NOTICE ARRIVES. A notice is a `note-<key>-<call>-<kind>.json` file in the lane, keyed by
+a hash of the agent's session and agent id. `release` (PostToolUse and PostToolUseFailure on
+Bash, every call) hands this agent's notices over as `additionalContext` and removes them, so a
+foreground job's notice comes back with its own call and a background job's at that agent's
+next Bash call. For the call that holds a slot, `release` first waits up to RELEASE_WAIT (1 s)
+for its holder to finish, so a job that just ended is reported on its own return; no other
+call waits. Another session never receives the notice or the command it names. Notices of a
+Claude process that has ended, or older than a day, are pruned. `--status` shows the last
+reading, a recorded load and the notices not yet handed over. `WF_HEAVY_GPU_PERCENT`,
+`WF_HEAVY_GPU_SECONDS`, `WF_PROC_ROOT` and `WF_DRM_ROOT` exist for proofs and fixtures.
 
 A PERMISSION PROMPT LEFT OPEN PAST GRACE. The slot goes back at GRACE, and the next job starts.
 If the prompt is approved later, the holder, still watching for up to LATE (an hour), sees the
@@ -86,6 +129,7 @@ Usage
     wf-heavy --detect '<command>' [--cwd DIR]   print HEAVY <kind>: <why>, or LIGHT
     wf-heavy --status                           who holds the slots and who waits
     wf-heavy --hold                             the detached holder (started by `gate`)
+    wf-heavy --sample <state> [--ended]         one holder sample against a saved state
     wf-heavy                                    hook mode: PostToolUse / PostToolUseFailure
 """
 import fcntl
@@ -124,6 +168,16 @@ SAMPLE = _env_float("WF_HEAVY_SAMPLE_SECONDS", 10)
 # A call whose permission prompt outlived GRACE gave its slot back; when it is approved later
 # its holder takes the next free slot, so it cannot run long beside another heavy job.
 LATE = 3600
+# Graphics load: a job whose readings stay over GPU_PERCENT for GPU_SECONDS (two readings at
+# least, so one spike never counts) is reported once to the agent that started it. Browsers
+# are looked for every BROWSER_EVERY seconds, so one that leaves the job between two CPU
+# samples is still remembered.
+GPU_PERCENT = _env_float("WF_HEAVY_GPU_PERCENT", 80)
+GPU_SECONDS = _env_float("WF_HEAVY_GPU_SECONDS", 10)
+BROWSER_EVERY = min(SAMPLE, 2.0)
+# The /proc and DRM sysfs trees the holder reads, named elsewhere only by fixtures.
+PROC = os.environ.get("WF_PROC_ROOT") or "/proc"
+DRM = os.environ.get("WF_DRM_ROOT") or "/sys/class/drm"
 try:
     TICK = float(os.sysconf("SC_CLK_TCK"))
 except (AttributeError, ValueError, OSError):
@@ -555,7 +609,7 @@ def _write_json(path, obj):
 # ── processes (Linux /proc) ─────────────────────────────────────────────────────────────
 def _stat(pid):
     try:
-        with open("/proc/%d/stat" % pid, "rb") as f:
+        with open(os.path.join(PROC, str(pid), "stat"), "rb") as f:
             raw = f.read().decode("utf-8", "replace")
     except (OSError, ValueError):
         return None
@@ -908,23 +962,263 @@ def _take(lane, k, sfd, payload, command, me, hit, slots):
 
 
 # ── the holder ──────────────────────────────────────────────────────────────────────────
-def job_cpu(sid, start):
-    """CPU seconds used so far by a job: every live process of its session started with it,
-    and every descendant of those, which keeps a browser that left the session (setsid) in
-    the count. Reaped children's time is in their parent's cutime and cstime."""
+def job_tree(sid, start, browsers):
+    """A job's processes: every live process of its session started with it, every browser
+    it was seen to start that still runs (`browsers`, pid -> start time: one whose parent died
+    is reparented out of the job's tree), and every descendant of those, which keeps a
+    browser that left the session (setsid) in the count. Returns (rows by pid, job pids)."""
     procs = {}
-    for n in os.listdir("/proc"):
+    for n in os.listdir(PROC):
         if n.isdigit():
             st = _stat(int(n))
             if st:
                 procs[st["pid"]] = st
     found = {p for p, st in procs.items() if st["sid"] == sid and st["start"] >= start}
+    found |= {p for p, s in browsers.items() if p in procs and procs[p]["start"] == s}
     grew = True
     while grew:
         more = {p for p, st in procs.items() if st["ppid"] in found and p not in found}
         found |= more
         grew = bool(more)
-    return sum(procs[p]["cpu"] for p in found)
+    return procs, found
+
+
+# ── graphics load and browsers left behind (read by the holder) ─────────────────────────
+# The processes a browser is made of, by the name the kernel keeps (15 characters at most).
+# `chrome_crashpad_handler` is not one: it detaches by design and ends on its own.
+BROWSER_COMM = re.compile(r"\A(?:chrome|chromium|chromium-browse|headless_shell|msedge|"
+                          r"firefox|firefox-bin|MiniBrowser)\Z")
+# A graphics device whose use the kernel does not count per process in fdinfo.
+UNCOUNTED_GPU = ("/dev/nvidia", "/dev/kgsl", "/dev/mali")
+FD_CAP = 20000
+NOTE_LIFE = 86400
+
+
+def _fdinfo(pid, fd):
+    out = {}
+    for line in _read_text(os.path.join(PROC, str(pid), "fdinfo", fd), 16384).splitlines():
+        k, sep, v = line.partition(":")
+        if sep:
+            out[k.strip()] = v.strip()
+    return out
+
+
+def gpu_clients(pids):
+    """The graphics clients these processes hold, each counted once by its DRM client id:
+    ({device/client id: {engine: ns busy so far}}, whether every graphics handle of theirs
+    could be read). Reads `/proc/<pid>/fdinfo` only; never starts a vendor tool."""
+    clients, whole, budget = {}, True, FD_CAP
+    for pid in pids:
+        d = os.path.join(PROC, str(pid), "fd")
+        try:
+            names = os.listdir(d)
+        except FileNotFoundError:
+            continue        # it ended between the walk and now
+        except OSError:
+            whole = False   # not ours to read (a privileged or non-dumpable process)
+            continue
+        for n in names:
+            budget -= 1
+            if budget < 0:
+                return clients, False
+            try:
+                link = os.readlink(os.path.join(d, n))
+            except OSError:
+                continue
+            if link.startswith(UNCOUNTED_GPU):
+                whole = False
+            if not link.startswith("/dev/dri/"):
+                continue
+            info = _fdinfo(pid, n)
+            cid = info.get("drm-client-id")
+            if not cid or "drm-driver" not in info:
+                whole = False       # a driver that keeps no per-client counters
+                continue
+            engines = clients.setdefault(info.get("drm-pdev", "") + "/" + cid, {})
+            for k, v in info.items():
+                num = v.split()
+                if (k.startswith("drm-engine-") and not k.startswith("drm-engine-capacity-")
+                        and len(num) == 2 and num[1] == "ns" and num[0].isdigit()):
+                    engines[k[11:]] = max(engines.get(k[11:], 0), int(num[0]))
+    return clients, whole
+
+
+def chip_busy():
+    """(percent, card) for the busiest graphics chip that reports its load, or None. A chip
+    the kernel has powered down is idle and is not read, since reading it would wake it."""
+    best = None
+    try:
+        names = sorted(os.listdir(DRM))
+    except OSError:
+        return None
+    for n in names:
+        if not re.match(r"\Acard\d+\Z", n):
+            continue
+        dev = os.path.join(DRM, n, "device")
+        if _read_text(os.path.join(dev, "power", "runtime_status"), 64).strip() == "suspended":
+            continue
+        raw = _read_text(os.path.join(dev, "gpu_busy_percent"), 64).strip()
+        if raw.isdigit() and (best is None or int(raw) > best[0]):
+            best = (min(100, int(raw)), n)
+    return best
+
+
+def gpu_reading(g, pids, now):
+    """One graphics reading for a job, or None: {"pct", "how": "job"} from its own processes'
+    GPU time since the last reading, else {"pct", "how": "chip", "card"} from the whole chip
+    when the job's own could not all be read. `g` keeps the counters between readings."""
+    clients, whole = gpu_clients(pids)
+    prev, t0 = g.get("clients"), g.get("t") or 0
+    g["clients"], g["t"] = clients, now
+    if prev is None or now <= t0:
+        return None         # the first reading is the baseline
+    used = {}
+    for key, engines in clients.items():
+        before = prev.get(key) or {}
+        for e, ns in engines.items():
+            used[e] = used.get(e, 0) + max(0, ns - before.get(e, 0))
+    pct = min(100.0, max(used.values(), default=0) * 100 / ((now - t0) * 1e9))
+    if whole or pct > GPU_PERCENT:
+        return {"pct": round(pct, 1), "how": "job"}
+    chip = chip_busy()
+    return {"pct": chip[0], "how": "chip", "card": chip[1]} if chip else None
+
+
+def gpu_hot(g, reading, now):
+    """What to report, once per job, when readings over GPU_PERCENT have run unbroken for
+    GPU_SECONDS, which takes two readings at least; else None."""
+    if not reading or reading["pct"] <= GPU_PERCENT:
+        g.pop("run", None)
+        return None
+    run = g.setdefault("run", {"since": now, "peak": 0, "how": "job"})
+    run["peak"] = max(run["peak"], reading["pct"])
+    if reading["how"] == "chip":
+        run.update(how="chip", card=reading.get("card"))
+    if g.get("told") or now - run["since"] < GPU_SECONDS:
+        return None
+    g["told"] = now
+    return dict(run, secs=now - run["since"])
+
+
+def job_sample(job, now, gpu=True):
+    """One look at a job: remember its browsers, and with `gpu` read its CPU time so far and
+    its graphics load. A reading that fails is no reading; it never ends the hold."""
+    procs, found = job_tree(job["sid"], job["start"], job["browsers"])
+    for p in found:
+        if BROWSER_COMM.match(procs[p]["comm"]) and len(job["browsers"]) < 256:
+            job["browsers"][p] = procs[p]["start"]
+    out = {"cpu": sum(procs[p]["cpu"] for p in found), "reading": None, "hot": None}
+    if gpu:
+        try:
+            out["reading"] = gpu_reading(job["gpu"], sorted(found), now)
+            out["hot"] = gpu_hot(job["gpu"], out["reading"], now)
+        except Exception:
+            pass
+    return out
+
+
+def gpu_busy(reading):
+    """True when the job's OWN graphics time keeps it from being idle. The whole chip's load
+    never does: a desktop or a game would then keep a hung job's turn forever."""
+    return bool(reading and reading["how"] == "job" and reading["pct"] >= 100 * IDLE_FRACTION)
+
+
+def leftover_browsers(browsers):
+    """The browsers a job started that still run, as [(pid, name, more)]: each one whose parent
+    is not one of them, with how many of the rest are below it, so closing it closes those."""
+    alive = {}
+    for p, s in browsers.items():
+        st = _stat(p)
+        if st and st["start"] == s and st["state"] not in ("Z", "X"):
+            alive[p] = st
+    roots = {p: 0 for p, st in alive.items() if st["ppid"] not in alive}
+    for p in alive:
+        top, hops = p, 0
+        while top not in roots and top in alive and hops < 64:
+            top, hops = alive[top]["ppid"], hops + 1
+        if top in roots and top != p:
+            roots[top] += 1
+    return [(p, alive[p]["comm"], roots[p]) for p in sorted(roots)]
+
+
+GPU_JOB = ("Graphics load, advice only (nothing was stopped): this agent's heavy job %s kept "
+           "the graphics chip over %d%% busy for at least %s with its own drawing (peak %d%%, "
+           "read from its processes' GPU time).")
+GPU_CHIP = ("Graphics load, advice only (nothing was stopped): the graphics chip (%s) was over "
+            "%d%% busy for at least %s while this agent's heavy job %s ran (peak %d%%). That "
+            "does not prove the job caused it: its processes' own GPU time could not be read "
+            "here, so this is the whole chip's load, and another program may have been drawing.")
+GPU_ADVICE = (" A headless page has no screen to wait for, so it draws as fast as the chip "
+              "allows, and when the same chip draws the desktop the screen stalls. Run one "
+              "browser at a time in this session, and keep pictures small (a small viewport, "
+              "no screenshots) while only numbers are measured. Two more things to try, not yet "
+              "measured to help: cap the frame rate or hold the page's clock (for example "
+              "Playwright's `page.clock`), and draw in software where the pixels do not matter "
+              "(Chromium's `--disable-gpu`).")
+LEFT_NOTE = ("Browsers left running: this agent's heavy job %s %s, and browser processes it "
+             "started still run: %s. They are this agent's own; close the ones it no longer "
+             "needs (`kill %s`). Nothing was stopped.")
+
+
+def _job_name(info):
+    return "`%s`" % _flat(info.get("command"), 120)
+
+
+def gpu_notice(info, hot):
+    span = _span(hot["secs"])
+    if hot["how"] == "chip":
+        head = GPU_CHIP % (hot.get("card") or "card", GPU_PERCENT, span, _job_name(info),
+                           round(hot["peak"]))
+    else:
+        head = GPU_JOB % (_job_name(info), GPU_PERCENT, span, round(hot["peak"]))
+    return head + GPU_ADVICE
+
+
+def leftover_notice(info, left, idle):
+    how = ("gave up its turn after %s with no CPU or graphics use" % _span(idle) if idle
+           else "has ended")
+    each = ", ".join("pid %d (%s%s)" % (p, name, ", with %d more process%s" % (
+        more, "" if more == 1 else "es") if more else "") for p, name, more in left)
+    return LEFT_NOTE % (_job_name(info), how, each, " ".join(str(p) for p, _n, _m in left))
+
+
+def note_key(session, agent):
+    return hashlib.sha256(json.dumps([str(session or ""), str(agent or "")]).encode()
+                          ).hexdigest()[:16]
+
+
+def leave_note(lane, info, kind, text):
+    """Keep a notice for the agent that started the job; `release` hands it over on that
+    agent's next Bash call, the job's own call included when it is still returning. Notices
+    of a Claude process that has ended, or a day old, are pruned here."""
+    now = time.time()
+    for name in os.listdir(lane):
+        if name.startswith("note-") and name.endswith(".json"):
+            old = _json(os.path.join(lane, name))
+            if (now - float(old.get("at") or 0) > NOTE_LIFE
+                    or not _alive(old.get("owner"), old.get("owner_start"))):
+                _unlink(os.path.join(lane, name))
+    name = "note-%s-%s-%s.json" % (note_key(info.get("session"), info.get("agent_id")),
+                                   _UNSAFE.sub("_", info.get("tool_use_id") or "")[:80], kind)
+    _write_json(os.path.join(lane, name), {
+        "session": info.get("session") or "", "agent_id": info.get("agent_id") or "",
+        "agent_type": info.get("agent_type") or "", "kind": kind, "text": text, "at": now,
+        "owner": info.get("owner"), "owner_start": info.get("owner_start")})
+
+
+def take_notes(payload, lanes):
+    """This agent's notices, joined, removed as they are handed over; "" when there are none."""
+    session, agent = str(payload.get("session_id") or ""), str(payload.get("agent_id") or "")
+    prefix = "note-%s-" % note_key(session, agent)
+    out = []
+    for lane in lanes:
+        for name in sorted(os.listdir(lane)):
+            if name.startswith(prefix) and name.endswith(".json"):
+                note = _json(os.path.join(lane, name))
+                if note.get("session") == session and note.get("agent_id") == agent:
+                    _unlink(os.path.join(lane, name))
+                    out.append(str(note.get("text") or ""))
+    return "\n\n".join(t for t in out if t)
 
 
 def _find_shell(owner_pid, seen, want):
@@ -989,7 +1283,8 @@ def hold():
     owner_pid, owner_start = info.get("owner"), info.get("owner_start")
     seen, want, t0 = set(info.get("seen") or []), info.get("eval") or "\0", time.time()
     own_start = (_stat(os.getpid()) or {}).get("start", 0)
-    shell = None
+    shell = job = None
+    idle = 0
     try:
         while shell is None:
             if os.path.exists(done):
@@ -1013,9 +1308,11 @@ def hold():
             if shell is None:
                 time.sleep(0.02)
         info.update(shell_pid=shell["pid"], shell_start=shell["start"], shell_sid=shell["sid"],
-                    busy=time.time())
+                    busy=time.time(), holder=os.getpid(), holder_start=own_start)
         _write_json(path, info)
-        last_cpu, last_t = job_cpu(shell["sid"], shell["start"]), time.time()
+        job = {"sid": shell["sid"], "start": shell["start"], "browsers": {}, "gpu": {}}
+        last_t = last_look = time.time()
+        last_cpu = job_sample(job, last_t)["cpu"]
         while time.time() - t0 < MAX_LIFE:
             if not _alive(shell["pid"], shell["start"]) and \
                     not session_members(shell["sid"], shell["start"]):
@@ -1023,17 +1320,34 @@ def hold():
             time.sleep(POLL if _alive(shell["pid"], shell["start"]) else 2)
             now = time.time()
             if now - last_t >= SAMPLE:
-                cpu = job_cpu(shell["sid"], shell["start"])
-                if cpu - last_cpu >= IDLE_FRACTION * (now - last_t):
+                tick = job_sample(job, now)
+                info["gpu"] = tick["reading"]
+                if tick["hot"]:
+                    info["gpu_hot"] = tick["hot"]
+                    leave_note(lane, info, "gpu", gpu_notice(info, tick["hot"]))
+                busy = (tick["cpu"] - last_cpu >= IDLE_FRACTION * (now - last_t)
+                        or gpu_busy(tick["reading"]))
+                if busy:
                     info["busy"] = now
-                    _write_json(path, info)
-                elif now - info["busy"] >= IDLE:
+                _write_json(path, info)
+                if not busy and now - info["busy"] >= IDLE:
+                    idle = now - info["busy"]
                     return 0        # idle this long: the turn ends, the job keeps running
-                last_cpu, last_t = cpu, now
+                last_cpu, last_t, last_look = tick["cpu"], now, now
+            elif now - last_look >= BROWSER_EVERY:
+                job_sample(job, now, gpu=False)
+                last_look = now
         return 0
     finally:
         for p in (path, done):
             _unlink(p)
+        if fd is not None:
+            os.close(fd)    # the slot is free before anything below is read
+        if (job and not _alive(shell["pid"], shell["start"])
+                and _alive(owner_pid, owner_start)):
+            left = leftover_browsers(job["browsers"])
+            if left:
+                leave_note(lane, info, "left", leftover_notice(info, left, idle))
 
 
 def _unlink(path):
@@ -1044,27 +1358,41 @@ def _unlink(path):
 
 
 # ── release (PostToolUse / PostToolUseFailure on Bash) ──────────────────────────────────
+RELEASE_WAIT = 1.0
+
+
 def release(payload):
     """Tell the holder of this call's slot that the call returned, so a holder that never saw
-    the shell (a fast command) lets go at once. Costs one directory listing when idle."""
+    the shell (a fast command) lets go at once, and hand this agent the notices its jobs left
+    (graphics load, browsers left running), as context text; "" when there are none. Costs
+    one directory listing when idle. Only for the call that holds a slot does it wait, up to
+    RELEASE_WAIT, for that holder to finish, so a job that just ended is reported on its own
+    return."""
     tuid = str(payload.get("tool_use_id") or "")
     res = payload.get("tool_response")
-    if isinstance(res, dict) and res.get("backgroundTaskId"):
-        return      # a background shell holds its slot until its processes end
+    background = isinstance(res, dict) and res.get("backgroundTaskId")
     conf = setting()
-    if not tuid or conf is None or not os.path.isdir("/proc/self"):
-        return
+    if conf is None or not os.path.isdir("/proc/self"):
+        return ""
     base = lane_base(create=False)
     if not base:
-        return
+        return ""
     lanes = [base] + ([os.path.join(base, n) for n in os.listdir(base) if n.startswith("s-")]
                       if conf[1] else [])
+    mine = None
     for lane in lanes:
         for info in holders(lane):
-            if info.get("tool_use_id") == tuid:
+            # a background shell holds its slot until its processes end
+            if tuid and info.get("tool_use_id") == tuid and not background:
                 fd = _open(os.path.join(lane, "done-" + _UNSAFE.sub("_", tuid)[:80]),
                            os.O_WRONLY | os.O_CREAT)
                 os.close(fd)
+                mine = info
+    if mine and mine.get("holder"):
+        until = time.time() + RELEASE_WAIT
+        while time.time() < until and _alive(mine["holder"], mine.get("holder_start")):
+            time.sleep(0.05)
+    return take_notes(payload, lanes)
 
 
 def status():
@@ -1084,13 +1412,63 @@ def status():
                 info.get("slot"), info.get("session", "")[:8],
                 _span(time.time() - info.get("go", 0)),
                 _span(time.time() - info.get("busy", time.time())), _flat(info.get("command"), 100)))
+            g, hot = info.get("gpu") or {}, info.get("gpu_hot")
+            if g:
+                print("  graphics %s%% (%s)" % (g.get("pct"), "its own processes"
+                                               if g.get("how") == "job"
+                                               else "whole chip %s" % g.get("card")))
+            if hot:
+                print("  GRAPHICS LOAD over %d%% for %s, peak %s%% (%s); its agent is told" % (
+                    GPU_PERCENT, _span(hot.get("secs", 0)), hot.get("peak"),
+                    "its own processes" if hot.get("how") == "job" else "whole chip"))
         q = os.path.join(ln, "q")
         for name in sorted(os.listdir(q)) if os.path.isdir(q) else []:
             print("QUEUED %s" % name)
+        for name in sorted(os.listdir(ln)):
+            if name.startswith("note-") and name.endswith(".json"):
+                note = _json(os.path.join(ln, name))
+                print("NOTICE %s for %s %s, not yet handed over" % (
+                    {"gpu": "graphics load", "left": "browsers left running"}.get(
+                        note.get("kind"), "notice"),
+                    str(note.get("session") or "")[:8],
+                    "a `%s` subagent" % (note.get("agent_type") or "general")
+                    if note.get("agent_id") else "main thread"))
+    return 0
+
+
+def sample(state_path, ended=False):
+    """One holder sample against a saved state, the fixture seam (`--sample <state>`). The
+    state names the job (`sid`, `start`), what the holder kept between samples (`browsers`,
+    `gpu`) and the call (`info`). With `clock` the sample is taken SAMPLE seconds after it,
+    so a sequence of samples is evenly spaced. With `--ended` the job is over and only the
+    browsers left running are reported. Prints what the holder would record and tell."""
+    state = _json(state_path)
+    if not state:
+        return 0
+    now = float(state["clock"]) + SAMPLE if "clock" in state else time.time()
+    job = {"sid": int(state.get("sid") or 0), "start": int(state.get("start") or 0),
+           "browsers": {int(k): int(v) for k, v in (state.get("browsers") or {}).items()},
+           "gpu": state.get("gpu") or {}}
+    info = state.get("info") or {}
+    if ended:
+        left = leftover_browsers(job["browsers"])
+        print("NOTICE " + leftover_notice(info, left, 0) if left else "no browsers left")
+        return 0
+    tick = job_sample(job, now)
+    r = tick["reading"]
+    print("graphics: %s" % ("%s%% %s" % (r["pct"], r["how"]) if r else "none"))
+    print("graphics keeps the job busy: %s" % ("yes" if gpu_busy(r) else "no"))
+    print("browsers: %s" % (" ".join(str(p) for p in sorted(job["browsers"])) or "none"))
+    if tick["hot"]:
+        print("NOTICE " + gpu_notice(info, tick["hot"]))
+    state.update(clock=now, browsers=job["browsers"], gpu=job["gpu"])
+    _write_json(state_path, state)
     return 0
 
 
 def main(argv):
+    if argv[:1] == ["--root"]:      # the fixture harness's leading `--root <tree>`, unused
+        argv = argv[2:]
     if "--detect" in argv:
         i = argv.index("--detect")
         cwd = argv[argv.index("--cwd") + 1] if "--cwd" in argv else os.getcwd()
@@ -1099,6 +1477,8 @@ def main(argv):
         return 0
     if "--status" in argv:
         return status()
+    if argv[:1] == ["--sample"] and len(argv) in (2, 3):
+        return sample(argv[1], argv[2:] == ["--ended"])
     if "--hold" in argv:
         try:
             return hold()
@@ -1106,9 +1486,14 @@ def main(argv):
             return 0
     try:
         payload = json.load(sys.stdin)
-        if isinstance(payload, dict) and payload.get("tool_name") == "Bash" and \
-                payload.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
-            release(payload)
+        if not isinstance(payload, dict):
+            return 0
+        event = payload.get("hook_event_name")
+        if payload.get("tool_name") == "Bash" and event in ("PostToolUse", "PostToolUseFailure"):
+            text = release(payload)
+            if text:
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": event,
+                                                         "additionalContext": text}}))
     except Exception:
         pass
     return 0
