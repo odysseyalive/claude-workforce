@@ -215,6 +215,25 @@ in that scope's `.settings-owned.json` § `permissions_allow_added`, and `wf-set
 --unwire-defaults` removes it. A rule already present, or one the user put in `permissions.deny` or
 `permissions.ask`, is left alone. `--no-wire` skips it; on Windows it is skipped and says so.
 
+**It turns off idle compaction, once per personal settings file.** Both installers run
+`wf-settings-apply --execute --idle-compaction`, which adds the top-level `"idleCompaction": false`
+to `settings.json` under the config root they installed for (`$CLAUDE_CONFIG_DIR` when set), so
+Claude Code stops compacting a conversation while the session sits idle. Auto-compact
+(`autoCompactEnabled`, `autoCompactWindow`) and `precomputeCompactionEnabled` are not touched. It runs
+on a `--project` install too and writes the same personal file, as the auto-mode grant does; no
+project settings file is written. A value already there, `true` or `false`, is kept. Either way the
+file is recorded in the config root's `.settings-owned.json` § `idle_compaction` and never touched
+again, so a key removed afterwards stays removed through every later update. A file that is not a
+JSON object, is a symlink, has a second hard link, or whose record cannot be written is left
+untouched with one line saying why, and the install still succeeds. The run that writes it prints:
+
+```
+Idle compaction: turned off in <config root>/settings.json ("idleCompaction": false), so a conversation is no longer compacted while the session sits idle. To turn it back on, set "idleCompaction": true there or use /config.
+```
+
+`--no-idle-compaction` (or `WORKFORCE_NO_IDLE_COMPACTION`, the only form on Windows) skips it.
+`disband` leaves it, as it leaves the auto-mode grant (`disband.md` § What disband never does).
+
 **This is a feature of updating this way, not a side effect to suppress.** The delegation contract is
 part of the release; a release that changes it would otherwise land as a skill that expects a setting
 nobody wrote. The pass is idempotent and additive — it reports `already set` rather than rewriting.

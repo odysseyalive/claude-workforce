@@ -199,6 +199,15 @@ WRITERS = {
         "env": {"CLAUDE_CONFIG_DIR": "${WORK}/fixtures/scripts/timezone-set/cfg"},
         "watch": "fixtures/scripts/timezone-set",
     },
+    # wf-settings-apply --idle-compaction runs on every install and update and writes TWO
+    # files: the user settings file and the user-scope record. Pass 2 must find the file
+    # recorded and write neither; a key inserted twice or a second `idle_compaction` row is
+    # the shape this catches.
+    "idle-compaction": {
+        "argv": ["workforce/bin/wf-settings-apply", "--execute", "--idle-compaction"],
+        "env": {"CLAUDE_CONFIG_DIR": "${WORK}/fixtures/scripts/idle-compaction-absent-written/cfg"},
+        "watch": "fixtures/scripts/idle-compaction-absent-written",
+    },
     "settings-heal": {
         "argv": ["workforce/bin/wf-settings-apply", "--root",
                  "fixtures/scripts/sa-heal-execute", "--heal", "--execute"],

@@ -143,3 +143,8 @@ proceeds believing the tree is clean.*
 - **Clear your time zone.** `env.TZ` lives in the USER settings file and serves every project on the
   machine, so dismantling one project's org leaves it. `/timezone` with **none**, or `wf-timezone
   clear`, removes it and reads the user-scope record that says workforce wrote it.
+- **Turn idle compaction back on, or take back the auto-mode grant.** The installer writes both into
+  the USER settings file, which serves every project, so dismantling one project's org leaves them.
+  Set `"idleCompaction": true` there, or use `/config`, to turn idle compaction back on; the
+  installer never writes that key to a file twice (`update.md` § What the installer does besides
+  fetching). `claude auto-mode reset` removes the grant.

@@ -1135,13 +1135,17 @@ function Install-ClaudeWorkforce {
     # wf-settings-apply. Reversible with `claude auto-mode reset`; skip with
     # $env:WORKFORCE_NO_AUTOMODE.
     $noAutomode = [bool]$env:WORKFORCE_NO_AUTOMODE -or ($args -contains '--no-automode')
+    # THE APPLIER IS THE COPY THIS RUN JUST INSTALLED, here and for idle compaction below: a
+    # project run beside an older personal install would otherwise run that older copy, which
+    # may not know the flag this release passes it.
+    $wsa = @($targets | ForEach-Object {
+                 if ($_ -eq 'user') { Join-Path $personalSkillDir 'bin/wf-settings-apply' }
+                 else { Join-Path $projectSkillDir 'bin/wf-settings-apply' } }) |
+           Where-Object { Test-Path $_ } | Select-Object -First 1
+    $py = @('python3', 'python', 'py') |
+          Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } |
+          Select-Object -First 1
     if (-not $noAutomode) {
-        $wsa = @((Join-Path $personalSkillDir 'bin/wf-settings-apply'),
-                 (Join-Path $projectSkillDir  'bin/wf-settings-apply')) |
-               Where-Object { Test-Path $_ } | Select-Object -First 1
-        $py = @('python3', 'python', 'py') |
-              Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } |
-              Select-Object -First 1
         Write-Host ''
         # CLAUDE_CONFIG_DIR is exported into wf-settings-apply so its user_settings_path()
         # resolves to THIS install's config root, not a bare ~/.claude -- under a config-dir
@@ -1165,6 +1169,30 @@ function Install-ClaudeWorkforce {
             Write-Host "    `$env:CLAUDE_CONFIG_DIR='$configRoot'; python <skill-dir>/bin/wf-settings-apply --execute --automode"
         }
         Write-Host ''
+    }
+
+    # Idle compaction off -- the same personal settings file, whatever the install scope, as
+    # the grant above. See the bash installer's comment: wf-settings-apply writes
+    # "idleCompaction": false once per file and records it, so a key the person removes stays
+    # removed and a value already there is theirs. It prints the one line, and nothing once
+    # the file is settled. Never fatal. Skip: $env:WORKFORCE_NO_IDLE_COMPACTION. Its stdout is
+    # captured and stderr is not: under ErrorActionPreference Stop, Windows PowerShell 5.1 turns
+    # a redirected stderr line into a terminating error, and this step must never end the run.
+    if (-not $env:WORKFORCE_NO_IDLE_COMPACTION) {
+        if ($wsa -and $py) {
+            $prevCfg = $env:CLAUDE_CONFIG_DIR
+            $env:CLAUDE_CONFIG_DIR = $configRoot
+            try { $idleOut = @(& $py $wsa --execute --idle-compaction) } finally { $env:CLAUDE_CONFIG_DIR = $prevCfg }
+            $idleRc = $LASTEXITCODE
+            foreach ($l in $idleOut) { Write-Host "$l" }
+            if ($idleRc -ne 0) {
+                Write-Host "  To try again later: `$env:CLAUDE_CONFIG_DIR='$configRoot'; $py `"$wsa`" --execute --idle-compaction"
+            }
+            if ($idleOut.Count -gt 0) { Write-Host '' }
+        } else {
+            Write-Host "Idle compaction: not set, because wf-settings-apply or python was not found. To turn it off, add `"idleCompaction`": false to $configRoot\settings.json."
+            Write-Host ''
+        }
     }
 
     if ($script:WireFailed.Count -gt 0) {

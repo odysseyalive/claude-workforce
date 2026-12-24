@@ -28598,5 +28598,348 @@
         "absent": true
       }
     }
+  },
+  "idle-compaction-absent-written": {
+    "_why": "THE KEY IS WRITTEN WHERE IT IS ABSENT. Both installers run `--execute --idle-compaction` on every install and update. With no `idleCompaction` in `<config root>/settings.json` it inserts the top-level `\"idleCompaction\": false` and nothing else: the four-space indent, the one-line `permissions` object, the odd spacing after `\"theme\":` and `autoCompactEnabled` (auto-compact, a different setting) all survive, and every byte the file held is still there. It prints the one line naming the file and how to turn it back on, and records the file in the config root's `.settings-owned.json` § `idle_compaction`. User decision 2026-12-23: \"can we turn off compact while idle for everything?\" and \"make it a part of the claude workforce update and install\". Fails when the key is not written, when the file is reformatted, or when no record is kept.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "Idle compaction: turned off in ",
+      "/cfg/settings.json (\"idleCompaction\": false), so a conversation is no longer compacted while the session sits idle. To turn it back on, set \"idleCompaction\": true there or use /config."
+    ],
+    "not": [
+      "Traceback",
+      "could not set",
+      "left"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "inserted_only": true,
+        "want": [
+          "{\n    \"permissions\": {\"allow\": [\"Bash(ls:*)\"]},\n    \"autoCompactEnabled\": true,\n    \"theme\":   \"dark\",\n    \"idleCompaction\": false\n}\n"
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "want": [
+          "\"idle_compaction\": [",
+          "/cfg/settings.json\",",
+          "\"wrote\": false"
+        ]
+      }
+    }
+  },
+  "idle-compaction-true-kept": {
+    "_why": "AN EXPLICIT `true` IS THE PERSON'S CHOICE AND IS NEVER CHANGED. The file already says `\"idleCompaction\": true`; the run leaves its bytes, mtime and inode alone, says it was left as set, and records the file as `kept` so a later update never writes `false` into it, even after the person deletes their own line. Fails when the value is overwritten or the file is rewritten.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "Idle compaction: \"idleCompaction\": true is already in ",
+      "/cfg/settings.json; left as you set it."
+    ],
+    "not": [
+      "Traceback",
+      "turned off"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "unchanged": true
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "want": [
+          "\"idle_compaction\": [",
+          "\"kept\": true"
+        ]
+      }
+    }
+  },
+  "idle-compaction-false-kept": {
+    "_why": "AN EXPLICIT `false` IS KEPT AS IT IS WRITTEN. The file already turns idle compaction off, spelled `\"idleCompaction\":false` with no space. Nothing is written to it (bytes, mtime and inode unchanged), so the spelling stays; the file is recorded as `kept`. Fails when an equal value is rewritten anyway.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "Idle compaction: \"idleCompaction\": false is already in ",
+      "; left as you set it."
+    ],
+    "not": [
+      "Traceback",
+      "turned off"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "unchanged": true,
+        "want": [
+          "\"idleCompaction\":false"
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "want": [
+          "\"kept\": false"
+        ]
+      }
+    }
+  },
+  "idle-compaction-removed-stays-removed": {
+    "_why": "A KEY REMOVED AFTER THE WRITE STAYS REMOVED. The first run (an install) writes the key and records the file. The person then deletes the line, which is how they turn idle compaction back on without /config. The next run (an update) reads the record, says nothing and writes nothing: the file keeps its bytes, mtime and inode, and the record names the file once. Fails when the write is not once per file.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-settings-apply",
+        "args": [
+          "--execute",
+          "--idle-compaction"
+        ],
+        "want": [
+          "Idle compaction: turned off in "
+        ],
+        "after": {
+          "cfg/settings.json": {
+            "want": [
+              "\"idleCompaction\": false"
+            ]
+          }
+        }
+      },
+      {
+        "write": "{\n  \"theme\": \"dark\"\n}\n",
+        "path": "cfg/settings.json"
+      }
+    ],
+    "exit": 0,
+    "want": [],
+    "not": [
+      "Idle compaction",
+      "Traceback"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "unchanged": true,
+        "not": [
+          "idleCompaction"
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "once": [
+          "/cfg/settings.json\","
+        ]
+      }
+    }
+  },
+  "idle-compaction-malformed-untouched": {
+    "_why": "A MALFORMED SETTINGS FILE IS LEFT UNTOUCHED AND SAID SO, AND THE RUN STILL SUCCEEDS. The file has a trailing comma, so it is not strict JSON. Nothing is written to it, one line says why and how to set the key by hand, the exit is 0 so the installer goes on, and nothing is recorded, so the next update writes the key once the file is put right. Fails when the file is rewritten, the run exits nonzero, or the refusal is recorded.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "Idle compaction: left ",
+      "/cfg/settings.json untouched, because it is not a JSON object (",
+      "To turn idle compaction off yourself, add \"idleCompaction\": false to it."
+    ],
+    "not": [
+      "Traceback",
+      "turned off"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "unchanged": true
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "absent": true
+      }
+    }
+  },
+  "idle-compaction-second-run-noop": {
+    "_why": "THE SECOND RUN CHANGES NOTHING. The first run writes the key and records the file; the second prints nothing and leaves both the settings file and the record with their bytes, mtime and inode. Fails when the second run rewrites either file or appends a second record.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-settings-apply",
+        "args": [
+          "--execute",
+          "--idle-compaction"
+        ],
+        "want": [
+          "Idle compaction: turned off in "
+        ]
+      }
+    ],
+    "exit": 0,
+    "want": [],
+    "not": [
+      "Idle compaction",
+      "Traceback"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "unchanged": true,
+        "once": [
+          "\"idleCompaction\": false"
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "unchanged": true,
+        "once": [
+          "\"settings\": "
+        ]
+      }
+    }
+  },
+  "idle-compaction-symlink-untouched": {
+    "_why": "A SYMLINKED SETTINGS FILE IS LEFT UNTOUCHED AND SAID SO. `cfg/settings.json` links to `dotfiles/settings.json`, the shape a dotfiles repository gives it. The run never writes through the link: the target keeps its bytes, mtime and inode, one line names the reason, the exit is 0, and nothing is recorded. Fails when the write follows the link.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "/cfg/settings.json untouched, because it is a symlink and a write is never made through one."
+    ],
+    "not": [
+      "Traceback",
+      "turned off"
+    ],
+    "after": {
+      "dotfiles/settings.json": {
+        "unchanged": true
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "absent": true
+      }
+    }
+  },
+  "idle-compaction-hardlink-refused": {
+    "_why": "A SETTINGS FILE WITH A SECOND HARD LINK IS LEFT UNTOUCHED. `cfg/settings.json` is a second name for `dotfiles/settings.json`; a write would either change both names or split them, so the run refuses (`_user_refusal`), says so, exits 0 and records nothing. Fails when the file is written.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "hardlink": {
+      "cfg/settings.json": "dotfiles/settings.json"
+    },
+    "exit": 0,
+    "want": [
+      "/cfg/settings.json untouched, because it has 2 hard links"
+    ],
+    "not": [
+      "Traceback",
+      "turned off"
+    ],
+    "after": {
+      "dotfiles/settings.json": {
+        "unchanged": true,
+        "not": [
+          "idleCompaction"
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "absent": true
+      }
+    }
+  },
+  "idle-compaction-display-writes-nothing": {
+    "_why": "WITHOUT `--execute` NOTHING IS WRITTEN. The display names the exact key and file and writes neither the settings file nor the record. Fails when the display writes.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "Idle compaction: would set \"idleCompaction\": false in ",
+      "(nothing written — add --execute)"
+    ],
+    "not": [
+      "Traceback",
+      "turned off"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "unchanged": true
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "absent": true
+      }
+    }
+  },
+  "idle-compaction-no-file-created": {
+    "_why": "NO SETTINGS FILE YET: IT IS CREATED HOLDING THE ONE KEY. A config root with no `settings.json` (a `--project` install on a machine whose personal settings were never written) gets one containing only `\"idleCompaction\": false`, as `--automode` creates the file, and the record. Fails when the file is not created or holds anything else.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--execute",
+      "--idle-compaction"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "Idle compaction: turned off in ",
+      "/cfg/settings.json (\"idleCompaction\": false), so a conversation is no longer compacted while the session sits idle. To turn it back on, set \"idleCompaction\": true there or use /config."
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "want": [
+          "{\n  \"idleCompaction\": false\n}\n"
+        ]
+      },
+      "cfg/workforce/.settings-owned.json": {
+        "want": [
+          "\"wrote\": false"
+        ]
+      }
+    }
   }
 }

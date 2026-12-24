@@ -6,6 +6,7 @@
     wf-settings-apply --root <tree> --execute --wire-hook <name>
     wf-settings-apply --root <tree> --execute --heal   (remove rows whose script was retired)
     wf-settings-apply           --execute --automode   (writes ~/.claude/settings.json, user scope)
+    wf-settings-apply           --execute --idle-compaction   (the same file, once per file)
     wf-settings-apply --root <tree> [--scope user] [--execute] --installer-rule
 
 WHY THIS EXISTS. Every settings-file mutation a workforce audit needs — the Step 0.8
@@ -53,6 +54,11 @@ audit-setup.md` § 856 said this producer "could be built"; it is built.
                         from user/managed settings and IGNORES project settings, so a
                         repo cannot grant itself autonomy (code.claude.com/docs/en/
                         auto-mode-config, verified 2026-08-08, harness 2.1.224).
+    --idle-compaction   write top-level `"idleCompaction": false` into the same user-scope
+                        file, once per file, so Claude Code stops compacting a conversation
+                        while the session sits idle. Both installers run it on every install
+                        and update; a value already there is kept, and a key removed after
+                        this write stays removed (`do_idle_compaction`).
 
 CONSENT MODEL, identical to wf-apply. DISPLAY is the default: the exact bytes are
 printed and nothing is written. `--execute` is the consent. The reversal (pre-edit
@@ -1547,22 +1553,24 @@ def _advisor_targets(root, scope):
             lambda p: write_refusal(root, p), None)
 
 
-def _advisor_recorded(owned_path, key):
-    """True when the record already names `key`: removed once, or refused once. Either way it
-    is never acted on again, so a key the user puts back stays."""
+def _recorded_once(owned_path, key, record=ADVISOR_RECORD):
+    """True when list `record` of the record already names settings file `key`: acted on
+    once, or refused once. Either way it is never acted on again, so a key the user puts
+    back (or takes out) stays as they left it. The once-per-file test for the advisor
+    removal and the idle-compaction write alike."""
     data, _t, err = _load_strict(owned_path) if os.path.lexists(owned_path) else ({}, "", None)
-    rows = data.get(ADVISOR_RECORD) if isinstance(data, dict) and not err else None
+    rows = data.get(record) if isinstance(data, dict) and not err else None
     return isinstance(rows, list) and any(isinstance(r, dict) and r.get("settings") == key
                                           for r in rows)
 
 
-def _advisor_record(owned_path, entry):
+def _record_once(owned_path, entry, record=ADVISOR_RECORD):
     data, text, err = _load_strict(owned_path) if os.path.lexists(owned_path) else ({}, "", None)
     if err or not isinstance(data, dict):
         raise ValueError(f"{owned_path} stopped parsing as a JSON object: {err}")
-    if not isinstance(data.get(ADVISOR_RECORD), list):
-        data[ADVISOR_RECORD] = []
-    data[ADVISOR_RECORD].append(entry)
+    if not isinstance(data.get(record), list):
+        data[record] = []
+    data[record].append(entry)
     os.makedirs(os.path.dirname(owned_path), exist_ok=True)
     _atomic_write(owned_path, _render(data, text or "{\n  }\n"))
 
@@ -1629,14 +1637,13 @@ def retire_advisor_model(root, scope, execute, installed=None, session=False):
         if not installed(root if scope != "user" else None, ADVISOR_AGENT):
             continue
         key = keys[spath]
-        if _advisor_recorded(owned_path, key):
+        if _recorded_once(owned_path, key):
             continue
         value = data[ADVISOR_KEY]
         # SHOWN, NOT TRUSTED: a cloned project's settings choose this value, and it lands in
         # the session's message. ASCII-escaped (no control or bidi character survives) and
         # capped; the record keeps it whole, so it can still be put back exactly.
-        shown = json.dumps(value)
-        line_kv = f'"{ADVISOR_KEY}": ' + (shown if len(shown) <= 80 else shown[:76] + '..."')
+        line_kv = _shown(ADVISOR_KEY, value)
         rec_why = (_project_refusal(root, owned_path) if scope != "user"
                    else _record_refusal(owned_path, os.path.join(lock_dir, "workforce")))
         if rec_why:
@@ -1655,10 +1662,10 @@ def retire_advisor_model(root, scope, execute, installed=None, session=False):
             with _Lock(lock_dir):
                 # UNDER THE LOCK, READ AGAIN: a second session starting at the same moment
                 # may have removed it and recorded it already, and then there is nothing to say.
-                if _advisor_recorded(owned_path, key):
+                if _recorded_once(owned_path, key):
                     continue
                 if why:
-                    _advisor_record(owned_path, {"settings": key, "previous": value,
+                    _record_once(owned_path, {"settings": key, "previous": value,
                                                  "on": today, "refused": why})
                     res["wrote"].append(owned_path)
                     res["lines"].append(
@@ -1690,7 +1697,7 @@ def retire_advisor_model(root, scope, execute, installed=None, session=False):
         # THE KEY IS GONE FROM HERE ON, so a failed record is said as a removal nobody
         # recorded, never as "could not remove" (the `clear_retired_style` rule).
         try:
-            _advisor_record(owned_path, {"settings": key, "previous": value, "on": today})
+            _record_once(owned_path, {"settings": key, "previous": value, "on": today})
             res["wrote"].append(owned_path)
         except (OSError, ValueError, RuntimeError) as exc:
             res["rc"] = 1
@@ -3845,6 +3852,127 @@ def do_automode(execute):
     return 0
 
 
+# ─────────────────────── idle compaction, turned off once per personal settings file
+#
+# USER DECISION, 2026-12-23: "can we turn off compact while idle for everything?", then "I'd
+# like to make it a part of the claude workforce update and install". Claude Code compacts a
+# conversation while the session sits idle; the top-level `idleCompaction: false` turns that
+# off (the 2.1.354 binary: `turn off with "idleCompaction": false in settings.json`; /config
+# lists it as "Idle compaction"). It is not auto-compact (`autoCompactEnabled`,
+# `autoCompactWindow`) and not `precomputeCompactionEnabled`, which are left alone.
+#
+# PERSONAL SCOPE ONLY, from both installers on every install and update, whatever scope the
+# install itself was, as `--automode` is: the personal file covers every project, and no
+# project settings file is ever written for this.
+IDLE_KEY = "idleCompaction"
+# The list in the config root's `.settings-owned.json` that settles each file, once.
+IDLE_RECORD = "idle_compaction"
+
+
+def _shown(key, value):
+    """`"key": value` for a line, ASCII-escaped and capped, the way the advisor line shows it."""
+    shown = json.dumps(value)
+    return f'"{key}": ' + (shown if len(shown) <= 80 else shown[:76] + '..."')
+
+
+def do_idle_compaction(execute):
+    """Write top-level `"idleCompaction": false` into `<config root>/settings.json`, once.
+
+    ONCE PER FILE, WITH A RECORD. The write is recorded in the config root's
+    `.settings-owned.json` § `idle_compaction` after the file is written and re-read, and a
+    file named there is never touched again, so a person who deletes the key keeps it deleted
+    through every later update. A file that already holds the key, `true` or `false` or
+    anything else, is the person's choice: it is left as it is and recorded as `kept`, so
+    deleting their own value later does not bring ours in either.
+
+    REFUSED, SAID, AND LEFT UNTOUCHED: a file that is not strict JSON or not an object, a
+    symlink (the ask: a linked file is left alone, unlike the advisor's user-scope write), a
+    file with a second hard link (`_user_refusal`), and any file whose record could not be
+    written (`_record_refusal`), because a write with no record would come back after a
+    removal. A refusal is not recorded, so a file put right is written by the next update.
+
+    The edit is the guarded one every settings write here takes: one member inserted
+    character by character (`_write_settings`, every other byte and the file mode kept), an
+    atomic write under the config root's lock, abandoned when the file changed since it was
+    read, and a re-read that must show the file plus that one key. Absent, the file is
+    created holding only it, as `--automode` creates it.
+
+    Returns 0 when the file is settled or the refusal was said, 1 when a write failed."""
+    cfg = config_root()
+    spath = user_settings_path()
+    owned_path = os.path.join(cfg, "workforce", ".settings-owned.json")
+    if _recorded_once(owned_path, spath, IDLE_RECORD):
+        return 0
+    head = "Idle compaction:"
+    data, text, err = _load_strict(spath) if os.path.lexists(spath) else ({}, None, None)
+    if err or not isinstance(data, dict):
+        why = ("it is a symlink and a write is never made through one" if os.path.islink(spath)
+               else f"it is not a JSON object ({err or 'wrong type'})")
+        print(f"{head} left {spath} untouched, because {why}. To turn idle compaction off "
+              f'yourself, add "{IDLE_KEY}": false to it.')
+        return 0
+    # A VALUE ALREADY THERE IS ONLY RECORDED, so the file itself is never written and none of
+    # the file refusals below apply to it. The record's own refusal does.
+    why = None if IDLE_KEY in data else (
+        "it is a symlink and a write is never made through one" if os.path.islink(spath)
+        else _user_refusal(spath) if text is not None else None)
+    why = why or _record_refusal(owned_path, os.path.join(os.path.realpath(cfg), "workforce"))
+    if why:
+        print(f"{head} left {spath} untouched, because {why}. To turn idle compaction off "
+              f'yourself, add "{IDLE_KEY}": false to it.')
+        return 0
+    import datetime
+    entry = {"settings": spath, "on": datetime.date.today().isoformat()}
+    if IDLE_KEY in data:
+        entry["kept"] = data[IDLE_KEY]
+        line = (f"{head} {_shown(IDLE_KEY, data[IDLE_KEY])} is already in {spath}; left as "
+                f"you set it.")
+    else:
+        entry["wrote"] = False
+        line = (f"{head} turned off in {spath} (\"{IDLE_KEY}\": false), so a conversation is "
+                f"no longer compacted while the session sits idle. To turn it back on, set "
+                f"\"{IDLE_KEY}\": true there or use /config.")
+    if not execute:
+        print(f"{head} would {'record' if 'kept' in entry else 'set'} "
+              f"{_shown(IDLE_KEY, entry.get('kept', False))} in {spath}  (nothing written — "
+              f"add --execute)")
+        return 0
+    settled = False
+    try:
+        os.makedirs(cfg, exist_ok=True)
+        with _Lock(os.path.realpath(cfg)):
+            # UNDER THE LOCK, READ AGAIN: a second installer at the same moment may have
+            # settled this file already, and then there is nothing to say.
+            if _recorded_once(owned_path, spath, IDLE_RECORD):
+                return 0
+            _now, now_text, now_err = (_load_strict(spath) if os.path.lexists(spath)
+                                       else ({}, None, None))
+            if now_err or now_text != text:
+                raise RuntimeError(f"{spath} changed while it was being read; left alone")
+            if "wrote" in entry:
+                want = dict(data, **{IDLE_KEY: False})
+                _write_settings(spath, text, want)
+                back, _t, _e = _load_strict(spath)
+                if back != want:
+                    raise RuntimeError(f"the re-read of {spath} does not show the key set")
+            # THE FILE IS SETTLED FROM HERE ON, so a failed record is said as a write nobody
+            # recorded, never as "could not set" (the `clear_retired_style` rule). Still under
+            # the lock, so two installers at once record a file once.
+            settled = True
+            _record_once(owned_path, entry, IDLE_RECORD)
+    except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
+        if settled:
+            print(f"{line} The record could not be written to {owned_path} ({exc}), so a key "
+                  f"you remove may be set again by the next update.")
+        else:
+            print(f"{head} could not set \"{IDLE_KEY}\": false in {spath}: "
+                  f"{exc.__class__.__name__}: {exc}. Nothing was recorded, so the next update "
+                  f"tries again.")
+        return 1
+    print(line)
+    return 0
+
+
 # NO OUTPUT STYLE IS SELECTED ANY MORE.
 #
 # `OUTPUT_STYLE` and `do_output_style` lived here and wrote `outputStyle: "Plain Speak"`
@@ -3874,6 +4002,9 @@ def main(argv=None):
     ap.add_argument("--wire-hook", metavar="NAME", help="a shipped workforce hook name")
     ap.add_argument("--automode", action="store_true",
                     help="write autoMode entries into ~/.claude/settings.json (user scope)")
+    ap.add_argument("--idle-compaction", action="store_true",
+                    help='write "idleCompaction": false into ~/.claude/settings.json, once '
+                         "per file (user scope)")
     ap.add_argument("--wire-defaults", action="store_true",
                     help="wire every default hook, in one call")
     ap.add_argument("--unwire-defaults", action="store_true",
@@ -3892,13 +4023,13 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     modes = [bool(args.grants), bool(args.wire_hook), bool(args.automode),
-             bool(args.wire_defaults),
+             bool(args.idle_compaction), bool(args.wire_defaults),
              bool(args.unwire_defaults), bool(args.heal), bool(args.installer_rule),
              bool(args.unwire_copy)]
     if sum(modes) != 1:
         print("wf-settings-apply: pick exactly one of --grants, --wire-hook, "
-              "--automode, --wire-defaults, --unwire-defaults, --heal, --installer-rule, "
-              "--unwire-copy.",
+              "--automode, --idle-compaction, --wire-defaults, --unwire-defaults, --heal, "
+              "--installer-rule, --unwire-copy.",
               file=sys.stderr)
         return 2
     if args.scope == "user" and (args.grants or args.wire_hook or args.heal):
@@ -3909,10 +4040,11 @@ def main(argv=None):
               file=sys.stderr)
         return 2
 
-    # --automode writes only the user file and needs no --root, and neither does any
-    # user-scope write. Every other mode does.
+    # --automode and --idle-compaction write only the user file and need no --root, and
+    # neither does any user-scope write. Every other mode does.
     root = ""
-    if not args.automode and (args.scope != "user" or args.unwire_copy):
+    if not (args.automode or args.idle_compaction) and (args.scope != "user"
+                                                          or args.unwire_copy):
         # ${CLAUDE_PROJECT_DIR} is unset in the Bash tool, so a shipped `--root
         # "${CLAUDE_PROJECT_DIR}"` expands to `--root ""`; abspath("") is the CWD, a
         # tree nobody named. This script WRITES, so refuse rather than retarget.
@@ -3945,6 +4077,8 @@ def main(argv=None):
         return do_unwire_copy(root, sorted(set(kinds)), args.execute, args.scope)
     if args.installer_rule:
         return do_installer_rule(root, args.scope, args.execute)
+    if args.idle_compaction:
+        return do_idle_compaction(args.execute)
     return do_automode(args.execute)
 
 

@@ -120,9 +120,11 @@ PROJECT_SKILL_DIR="$(pwd)/.claude/skills/workforce"
 
 SCOPE_EXPLICIT=""
 NO_AUTOMODE=""
+NO_IDLE_COMPACTION=""
 CONFIG_DIR_EXPLICIT=""
 FORCE=""
 [ -n "$WORKFORCE_NO_AUTOMODE" ] && NO_AUTOMODE="yes"
+[ -n "$WORKFORCE_NO_IDLE_COMPACTION" ] && NO_IDLE_COMPACTION="yes"
 # Wiring is ON by default: a hook that ships unwired is dormant, and the whole point of
 # doing it here is that no human types a command per machine. `--no-wire` (or
 # WORKFORCE_NO_WIRE, for the curl-pipe form that cannot take flags) opts out.
@@ -136,6 +138,7 @@ while [ $# -gt 0 ]; do
         --project|--local) SCOPE_EXPLICIT="project"; shift ;;
         --user|--personal) SCOPE_EXPLICIT="user"; shift ;;
         --no-automode) NO_AUTOMODE="yes"; shift ;;
+        --no-idle-compaction) NO_IDLE_COMPACTION="yes"; shift ;;
         --no-wire) WANTS_WIRE="no"; shift ;;
         --force) FORCE="yes"; shift ;;
         # A specific CLAUDE_CONFIG_DIR to install the personal copy into. Takes a
@@ -147,7 +150,7 @@ while [ $# -gt 0 ]; do
             CONFIG_DIR_EXPLICIT="$2"; shift 2 ;;
         --config-dir=*) CONFIG_DIR_EXPLICIT="${1#--config-dir=}"; shift ;;
         --help|-h)
-            echo "Usage: install [--user|--project] [--config-dir <path>] [--no-automode] [--no-wire] [--force]"
+            echo "Usage: install [--user|--project] [--config-dir <path>] [--no-automode] [--no-idle-compaction] [--no-wire] [--force]"
             echo
             echo "With no flag, existing installs are found and updated in place."
             echo "A first-time install asks where to go."
@@ -162,6 +165,10 @@ while [ $# -gt 0 ]; do
             echo "                    same if already set in your shell"
             echo "  --no-automode     skip the auto-mode grant in the config dir's settings.json"
             echo "                    that lets workforce edit its own .claude/ config unprompted"
+            echo "  --no-idle-compaction"
+            echo "                    leave idle compaction as it is: by default the config dir's"
+            echo "                    settings.json gets \"idleCompaction\": false, once, unless it"
+            echo "                    already holds a value; \$WORKFORCE_NO_IDLE_COMPACTION does the same"
             echo "  --force           overwrite even when the installed release is NEWER than the"
             echo "                    incoming one (bypasses the downgrade guard); \$WORKFORCE_FORCE"
             echo "                    does the same for the curl-pipe form"
@@ -1361,11 +1368,17 @@ fi
 # a human running this installer is not. Written by the shipped wf-settings-apply so the
 # entry text has ONE source (never a second copy pasted into this file). Reversible with
 # `claude auto-mode reset`; skip with --no-automode.
+#
+# THE APPLIER IS THE COPY THIS RUN JUST INSTALLED, both here and for idle compaction below. A
+# `--project` run beside an older personal install would otherwise run that older copy, which
+# may not know the flag this release passes it.
+wsa=""
+for scope in $TARGETS; do
+    if [ "$scope" = "user" ]; then cand="$PERSONAL_SKILL_DIR/bin/wf-settings-apply"
+    else cand="$PROJECT_SKILL_DIR/bin/wf-settings-apply"; fi
+    [ -f "$cand" ] && { wsa="$cand"; break; }
+done
 if [ -z "$NO_AUTOMODE" ]; then
-    wsa=""
-    for cand in "$PERSONAL_SKILL_DIR/bin/wf-settings-apply" "$PROJECT_SKILL_DIR/bin/wf-settings-apply"; do
-        [ -f "$cand" ] && { wsa="$cand"; break; }
-    done
     echo
     # CLAUDE_CONFIG_DIR is exported into wf-settings-apply so its user_settings_path()
     # resolves to THIS install's config root, not a bare ~/.claude — under a --config-dir
@@ -1386,6 +1399,27 @@ if [ -z "$NO_AUTOMODE" ]; then
         echo "    CLAUDE_CONFIG_DIR=\"$CONFIG_ROOT\" python3 <skill-dir>/bin/wf-settings-apply --execute --automode"
     fi
     echo
+fi
+
+# Idle compaction off -- the same personal settings file, whatever the install scope, as the
+# grant above. User decision 2026-12-23: "can we turn off compact while idle for everything?"
+# and "make it a part of the claude workforce update and install". wf-settings-apply writes
+# "idleCompaction": false once per file and records it, so a key the person removes stays
+# removed, and a value already there is theirs. It prints the one line, and nothing at all
+# once the file is settled. Never fatal. Skip: --no-idle-compaction.
+if [ -z "$NO_IDLE_COMPACTION" ]; then
+    if [ -n "$wsa" ] && command -v python3 &>/dev/null; then
+        idle_rc=0
+        idle_out="$(CLAUDE_CONFIG_DIR="$CONFIG_ROOT" python3 "$wsa" --execute --idle-compaction 2>&1)" || idle_rc=$?
+        [ -n "$idle_out" ] && echo "$idle_out"
+        if [ "$idle_rc" -ne 0 ]; then
+            echo "  To try again later: CLAUDE_CONFIG_DIR=\"$CONFIG_ROOT\" python3 \"$wsa\" --execute --idle-compaction"
+        fi
+        [ -n "$idle_out" ] && echo
+    else
+        echo "Idle compaction: not set, because wf-settings-apply or python3 was not found. To turn it off, add \"idleCompaction\": false to $CONFIG_ROOT/settings.json."
+        echo
+    fi
 fi
 
 if [ -n "$WIRE_FAILED" ]; then

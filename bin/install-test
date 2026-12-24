@@ -19,9 +19,15 @@ Run 1 is a first install. Before run 2 one shipped file is deleted, one is overw
 one file the manifest does not list is added; run 2 is an update and must put back the two,
 remove the third, and leave every shipped file byte-identical again.
 
+IDLE COMPACTION RIDES THE SAME TWO RUNS. Run 1 must write `"idleCompaction": false` into the
+config root's settings.json and print the line that says so. Before run 2 the key is removed,
+the way a person turns idle compaction back on; run 2 must leave it removed and say nothing
+about it, because the installer writes that key once per file.
+
 Exit 0 when every check passed, 1 when any failed (each failure is printed), 2 on bad usage.
 """
 
+import json
 import os
 import shutil
 import stat
@@ -32,6 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEAD_PROXY = "http://127.0.0.1:9"
+IDLE_KEY, IDLE_SAID = "idleCompaction", "Idle compaction:"
 # The destination class of every manifest flag, as both installers place it. A flag this
 # table does not know fails the run by name, so a flag added to the manifest without a
 # line here cannot pass unexamined.
@@ -149,6 +156,16 @@ def main(argv):
         if "INSTALL INCOMPLETE" in out:
             problems.append("run 1: the installer reported INSTALL INCOMPLETE")
         total = check_tree(config, problems, "run 1")
+        settings = config / "settings.json"
+        try:
+            first = json.loads(settings.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            first = None
+            problems.append(f"run 1: {settings} is unreadable as JSON: {exc}")
+        if isinstance(first, dict) and first.get(IDLE_KEY) is not False:
+            problems.append(f"run 1: {settings} does not hold \"{IDLE_KEY}\": false")
+        if f"{IDLE_SAID} turned off in {settings}" not in out:
+            problems.append(f"run 1: output never says {IDLE_SAID!r} turned off in {settings}")
 
         # Plant drift an update has to repair.
         plain = [destination(f, p, config) for f, p in manifest_rows() if f == ""]
@@ -161,7 +178,12 @@ def main(argv):
             deleted.unlink()
             overwritten.write_text("drift planted by bin/install-test\n", encoding="utf-8")
             orphan.write_text("not in the manifest\n", encoding="utf-8")
-            print(f"\n=== drift planted: deleted {deleted}, overwrote {overwritten}, added {orphan}")
+            # The person turns idle compaction back on by deleting the key. A throwaway file,
+            # so a plain rewrite is fine here.
+            first.pop(IDLE_KEY)
+            settings.write_text(json.dumps(first, indent=2) + "\n", encoding="utf-8")
+            print(f"\n=== drift planted: deleted {deleted}, overwrote {overwritten}, added {orphan}, "
+                  f"removed {IDLE_KEY} from {settings}")
 
         rc, out = run_installer(installer, env, project, "run 2 (update)")
         if rc != 0:
@@ -172,6 +194,14 @@ def main(argv):
         if "INSTALL INCOMPLETE" in out:
             problems.append("run 2: the installer reported INSTALL INCOMPLETE")
         check_tree(config, problems, "run 2")
+        try:
+            if IDLE_KEY in json.loads(settings.read_text(encoding="utf-8")):
+                problems.append(f"run 2: the update wrote {IDLE_KEY} back into {settings} after "
+                                f"it was removed")
+        except (OSError, ValueError) as exc:
+            problems.append(f"run 2: {settings} is unreadable as JSON: {exc}")
+        if IDLE_SAID in out:
+            problems.append("run 2: output mentions idle compaction for a file already settled")
         if orphan.exists():
             problems.append(f"run 2: the file the manifest does not list was not pruned: {orphan}")
     finally:
