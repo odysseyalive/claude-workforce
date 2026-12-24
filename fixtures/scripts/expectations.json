@@ -29553,6 +29553,265 @@
       "Traceback"
     ]
   },
+  "heavy-detect-import-under-url-root": {
+    "_why": "AN IMPORT PATH COMPUTED FROM import.meta.url IS FOLLOWED (relayed by a peer session, 2026-12-24). replay.mjs, three folders down, names its root `new URL('../../../', import.meta.url).pathname` and imports `HERE + 'tools/world/drive.mjs'`; the tail is found under its third parent, not under the working directory. drive.mjs imports the launcher as `new URL('./launch.mjs', import.meta.url)`. Planted defects: only constant roots followed, no parent folders searched, or a `new URL(...)` argument not followed (each reads LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "OUT=$PWD timeout 3600 node ${TREE}/proj/scripts/sim/deep/replay.mjs > run.log 2>&1 </dev/null",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node replay.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-import-joined-under-dirname": {
+    "_why": "AN IMPORT PATH JOINED ONTO __dirname IS FOLLOWED (relayed by a peer session, 2026-12-24). snap.mjs imports `path.join(__dirname, '..', 'lib', 'capture.mjs')`; the literal arguments are joined to `../lib/capture.mjs` and found from the script's folder. Planted defect: only the last literal used (`capture.mjs`, found nowhere, so LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd app && node bin/snap.mjs index.html",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node snap.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-import-under-cwd": {
+    "_why": "AN IMPORT PATH JOINED ONTO process.cwd() IS FOLLOWED (relayed by a peer session, 2026-12-24). kit/bin/run.mjs imports `path.join(process.cwd(), 'harness', 'boot.mjs')`, and the command runs it from work/, where the harness imports the launcher. Planted defect: the command's working directory not searched (LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd work && node ../kit/bin/run.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node run.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-light-computed-import-finds-nothing": {
+    "_why": "A COMPUTED IMPORT WHOSE TAIL NAMES NO FILE, OR ONLY ONE IN node_modules, IS NOT FOLLOWED, AND PAGE CODE IS NOT A NODE IMPORT. check-plan.mjs imports `HERE + 'tools/gone/tidy.mjs'` (no such file), `HERE + 'node_modules/fake-driver/start.mjs'` (a launch inside node_modules) and sends `import('/src/world/plan.js')` to the page, while proj/src/world/plan.js names `chromium --headless`. Planted defects: a whole-literal absolute path searched as a tail, or a computed tail followed into node_modules (each reads HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && node scripts/check-plan.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
+  "heavy-light-computed-import-harmless": {
+    "_why": "A COMPUTED IMPORT OF A HARMLESS MODULE STAYS LIGHT. report.mjs imports `HERE + 'lib/table.mjs'` and `new URL('./fmt.mjs', import.meta.url)`; both are found and read, and neither launches anything. Planted defect: any computed import read as a launch (HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && node scripts/report.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-import-bare-constant": {
+    "_why": "AN IMPORT OF A BARE NAME WHOSE CONSTANT NAMES A SCRIPT FILE IS FOLLOWED (relayed by a peer session, 2026-12-24). play.mjs declares `const DEV = process.env.DEV ?? '/srv/dev', TOOLS = '<tree>/tools/drive.mjs', ...` and imports `import(TOOLS)`; the driver imports the launcher. Planted defect: a bare-name argument not followed (LIGHT).",
+    "script": "wf-heavy",
+    "subst": [
+      "work/play.mjs"
+    ],
+    "args": [
+      "--detect",
+      "cd work && OUT=$PWD timeout 1500 node play.mjs > play.log 2>&1",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node play.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-import-env-default": {
+    "_why": "A CONSTANT WHOSE VALUE IS AN ENVIRONMENT DEFAULT IS A CONSTANT (relayed by a peer session, 2026-12-24). shots.mjs declares `const KIT = process.env.KIT ?? '<tree>/kit'` and imports `KIT + '/drive/open.mjs'`; the tail is under kit/, which no parent folder search reaches. Planted defect: `process.env.X ?? '<literal>'` not read as a constant (LIGHT).",
+    "script": "wf-heavy",
+    "subst": [
+      "work/shots.mjs"
+    ],
+    "args": [
+      "--detect",
+      "cd work && node shots.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node shots.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-shell-script-from-heredoc": {
+    "_why": "A SHELL SCRIPT THIS COMMAND WRITES AND RUNS IS READ FROM ITS HEREDOC (relayed by a peer session, 2026-12-24). The command writes run.sh, whose `node tools/shots.mjs` launches a browser, then runs `nohup bash run.sh &`; run.sh is not on disk. Planted defect: the heredoc not read for a shell script (LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && cat > run.sh <<'EOF'\nset -e\nWORLD_OUT=$PWD/x timeout 1500 node tools/shots.mjs a.json > a.log 2>&1\nEOF\nnohup bash run.sh > run.log 2>&1 &",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `bash run.sh` runs `node shots.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-shell-script-from-disk": {
+    "_why": "A SHELL SCRIPT ON DISK RUN BY PATH IS READ (relayed by a peer session, 2026-12-24). `./jobs/run.sh` (a `#!/bin/sh` .sh file) runs `node tools/shots.mjs`, which launches a browser, from the command's working directory. Planted defects: a shell script not read from disk, or the PREFILTER not passing `./x.sh` (each LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && ./jobs/run.sh",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `run.sh` runs `node shots.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-light-shell-script-written-not-run": {
+    "_why": "A SHELL SCRIPT WRITTEN AND NOT RUN IS LIGHT. The command writes run.sh, whose `node tools/shots.mjs` launches a browser, then only makes it executable, lists it and syntax-checks it with `bash -n`. Planted defects: a written .sh read as run, or `bash -n` read as a run (each HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && cat > run.sh <<'EOF'\nnode tools/shots.mjs a.json\nEOF\nchmod +x run.sh && ls -l run.sh && bash -n run.sh",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
+  "heavy-light-shell-script-light": {
+    "_why": "A SHELL SCRIPT THAT RUNS ONLY LIGHT COMMANDS IS LIGHT. docs.sh runs a node script that counts files, `git status` and `ls`. Planted defect: any shell script read as heavy (HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && bash scripts/docs.sh",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
+  "heavy-light-shell-script-calls-itself": {
+    "_why": "A SHELL SCRIPT THAT STARTS ITSELF, OR TWO THAT START EACH OTHER, ENDS. loop.sh runs `bash loop.sh` and `sh again.sh` 40 times each; again.sh runs `bash loop.sh` and `./again.sh` 40 times each; nothing is heavy. Each script is read once per detection. Planted defect: no once-per-detection rule (the depth limit alone re-reads them tens of thousands of times and runs past the timeout).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && bash loop.sh",
+      "--cwd",
+      "${TREE}"
+    ],
+    "timeout": 5,
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-shell-script-comment-apostrophe": {
+    "_why": "AN APOSTROPHE IN A SHELL COMMENT DOES NOT HIDE THE COMMANDS AFTER IT (relayed by a peer session, 2026-12-24). pair.sh opens with `# ... is of A's own session`; its `timeout 900 node load.mjs` launches a browser and a later `awk '{print $1}'` closes the quote the apostrophe opened. Planted defect: comments not removed before quotes are held (LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && sh pair.sh A",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `sh pair.sh` runs `node load.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-light-browser-run-only-in-comment": {
+    "_why": "A BROWSER RUN THAT IS ONLY IN A COMMENT IS NOT RUN. The command runs a node script that counts files; `# was: ls; timeout 600 node tools/shoot.mjs` names the launcher only in a comment, where `;` would otherwise make it a segment of its own. Planted defect: comments not removed (HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && node tools/count.mjs  # was: ls; timeout 600 node tools/shoot.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
   "bg-watch-graphics-backstop-escalates": {
     "_why": "THE BACKSTOP FOR A JOB THE DETECTOR CALLED LIGHT (relayed by a peer session, 2026-12-24): a backgrounded shell that holds no heavy-job slot, whose chrome draws 95% on its own counters. The watcher's 30 s samples read the tree's own GPU time through wf-heavy: the agent's notice at the second reading over the line, and at 120 s the same escalation as a held job, desktop (kind `a background shell job` and folder, never the command) and the main session, whose next prompt carries it. Planted defects: no backstop (nothing at 120 s), the command in the desktop text, or the prompt not carrying it.",
     "script": "wf-task-tag",

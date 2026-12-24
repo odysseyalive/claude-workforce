@@ -688,11 +688,24 @@ are never capped, and a light command is never held or denied.
   a parallel build (`vite build`, `webpack`, `make -j`, `npm run build`, ...), a browser launch, and a
   `node`/`python`/`bun` script whose file, imports or a heredoc in the same command launch a
   browser. Imports are followed four levels deep, by a relative or absolute literal or a path built
-  from a string constant in the same file (`import(ROOT + '/x.mjs')`, a template literal), never
-  into `node_modules`, and within 40 files and 2 MiB (relayed by a peer session, 2026-12-24: a
-  launch two imports away was read as light, so the job never entered the queue). Light: a
-  typecheck, a lint, `--help`, `node --check`, a dev server, a watcher, and one named test file
-  unless the command gives it more than 120 s.
+  from a string constant in the same file (`import(ROOT + '/x.mjs')`, a template literal, or
+  `import(TOOLS)` when the constant names a script file; `process.env.X ?? '<literal>'` and
+  `|| '<literal>'` count as constants), never into `node_modules`, and within 40 files and 2 MiB (relayed by a peer session, 2026-12-24: a
+  launch two imports away was read as light, so the job never entered the queue). Any other
+  computed `import(...)` or `require(...)` whose last literal names a script file (`.js`, `.mjs`,
+  `.cjs`, `.ts`, `.mts`, `.tsx`) is followed too: the literals at the end of the call, joined as
+  `path.join` and `path.resolve` join them, are looked for under the script's folder, up to four
+  parent folders, then the command's working directory, and the nearest file found is read. That
+  covers `new URL('../', import.meta.url)`, `import.meta.dirname`, `__dirname`, `process.cwd()`
+  and `import(new URL('./x.mjs', import.meta.url))` (relayed by a peer session, 2026-12-24: a
+  launch behind `import(HERE + 'tools/x.mjs')` was read as light). A shell script a segment runs
+  (`bash run.sh`, `sh run.sh`, `nohup bash run.sh &`, `./run.sh`) is read from the same command's
+  heredoc when it is written there, else from disk, and its commands are read the same way from
+  the command's working directory. `./x` needs an `.sh` name or a shell shebang. Each script is
+  read once per command, at most 8 of them and 64 KiB each, so a script that starts itself ends.
+  Light: a typecheck, a lint, `--help`, `node --check`, `bash -n`, a shell script only written and
+  not run, a dev server, a watcher, and one named test file unless the command gives it more than
+  120 s.
 - **How it waits.** `wf-dispatch-guard` holds the call in its PreToolUse hook until the call's ticket
   is first in line and a slot is free, then lets the original command through the normal permission
   flow, unchanged. Its Bash timeout, and any `timeout N` in it, start only when it runs. A subagent is
@@ -750,7 +763,13 @@ are never capped, and a light command is never held or denied.
   reading, any recorded or escalated load, who waits, and notices not yet handed over. Linux only:
   on macOS and Windows the queue is off. Any error lets the command run.
 - **What it cannot see.** A heavy process that no Bash tool call starts (an MCP server's browser), a
-  script whose browser launch is hidden behind a package import, and work sent over `ssh`. The CPU
+  script whose browser launch is hidden behind a package import, an import whose path is held in a
+  variable (`import(file)`), ends in a computed part (`dir + name + '.mjs'`), names no script
+  extension, or goes through a renamed loader (`need(...)` from `createRequire`), a computed tail
+  that exists only above the fourth parent folder, a path that depends on a runtime argument
+  (`${P}/${how}.mjs`), a shell script run as `./x` with no `.sh` name, unless the same command
+  also runs a `node` script, a test runner or a browser, one sourced (`. x.sh`, `source x.sh`) or larger than 64 KiB,
+  and work sent over `ssh`. The CPU
   share above is the backstop. Of graphics load: anything drawn by a process outside the job's tree
   (an MCP server's browser, the compositor drawing a headed window), a GPU whose driver keeps no
   per-client counters and reports no `gpu_busy_percent` (NVIDIA's own driver),
