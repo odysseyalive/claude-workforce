@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.120.0 | 2026-12-23 | changes, hooks, scripts | no | Release 1.120.0: a job that holds the graphics chip is reported while it still runs, and browsers started indirectly take their turn |
 | 1.119.0 | 2026-12-23 | update, changes, scripts, installer | no | Release 1.119.0: install and update turn idle compaction off |
 | 1.118.0 | 2026-12-23 | audit, verify, changes, hooks, scripts | **yes** | Release 1.118.0: the heavy-job queue watches the graphics chip and names browsers left running; the built-in advisor setting is removed once workforce-advisor is installed |
 | 1.117.0 | 2026-12-22 | changes, hooks, scripts, installer, platform | no | Release 1.117.0: each session is kept to a share of the CPU, and test suites, builds and browser runs take turns across the whole computer; Linux only |
