@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.122.1 | 2026-12-24 | chart, principles, audit, verify, update, changes, hooks, scripts, installer, platform | **yes** | Release 1.122.1: no project-specific information in the public files |
 | 1.122.0 | 2026-12-24 | changes, hooks, scripts | no | Release 1.122.0: a project can keep one browser place in the heavy-job queue for one of its sessions, with a heat stop |
 | 1.121.0 | 2026-12-24 | changes, hooks, scripts, installer | no | Release 1.121.0: a handoff pick-up puts every item on the Work list, each on its own line |
 | 1.120.1 | 2026-12-23 | changes, hooks, scripts | no | Release 1.120.1: the heavy-job queue recognises browser scripts started in more ways |
