@@ -16,10 +16,10 @@ handoff skill no longer asks which account picks the work up. What stays here is
 copy, run by hand, and the one lookup of config dirs and store names `wf-memory` imports
 (`account_dir`, `config_dirs`, `memory_dirs`, `store_name`).
 
-WHY IT EXISTS (issue i10, from the mutze-studio producer, 2026-11-25): *"when we do a
+WHY IT EXISTS (issue i10, from the film-studio project producer, 2026-11-25): *"when we do a
 handoff that the work involved isn't account-centric but could be reawoken effectively
 through a different user account all-together"*. One machine ran two accounts on one repo,
-`~/.claude` and `~/.claude-brooke` (a `claude-brooke` wrapper setting CLAUDE_CONFIG_DIR).
+`~/.claude` and `~/.claude-second` (a `claude-second` wrapper setting CLAUDE_CONFIG_DIR).
 The second account was missing 7 memory files, held 5 stale ones, and had an older workforce
 install without `handoff`, `working-files` and `build-as-you-go`, so its own `wf-heal` could
 not name the handoff at session start. The sync was done by hand with `rsync -a`.
@@ -46,7 +46,7 @@ never copied over: its rows name paths in the target, so the source's rows are r
 the target's root and merged in, for files the target now holds.
 
 ONLY A CONFIG DIR DIRECTLY IN $HOME NAMED `.claude*` IS ACCEPTED, on either side: `~/.claude`,
-`~/.claude-brooke`. The path is resolved with realpath first, so neither a link nor `..` can
+`~/.claude-second`. The path is resolved with realpath first, so neither a link nor `..` can
 reach past the rule. A `--from` can be copied out of a file a session read, such as a
 handoff's `account:` line, and what this copies is the workforce install's own scripts, so
 without the rule such a file could point the live install at any folder's code (user
@@ -98,7 +98,7 @@ def config_dirs():
     directory holding `projects/` or `skills/`, plus `$CLAUDE_CONFIG_DIR` wherever it is.
 
     Measured 2026-11-26 on the maintainer's machine: `~/.claude` held 55 project memory
-    folders and `~/.claude-brooke` 14, one repository's memory split across both, so a
+    folders and `~/.claude-second` 14, one repository's memory split across both, so a
     reader of one account's memory alone misses most of it."""
     home = os.path.realpath(os.path.expanduser("~"))
     found = set()
@@ -122,11 +122,11 @@ def memory_dirs(root):
     of its ancestors below `/`, in every config dir, where that memory folder exists.
 
     An ANCESTOR is read because a session launched from a parent folder saves under the
-    parent's store name: `~/.claude/projects/-home-francis-lab/memory` holds what sessions
+    parent's store name: `~/.claude/projects/-home-you-lab/memory` holds what sessions
     started in `~/lab` saved (2026-11-26). It is another folder's memory, not this project's.
 
     $HOME AND EVERY FOLDER ABOVE IT ARE NEVER READ, unless `root` is that folder (issue i14,
-    2026-11-27): `-home-francis` held personal-machine notes, audio and printer setup, and
+    2026-11-27): `-home-you` held personal-machine notes, audio and printer setup, and
     every project under ~ was offered them. *"that shouldn't have been for memory items not
     related to the project."*"""
     root = os.path.abspath(root)

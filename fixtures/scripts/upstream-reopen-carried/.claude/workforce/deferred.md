@@ -1,4 +1,4 @@
-# Deferred queue — fixture in odyssey-alive's shape, run audit-20261129T180554Z (2026-11-29)
+# Deferred queue — fixture in acme-site's shape, run audit-20261129T180554Z (2026-11-29)
 
 ## Added by order `org-20261003T160030Z-finadv-records`, 2026-10-03 — outside audit Step 6b
 

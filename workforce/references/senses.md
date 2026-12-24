@@ -93,16 +93,16 @@ checks the turn's channel counts against that tag at `Stop` rather than re-guess
 | `work` | do X · let's start T7 · can you add · you never did X · that should have Y | **touch** | a result is a fact about the world after the work; only something that RAN shows it |
 
 **`work` is the general case, and it seats its juror without blocking.** MEASURED 2026-11-09 on
-mutze-studio: every user prompt behind five unchecked result claims ("Sarah's face swap is done",
+a film-studio project: every user prompt behind five unchecked result claims ("Sarah's face swap is done",
 "the face clearly changed" at RMSE 0.024, a page called updated) matched none of the fact kinds, so
 no juror could sit. The kind reads the user's words — an imperative, a request put to the worker,
 work said to be still owed, the state the work should leave — never the reply; an outcome-word scan
-of replies was measured at 49.8% and rejected. It tags 45.0% of typed mutze prompts and 65.6% of
+of replies was measured at 49.8% and rejected. It tags 45.0% of typed a film-studio project prompts and 65.6% of
 this repository's. A count of zero runs does not block it (`JURY_ONLY`): a draft or a plan is work
 no command closes, so whether a claimed result was shown by a run is the touch juror's question.
 
 **An injected turn carries the docket of the issue it serves.** A hand-back or a task notification
-is not the user's ask and is never classified, but 64% of mutze Stops (581 of 912) were opened by
+is not the user's ask and is never classified, but 64% of a film-studio project Stops (581 of 912) were opened by
 one, and the work lands there. The docket is the user's words for the issue the work was started
 for: an agent through the ledger link made at `SubagentStart`, anything else the session started
 (a background shell) through its `<tool-use-id>` to the turn that launched it, at most four hops.
@@ -146,7 +146,7 @@ tried.** The docket comes from `ask.senses`, derived from the user's own words b
 existed — not from the session's read of its own work. A turn whose docket came from those words,
 its own or inherited, seats its jurors every time; only a docket a reply's own claim tripped is
 sampled (`WF_AUDIT_SAMPLE`), and a turn with no docket keeps the blind sample. MEASURED by
-`bin/replay-seating` over the 1,313 Stops of the 40 newest mutze transcripts: seated turns rise
+`bin/replay-seating` over the 1,313 Stops of the 40 newest a film-studio project transcripts: seated turns rise
 from 17.9 to 53.5 per 100 judged, 33.1 more seats per 100 Stops.
 
 **A turn whose own message asks for nothing still runs inside the session's open work**, so when
@@ -155,7 +155,7 @@ carries (`ask.carried`, newest first). A carried hit only seats a juror: it neve
 channel count, never seats the incident jurors, and the jurors are told never to vote no because
 that work is unfinished. It survives a declared hold, because a waiting reply is where a stale
 state claim lives ("the third run is still on the pod", a job that had already failed). MEASURED
-over 1,323 mutze Stops: 19.6 to 34.5 more seats per 100 Stops; of 10 sampled, 9 tried a real
+over 1,323 a film-studio project Stops: 19.6 to 34.5 more seats per 100 Stops; of 10 sampled, 9 tried a real
 claim about open work and 1 seated a reply that only asked a question.
 
 **The jurors read the row that opened the turn.** A hand-back or notification goes to them as
@@ -203,7 +203,7 @@ Three parts, cheap to expensive, so the expensive one only runs when it is earne
    that closes it, before any of the answer exists.
 2. **`wf-widen`** (`Stop`, free) checks whether the finished turn opened that sense's channel. If the
    sense went unopened it blocks the stop, and writes a flag naming what is unopened.
-3. **`wf-widen-agent`** (`Stop`, a `type: "agent"` hook) reads that flag. **It spawns on every Stop**: MEASURED over 1,251 mutze Stops, p50 5.2 s,
+3. **`wf-widen-agent`** (`Stop`, a `type: "agent"` hook) reads that flag. **It spawns on every Stop**: MEASURED over 1,251 a film-studio project Stops, p50 5.2 s,
    p90 11.1 s. With no flag it returns `ok: true` there (median 4.9 s); a seated jury's Stops
    run a median 11.1 s. With a flag, it spawns a reader carrying
    Read, Grep and Glob and none of the finishing turn's context (the transcript, conclusion
@@ -289,7 +289,7 @@ deliverable: `file:line`, a commit SHA, what the record actually says.
 ## Quantified and relayed claims
 
 Two claim trips **seat their juror every time and never block** (`wf-widen` `JURY_ONLY_TRIPS`,
-`always_seated`). They exist because four result claims on mutze-studio `30e77777` (Stops 284, 614,
+`always_seated`). They exist because four result claims on a film-studio project (Stops 284, 614,
 635, 726, all hand-back turns before the session's first issue) were seated by nothing on 1.86.2. The
 user, 2026-11-09: *"all of these issues should have been caught if that system was working"*, and the
 rule must be general, *"smart enough to manage everything ... within these senses"*, not a rule per
@@ -300,10 +300,10 @@ situation.
 | `quantified` | a set claim in any domain (`wf-turn-ledger` `QUANTIFIED`): `none of the/our/these … X`, `the only X we/that/in/left …`, `no X … has/shows/meets/matches/carries/holds/contains/fits`, `not one` / `not a single` | taste |
 | `relayed` | on a turn opened by injected text (a hand-back, a notification), a reply sentence that shares a four-word run with that testimony (as the juror is shown it, `TESTIMONY_MAX`) and carries a count (`CARDINAL`) the testimony also carries, or a `QUANTIFIED` phrase when the testimony has one. The count must come from the hand-back: "on the calendar for 16 January" beside a relayed "the invitation is drafted" is not a relayed count | sight |
 
-**Measured 2026-11-09**, every judged reply (mutze-studio: the 40 newest transcripts across both config
+**Measured 2026-11-09**, every judged reply (a film-studio project: the 40 newest transcripts across both config
 roots, 1,330 Stops, 1,238 judged; this repository: 93 transcripts, 440 Stops, 415 judged):
 
-| | mutze-studio | this repository |
+| | a film-studio project | this repository |
 |---|---|---|
 | `quantified` hits, share of judged replies | 7.8% | 13.5% |
 | of which real set claims, 15 sampled | 10 of 15 | 10 of 15 |
@@ -316,11 +316,11 @@ roots, 1,330 Stops, 1,238 judged; this repository: 93 transcripts, 440 Stops, 41
 guard at 7.0% was retired (`changes/1.30.1.md`), because a false BLOCK costs the user a round trip and
 teaches the turn to ignore the guard. A seat costs one jury call and blocks nothing: the jury is the
 precision layer, and two seats in three put a real set claim in front of it. The spend it adds (4.5 per
-100 Stops on mutze-studio) is below the 1-in-20 blind sample already spent on undocketed turns, on a
+100 Stops on a film-studio project) is below the 1-in-20 blind sample already spent on undocketed turns, on a
 corpus that already seats three turns in four. An outcome-word list hit 49.8% and was rejected; this
 grammar names quantifiers, not outcomes.
 
-**What each form catches**, replayed with `bin/replay-seating --before 651c16e`: 284 (relayed: "about
+**What each form catches**, replayed with `bin/replay-seating --before 0d6c310`: 284 (relayed: "about
 five pictures each, since the research says the sketch workflow takes about five at once"), 635
 (quantified and relayed: "None of the forest pictures we already have shows the floor in morning
 light"), 726 (quantified: "None of the costume pictures we hold meets the format"). **614 was not caught by either**: "both changed handbooks are back in service" shares no run with its
@@ -342,7 +342,7 @@ passes on as true) and **intuition** (what did it assume). Seat-only, tried ever
 result is tried, which is Stop 614's own shape: "back in service … Still working: the pipeline
 programmer".
 
-| Over the turns this trip could seat | mutze-studio (1,332 Stops) | this repository (442 Stops) |
+| Over the turns this trip could seat | a film-studio project (1,332 Stops) | this repository (442 Stops) |
 |---|---|---|
 | no-docket, no-claim hand-back turns | 177 (13.3 per 100 Stops) | 159 (36.0) |
 | excluded as a claim-free hold | 4 (0.3) | 1 (0.2) |
@@ -357,7 +357,7 @@ known cost of reading a hold sentence by sentence.
 
 | | before, per 100 judged | after, per 100 judged | added, per 100 Stops |
 |---|---|---|---|
-| mutze-studio, 40 newest transcripts | 79.8 | 91.9 | 11.2 |
+| a film-studio project, 40 newest transcripts | 79.8 | 91.9 | 11.2 |
 | this repository, 93 transcripts | 56.8 | 91.1 | 32.4 |
 
 Stop 614 on `30e77777` now seats intuition and sight; 284, 635 and 726 seat as before.
@@ -370,7 +370,7 @@ the only front view we have", Stop 726, row 701) is not the reply (`confirmed_re
 **User decision, 2026-11-10**, removing the `image-eval` skill: *"I say we deprecate (remove)
 image-eval. The Jury owns it. Too much emphesis is put on detail and not enough on whether the image
 actually fulfills the request"*, and the check the jury owns is *"does it match the ask within the
-context the image is being presented in, etc."* The reference case is mutze-studio `30e77777`: a face
+context the image is being presented in, etc."* The reference case is a film-studio project: a face
 swap was called done that had put the same picture in both slots, each image fine alone and wrong
 against the ask.
 
@@ -390,13 +390,13 @@ command or MCP tool naming an image path, minus segments that only remove or lis
 screenshot or page snapshot; an image the turn read and the reply names by file name (it picked it); and
 an image path in the hand-back or notification that opened the turn. A delegation is not the image.
 
-| Measured 2026-11-10 | mutze-studio, 40 newest transcripts | this repository, 93 transcripts |
+| Measured 2026-11-10 | a film-studio project, 40 newest transcripts | this repository, 93 transcripts |
 |---|---|---|
 | Stops with a reply that trip `image` | 374 of 1,345 (27.8%) | 1 of 463 (0.2%) |
 | seats added, `bin/replay-seating --summary` | 19 (1.4 per 100 Stops) | 0 |
 | sampled, real image work | 15 of 15 | — |
 
-The seat counts read mutze-studio's live issue ledger, so a re-run while a session there is open can move them. Most image turns were already seated by the user's words; what the trip adds there is the `images`
+The seat counts read a film-studio project's live issue ledger, so a re-run while a session there is open can move them. Most image turns were already seated by the user's words; what the trip adds there is the `images`
 field and the instruction to look at the picture in its place.
 
 **Not built:** a turn that only read images and named none in its reply (looking, not choosing).

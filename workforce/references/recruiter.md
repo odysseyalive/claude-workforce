@@ -128,7 +128,7 @@ researching what capable means for this role, so the research is what makes the 
 dossier is due (absent or stale), the recruiter MUST attempt fresh research. **It never skips research
 because a seed exists** — the seed is a fallback for a dead network, not an opt-out.
 
-The pass is Francis's global discover-then-verify, run by the invoking context with its own tools:
+The pass is the user's global discover-then-verify, run by the invoking context with its own tools:
 
 1. **Discover.** `WebSearch` for the role's industry-standard responsibilities, competencies, quality
    bar, and known failure modes — "what is a senior front-end engineer held to", "web QA / e2e coverage

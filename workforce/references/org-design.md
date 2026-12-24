@@ -73,7 +73,7 @@ A project can be brownfield by that fork — plenty to read — and still have n
 lint, because the instruction layer was authored before the code.
 
 **What that produced is worse than an empty org, and this is the reason the scope changed.** Measured on
-`apps-odyssey-alive` (`plan/mock-audit-apps-odyssey-alive-2026-07-31.md`): content and design were
+an apps project (the `plan/` mock-audit record of 2026-07-31): content and design were
 hired, because their evaluator catalogs ship with the project and a catalog grep is a real tier-3 check.
 Engineering was dropped, because no build or test command exists yet — **on a project whose entire
 stated next action is to build.** The result is not a chart that is obviously empty. It is a confidently
@@ -367,7 +367,7 @@ reference the same skill for different purposes.
 map-before-you-search line `handbook-templates.md` § Sources gives every IC. The code map is a
 navigation instrument, generated on every call and never stored, not a store of the role's truth; the
 Sources section's own search-every-source clause exercises it before any search. So it needs no
-numbered step, and `wf-conform` does not report it as a dead pointer (odyssey-alive upstream inbox
+numbered step, and `wf-conform` does not report it as a dead pointer (a business-site project upstream inbox
 row 30, 2026-10-16). Every other `Skill(X)` is held to the rule above.
 
 ### The project ledger is a type-2 source on every producing craft

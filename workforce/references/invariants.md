@@ -72,7 +72,7 @@ written-and-unwired shape one gate over from row 19 — the companions were deci
 counted line, so a run that skipped every one closed clean. **Row 24 landed 2026-08-27 and is owed by
 the dispatcher** (`references/procedures/org.md`) rather than by an `audit` sweep — the INV-PINS
 precedent, a row printed by the procedure that owns the act rather than by the sweep gate. It was
-measured on odyssey-alive: an `/agenda today` fan-out inherited a stale foreign audit run-id, wrote its
+measured on a business-site project: an `/agenda today` fan-out inherited a stale foreign audit run-id, wrote its
 ICs' OUTPUT.md into that audit's evidence tree, and recorded no spawn edges — none of which any counted
 line caught. **Row 25 landed 2026-09-01 and is row 24's fidelity half, owed by the same dispatcher**:
 row 24 proves a dispatch was *recorded*; nothing proved the record carried the *spec* or that anyone
@@ -201,7 +201,7 @@ indistinguishable from one that never
 **Row 19 is the producer check for the only destructive command, and it exists because the removal set
 had a reader and no writer.** `sweep.md` § Procedure derives it from the journal; `conversion-taxonomy.md`
 decided the removals and never wrote a journal row; `T7c` was inserted as the mark on 2026-08-04 and no
-row shape was defined for it. Measured on `odyssey-alive`, three consecutive audits: **`skill-builder`
+row shape was defined for it. Measured on a business-site project, three consecutive audits: **`skill-builder`
 dispositioned `removed entirely`, on disk throughout, zero journal rows naming it, 32 `T7` rows and
 zero `T7c` rows.** Every run printed an empty removal set and every run was reporting the arithmetic of
 a table nothing filled in. **`dispositioned N · staged N · marked N` — all three, always — and any

@@ -100,6 +100,16 @@ one thing, and only the user knows that.
 came back. The archive is regenerated whole from commit messages between bumps; nothing
 is authored twice, because the why-this-changed prose already exists in the commits.
 
+Then run `bin/private-names`, before anything is committed. **This repository is public**, and
+the user's words of 2026-12-24 stand: *"There should be no project specific information in this
+public repository."* The check reads the names of the maintainer's other projects, sessions and
+clients from a gitignored file on the maintainer's machine, so the names never enter the
+repository. It prints each hit as `<file>:<line>: <name>` and exits 1. A hit is rewritten to a
+plain description ("a site project", "a session in another project") before the release goes on;
+a hit inside the user's own immutable block is printed under HELD and is the user's to decide.
+`gen-changes` swaps the same names out of the change records as it writes them. With no names file
+the check says so and exits 0.
+
 **Step 4 — bump, once.** Advance `WORKFORCE-VERSION` in `references/version.md` and the
 `version:` frontmatter in `SKILL.md` together, then re-run `gen-changes --execute` so
 the new number has a body.

@@ -42,7 +42,7 @@ would inflate that denominator and break a different invariant to fix this one.
 `enforcement.md` renders it as bare `<!-- ... -->` comment lines inside the settings
 file, which strict JSON cannot hold, while the same section requires the file be
 mutated JSON-aware. **The physical storage form is unspecified and has never been
-emitted** — odyssey-alive's completed audit produced none. It stays in the marker
+emitted** — a business-site project's completed audit produced none. It stays in the marker
 table so it is classed `own — never swept` if it ever appears, and it is deliberately
 NOT asserted here: inventing a shape to detect is how `MODEL-SWITCH-GATE` became a
 phantom on 2026-08-01.

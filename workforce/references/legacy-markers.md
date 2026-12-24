@@ -71,7 +71,7 @@ own defect.
 ### `origin:` has at least five roles, and only one of them is a paired span
 
 **MODELLED, 2026-08-01** (`fixtures/f16-origin-roles`). The census used to report every unclosed
-`origin:` as an orphan opener and a sweep hazard. Measured against `odyssey-alive`, **four of its five
+`origin:` as an orphan opener and a sweep hazard. Measured against a business-site project, **four of its five
 reported hazards were not missing a closer at all** — they are unclosed by design, and inserting one
 would fabricate a span the generator never wrote:
 

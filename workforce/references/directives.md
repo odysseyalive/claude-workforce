@@ -192,7 +192,7 @@ still runs its own Step 6c inline.*
 > deferement queue should be resolved one by one, addressing new items that arrive until the project has
 > been completely updated. NO EXCEPTIONS! NO BLOCKS! NO EXCUSES!"**
 
-*— Added 2026-08-10, source: user directive, stated on being shown a re-audit of the `university` project
+*— Added 2026-08-10, source: user directive, stated on being shown a re-audit of a course project
 (run `audit-20260810T175857Z`) that reported `INV-DEFERRED carried 3 · decided-keep 2 · intentional 1`
 and closed by surfacing three "optional refinements" for the user to keep or resolve. The user notes it
 **recurs** — "still" — which is why it is captured rather than answered in the run. **This is the same
@@ -289,7 +289,7 @@ this names the other half — the reference material the ask draws on.** The dis
 problem: the material is findable in seconds, but no handbook names it, so an employee authors from the
 thin surface in front of it and reports the missing content as "structurally deleted, by design" when it
 was recoverable from module docs, grounding files, or a sibling surface that already does the job.
-Diagnosed live on `apps-odyssey-alive`, whose own CEO named the fix: "the authority over structure and
+Diagnosed live on an apps project, whose own CEO named the fix: "the authority over structure and
 the standing discovery step, both of which are handbook amendments, not a new person." Three things
 follow, each a rule: **(a)** every producing employee's handbook carries a `## Sources` section naming
 the project's authoritative reference material for its craft — consulted before it authors, and searched
@@ -592,7 +592,7 @@ broken.**
 user install**. `install` and `update` place them; **`update` is the whole propagation path**, and
 running an `audit` is never a precondition for a project to get a change. The measurement that forced
 it, taken this session: v1.48.0 moved the catalog CORPUS into the install and left the five SKILLS
-per-project, so `~/.claude/skills` held `workforce` alone while `odyssey-alive/.claude/skills` held
+per-project, so `~/.claude/skills` held `workforce` alone while `<project>/.claude/skills` held
 all five. `update` ran, reported success, and reached none of them; three of five then resolved from
 the project copy and the shipped corpus reached no reader there. A propagation path that ends at a
 corpus while the skill stays local is not a propagation path — it is the three-paths rule
@@ -634,7 +634,7 @@ judged where it is shown).*
 > **"Those two differences are generally documented in notes and everywhere else."**
 
 *— Added 2026-09-16, source: user directive, stated during `/workforce dev` after an interview of the
-`apps-odyssey-alive` session found why it answered "the home page doesn't have any data there for the
+apps-project session found why it answered "the home page doesn't have any data there for the
 DocuSign" with a menu whose Recommended option left the card looking the same. A grounding employee had
 reported an August owner decision as a standing constraint — "Widening or superseding it is the CEO's
 call" — and nothing told the session that the user's request that day outranked it, so it offered the
@@ -681,7 +681,7 @@ where a project has almost no human code the user's words are its human preceden
 must happen at the edit, not be left to a reminder a long session skips. **Origin is read from git,
 never guessed from style**: a commit carrying a Claude Code marker is AI, one dated before a
 repository's first marked commit is human, and an unmarked commit after that is unknown until the user
-settles it once per project in `.claude/code-origin.json` — measured on `odyssey-alive`, 161 such
+settles it once per project in `.claude/code-origin.json` — measured on a business-site project, 161 such
 commits, too many to ask about one by one. Mechanics live in the install, so no audit is needed:
 `wf-task-tag` states the order (`USER_WORDS`) on every message and to every spawned agent, and
 `wf-code-origin` on `PreToolUse` reports each file's human, AI and unknown lines before the edit. The

@@ -240,7 +240,7 @@ blocks, because an amendment held hostage to its own enforcement is how a defect
 text stays wrong. But **an amendment that closes with no class recorded is incomplete**, and `review`
 reports it. A `DEF` opened before this rule, for a claim the amendment did not touch, is left as it is.
 
-*Why only added or changed claims: measured on nsayka-wawa, run `audit-20261203T014913Z`. The
+*Why only added or changed claims: measured on a games-site project, run `audit-20261203T014913Z`. The
 auditor read every claim in each amended span, so a repair for one `UNENFORCED:` claim met the claims
 around it again. The run repaired 171 unenforced claims across 17 handbooks, made 44 auditor spawns, and
 closed with about 105 more to file. The user chose on 2026-12-21: a defect only for a rule the

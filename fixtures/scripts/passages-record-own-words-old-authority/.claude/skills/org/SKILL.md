@@ -336,7 +336,7 @@ someone can read instead of re-derive.
    message that reads the hand-back, arm ONE watcher on the done-line in the log that section 4
    names — the Monitor tool, or a `timeout`-capped background wait — and resume the agent with
    `SendMessage` when it fires. A brief that names a running job without its log path and done-line
-   goes back for them. *Measured 2026-10-22, mutze-studio run
+   goes back for them. *Measured 2026-10-22, a film-studio project run
    `org-20261022T115924Z-necklacescale`: the brief named `run exit` in `render.log`, both renders
    finished, and the results sat unread for about 20 minutes until the user asked whether things
    were still running.*
@@ -379,7 +379,7 @@ someone can read instead of re-derive.
    as one item of its own and is dispatched from there like any other item, to the employee that
    fits it (a new lead run, or an IC directly when that is the fit). Whether a task is related is
    judged by the work, not by its issue id. **Measured cost for an IC**
-   (odyssey-alive session `52aabcb1`, 2026-10-12): two mid-run scope additions re-opened work the
+   (a business-site project session, 2026-10-12): two mid-run scope additions re-opened work the
    agent had already finished and verified, and both of those runs were among the ones the turn
    limit then cut off with no report. A message mid-run spends the budget twice — once on the new
    work, once on re-verifying the old. **And for a lead** (e2e-proof-mcp session `87e8ab23`,
@@ -400,7 +400,7 @@ someone can read instead of re-derive.
    **The same split holds for a long job: launch, then read.** An order that starts a render or a
    long build ends when the job is launched, with its log path and done-line in the report. You
    watch for that line (rung 12b) and then resume the IC, or spawn the reader. Waiting is not work
-   an IC's turns should pay for: on 2026-10-22 three render orders in mutze-studio (`toothfixA`,
+   an IC's turns should pay for: on 2026-10-22 three render orders in a film-studio project (`toothfixA`,
    `toothfixB`, `necklacescale`) reached the turn cap with a render still to read.
 
 12e. **Before a parallel fan-out, put the data contract in code**, not in plan prose — the types, the

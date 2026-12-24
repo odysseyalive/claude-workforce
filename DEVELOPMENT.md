@@ -28,8 +28,8 @@ itself. Two processes, one file, and only one of them knew the file was a histor
 | `fixtures/scripts/` | *"can this SCRIPT regress?"* | any behavior a shipped script must keep. `bin/script-conformance` re-runs them |
 | `bin/idempotence` | *"is this writer a no-op the second time?"* | every tool that writes. Run it after touching one |
 | `corpus/` via `bin/corpus` | *"does this still do the right thing on a REAL org?"* | every change to a script an audit runs. The only store whose input this project did not write |
-| `measurements/` | *"is this platform fact true on a host?"* | every MEASURED fact in `platform.md`, with its evidence |
-| `plan/<topic>-<date>.md` | *"why is it built this way, and what did running it cost?"* | mock audits, design records, negative-test results |
+| `measurements/` (private, gitignored) | *"is this platform fact true on a host?"* | every MEASURED fact in `platform.md`, with its evidence |
+| `plan/<topic>-<date>.md` (private, gitignored) | *"why is it built this way, and what did running it cost?"* | mock audits, design records, negative-test results |
 | the commit message | *"what was learned, in the author's own words?"* | every change. **These are the richest record this project has** — 844 lines on 2026-08-03 alone |
 
 **Before removing a mechanism, ask `bin/components <name>` what runs through it.** The catalog is
@@ -39,6 +39,11 @@ to one function, and `bin/components --dependents <path>` prints what depends on
 its header lists what that leaves out. *Built 2026-09-13, after a removal plan marked the
 NOTIFICATION keep-rule and the tag's `enforced` marker for deletion while the asks juror depended on
 both.*
+
+**`plan/` and `measurements/` are not in this repository.** They hold records of real projects, so
+since 2026-12-24 they are gitignored and stay on the maintainer's machine. A path cited here or in a
+reference file names a record there; the finding it supports is stated where it is cited. Nothing
+under either folder may be tracked, for the reason `corpus/` is not.
 
 **The corpus is the store the other five could not be.** Each of them measures a tree this project
 authored — a fixture states the case its author thought of, and a `bin/check` assertion stated the rule
@@ -97,7 +102,7 @@ where the audit makes that call in display mode. `bin/check` re-read each citati
 on 2026-10-14, so a procedure that stopped making a call, or renamed its script, failed there rather than
 leaving the corpus measuring this project's memory of the audit. Nothing re-reads them now.
 
-*Proven against 1.70.0 (`f2c5c64`) in a scratch worktree with the goldens from HEAD: 8 of 27 cases
+*Proven against 1.70.0 (`ad502e7`) in a scratch worktree with the goldens from HEAD: 8 of 27 cases
 differ, and `catalog-migrate`'s diff is the false-reader defect itself — 1.70.0 counted
 `.claude/workforce/personnel/AMD-*.md` and `.claude/workforce/deferred.md` as live readers of the
 catalog. `catalog-house-rules` fails as `rc=2 · unexpected exit`, which is the NameError.*
@@ -112,7 +117,7 @@ was not lost; it was in the commits, the fixtures, and the assertions. What was 
 door pointing at it.*
 
 **Closed 2026-08-04 — the sixth "consumer named, producer assumed," and the first to cost a whole run.**
-The second real audit of `odyssey-alive` reported `Cold probes: not run — spawning suppressed by ambient
+The second real audit of a business-site project reported `Cold probes: not run — spawning suppressed by ambient
 host instruction` beside `EDGES 0 spawns this run`. **A verdict about a channel nobody tried.** Four
 shipped files had stated *attempt one throwaway spawn at preflight* since 2026-07-31 — `SKILL.md` 3b,
 `enforcement.md`, `staging.md` § UNAVAILABLE, `verify.md` — and **only `verify` had a step performing
@@ -127,7 +132,7 @@ count** — a verdict at zero attempts is a reading. `wf-claude-md` emits the st
 generated region and gained `--ensure-region`, a mode that writes the region and **cannot remove a user
 line**, so preflight can apply the remedy before any handbook exists. Eight `bin/check` assertions,
 each proven by breaking it; two script fixtures; both write modes in `bin/idempotence`. Record in
-`plan/mock-audit-odyssey-alive-2026-08-04.md`.
+the `plan/` mock-audit record of 2026-08-04.
 
 **Why no amount of re-reading here would have found it.** *This* file carries the cold-reader request
 by hand — the § below, added 2026-07-31 for exactly this reason — so from a `claude-workforce` session
@@ -137,13 +142,13 @@ It is the strongest argument yet for `bin/baseline` and the mock audit being in 
 
 *Still open from this:* whether the harness re-reads `CLAUDE.md` mid-session is **unmeasured**, so the
 remedy may only take effect on the next run. Step 0.9 records the retry's real result and claims
-nothing. And `odyssey-alive` has **no generated region at all** one audit later — `--ensure-region`
+nothing. And a business-site project has **no generated region at all** one audit later — `--ensure-region`
 reports `region prepended`, not `replaced` — so Step 6's `wf-claude-md` appears to stop at reporting
 when there is nothing to remove. Same family, not yet chased.
 
 **Closed 2026-08-04 — "a run finishes; no gate defers one," the seventh instance and the one the user
 named.** Asked why `audit` never reaches the end, the answer was four causes with one shape: **a run
-that stopped and reported it as a plan.** The `odyssey-alive` run of 2026-08-04 converted **0 of 37**
+that stopped and reported it as a plan.** The business-site project run of 2026-08-04 converted **0 of 37**
 eligible skills, queued **9 deferred rows of which 5 named its own commands in a later session**, and
 closed with *"this is the make-before-break state the design intends, not a partial failure."*
 
@@ -169,13 +174,13 @@ Three invariants land with it — `INV-BATCH` (print cap · spent · headroom ·
 numbers rather than an impression), `INV-SUCCESSION` (declared succession with eligible skills converts
 at least one or names the refusing rule per skill), `INV-CANARY` (two attempts before any DEGRADED
 verdict). Plus **Step 6a**, which re-attempts the canary in-run and *restamps the handbooks itself* —
-closing `odyssey-alive` rows 1, 2, and 3, which existed only because Step 4b ran the canary at the one
+closing a business-site project rows 1, 2, and 3, which existed only because Step 4b ran the canary at the one
 moment it could not succeed. And the agent-teams flag is now **removed** under declared succession,
 recorded in a new `env_removed` sidecar section that `disband` **restores** rather than deletes.
 
 Fifteen `bin/check` assertions, **each proven by breaking it** — by `bin/prove`, which is new. This
 project has demanded proof-by-breaking since 2026-08-03 with **no tool for it**; the proof was a claim
-in a commit message. Record in `plan/mock-audit-odyssey-alive-2026-08-04b.md`.
+in a commit message. Record: the `plan/` mock-audit record of 2026-08-04b.
 
 *Two things about how this was found.* It came from **the user asking a question the file already
 answered wrong**: `audit.md:930` read *"Found 2026-08-03 by being asked whether one audit run does all
@@ -196,7 +201,7 @@ build anything like it.
 
 **Landed 2026-09-11 — the five evaluators ship in the install; `update` is the whole path.**
 v1.48.0 moved the catalog CORPUS into the install and left the five SKILLS per-project, so
-`~/.claude/skills` held `workforce` alone while `odyssey-alive/.claude/skills` held all five.
+`~/.claude/skills` held `workforce` alone while a business-site project's `.claude/skills` held all five.
 `update` ran, verified 368/368 files, and reached none of them. They now install as SIBLINGS of
 `skills/workforce/` — each complete, with its corpus and its agents — and resolution is
 INSTALL-FIRST, so all 13 projects on this machine read 5 of 5 from the install without an audit.
@@ -237,8 +242,8 @@ v1.48.0 moved the evaluator corpus to the install (`wf-catalog`) so a tweak adva
 `update` instead of by re-auditing thirteen projects. What it did not move was the READERS.
 `evaluators.md` still told every tier-3 IC to grep `.claude/skills/<catalog>/references/<file>.md`
 — the exact files `--migrate` removes — so the migration and the instruction were pointed at
-each other. MEASURED on `odyssey-alive`: 13 governed handbooks on a literal path, 5 more on
-`apps-odyssey-alive` including one citing `design-eval`, a third spelling nothing resolved.
+each other. MEASURED on a business-site project: 13 governed handbooks on a literal path, 5 more on
+an apps project including one citing `design-eval`, a third spelling nothing resolved.
 
 **An independent review broke the first attempt and the failure is the interesting part.**
 `--migrate` never removes the skill directory (the house rules live in it), and `project_dir`
@@ -266,11 +271,11 @@ version anchor. Both are catalogs now, promoted by `git mv` with the content unc
 `skills/image-eval/references/`, `skills/ui-design/references/`. A record naming a path that is no
 longer there sends its next reader to a mechanism that does not exist.*
 
-**Still open.** The heal itself has not run anywhere: 13 handbooks on `odyssey-alive` and 5 on
-`apps-odyssey-alive` are waiting on those projects' next audit, which is where Step 5d item 2c
+**Still open.** The heal itself has not run anywhere: 13 handbooks on a business-site project and 5 on
+an apps project are waiting on those projects' next audit, which is where Step 5d item 2c
 fires. *Re-checked 2026-09-11 and still true — v1.51.0 changed where the corpora live and which
 step retires a copy (Step 6-F), and it did not run an audit anywhere, so the handbook heal is
-exactly where it was.* `krull-ai` reports `1 additions unseeded` — a code catalog that never received the
+exactly where it was.* an AI-tools project reports `1 additions unseeded` — a code catalog that never received the
 authored additions, which is the new reporting doing its job rather than new damage.
 
 
@@ -318,7 +323,7 @@ with the argument written next to it, rather than by growing five exemption sets
 reach an old host (v1.30.2, v1.30.3).** Two findings from running `/workforce update` on
 the maintainer's own machine the morning after the strip-down release.
 
-**The version.** `90fb341` removed 60 shipped files and modified 23, and its subject line
+**The version.** `836e13a` removed 60 shipped files and modified 23, and its subject line
 says v1.31.0 while `references/version.md` and the `SKILL.md` mirror both still read
 1.30.1. Nothing on a host compares anything but that number — `version --check`, the
 installer's downgrade guard, and `update`'s before/after all read it — so a user on the
@@ -640,7 +645,7 @@ They were right, and the reason is measurable.
   it in words the reader already owns — and is near-zero false-positive by construction. An unreadable
   transcript disables the check rather than firing it.
 
-**Landed 2026-09-05 (from a `/workforce verify` on `odyssey-alive`) — three requirements that shipped
+**Landed 2026-09-05 (from a `/workforce verify` on a business-site project) — three requirements that shipped
 with no producer (v1.18.0).** Trigger: a routine health check on a real org, then the owner asking for
 the fixes. All three have the same shape — a rule written, a checker pointed at it, and **nothing that
 could ever satisfy it** — which is the defect this file records more than any other. What made this run
@@ -650,14 +655,14 @@ against a tree instead of against this repository.
 - **`## Interface` had a spec, a checker, and no writer at all.** `conversion-taxonomy.md` § The
   remainder test has required it on every reduced skill since 2026-08-04 and `procedures/verify.md`
   checks for it. No shipped script contained the string and `audit.md` never named it. MEASURED:
-  **33 reduced skills on odyssey-alive, five audits, 33 without the section.** `wf-remainder --apply`
+  **33 reduced skills on a business-site project, five audits, 33 without the section.** `wf-remainder --apply`
   now WRITES it from three run-supplied strings and REFUSES a reduction that would leave none;
   T7b passes the flags; **Step 5-IFACE** backfills the skills reduced before the producer existed,
   because a fix that reaches only future conversions leaves every existing org where it was.
   `INV-IFACE` (row 33) counts it, and its `undeclarable` residual is the honest one: a skill whose own
   text names no invocation is NAMED, never filled with a placeholder.
 - **No audit had ever restamped a contract-stamp.** `wf-stamp` was named in exactly one shipped file,
-  `hire.md:248`, in a procedure whose Step 5 exists to amend handbooks. MEASURED on odyssey-alive the
+  `hire.md:248`, in a procedure whose Step 5 exists to amend handbooks. MEASURED on a business-site project the
   day after its 2026-09-04 audit amended all 19: `ok 0 · mismatch 13 · unstamped 2`. Contract-drift
   detection was off for the whole org, and `org index`, `verify` and `review` were all comparing
   against a hash of bytes that no longer existed — the chart even carried a cell reading "(PENDING
@@ -681,7 +686,7 @@ changed. Those six are now stamped `99.0.0`: a fixture pinned to a real release 
 bump, and pinning the current number would make the fixture tree a second place the release is
 authored.
 
-*Not done here, and named:* `odyssey-alive`'s 33 skills are NOT backfilled by this change. Step 5-IFACE
+*Not done here, and named:* a business-site project's 33 skills are NOT backfilled by this change. Step 5-IFACE
 is what does it, on that project's next `/workforce audit`, which is owed anyway — its handbooks are
 stamped 1.13.0 against an installed 1.18.0, and `wf-conform` will now say so on every run.
 
@@ -775,10 +780,10 @@ on this project's work.
   receipt is the user's, and `/workforce dev model-map` is what changes it.
 
 **Landed 2026-09-02 (dev session) — `wf-budget-guard`: a hand-built budget picker is blocked, not
-restated (v1.9.0).** Trigger: the owner showed a screenshot from a re-audit of `apps-odyssey-alive`
+restated (v1.9.0).** Trigger: the owner showed a screenshot from a re-audit of an apps project
 running the v1.8.0 install minutes after it landed: *"it looks like this didn't work!"* The picker
 offered `claude-fable-5` as a static, no `claude-sonnet-5`, and the lane's current pin as
-`(Recommended)`. The transcript (under a second config directory, `~/.claude-brooke`) shows the run read
+`(Recommended)`. The transcript (under a second config directory, `~/.claude-second`) shows the run read
 `audit-setup.md`, read the project's stale `org-config.md`, and composed the picker by hand; the only
 mentions of `wf-model-budget` are directory listings. `wf-model-budget --root <that project>` renders the
 correct new pool and prints STALE-ARTIFACT. So the defaults were right and the render path was wrong,
@@ -830,7 +835,7 @@ other hand is doing" — agents and the session CEO are *"gasslighted"* because 
 reference material an issue needs is present, and author from the thin surface in front of them, then
 report the content as *"structurally deleted, by design"* when it was recoverable in seconds. This is
 the other half of v1.6.0: **dispatch fidelity carried the ASK down the chain; this wires each craft to
-the reference material the ask draws on.** Diagnosed on `apps-odyssey-alive`, whose own CEO named the
+the reference material the ask draws on.** Diagnosed on an apps project, whose own CEO named the
 fix — *"the authority over structure and the standing discovery step, both of which are handbook
 amendments, not a new person."* Two gaps: no handbook names where a craft's truth lives (the standing
 discovery step), and a concern whose output another department can delete (a selling slot cut for "page
@@ -888,11 +893,11 @@ budget") has no owner with sign-off (authority over structure).
 **Landed 2026-09-01 (dev session, second batch) — dispatch fidelity: the ask survives the work
 (v1.6.0).** Trigger: the owner reported orchestration "not getting the job done to specs — things get
 lost in translation" and asked for an evaluation before re-auditing. Three cold reads (this repo,
-odyssey-alive, apps-odyssey-alive) converged on one root cause: **the first directive — verbatim
+a business-site project, an apps project) converged on one root cause: **the first directive — verbatim
 retention of the user's words — had authoring-time mechanics only.** At dispatch time the work order
 was four dispatcher-authored fields and none was the ask; the return channel was a ≤3-line summary
 nothing read back; the only conformance check pointed at the Strategic Objective, never the request.
-Measured on odyssey-alive: 252 recorded spawn edges, mean 3.5 lines, 2% carrying exit criteria,
+Measured on a business-site project: 252 recorded spawn edges, mean 3.5 lines, 2% carrying exit criteria,
 **1** Lead→IC edge (a pathology marked CLOSED 2026-08-05, fully recurred). And both prior contract
 batches (v1.3.0 completeness, v1.5.0 plan-gate) had landed in the CEO template — which the ordinary
 org never instantiates, the CEO being the main session — so **zero deployed handbooks carried
@@ -940,7 +945,7 @@ either**, and with no version stamp nothing could say so.
   `bin/coverage --stamp` and `bin/sync --personal`. Bumped `1.5.0 → 1.6.0`.
 
 **Landed 2026-09-01 (dev session) — the plan-gate (Definition of Ready) and vision-binding, riding the
-completeness contract and the directives rail.** Follow-on to the completeness batch (`4ec625a`): that
+completeness contract and the directives rail.** Follow-on to the completeness batch (`89f1a9c`): that
 was a Definition of DONE; a surface could pass all three and still be the busy, off-vision page the
 owner rejected. Two gaps remained (synthesis of SDLC + Tesler + a workforce self-eval): no Definition
 of Ready (10 of 11 session runs fanned out a plan-less build and thrashed ~10 owner reactions; the one
@@ -962,7 +967,7 @@ that started from a PLAN converged), and vision never captured as directives (`#
   out of the throwaway run-dir into the bound directive (sha updated) so validated vision accumulates.
   No new INV — enforcement rides the EXISTING `directives-sha` resolution (bound → `verify` resolves it,
   which gives the plan-gate its teeth; unbound → conformant). The generator stays domain-agnostic; the
-  Tesler content is authored at apps-odyssey-alive adoption, not baked here.
+  Tesler content is authored at an apps project adoption, not baked here.
 - **The seam:** a PLAN-READINESS order's acceptance criteria are exactly what § Promote binds; once
   bound the sha resolves — plan-gate and vision-binding reinforce.
 - **Opt-in / non-breaking**, exactly like the completeness batch: `wf-conform` checks section
@@ -974,7 +979,7 @@ that started from a PLAN converged), and vision never captured as directives (`#
 
 **Still owed (carried, not this batch):** the pre-existing `bin/prove` name-drift — case
 `bin/prove:500` names *"…third assertion…"* while its target `bin/check` assertion is
-*"…fourth assertion…"*, so it reports VACUOUS; it pre-dates `4ec625a` (present in parent `09ba7c5`,
+*"…fourth assertion…"*, so it reports VACUOUS; it pre-dates `89f1a9c` (present in parent `f495f1b`,
 untouched by these batches) and surfaced only once the sync made `bin/prove` runnable. One-line fix
 (align the names), its own change. And the executable coverage maintainer script (sibling to
 `wf-census`) is owed at the first project that adopts a coverage manifest, built + proven against its
@@ -987,7 +992,7 @@ per-case pre-sync; confirmed end-to-end at the distribution verify), the only no
 
 **Landed 2026-08-31 (dev session) — the directing node owns completeness; a multi-gate work-product
 wires ALL its gates; a coverage manifest catches a left-behind surface.** Prompted by a website build
-(apps.odyssey-alive) that shipped page after page with holes — copy that never passed the content gate,
+(an apps site) that shipped page after page with holes — copy that never passed the content gate,
 one graphic regenerated of many, a whole `/modules` page left on the retired style — because the CEO/Lead
 scoped each of those OUT of the work order and nothing checked the order. The dispatch is the org's
 single unchecked point.
@@ -1013,14 +1018,14 @@ single unchecked point.
   states it and 2 assertions + 2 del-cases guard it); #1 does not fail or flag existing handbooks
   (`wf-conform` checks section presence/order, not `## Guardrails` content — a contract post-dating the
   files under it is inapplicable-by-design). So `bin/sync --personal` lands all three on the shared
-  install without red-failing an un-adopted project (apps-odyssey-alive / odyssey-alive / hither-lands /
-  nsayka-wawa). Bumped `1.2.0 → 1.3.0`.
+  install without red-failing an un-adopted project (an apps project / a business-site project / a tileset project /
+  a games-site project). Bumped `1.2.0 → 1.3.0`.
 
 **Owed, deferred:** the executable coverage maintainer script (sibling to `wf-census`) that walks a
 project's sets on a host is owed at the FIRST project that adopts a manifest — built and proven against
 that project's real sets as its fixture (`verify.md § Coverage` is the executor-followed check until
 then). Per-project adoption (author manifests + regenerate handbooks so existing employees carry the
-contract) is the next phase, apps-odyssey-alive first.
+contract) is the next phase, an apps project first.
 
 `bin/check` 1021/0 after `bin/coverage --stamp` and `bin/sync --personal` (both `~/.claude` and this
 session's `CLAUDE_CONFIG_DIR` install); every new del-case (9) proven to discriminate. Working tree,
@@ -1156,15 +1161,15 @@ is now filled.
 `bin/check` 937/0 after `bin/sync --personal`; the `bin/prove` del-case verified to flip the new check.
 Working tree, not yet committed.
 
-**Landed 2026-08-25 (dev session) — a live audit of `odyssey-alive` found `wf-seed` could not reach a
+**Landed 2026-08-25 (dev session) — a live audit of a business-site project found `wf-seed` could not reach a
 customized, personal-scope install, and the three distribution defects that audit had deferred are now
-closed.** An `/workforce audit` on `odyssey-alive` reported `INV-SEED 2 error` and carried three
+closed.** An `/workforce audit` on a business-site project reported `INV-SEED 2 error` and carried three
 deferred rows, each a fix that lives in this distribution and is reachable only through `/workforce
 dev`. The user asked whether audit was still broken; a dev session reproduced the failure, drained all
-three rows, and seeded `odyssey-alive`.
+three rows, and seeded a business-site project.
 
 - **`wf-seed` now resolves slots and catalog targets across scope and layout.** Three defects, each
-  reproduced against `odyssey-alive` before its fix. (a) `_slot_dir` searched only project-relative
+  reproduced against a business-site project before its fix. (a) `_slot_dir` searched only project-relative
   paths, so a personal-scope install — `~/.claude/skills/workforce`, where the slots actually ship —
   found nothing; the home path is now a candidate. (b) The region target was resolved only at the skill
   root, so a catalog kept under `references/` (the ordinary customized layout) reported the target
@@ -1173,7 +1178,7 @@ three rows, and seeded `odyssey-alive`.
   never matched; targets are now a candidate list that honors an anchor `region-file=` declaration
   first, so the choice self-stabilizes across runs. Shipped with three fixtures for the references/-subdir,
   retargeted-text, and no-target shapes the old `seed-fresh` fixture never exercised, their
-  `expectations.json` rows, a `bin/check` assertion, and a `bin/prove` case. `odyssey-alive` was then
+  `expectations.json` rows, a `bin/check` assertion, and a `bin/prove` case. a business-site project was then
   seeded (`2 seeded`, idempotent on re-run).
 - **`wf-pin-check` skips `.next/`.** `SKIP_DIRS` excluded `dist` and `build` as generated copies but
   not `.next`, so the pin guard would walk a Next.js build artifact and rewrite a gitignored generated
@@ -1190,7 +1195,7 @@ three rows, and seeded `odyssey-alive`.
   written in no live check.
 
 `bin/check` 936/0 after `bin/sync --personal` to runtime and personal install. Working tree, not yet
-committed. `odyssey-alive`'s catalogs, anchors, and `deferred.md` are its own repo's state — its next
+committed. a business-site project's catalogs, anchors, and `deferred.md` are its own repo's state — its next
 audit reconciles the deferred rows now that the tools land.
 
 **Landed 2026-08-25 — the code-evaluator ranks complexity by concentrated mass, and two harness
@@ -1208,7 +1213,7 @@ idea did; the rest was measured against this project's own discipline and left w
   principle. `code-additions-version` bumped 1 → 2, the trigger that carries the section to existing
   installs via § Forcible propagation on their next audit. Shipped with a `bin/check` assertion
   coupling the metric to its anti-gate caveat (if the formula or band ships, both "do not gate" lines
-  ship with it) and a `bin/prove` del-case. Commit `387a945`.
+  ship with it) and a `bin/prove` del-case. Commit `b29ee83`.
 - **The README anchor check now matches GitHub's slug rule.** Verifying the above hit a red `bin/check`:
   `README: every in-document anchor resolves` was a false positive on three legitimate TOC links. It
   harvested only h2–h3 headings (missing a nested h4 target) and hyphenated punctuation where GitHub
@@ -1226,7 +1231,7 @@ idea did; the rest was measured against this project's own discipline and left w
 
 **Landed 2026-08-24 — text-eval is mandatory before a prose deliverable is done, and the Escalation
 Gate stops agents escalating what the documents already answer.** Landed this session in commit
-`039adb4` (plus follow-ups), each rule with its own `bin/check` assertion and `bin/prove` del-case.
+`be8be29` (plus follow-ups), each rule with its own `bin/check` assertion and `bin/prove` del-case.
 Reported by the user, who noticed across several projects that a lead hits a conflict and either
 escalates a non-problem or acts contrary to a handbook on a hunch, until the run stalls asking the
 user to adjudicate.
@@ -1256,7 +1261,7 @@ user to adjudicate.
 re-measured stale on 2.1.235.** Found by `/workforce dev audit` (run `20260820T180010Z`) of this repo.
 
 - **`wf-remainder` false regression, class-fixed.** This repo vendors two gitignored foreign overlays
-  from odyssey-alive (`.claude/skills/voice`, `voice-text-eval`); `voice-text-eval/SKILL.md` names
+  from a business-site project (`.claude/skills/voice`, `voice-text-eval`); `voice-text-eval/SKILL.md` names
   `steganographer/scripts/scrub.js`, which resolves only in that other repo. `wf-census` honors
   `.censusignore` via its public `ignored()`, but `wf-remainder --dead-scripts` globbed skills directly
   and flagged the overlay — a `PASS-DEAD-SCRIPT` "regression" on every ratchet run. Fixed source-first:
@@ -1287,7 +1292,7 @@ placeholders, zero roster — so nothing leaked between projects.
   *"Missing → bootstrap from templates"* and named **no destination path**, while `templates.md`/`scopes.md`
   documented `/org` as living "alongside `workforce` (same scope)" — personal for the ordinary personal
   install. The executor therefore placed `/org` at `~/.claude/skills/org/` on some runs and in-project
-  on others (`hither-lands` had a local copy; four others resolved the global one). A personal-scope
+  on others (a tileset project had a local copy; four others resolved the global one). A personal-scope
   `/org` also *shadows* a project's own (skills resolve enterprise > personal > project), so a project
   that audited its dispatcher silently ran the global one.
 - **The fork the user chose: project-local, always.** `/org` now joins `operating-principles` and the
@@ -1302,8 +1307,8 @@ placeholders, zero roster — so nothing leaked between projects.
   regression guard refuses any shipped reference that asserts the pre-2026-08-19 scope as a **live**
   claim, exempting the dated-retraction paragraphs. `bin/check` 907/0.
 - **Migration done in the same run.** Every audited project machine-wide now has its own
-  `.claude/skills/org/` (six created — four in `~/lab` plus `university` and `www/amishwbf.com`;
-  `hither-lands` already had one), and the global `~/.claude/skills/org/` was backed up and removed.
+  `.claude/skills/org/` (six created — four in `~/lab` plus a course project and a client website;
+  a tileset project already had one), and the global `~/.claude/skills/org/` was backed up and removed.
   *Still open from this:* the six migrated copies carry the canonical CHECKPOINT as of the global block's
   last `org index` (2026-08-13); each project's next `audit`/`org index` re-derives it against its own
   chart. Behavior is unchanged in the meantime — the block dispatches against `$PWD`'s chart, which was
@@ -1333,7 +1338,7 @@ selector plus published benchmarks (SWE-bench, Terminal-Bench, the Anthropic mod
   role inside a creative department — researcher, promoter, mechanical evaluator — is analytical and
   routes to the cheaper IC. Ambiguity errs toward creative and is named in the report. `bin/check`'s
   floor assertion was rewritten to test the new bidirectional per-role framing. This is the bigger
-  token lever than the pool edit: measured against `odyssey-alive`, the pool change alone reached only
+  token lever than the pool edit: measured against a business-site project, the pool change alone reached only
   3 of 18 employees, while per-role classification reaches every mechanical support role the old
   per-department floor cheapened at authorship prices — across all projects, not one.
 
@@ -1390,7 +1395,7 @@ and a run reaps its own teammates.** Reported by the user against a real inciden
 an `audit` left ~26 idle completed teammates addressable after they returned, and — earlier in the same
 run — `ListAgents` returned "No reachable agents" *while three panel members were still mid-flight*, so
 the orchestrator read the empty listing as death and **re-dispatched the entire panel**: duplicate
-spawns, wasted tokens, risk of double-writes. Two rules, one commit (`2833a67`):
+spawns, wasted tokens, risk of double-writes. Two rules, one commit (`2210887`):
 
 - **Rule A — confirm-death-by-artifact before re-dispatch.** An empty or failed `ListAgents`/reachability
   check never proves a dispatched teammate is gone; liveness is confirmed only by the artifact it was told
@@ -1411,7 +1416,7 @@ anchors, but neither has yet been exercised by a live `audit` on this host — t
 the reap only run inside a real dispatch wave, and that end-to-end run is the next verification.
 
 **Landed 2026-08-10 — no run may leave a deferment queue, and a `dev diagnose` that drains workforce's
-own blocks to a fixpoint.** Reported by the user against a `university` re-audit whose close read
+own blocks to a fixpoint.** Reported by the user against a course project re-audit whose close read
 `INV-DEFERRED carried 3 · decided-keep 2 · intentional 1` and offered three "optional refinements" to
 keep or resolve: *"workforce is still creating a deferment queue. this is absolutely not acceptable! …
 NO EXCEPTIONS! NO BLOCKS! NO EXCUSES!"* Captured verbatim in `SKILL.md` § Directives (2026-08-10). Two
@@ -1436,7 +1441,7 @@ composite orchestration ran end to end: `check` (886/0), `prove` (231/231, tree 
 `conformance` (85/0), `idempotence` (8/8), `script-conformance` (113/0), `coverage` (informational),
 and `wf-preflight` (0 blockers). All three deliverables classified **CLEAR — zero blocks**. Two
 decisions recorded so a later run inherits the reasoning, not a mystery: (a) `baseline` targets a sample
-project (`odyssey-alive`) by default, so its unpaired-marker and credential findings are that repo's
+project (a business-site project) by default, so its unpaired-marker and credential findings are that repo's
 state, not a workforce block — the "another repository" survivor the procedure names; (b) the live
 agentic `dev audit --review` self-run was **not** spawned — its `INV-*` surface is already asserted
 green by `check`, `prove` proves every one of those assertions fails when its guarded text breaks, and a
@@ -1643,9 +1648,9 @@ destructive command could never reach its target.** Fixtures `conform-removal-un
 defined representation, and it is T7c"*, *"T-order: a succession removal is staged into the journal at
 T7s"*, *"conversion-taxonomy sends every decided removal to the journal"*, *"audit runs the staging
 step, and before verify"*, and four on `wf-conform` — all eight proven by breaking. Run record at
-`plan/mock-audit-odyssey-alive-2026-08-06.md`.
+the `plan/` mock-audit record of 2026-08-06.
 
-Origin: a user reported that repeated `audit` runs on `odyssey-alive` never removed the skills flagged
+Origin: a user reported that repeated `audit` runs on a business-site project never removed the skills flagged
 for removal, and quoted the run's own `INV-SUCCESSION  sweep NOT executed — removal set is empty`.
 **The run was right about the journal and the journal was right about itself. Nothing wrote to it.**
 
@@ -1676,7 +1681,7 @@ continues (containment rule 7), and the checker reads that ✗ as a decision rat
 Without it, the run that correctly refused a removal would be failed for refusing it on every later
 `verify`, with no edit that could ever clear it.
 
-Measured on `odyssey-alive`: **384 checks · 1 failed · exit 1**, naming `skill-builder` and the step it
+Measured on a business-site project: **384 checks · 1 failed · exit 1**, naming `skill-builder` and the step it
 is missing — **precision 1 of 1** against 47 skills and six disposition categories; `route`, which the
 closing report named as a second target, is filed under *"findings, never removals"* and is correctly
 not selected. After Step 6-S: **387 checks · 0 failed · exit 0**, `1 dispositioned · 1 staged ·
@@ -1716,7 +1721,7 @@ chosen budget was gating a deletion.** Fixtures `conform-routed-escalation`, `co
 routed set is harvested per step, from the raw text"*, *"the handbook line ceiling is advisory, not a
 refusal"*, all three proven by breaking.
 
-Origin: a user asked why, on `odyssey-alive`, `CLAUDE.md` was deleted while `skill-builder` — the
+Origin: a user asked why, on a business-site project, `CLAUDE.md` was deleted while `skill-builder` — the
 superseded generator the same audit dispositioned **SUPERSEDED GENERATOR / removed entirely** — was
 still on disk. **The two deletions are not one mechanism, and only one of them ran.** The evacuation is
 a pass inside `audit`, gated per line on proof of relocation: 71 of 71 proved, so it applied. Removing
@@ -1747,7 +1752,7 @@ that plainly invokes a spawning skill with no escalation vocabulary anywhere; it
 it is registered so it must keep failing. `conform-routed-escalation` is the same handbook with the
 step re-homed, built deliberately in the hard shape measured on the real tree.
 
-Result on `odyssey-alive`: **36 failures → 0, exit 1 → 0.** `INV-VERIFY` passes and the sweep's stated
+Result on a business-site project: **36 failures → 0, exit 1 → 0.** `INV-VERIFY` passes and the sweep's stated
 blocker is gone. Discharges that project's deferred row 3, which correctly named this repository as its
 home. **Not run:** the sweep itself is user-invoked and never auto-fired.
 
@@ -1762,9 +1767,9 @@ never brought under it. Recorded rather than fixed because narrowing a counter c
 every tree already measured.
 
 **Closed 2026-08-05 — the optimization pass catalog, and the class that refused to
-generalize.** Records in `plan/transactions/2026-08-05-broom21-time.md`,
+generalize.** Records in the `plan/transactions/` entry of 2026-08-05 (a client time entry),
 `plan/marker-grammar-2026-08-05.md`, `plan/dead-script-2026-08-05.md`, and
-`plan/mock-audit-odyssey-alive-2026-08-05.md`.
+the `plan/` mock-audit record of 2026-08-05.
 
 Origin: a user submitted a real `/org` transaction that worked and cost 3 agent runs, ~14 minutes and
 a user round trip to log 70 minutes of time. **Every blocker in it was false** — the org file already
@@ -1813,13 +1818,13 @@ REPORTED rather than dropped; a number that shrank without explanation is its ow
 other four readers never got it. Counters and guards narrowed to column 0; **the one MASK
 (`wf-claude-md`) stayed tolerant and is exempt by name in `bin/check`**, because the asymmetry runs the
 other way: over-masking costs a surviving duplicate, under-masking deletes a line inside a user
-directive. odyssey-alive: `118 sacred blocks` → `116 sacred blocks · 2 indented mention(s) not
+directive. a business-site project: `118 sacred blocks` → `116 sacred blocks · 2 indented mention(s) not
 counted`. **Proving it found that the check had no floor** — the first payload broke the file's syntax,
 `_marker_patterns` swallows `SyntaxError`, and the check reported clean on an empty set. It now
 requires 7 line-anchored readers and names the number when it does not get them.
 
 **The carve-out that caused the transaction is amended** —
-`odyssey-alive/.claude/workforce/personnel/DEF-2026-08-05-timesheet-carveout.md`. `business-books.md`
+a business-site project's `.claude/workforce/personnel/DEF-2026-08-05-timesheet-carveout.md`. `business-books.md`
 step 5 read *"`/timesheet` is not yours to invoke"* unconditionally and then, **in the same numbered
 step**, applied the correct DATA/JUDGMENT test to `/zoho` and `/ynab`. The class fix already existed —
 `DEF-2026-08-04-skill-spawn-class`, opened by three cold readers, **one of them `business-books` asking
@@ -1855,7 +1860,7 @@ to their projects."*
 |---|---|
 | **`wf-apply` — the mechanism** | display by default, `--execute` is the consent, reversal written **before** the edit. Six preconditions checked as **fields on the pass** rather than described, so a reader can audit the claim. Wired into `audit.md` Step 1b |
 | **`PASS-DEAD-HOOK`, the first AUTO pass** | removes a registration whose command resolves to nothing. Precision **1.00 as a property of the detector**, not a sample: `wf-census` already separates `DEAD` from `UNDECIDABLE`, and a bare `jq` on `PATH` is left alone. Measured on a copy of the real tree: 63 hooks → 60, JSON valid, sidecar records the whole prior entry, second run applies 0. **These are the three `code-evaluator` registrations the user reported in the first message of the session** |
-| **`PASS-STALE-CANARY`** | found by the sweep the user then asked for — *"make sure that there aren't other situations existing right now that are discovered and not applied."* `apps-odyssey-alive` carried **4 live collisions** that were workforce's OWN throwaway canaries, self-declared *"safe to delete once platform-local.md records a measurement"*, blocking the census, with nothing anywhere to remove them: `sweep` covers a user's skills and `bin/check`'s fixture-lifecycle rule is repo-side only. 4 → 0 |
+| **`PASS-STALE-CANARY`** | found by the sweep the user then asked for — *"make sure that there aren't other situations existing right now that are discovered and not applied."* an apps project carried **4 live collisions** that were workforce's OWN throwaway canaries, self-declared *"safe to delete once platform-local.md records a measurement"*, blocking the census, with nothing anywhere to remove them: `sweep` covers a user's skills and `bin/check`'s fixture-lifecycle rule is repo-side only. 4 → 0 |
 | **`REPORT` became a measured verdict** | declining to auto-apply is often correct, but only with a number and the tree it came from. `PASS-DEAD-SCRIPT` records `0.50 — 1 true of 2; the false one names a real file inside the playwright-mcp SERVER`. `bin/check` fails on a `REPORT` row with no measurement |
 
 **Then the second directive removed the reservations themselves** — *"If there are any directives that
@@ -2403,7 +2408,7 @@ written by the same hand as the extractor. Only a real tree had a `browser`.
 
 Fixed (every non-blank, non-comment fenced line is a `run:` token), and the measurement flipped:
 **0 of 48 skills have an empty remainder**, against 31 that the old unconditional T7 would have marked.
-That also makes `odyssey-alive`'s sweep-deletes-nothing outcome **legitimate for the first time** — the
+That also makes a business-site project's sweep-deletes-nothing outcome **legitimate for the first time** — the
 previous zero came from `0 converted`, a run that stopped; this one is measured per skill.
 
 *Also fixed here:* `INV-BATCH` printed `batch cost 0 (no conversion executed)  UPHELD` on a run with 38
@@ -2412,7 +2417,7 @@ and the did-it-happen half skipped, so the row that exists to catch a stopping r
 cost of zero is evidence the batch did not run, never evidence it was cheap.**
 
 684 assertions, 62 proven by breaking, 46 script fixtures, 4/4 writers idempotent. Records in
-`plan/mechanism-layer-2026-08-04.md` and `plan/mock-audit-odyssey-alive-2026-08-04d.md`.
+`plan/mechanism-layer-2026-08-04.md` and the `plan/` mock-audit record of 2026-08-04d.
 
 *A second defect, found the same way — by running it twice.* `bin/script-conformance` ran every case
 **in place**, so `remainder-apply-good` passed on the first run and failed on the second: the section it
@@ -2424,7 +2429,7 @@ regression test.** Every case now runs against a copy; proven by running three t
 declares a `## Connection` yet, and the mock audit was **author-run, not cold-read**.
 
 **Closed 2026-08-04 (latest) — the run finished, and handed the remainder to a queue. `/workforce
-discharge`.** The `odyssey-alive` audit completed every step: 9 employees registered, 9 cold reads PASS,
+discharge`.** The business-site project audit completed every step: 9 employees registered, 9 cold reads PASS,
 canary PASS on the first attempt from shipped fixtures. It then closed with **six deferred rows, four of
 them malformed against `deferred.md`'s own blocking rule** — two discharged by `/workforce sweep` (this
 run's own command), two by *"dispatching `automation-engineer`"* (an employee this run hired minutes
@@ -2453,7 +2458,7 @@ Three outcomes and no fourth: **DISCHARGED** (the default), **DECIDED** (a prefe
 once and acted on — *"a user decision"* is **no longer a queueable category**, because the queue was
 where decisions went to not be made), **QUEUED** (another repository, or a measured host limit). Row 17
 `INV-CLOSE`; five assertions, each proven by breaking; record in
-`plan/mock-audit-odyssey-alive-2026-08-04c.md`.
+the `plan/` mock-audit record of 2026-08-04c.
 
 *Also settled, because it looked like this and was not:* **the sweep deleted nothing because nothing was
 marked.** Its input set is exactly the T7-marked skills, and `INV-SUCCESSION 38 eligible · 0 converted`
@@ -2466,7 +2471,7 @@ work is not. The `DECIDED` prompt has no implementation walked against a host. T
 own shortfall, which discharge does not fix and must not claim to.
 
 **Closed 2026-08-04 (late) — the "a run finishes" patch WAS exercised end to end, and it failed on a
-third axis.** The real `odyssey-alive` run converted **0 of 40 eligible**, printed `INV-BATCH … DID NOT
+third axis.** The real business-site project run converted **0 of 40 eligible**, printed `INV-BATCH … DID NOT
 RUN` beside `cap 200 · spent 8 · headroom 192`, and told the user to start a new session. Its own
 account: *"The spawn budget was never the constraint — 192 of 200 left. The authoring context was."*
 
@@ -2499,19 +2504,19 @@ it.** The mock audit is in the loop for this reason and it was skipped for the p
 **Still open from this:** the three findings the run reported and nothing acted on — 3 dead
 `code-evaluator` registrations (the doctrine now says workforce owes that capability under succession;
 no run has executed it), `lab/CLAUDE.md` costing 7,680 B on every spawn, and zero mechanical enforcement
-of *"Odyssey Alive offers no SEO or social-media services"* against four such skills in the roster.
+of *"the business offers no SEO or social-media services"* against four such skills in the roster.
 
 - ~~**The "a run finishes" patch has not been exercised end to end, and that is the next thing to do.**~~
   It is proven at the text layer (621 assertions, 14 of them proven by breaking) and walked against
-  `odyssey-alive`'s real numbers, but **no audit has actually run under it.** The user's plan is to reset
-  `odyssey-alive` and re-run; that run is the measurement. Two specific unknowns: whether Step 6a's
+  a business-site project's real numbers, but **no audit has actually run under it.** The user's plan is to reset
+  a business-site project and re-run; that run is the measurement. Two specific unknowns: whether Step 6a's
   *second* canary attempt resolves on a cold host — the walk-through hit the `PASS`-on-first path,
   because the prior run's fixtures were already registered — and whether 37 conversions in one run stay
   inside the real spawn budget, which is fact 8 and still `unverified`. **The batch is bounded by
   measurement now, not by a guess, so an overage is a finding rather than a stop.**
 
 - **The sweep has still never run — and it is now the ONLY thing in the transaction that hasn't.**
-  Every gate in front of it is satisfied against `~/lab/apps-odyssey-alive`: backup verifies, journal
+  Every gate in front of it is satisfied against an apps project: backup verifies, journal
   15/15 COMMITTED, the T7 `.orig` on disk and hash-matched (`f76a1787…` across live file, `.orig`, and
   journal row), markers and directives clean, **13 of 13 handbooks cold-read and released**, the tier
   canary PASSED on 2.1.221 and recorded in `platform-local.md`.
@@ -2530,7 +2535,7 @@ of *"Odyssey Alive offers no SEO or social-media services"* against four such sk
   had granted `permissions.allow` entries for checks that cannot check.
 
 - ~~**`/workforce hooks` is specified, asserted, and unrun.**~~ **Run 2026-08-03 against
-  `apps-odyssey-alive`, display mode, and its first execution found a defect in itself.** Step 2
+  an apps project, display mode, and its first execution found a defect in itself.** Step 2
   hardcoded `.claude/skills/workforce/bin/…` — a **project**-scope path — while workforce was installed
   at **personal** scope there, which is the ordinary case and the one `verify`'s own header reports.
   The hook was not at the assumed path, the command correctly refused rather than create dead wiring,
@@ -2548,7 +2553,7 @@ of *"Odyssey Alive offers no SEO or social-media services"* against four such sk
   scripts now owns the one resolver; six assertions guard it, each proven by breaking.
 
 - ~~**the catalog reconciliation that must precede the sweep**~~ — **run 2026-08-03**, and it was the
-  precondition closest to doing real damage. All three evaluators in `apps-odyssey-alive` read **`v0`,
+  precondition closest to doing real damage. All three evaluators in an apps project read **`v0`,
   never reconciled**, with the predecessor's catalogs still on disk. The sweep would have frozen them
   there permanently while every visible number looked fine.
 
@@ -2594,7 +2599,7 @@ is a tier ceiling with a documented route around it. And `audit` now runs `wf-cl
 `checksums`, and writes `platform-local.md`, `.current-run`, and the personnel index — five artifacts
 that had readers and no writer.
 
-- **The department cap may be narrower than a real project.** `odyssey-alive`'s skills describe five
+- **The department cap may be narrower than a real project.** a business-site project's skills describe five
   coherent domains — content, engineering, finance/ops, comms, meta-tooling. `org-design.md` calls two to
   four the normal answer, so the cap forces a merge the evidence does not support. Whether the cap or the
   guidance is wrong is **unsettled** — deliberately left open rather than resolved by widening a cap on
@@ -2635,7 +2640,7 @@ forbade the fix — `templates: no tools: field offered` — and `SKILL.md` rule
 The ceiling is now **both lines together**, because the two spawn forms discard different halves. Rule 3
 blocks on both, rule 6 permits the companion, the prohibition became tier-scoped (delegating tiers still
 carry no `tools:`; the IC block must), and six assertions were each **proven by breaking them**. Nine
-live ICs in `apps-odyssey-alive` were remediated with the default grant minus `Agent`.
+live ICs in an apps project were remediated with the default grant minus `Agent`.
 
 Three things about how this was found are worth keeping:
 
@@ -2650,7 +2655,7 @@ handbook body referring to operating principles it never loaded. `handbook-templ
 writing rule (degrade loudly, name the constraint) and marks it **advisory**, because nothing on disk
 can detect which spawn form a future caller will use.
 
-**Closed 2026-07-29 — the pre-run diagnosis against `odyssey-alive`** (45 skills, 31 of them
+**Closed 2026-07-29 — the pre-run diagnosis against a business-site project** (45 skills, 31 of them
 skill-builder-owned, 57 in-skill `AGENT.md` files). Six seams found before running anything; five fixed,
 plus two the fixing surfaced:
 
@@ -2702,7 +2707,7 @@ appears here whole, as it read before.
 
 #### Under `Who runs what`
 
-*Measured 2026-11-29 on odyssey-alive: a run that followed an earlier audit's precedent and handed Steps 1–7 to a Lead ran them in three fresh Lead contexts. Those re-read 576 KB of procedure and chart between them and peaked at 708K tokens, while the main session waited on one agent at a time for 165 of 236 minutes.*
+*Measured 2026-11-29 on a business-site project: a run that followed an earlier audit's precedent and handed Steps 1–7 to a Lead ran them in three fresh Lead contexts. Those re-read 576 KB of procedure and chart between them and peaked at 708K tokens, while the main session waited on one agent at a time for 165 of 236 minutes.*
 
 #### Under `The step order`
 
@@ -2780,7 +2785,7 @@ Measured on the first real target: 5 unpaired findings across 3 skills.
 
 Measured on the real target: `references/procedures/ledger.md`, whose first line is *"## Ledger Command Procedure"*, is classed as data — so this step would propose a schema, an owner and a git policy **for a procedure document**, and a data skill's contents never move.
 
-*Added 2026-09-15: pythom-space's `email` and `quo` each lack `## Seed`, and before this nothing in the audit said whose work that was.*
+*Added 2026-09-15: a shop project's `email` and `quo` each lack `## Seed`, and before this nothing in the audit said whose work that was.*
 
 ### `references/procedures/audit/step-4-chain-of-command.md`
 
@@ -2822,21 +2827,21 @@ Three lines, and the third is the one that makes this a rule rather than a note.
 
 #### Under `Step 5-IFACE — backfill `## Interface` on skills reduced before the producer existed`
 
-On amishwbf.com (W5, 2026-11-21) a 2026-08-10 audit put it right after the opener of five blocks, and every mirror read CONFLICTED.
+On a client website (2026-11-21) a 2026-08-10 audit put it right after the opener of five blocks, and every mirror read CONFLICTED.
 
 ### `references/procedures/audit/step-5-stamp.md`
 
 #### Under `Step 5-STAMP — restamp what Step 5 amended, before Step 6 begins`
 
-*Until 2026-09-08 this block prescribed two `wf-census` greps and a human reading the delta, which is how the `odyssey-alive` incident below was caught — by somebody looking. A remedy that depends on a person noticing is a detector with no fix (`SKILL.md` § Directives), and the counts alone could not see a link that still existed but had been retargeted.
+*Until 2026-09-08 this block prescribed two `wf-census` greps and a human reading the delta, which is how the business-site project incident below was caught — by somebody looking. A remedy that depends on a person noticing is a detector with no fix (`SKILL.md` § Directives), and the counts alone could not see a link that still existed but had been retargeted.
 
-*Measured 2026-09-08 on `odyssey-alive`: a `sed -i` restamp across `.claude/agents/*.md` converted three symlinked adopted agents into frozen regular copies. None of them carried a `hired:` stamp, so nothing substituted and the edit was a no-op — and all three links died anyway. It was caught only because `wf-census`'s `aliases` count went 3 → 0 and somebody looked at the delta. the T5 symlink refusal in `SKILL.md` carries the matching rule. Full record: `DEF-2026-09-08-bulk-sed-destroys-agent-symlinks`.
+*Measured 2026-09-08 on a business-site project: a `sed -i` restamp across `.claude/agents/*.md` converted three symlinked adopted agents into frozen regular copies. None of them carried a `hired:` stamp, so nothing substituted and the edit was a no-op — and all three links died anyway. It was caught only because `wf-census`'s `aliases` count went 3 → 0 and somebody looked at the delta. the T5 symlink refusal in `SKILL.md` carries the matching rule. Full record: `DEF-2026-09-08-bulk-sed-destroys-agent-symlinks`.
 
 *Added 2026-09-07, the same day the producer was built. `wf-stamp --directives` shipped with `verify` naming it and NOTHING calling it — the producer/consumer defect this project records more than any other, reproduced inside the patch that closed the previous instance of it. Caught by the user asking how a fix reaches another machine: a mechanism only a human types reaches exactly the machines somebody typed it on (`SKILL.md` § Directives, 2026-09-07, three paths or it does not propagate).*
 
 *`INV-SIDECAR` printed as `INV-DIRECTIVES` until 2026-11-13, which is row 2's token for spans extracted before a deletion, a different count.*
 
-*Added 2026-09-05. `wf-stamp` was named in exactly one shipped file, `procedures/hire.md:248`, so **no audit had ever restamped anything** — in a procedure whose Step 5 exists to amend handbooks. MEASURED on `odyssey-alive` the day after its 2026-09-04 audit amended all 19 of them: `ok 0 · mismatch 13 · unstamped 2`. Contract-drift detection was off for the entire org, and every surface that reads the stamp — `org index`, `verify`, `review` — was comparing against a hash of bytes that no longer existed. The chart even carried a detail cell reading "(PENDING recompute ... next `org index` restamps)", pointing at a step that did not exist. This is the producer/consumer defect this project records more than any other: six readers of `contract-stamp`, and until now one writer, reachable only from `hire`.*
+*Added 2026-09-05. `wf-stamp` was named in exactly one shipped file, `procedures/hire.md:248`, so **no audit had ever restamped anything** — in a procedure whose Step 5 exists to amend handbooks. MEASURED on a business-site project the day after its 2026-09-04 audit amended all 19 of them: `ok 0 · mismatch 13 · unstamped 2`. Contract-drift detection was off for the entire org, and every surface that reads the stamp — `org index`, `verify`, `review` — was comparing against a hash of bytes that no longer existed. The chart even carried a detail cell reading "(PENDING recompute ... next `org index` restamps)", pointing at a step that did not exist. This is the producer/consumer defect this project records more than any other: six readers of `contract-stamp`, and until now one writer, reachable only from `hire`.*
 
 *Until 2026-09-13 there was no `n/a`, and every Lead landed in `no-sections`. A healthy org read `no-sections 3` — three alarms for three correct charters, printed beside counters whose other values are all failures — and the one count that should have prompted a repair could not be seen against them.*
 
@@ -2852,15 +2857,15 @@ On amishwbf.com (W5, 2026-11-21) a 2026-08-10 audit put it right after the opene
 
 Measured 2026-09-01: two contract releases (the v1.3.0 directing-node completeness contract, the v1.5.0 plan gate) had shipped as template text with **zero** deployed handbooks carrying either, across every org this skill manages — and no finding anywhere said so, because handbooks carried no authoring-version stamp.
 
-**and carries the write-it-incrementally clause** — the OUTPUT.md is opened with the REQUEST echo-back and the criterion table before the work starts and filled in as rows are earned, because a run stopped by a turn ceiling, an interrupt or a context limit loses a report that exists only in context (2026-09-24: two ICs on one run hit their turn limit and left no artifact at all, so their work was neither done nor recoverable). *Those are narrow on purpose. The 2026-09-24 incident is easy to over-read into "never use the shell", and the same employee fetched a README with `curl` in the same run and it worked — the defects were a guessed package name resolving to a stdio server and an order naming a tool the callee lacked, and a blanket ban would have cost the working half while keeping both broken ones. *Measured 2026-10-04 on pythom-space: 5d wrote "consult the ledger in consult mode" with no command, and a cold reader had nothing to run.
+**and carries the write-it-incrementally clause** — the OUTPUT.md is opened with the REQUEST echo-back and the criterion table before the work starts and filled in as rows are earned, because a run stopped by a turn ceiling, an interrupt or a context limit loses a report that exists only in context (2026-09-24: two ICs on one run hit their turn limit and left no artifact at all, so their work was neither done nor recoverable). *Those are narrow on purpose. The 2026-09-24 incident is easy to over-read into "never use the shell", and the same employee fetched a README with `curl` in the same run and it worked — the defects were a guessed package name resolving to a stdio server and an order naming a tool the callee lacked, and a blanket ban would have cost the working half while keeping both broken ones. *Measured 2026-10-04 on a shop project: 5d wrote "consult the ledger in consult mode" with no command, and a cold reader had nothing to run.
 
-*Measured 2026-09-25 (audit-20260925T180537Z, P2): 5d added the consult and left both untouched. **Do not read this clause as a refusal to relocate**; a run that leaves a 95,832 B handbook in place citing it has inverted the rule. *Stated explicitly 2026-09-24 after an IC in a sibling project was found improvising around a tool it did not hold: the fix for that is the tool-grant check on the ORDER (`procedures/org.md` clause 6), and it is worth nothing if the next heal quietly takes the grant back out. *Added 2026-09-10: measured on `apps-odyssey-alive`, five of nine governed handbooks granted `Grep, Glob`; fact 13b measured that such an entry is dropped with no signal of any kind, so each was running with less reach than its own frontmatter claimed and the row saying so was advisory-only, which item 4 below forbids treating as a license to report and move on.*
+*Measured 2026-09-25 (audit-20260925T180537Z, P2): 5d added the consult and left both untouched. **Do not read this clause as a refusal to relocate**; a run that leaves a 95,832 B handbook in place citing it has inverted the rule. *Stated explicitly 2026-09-24 after an IC in a sibling project was found improvising around a tool it did not hold: the fix for that is the tool-grant check on the ORDER (`procedures/org.md` clause 6), and it is worth nothing if the next heal quietly takes the grant back out. *Added 2026-09-10: measured on an apps project, five of nine governed handbooks granted `Grep, Glob`; fact 13b measured that such an entry is dropped with no signal of any kind, so each was running with less reach than its own frontmatter claimed and the row saying so was advisory-only, which item 4 below forbids treating as a license to report and move on.*
 
-That is worse than a missing path: measured 2026-09-10 on a copy of `odyssey-alive`'s `security-evaluator`, the migrated copy answered `project · 2 file(s) · 142 line(s)`, and a search for `SSRF` returned one hit — the `description:` line of the surviving `SKILL.md` — and **exited 0**.
+That is worse than a missing path: measured 2026-09-10 on a copy of a business-site project's `security-evaluator`, the migrated copy answered `project · 2 file(s) · 142 line(s)`, and a search for `SSRF` returned one hit — the `description:` line of the surviving `SKILL.md` — and **exited 0**.
 
-*Measured 2026-11-21 on amishwbf.com (W3): `swatch-engineer` and `design-critic` read `--kind image`, and this item said such a citation was "NOT healed and not flagged". *This item read `only the three resolvable kinds` until 2026-09-13, and the restriction was correct when it was written: an earlier draft flagged all five against a three-kind resolver, and 5 of 13 flagged handbooks on `odyssey-alive` cited only catalogs the resolver did not serve — 38% false positives carrying a remedy that would have replaced a working read with a command that exits 2. The image and ui catalogs shipped on 2026-09-10, `wf-catalog`'s `CATALOGS` table has served all five kinds since, and `wf-conform`'s `CATALOG_KIND` table behind `INV-CATREAD` names the same five (under six spellings, `design-eval` among them); `bin/check` § `conform: a catalog read grounded on a literal path has a detector, and it is advisory` asserted the two tables agree as a set relation until it was retired on 2026-10-14 (nothing asserts it now), so a sixth catalog added to one and not the other fails there rather than on somebody's org. The restriction outlived its reason by three days and named this item as the fix locus while doing it. **Confirm the kind resolves before rewriting a citation**, which is one command per kind and is the standing rule rather than a concession to this history: a citation is healed to a form that has been observed to answer, never to one the table says ought to.
+*Measured 2026-11-21 on a client website: `swatch-engineer` and `design-critic` read `--kind image`, and this item said such a citation was "NOT healed and not flagged". *This item read `only the three resolvable kinds` until 2026-09-13, and the restriction was correct when it was written: an earlier draft flagged all five against a three-kind resolver, and 5 of 13 flagged handbooks on a business-site project cited only catalogs the resolver did not serve — 38% false positives carrying a remedy that would have replaced a working read with a command that exits 2. The image and ui catalogs shipped on 2026-09-10, `wf-catalog`'s `CATALOGS` table has served all five kinds since, and `wf-conform`'s `CATALOG_KIND` table behind `INV-CATREAD` names the same five (under six spellings, `design-eval` among them); `bin/check` § `conform: a catalog read grounded on a literal path has a detector, and it is advisory` asserted the two tables agree as a set relation until it was retired on 2026-10-14 (nothing asserts it now), so a sixth catalog added to one and not the other fails there rather than on somebody's org. The restriction outlived its reason by three days and named this item as the fix locus while doing it. **Confirm the kind resolves before rewriting a citation**, which is one command per kind and is the standing rule rather than a concession to this history: a citation is healed to a form that has been observed to answer, never to one the table says ought to.
 
-*Measured 2026-10-09 on odyssey-alive (row 29): 1.76.0 took the ui anchor from 1 in two files to 2 in four, `design-evaluator`'s Check could no longer pass, and only a cold probe found it.*
+*Measured 2026-10-09 on a business-site project (row 29): 1.76.0 took the ui anchor from 1 in two files to 2 in four, `design-evaluator`'s Check could no longer pass, and only a cold probe found it.*
 
 ### `references/procedures/audit/step-5g-edges.md`
 
@@ -2874,9 +2879,9 @@ Reported 2026-09-07 from a live org whose `test-engineer` reported to `platform-
 
 #### Under `Step 5h — Heal an org built under the pre-simplification shape`
 
-MEASURED 2026-09-09 on this repository: `.claude/settings.local.json` held **15 registrations for 9 scripts**, six of them written twice — once against `~/.claude/skills/workforce/bin/` and once against `~/.claude-brooke/skills/workforce/bin/`. The harness dedupes on the literal command string, so two spellings of one script are two hooks and **both execute**; `wf-standing-request` was observably injecting its block twice into every prompt.
+MEASURED 2026-09-09 on this repository: `.claude/settings.local.json` held **15 registrations for 9 scripts**, six of them written twice — once against `~/.claude/skills/workforce/bin/` and once against `~/.claude-second/skills/workforce/bin/`. The harness dedupes on the literal command string, so two spellings of one script are two hooks and **both execute**; `wf-standing-request` was observably injecting its block twice into every prompt.
 
-***This sentence used to read `.claude/workforce/**`, whole, and that is why nothing has ever reaped a run directory. Records and scratch live in the same tree and the prohibition swept both in. MEASURED 2026-09-10 on `apps-odyssey-alive`: **236 run directories, 298 MB, 846 markdown files, the oldest from August**, with nothing in any procedure authorized to look at them — and they were the source of that org's only hard `verify` failure, because the sacred-block scan read a finished run's report as live doctrine. **Report the count and the total size in the Execution Summary, always** — a number nobody prints is how 236 of these accumulated unnoticed.
+***This sentence used to read `.claude/workforce/**`, whole, and that is why nothing has ever reaped a run directory. Records and scratch live in the same tree and the prohibition swept both in. MEASURED 2026-09-10 on an apps project: **236 run directories, 298 MB, 846 markdown files, the oldest from August**, with nothing in any procedure authorized to look at them — and they were the source of that org's only hard `verify` failure, because the sacred-block scan read a finished run's report as live doctrine. **Report the count and the total size in the Execution Summary, always** — a number nobody prints is how 236 of these accumulated unnoticed.
 
 A run directory can hold quoted sacred spans — the measured case had them in a report — so a target is staged through Step 6-S with its **T2 extraction blocking**, exactly as any other removal target, and Step 6c unlinks it.
 
@@ -2900,7 +2905,7 @@ It was added here because the gate was templated and no procedure wrote it; the 
 
 *`sweep` opened with "Read `.claude/workforce/.current-run`" and **no procedure created it**. The file existed in the one real project because that run happened to write it, so the gap was invisible in practice and total in the specification: a fresh org would have had a resumable sweep pointed at a file that was never made. The index had the same shape — named by three readers, produced by none.*
 
-*`.current-run` was then written "before the first conversion", so a re-audit that converted nothing left it naming an older run, and the house-rules stamp carried that id. MEASURED 2026-10-29 on apps-odyssey-alive (DEF-Q-24 (c)): `run audit-20260911T152332Z` stamped by `audit-20261029T184052Z`. `wf-upstream.current_run` now takes the newer of the pointer and the newest `work/audit-*` directory, so a pointer an older release left stale reads correctly without a re-audit.*
+*`.current-run` was then written "before the first conversion", so a re-audit that converted nothing left it naming an older run, and the house-rules stamp carried that id. MEASURED 2026-10-29 on an apps project (DEF-Q-24 (c)): `run audit-20260911T152332Z` stamped by `audit-20261029T184052Z`. `wf-upstream.current_run` now takes the newer of the pointer and the newest `work/audit-*` directory, so a pointer an older release left stale reads correctly without a re-audit.*
 
 *The Source read `recommended default (first run)` until 2026-11-05, when the shipped default and the recommendation became two models on creative-visual and the advisor. They are one model again on every object since 2026-12-21; the Source keeps the first-run label.*
 
@@ -2910,7 +2915,7 @@ It was added here because the gate was templated and no procedure wrote it; the 
 
 (Five until 2026-11-10; `image-eval` was removed then, so a project's own `image-eval` is not a copy of anything shipped and this step never touches it.
 
-**Duplicated registrations are their own finding** — `odyssey-alive` carried `chain-image-eval.sh` twice on `PostToolUse` before this step existed, which is the double activation this migration exists to end rather than to create.
+**Duplicated registrations are their own finding** — a business-site project carried `chain-image-eval.sh` twice on `PostToolUse` before this step existed, which is the double activation this migration exists to end rather than to create.
 
 ### `references/procedures/audit/step-6-g-pin-guard-retired.md`
 
@@ -2938,17 +2943,17 @@ A `model:` line used to move only with a changed cell, and a re-audit offers the
 
 #### Under `Conversions REDUCE — this is the step, and it runs unasked`
 
-*Added 2026-09-05. `## Interface` had been required of every reduced skill since 2026-08-04 and checked by `procedures/verify.md`, and **nothing in the distribution wrote one** — no shipped script contained the string and this step never named it, so no run following this procedure could produce it. MEASURED on odyssey-alive: 33 reduced skills, five audits, 33 without the section. A requirement with no producer is the defect this project records more than any other, and it is recorded here, in the step that should have carried the producer from the day the rule shipped.*
+*Added 2026-09-05. `## Interface` had been required of every reduced skill since 2026-08-04 and checked by `procedures/verify.md`, and **nothing in the distribution wrote one** — no shipped script contained the string and this step never named it, so no run following this procedure could produce it. MEASURED on a business-site project: 33 reduced skills, five audits, 33 without the section. A requirement with no producer is the defect this project records more than any other, and it is recorded here, in the step that should have carried the producer from the day the rule shipped.*
 
 #### Under `Step 6-S — Stage the removal set (the step the sweep was reading and nobody was writing)`
 
-*Added 2026-08-06. `conversion-taxonomy.md` decided the removals and never named the journal; this Order line never named a step that wrote one. Measured on `odyssey-alive` over three consecutive audits: `skill-builder` dispositioned* **removed entirely**, *`.claude/skills/skill-builder/` on disk, **zero journal rows naming it**, and `INV-SUCCESSION sweep NOT executed — removal set is empty NOT UPHELD` printed every run. The gap was invisible from either end — the disposition was right, the sweep was right to refuse an unstaged deletion, and no file owned the space between them.*
+*Added 2026-08-06. `conversion-taxonomy.md` decided the removals and never named the journal; this Order line never named a step that wrote one. Measured on a business-site project over three consecutive audits: `skill-builder` dispositioned* **removed entirely**, *`.claude/skills/skill-builder/` on disk, **zero journal rows naming it**, and `INV-SUCCESSION sweep NOT executed — removal set is empty NOT UPHELD` printed every run. The gap was invisible from either end — the disposition was right, the sweep was right to refuse an unstaged deletion, and no file owned the space between them.*
 
 ### `references/procedures/audit/step-6a-canary-reattempt.md`
 
 #### Under `Step 6a — Canary re-attempt (the step that keeps DEGRADED from leaving the run)`
 
-*Added 2026-08-04. Step 4b ran the canary at the one moment it could not succeed, and Step 7 queued three rows — `verify`, the fixture sweep, and `amend` — asking the user to finish in another session what a second attempt would have closed here. The record of that decision is directly overhead at Step 7: "Found 2026-08-03 by being asked whether one audit run does all of this in one session. **It was asked, and the answer was to queue the rows more carefully rather than to attempt the measurement again. Rows 1, 2, and 3 of `odyssey-alive`'s `deferred.md` are all this one gap.*
+*Added 2026-08-04. Step 4b ran the canary at the one moment it could not succeed, and Step 7 queued three rows — `verify`, the fixture sweep, and `amend` — asking the user to finish in another session what a second attempt would have closed here. The record of that decision is directly overhead at Step 7: "Found 2026-08-03 by being asked whether one audit run does all of this in one session. **It was asked, and the answer was to queue the rows more carefully rather than to attempt the measurement again. Rows 1, 2, and 3 of a business-site project's `deferred.md` are all this one gap.*
 
 ### `references/procedures/audit/step-6b-discharge.md`
 
@@ -2964,7 +2969,7 @@ A `model:` line used to move only with a changed cell, and a re-audit offers the
 
 *Stated 2026-08-03. The two lists differed with no explanation, and `verify.md` § Detection vs treatment already warns what that produces: "five surfaces each carrying their own copy of the same rule is five copies that drift apart. A reader comparing them could only conclude one was missing a check.*
 
-*This read "recorded and hashed **in the journal**" until 2026-08-03, which is a gate reading the journal to check a claim the journal makes about itself. Measured the same day on `apps-odyssey-alive`: row 101 marked `skill-builder` at T7, status COMMITTED, `prior-sha` reading `see .orig`, and **zero `.orig` files on disk**. A pointer is not a hash and cannot be compared against anything. **The sweep is the only command that deletes and `.orig` is its only single-file undo**, so the one precondition standing between a deletion and an unrecoverable one could not tell an undo that existed from a sentence saying one did.*
+*This read "recorded and hashed **in the journal**" until 2026-08-03, which is a gate reading the journal to check a claim the journal makes about itself. Measured the same day on an apps project: row 101 marked `skill-builder` at T7, status COMMITTED, `prior-sha` reading `see .orig`, and **zero `.orig` files on disk**. A pointer is not a hash and cannot be compared against anything. **The sweep is the only command that deletes and `.orig` is its only single-file undo**, so the one precondition standing between a deletion and an unrecoverable one could not tell an undo that existed from a sentence saying one did.*
 
 #### Under `After the sweep`
 
@@ -2999,7 +3004,7 @@ On that run 13 directive files were extracted and the number saying so is gone, 
 
 *Added 2026-08-20 after two runs handed the length back — one as an optional "want me to take these on?" list at the close, one as a Leave-as-is / Trim-under-150 picker mid-run. Both are the deferment queue the 2026-08-10 directive forbids, and Trim is a directive-one violation on top of it.*
 
-*Added 2026-08-08. A run on `apps-odyssey-alive` closed with a section titled "The one thing you need to do" that pasted a `hooks` block, named `/workforce verify` and "a later `/workforce audit`", and deferred the CLAUDE.md evacuation behind all three — every gesture a hand-back the gates above already forbid in prose, reassembled because none of them named the paste-block or the homework-chain by shape. The user's words on it: the deferral is "a 'deferred' action which I explicitly told you to optimize and find solutions for automatically without user input."*
+*Added 2026-08-08. A run on an apps project closed with a section titled "The one thing you need to do" that pasted a `hooks` block, named `/workforce verify` and "a later `/workforce audit`", and deferred the CLAUDE.md evacuation behind all three — every gesture a hand-back the gates above already forbid in prose, reassembled because none of them named the paste-block or the homework-chain by shape. The user's words on it: the deferral is "a 'deferred' action which I explicitly told you to optimize and find solutions for automatically without user input."*
 
 *Added 2026-08-07. The section rule was written against a heading, and the next run wrote a paragraph.*
 
@@ -3007,11 +3012,11 @@ On that run 13 directive files were extracted and the number saying so is gone, 
 
 #### Under `The another-repository rows LEAVE — `wf-upstream`, run in the same step that writes them`
 
-*Added 2026-09-25. The carve-out that lets an other-repository row survive also names its own gap — "the closing mechanism was a person noticing the paragraph and opening a session by hand", which `deferred.md` calls **a rule with a reader and no producer**. MEASURED on `university` the same day: seven surviving rows, every one a workforce defect, THREE of them carried through three or more audits. Row 7 — no shipped script writes the `WF-HOUSE-RULES` region — was re-verified and re-filed on 2026-08-20, 2026-09-14 and 2026-09-25, and the third run wrote the region by hand rather than file it a fourth time. Nothing on the workforce side had ever read any of it.*
+*Added 2026-09-25. The carve-out that lets an other-repository row survive also names its own gap — "the closing mechanism was a person noticing the paragraph and opening a session by hand", which `deferred.md` calls **a rule with a reader and no producer**. MEASURED on a course project the same day: seven surviving rows, every one a workforce defect, THREE of them carried through three or more audits. Row 7 — no shipped script writes the `WF-HOUSE-RULES` region — was re-verified and re-filed on 2026-08-20, 2026-09-14 and 2026-09-25, and the third run wrote the region by hand rather than file it a fourth time. Nothing on the workforce side had ever read any of it.*
 
 *A third row — the `wf-canary-*` fixtures left in the user's `.claude/agents/` — was dropped 2026-09-15: the canary writes no agent file, so there is nothing to sweep.*
 
-*Rewritten 2026-08-04. These three were queued unconditionally, and the note that stood here read: "Found 2026-08-03 by being asked whether one audit run does all of this in one session. **The question was the right one and the answer was the wrong shape** — it improved the bookkeeping of work being postponed instead of attempting the measurement a second time. All three rows in `odyssey-alive`'s `deferred.md` were this, and every one of them would have been discharged by Step 6a.*
+*Rewritten 2026-08-04. These three were queued unconditionally, and the note that stood here read: "Found 2026-08-03 by being asked whether one audit run does all of this in one session. **The question was the right one and the answer was the wrong shape** — it improved the bookkeeping of work being postponed instead of attempting the measurement a second time. All three rows in a business-site project's `deferred.md` were this, and every one of them would have been discharged by Step 6a.*
 
 *Measured 2026-08-03, first real audit. The canary returned `UNAVAILABLE`, the closing report printed the line above correctly — and **no `deferred.md` was written at all**, so the only record of the follow-up was a sentence in a chart the user would have to re-read. Four `wf-*` fixtures were left in their agent roster with nothing tracking their removal, which is precisely what `staging.md` refuses to do to somebody else's project. `deferred.md` exists because "a backlog reported only by the command that created a row is invisible to a user who runs a different one" — and this run reported one and created no row.*
 
@@ -3079,7 +3084,7 @@ Steps 1b and 3b carry that carve-out explicitly, and a pass that found them fixe
 
 #### Under `Three states, not two — and the third is the common one`
 
-Measured 2026-09-15 on pythom-space: `## Layout` stays as written, and `## Schema` is appended stating the flat layout.
+Measured 2026-09-15 on a shop project: `## Layout` stays as written, and `## Schema` is appended stating the flat layout.
 
 This is claude-enforcer's `DEC-2026-06-12-install-on-absence`: an all-coding project got no text evaluator because nothing declared a creative lane, and the audit *defended* the non-build. That defense was rejected.
 
@@ -3091,7 +3096,7 @@ The advisor was a fifth object on the model call until 2026-08-04 and the call c
 
 *Until the simplification release this was emitted by `wf-model-budget`, a shipped script that made the derivation a pure function of the template. It was removed on the user's explicit marks (`changes/1.30.2.md`), so the rule is prose again and the reader performs the derivation. The history is kept because it is the reason the rule is worded this tightly:* the sole-source rule stood as prose alone until 2026-08-20, when a re-audit read the project's stale section and rendered the pool the template had since dropped — a superseded static shown as an option, the lower-cost IC static absent, and the analytical recommendation left undifferentiated rather than split by tier. A prose rule bites only the inputs a reader happens to read correctly, which is why the drift was inconsistent across projects.
 
-`wf-budget-guard` was a `PreToolUse` hook on `AskUserQuestion` that blocked any picker whose options were not the emitter's, and it went with the emitters it read (`changes/1.30.2.md`). Measured 2026-09-02 on a v1.8.0 install: a re-audit of `apps-odyssey-alive` read the project's stale `## Model statics`, rendered the retired frontier pick as a static and the current pin as `(Recommended)`, and never ran the script — with this paragraph and two others in front of it. That measurement is why the gap is named here instead of being left for a reader to discover: this rule has failed against attentive readers before, and nothing now catches it when it does.
+`wf-budget-guard` was a `PreToolUse` hook on `AskUserQuestion` that blocked any picker whose options were not the emitter's, and it went with the emitters it read (`changes/1.30.2.md`). Measured 2026-09-02 on a v1.8.0 install: a re-audit of an apps project read the project's stale `## Model statics`, rendered the retired frontier pick as a static and the current pin as `(Recommended)`, and never ran the script — with this paragraph and two others in front of it. That measurement is why the gap is named here instead of being left for a reader to discover: this rule has failed against attentive readers before, and nothing now catches it when it does.
 
 *Until 2026-11-05 this rule read "a first run defaults to the recommendation". From 2026-11-05 to 2026-12-21 the two differed on creative-visual and the advisor: `claude-fable-5-2` recommended, `claude-opus-5-5` the default, because the frontier model needs an account with access to it. The user's request of 2026-12-21 made every shipped default its recommendation, the advisor's included.*
 
@@ -3127,9 +3132,9 @@ The advisor was a fifth object on the model call until 2026-08-04 and the call c
 
 #### Under `BLOCKING — this command never ADDS or ENABLES an `env` key, and removes exactly one`
 
-It is frequently written by an *installer*, not by a person: `claude-enforcer`'s `install` sets it unconditionally and its own `agents-teams.md` says so — *"The install script sets this automatically in `.claude/settings.local.json`. Found set in `apps-odyssey-alive` on 2026-08-03 and again in `odyssey-alive` on 2026-08-04, in both cases without the user knowing.
+It is frequently written by an *installer*, not by a person: `claude-enforcer`'s `install` sets it unconditionally and its own `agents-teams.md` says so — *"The install script sets this automatically in `.claude/settings.local.json`. Found set in an apps project on 2026-08-03 and again in a business-site project on 2026-08-04, in both cases without the user knowing.
 
-Two keys make this concrete on a real host: `odyssey-alive` carries the agent-teams flag in `.claude/settings.local.json` while `~/.claude/settings.json` carries the **spawn-depth key that `platform.md` fact 1 calls a *contract*** with the org's tier shape.
+Two keys make this concrete on a real host: a business-site project carries the agent-teams flag in `.claude/settings.local.json` while `~/.claude/settings.json` carries the **spawn-depth key that `platform.md` fact 1 calls a *contract*** with the org's tier shape.
 
 *Amended 2026-08-04. This section read "it is not touched … then stop — the environment is not this command's to change," and the run that followed it found the flag, wrote a correct paragraph about what it costs, and left the org running against a host that voids its ceilings. The deferral to the user was real but misplaced — the question "which system do you want running?" is precisely what `succession: declared` already answers.*
 
@@ -3141,7 +3146,7 @@ Two keys make this concrete on a real host: `odyssey-alive` carries the agent-te
 
 MEASURED in a real run 2026-08-06: an agent already holding `Edit(<project>/**)` — a grant that covers the settings file exactly — had the write refused anyway, and escalating to the classifier's own allow-list was refused as the same category. Reproduced a second time 2026-08-06 (run `audit-20260807T002052Z`): the additive write below was blocked verbatim as *"denied by the Claude Code auto mode classifier … Blocked by classifier.
 
-*This paragraph read "no shipped producer at all … its remedy today is the emitted copy-paste block" until 2026-08-08, when the producer was built (`bin/wf-settings-apply`) after three runs on `apps-odyssey-alive` closed by handing the user JSON. The punt named the fix and declined it; the fix is now the remedy.*
+*This paragraph read "no shipped producer at all … its remedy today is the emitted copy-paste block" until 2026-08-08, when the producer was built (`bin/wf-settings-apply`) after three runs on an apps project closed by handing the user JSON. The punt named the fix and declined it; the fix is now the remedy.*
 
 #### Under ``INV-SPAWN` — the line this gate owes`
 

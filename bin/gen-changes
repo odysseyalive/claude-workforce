@@ -153,7 +153,7 @@ def comment_only_change(before, after):
     return _prose_comments(before) == _prose_comments(after)
 
 
-# WHICH SECTION OF A WHOLE-FILE HEAL PATH MOVED. MEASURED 2026-12-01 on mutze-studio:
+# WHICH SECTION OF A WHOLE-FILE HEAL PATH MOVED. MEASURED 2026-12-01 on a film-studio project:
 # 1.97.0 and 1.99.0 changed `handbook-templates.md` only inside § Lead, and every project
 # was told to audit, an org of 32 ICs and no Lead included. A file-level flag cannot tell
 # the Lead template from the IC one, so the record names each changed `## ` section, and
@@ -245,7 +245,7 @@ def heal_hits(paths, old_text, new_text):
         hits.append((h, regions))
     return hits
 
-# THE REGIONS A SESSION START HEALS BY ITSELF, WHICH NEED NO AUDIT. Since 86c175e
+# THE REGIONS A SESSION START HEALS BY ITSELF, WHICH NEED NO AUDIT. Since 0da3d22
 # (2026-10-12) the session-start carrier (`wf-heal` since 2026-10-14) runs
 # `wf-companion.refresh_drifted`, which rewrites every machine-owned region whose bytes
 # differ from the installed release — in every project, at its next session start, with
@@ -260,7 +260,7 @@ def heal_hits(paths, old_text, new_text):
 # `WF-PRINCIPLES` (`templates.md`) and `WF-LEDGER-DOCTRINE` (`personnel-templates.md`).
 # MEASURED 2026-11-28: 1.96.0 changed Principle 12 inside `WF-PRINCIPLES` alone, and its
 # record told every user to audit for it, while `wf-companion` on a real project already
-# reported the region `DRIFTED ... would refresh`. CORE at 86c175e named the same three
+# reported the region `DRIFTED ... would refresh`. CORE at 0da3d22 named the same three
 # regions, so SESSION_START_FROM holds for all of them.
 #
 # Path -> {region name: marker pair}. `ORG-CHAIN` is not in CORE and stays audit-side for
@@ -268,7 +268,7 @@ def heal_hits(paths, old_text, new_text):
 # handbook.
 #
 # THE ONE HANDBOOK SPAN A SESSION START DOES REWRITE is the web-fetch grant: `wf-heal`'s
-# `_heal_web_fetch` runs `wf-web-grant.heal` (since 7f532fd1, 2026-11-10), which writes a
+# `_heal_web_fetch` runs `wf-web-grant.heal` (since 551a2db4, 2026-11-10), which writes a
 # handbook's `tools:` and `disallowedTools:` lines and its `origin: workforce | web-fetch`
 # `## Guardrails` span and nothing else. Its own regexes and token rules decide what that
 # is, read from `wf-web-grant` rather than restated. MEASURED 2026-11-28: 1.95.0 changed
@@ -286,6 +286,65 @@ def _sibling(name):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _load_private_names():
+    """`bin/private-names`, imported for its names file reader. Not shipped, like this script."""
+    path = os.path.join(ROOT, "bin", "private-names")
+    spec = importlib.util.spec_from_loader(
+        "private_names", importlib.machinery.SourceFileLoader("private_names", path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# THE RECORDS ARE PUBLIC AND THE COMMIT MESSAGES THEY COPY ARE NOT CLEAN. Messages written
+# before 2026-12-24 name the maintainer's other projects, sessions and clients as evidence
+# ("MEASURED in <project> `<session>`"), and history is not rewritten. So every body and
+# index subject passes through `scrub` on the way out: each name in the maintainer's private
+# names file (see `bin/private-names`, which also checks the result) becomes its description,
+# a session id or row id that pointed into that project goes with it, and the home path
+# becomes `~`. The names never enter this repository: with no names file the text is
+# written as the messages hold it, so only the maintainer's machine should regenerate.
+_PN = _load_private_names()
+_PN_PATH, _PN_NAMES, _PN_ALLOW, _ = _PN.load(ROOT)
+_HOME = os.path.expanduser("~").rstrip("/")
+for _h in (_HOME, _HOME.replace("/", "-")):
+    _PN_NAMES.pop(_h, None)     # the home path is rewritten to `~`, not described
+if _PN_PATH:
+    _PN_RX = re.compile(
+        r"`?(?<![A-Za-z0-9])(" + "|".join(map(re.escape, sorted(_PN_NAMES, key=len, reverse=True)))
+        + r")(?:\.com)?(?![A-Za-z0-9])`?"
+        r"(?P<poss>['’]s)?"
+        r"(?P<id>(?:,? (?:session )?`?[0-9a-f]{7,8}`?(?::\d+)?(?: i\d+)?"
+        r"|,? (?:DEF-Q-\d+[a-z]?|[A-Z]{2}-U\d+)|--\d+(?:\.md)?))*", re.I)
+    _PN_DESC = {n.lower(): (d or "another project") for n, d in _PN_NAMES.items()}
+    _PN_MASK = _PN.masker(_PN_ALLOW)
+
+
+def scrub(text):
+    """`text` with the maintainer's private names replaced by their descriptions."""
+    if not _PN_PATH:
+        return text
+    keep = []
+
+    def stash(m):
+        keep.append(m.group(0))
+        return "\x00%d\x00" % (len(keep) - 1)
+    if _PN_MASK:
+        text = _PN_MASK.sub(stash, text)
+    if _HOME and _HOME.count("/") >= 2:
+        text = text.replace(_HOME + "/", "~/").replace(_HOME.replace("/", "-"), "-home-you")
+    text = _PN_RX.sub(lambda m: _PN_DESC.get(m.group(1).lower(), "another project")
+                      + (m.group("poss") or ""), text)
+    text = re.sub(r"\b(the|a|an) (a|an) ",
+                  lambda m: (m.group(1) if m.group(1) == "the" else m.group(2)) + " ", text)
+    descs = "|".join(sorted({re.escape(re.sub(r"^(?:an?|the) ", "", d)) for d in _PN_DESC.values()},
+                            key=len, reverse=True))
+    text = re.sub(r"\b(The|the|A|a|An|an)( [a-z]+)? (?:a|an) (?=(?:" + descs + r")\b)",
+                  lambda m: m.group(1) + (m.group(2) or "") + " ", text)
+    text = re.sub(r"\b(session|project) \1\b", r"\1", text)
+    return re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], text)
 
 
 _CO = _sibling("wf-companion")
@@ -382,7 +441,7 @@ def session_split(before, after, regions):
 # A RECORD OF AN OLDER RELEASE IS NOT RESTATED BY A LATER MECHANISM. This file regenerates
 # every body every run, so an unconditional rule would describe 110 past releases in terms
 # of a carrier that did not exist when they shipped — and for those releases a changed
-# region really did wait for an audit. 1.77.0 is the release carrying 86c175e; every record
+# region really did wait for an audit. 1.77.0 is the release carrying 0da3d22; every record
 # before it keeps the text it has, down to the byte.
 SESSION_START_FROM = "1.77.0"
 # The audit half of the banner, and the whole of it before SESSION_START_FROM. One literal,
@@ -541,7 +600,7 @@ def immutable_drift():
     """Every way `workforce/.immutable.sha` disagrees with the shipped blocks, as lines.
 
     THE SIDECAR HAD NO CHECKER after `bin/check` was retired (2026-10-14), and it went stale
-    for a release. 1df01df9 and 02a23466 (2026-11-29/30) reworded the `## Directives` block
+    for a release. 7f5e6c19 and 71e0d9c9 (2026-11-29/30) reworded the `## Directives` block
     of `references/directives.md` on purpose and nobody restamped it, so 1.108.2 shipped a
     stamp of text it no longer held. A host that keeps the shipped copy in its own sidecar
     then failed `wf-conform` with `stamped sha256:99b22ab04999 is gone` (customer DEF-Q-019).
@@ -673,6 +732,7 @@ def main():
             subj = re.sub(r"\s*\(v[\d.]+\)\s*$", "",
                           git("log", "-1", "--format=%s", bump).strip())
 
+        subj = scrub(subj)
         rows.append((ver, date, surf, heal, subj, len(commits), len(paths)))
 
         parts = [f"# {ver}", "",
@@ -687,7 +747,7 @@ def main():
                       "project 679 KB to answer a question nobody asks.*", ""]
         parts += ["---", ""]
         for c in commits:
-            parts.append(git("log", "-1", "--format=%B", c).strip())
+            parts.append(scrub(git("log", "-1", "--format=%B", c).strip()))
             parts.append("")
             parts.append("---")
             parts.append("")

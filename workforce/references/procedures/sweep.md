@@ -39,7 +39,7 @@ per-skill classifier pass, the canary, and the authoring — **every one of whic
 succeeded.** A run that must redo six successful steps to retry one failed step is not resumable; it is
 restartable, which is a different and worse property for anything that deletes.
 
-*Measured 2026-08-03, second real audit of `apps-odyssey-alive`. Spawning was unavailable, so no
+*Measured 2026-08-03, second real audit of an apps project. Spawning was unavailable, so no
 handbook was probed, so `INV-VERIFY` could not be asserted, so the sweep did not run. Thirteen
 employees, seventeen dispositions, thirteen extracted directive files and two authored maintainer
 scripts — all correct, all kept — and the one remaining act required discarding none of it and
@@ -115,7 +115,7 @@ reader. A `T7` row is the conversion's undo copy and a `T7s` row is a removal ta
 
 *This step read "registered and marked at T7" until 2026-08-06, and by then T7 had not been the mark
 for two days — `T7c` was inserted 2026-08-04 and no row was ever defined for it. Measured on
-`odyssey-alive`: **32 `T7` rows, 32 `.orig` files, zero `T7c` rows.** Taken literally this step would
+a business-site project: **32 `T7` rows, 32 `.orig` files, zero `T7c` rows.** Taken literally this step would
 have swept 32 reduced, still-invocable skills; taken as the run took it, the set was empty and the sweep
 has never once fired. **Both readings were available from the shipped text and they differ by the whole
 library.***
@@ -132,7 +132,7 @@ balance** rather than sweeping the intersection.
 | Precondition | Why re-checked rather than trusted |
 |---|---|
 | the backup exists and verifies | it may have been deleted, moved, or superseded since |
-| **every T7 and T7s `.orig` exists on disk and matches its `prior-sha`** | **the single-file undo for the act this command performs.** A `T7s` target's undo is the whole staged **directory**, because the whole directory is what goes; `wf-conform` decides it against the filesystem. **Absent → STOP**: deleting a skill whose `.orig` was never written makes the backup the only path back, and this command's whole reason for existing is that it is reached long after the run that took the backup. *Omitted from this table when it was written 2026-08-03, then found missing for real on `apps-odyssey-alive` the same day — the sweep would have deleted `skill-builder` with no `.orig` behind it* |
+| **every T7 and T7s `.orig` exists on disk and matches its `prior-sha`** | **the single-file undo for the act this command performs.** A `T7s` target's undo is the whole staged **directory**, because the whole directory is what goes; `wf-conform` decides it against the filesystem. **Absent → STOP**: deleting a skill whose `.orig` was never written makes the backup the only path back, and this command's whole reason for existing is that it is reached long after the run that took the backup. *Omitted from this table when it was written 2026-08-03, then found missing for real on an apps project the same day — the sweep would have deleted `skill-builder` with no `.orig` behind it* |
 | **every Run Invariant** (`invariants.md`) | `INV-VERIFY` is the one that deferred this sweep; it must pass *now*, not have passed once |
 | marker pairing (`INV-MARKERS`) | a file edited since the audit may have become an extraction hazard |
 | `INV-DIRECTIVES` / `INV-EMBEDDED` — `N of N` | **the sacred-block gate. Short by one → STOP.** Extraction completeness is asserted against the tree as it stands today |

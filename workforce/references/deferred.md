@@ -154,7 +154,7 @@ under a table and heading that name no release after the claimed one, leaves the
 whatever shape the queue uses. So a run that re-measures a resolved row and finds it still failing
 writes that measurement into the row or files the row under a heading naming the installed release.
 A run that did not re-measure it changes nothing.
-*Measured 2026-11-29 on odyssey-alive, run `audit-20261129T180554Z` on 1.96.3: 12 rows resolved in
+*Measured 2026-11-29 on a business-site project, run `audit-20261129T180554Z` on 1.96.3: 12 rows resolved in
 1.81.0 and 1.83.3 sat unchanged under 2026-10-03 to 2026-10-16 headings, none re-measured that run,
 and every one printed `would reopen`.*
 
@@ -165,7 +165,7 @@ this project's work. A row goes to workforce only for a defect in a file it ship
 project would hit. A want specific to one project becomes a workforce candidate only when a second
 project independently hits the same thing. The rule is the same for an ask sent straight to a
 maintainer session, which never passes through this queue (user, 2026-11-26: *"the toolkit isn't for
-one-off jobs for specific projects."*). *Measured 2026-11-26: `mutze-studio` asked a maintainer
+one-off jobs for specific projects."*). *Measured 2026-11-26: a film-studio project asked a maintainer
 session, by peer message, to build an automatic profile-update hook out of one case in its own
 workflow. The maintainer designed distribution-wide machinery for it before the user stopped it, and
 that project's user ruled the hook local: "this project is unique."*
@@ -179,7 +179,7 @@ the row is **DISCHARGED**: the remedy is emitted, the human runs it via `!`, and
 proceeds. It is never queued as a measured-limit row it re-hands every session. Until the human runs it,
 the row is HELD (`procedures/discharge.md` § Classification, survivor 4). The only rows that survive as
 host limits are the ones no human command can clear this side of the tree, `canary UNAVAILABLE` being
-the type case. *Added 2026-08-08: three consecutive audits on `apps-odyssey-alive` categorised a
+the type case. *Added 2026-08-08: three consecutive audits on an apps project categorised a
 classifier-refused `settings.local.json` write as a "measured host limit" and handed the user a
 copy-paste JSON block — the exact laundering this rule exists to stop. A refused write that a shipped
 producer performs is a discharge, not a limit; the producer is the whole difference, and until
@@ -208,7 +208,7 @@ arithmetic balanced. **The row was well-formed in every respect except that its 
 **Two, and there used to be three.** *"A **user decision** this project has no standing to make"* was
 the third, and it is now the `DECIDED` outcome in `procedures/discharge.md` — put to the user as one
 consolidated prompt at the end of the run and acted on, never parked. The standing to make the decision
-was never the problem; **the queue was where decisions went to not be made.** `odyssey-alive` closed
+was never the problem; **the queue was where decisions went to not be made.** a business-site project closed
 with two of them — whether a lint backlog is accepted, and whether three added deny rules stay — and
 both are answerable in a sentence by the person who was sitting right there.
 
@@ -216,13 +216,13 @@ both are answerable in a sentence by the person who was sitting right there.
 wrote it"; the same run's newly hired employees are the same evasion one level down. *"Dispatching
 `automation-engineer`"* names work this run could do — the employee's handbook is on disk, and
 `platform.md` fact 3 delays **dispatch by name**, not the work (`procedures/discharge.md` § How the
-work is dispatched). Two of `odyssey-alive`'s six rows read exactly that way.
+work is dispatched). Two of a business-site project's six rows read exactly that way.
 
 **And the precondition goes IN the cell.** `audit (re-run after the block is resolved)` is malformed —
 it names the command but not what must change first, so a reader cannot tell whether re-running is
 sufficient or futile. `audit, once <catalog> has a machine-owned region` is a row someone can act on.
 
-*Added 2026-08-04. `odyssey-alive` closed a run whose queue held 9 rows, of which **5** named
+*Added 2026-08-04. a business-site project closed a run whose queue held 9 rows, of which **5** named
 `/workforce audit`, `/workforce verify`, `/workforce amend`, or `/workforce sweep` — the run's own
 commands, in a later session, with no precondition that had changed. The queue was working exactly as
 specified; what it was queueing was the run declining to finish.*

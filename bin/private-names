@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Find names of the maintainer's other projects, sessions, clients and machine in the
+tracked files. MAINTAINER-ONLY; not shipped.
+
+    bin/private-names            report every hit as <file>:<line>: <name>, exit 1 if any
+    bin/private-names --list     print where the names come from and how many, check nothing
+
+THIS REPOSITORY IS PUBLIC, so the names are NOT in it, and neither is this script's idea of
+them. They come from the maintainer's machine:
+
+  1. a names file, untracked and gitignored: `$WORKFORCE_PRIVATE_NAMES` if set, else
+     `.claude/private-names.txt` in this checkout, else the same path in the main checkout
+     a worktree belongs to (`/.claude/` is ignored, see .gitignore);
+  2. derived, only when that file exists: the home directory (as a path and in the
+     dash-encoded form Claude Code names project folders with), git's `user.email`, and the
+     name of every folder that sits beside the main checkout.
+
+With no names file it prints one line saying so and exits 0, so a collaborator's clone and
+CI see nothing. Lines of the file:
+
+    <name>                    a name to report (case-insensitive, whole word)
+    <name> => <description>   the same; `bin/gen-changes` writes the description in its place
+    allow: <text>             text never reported: a sibling folder that is a public tool, or
+                              a phrase naming a tool by its behaviour (`allow: tmux-revive update`)
+    skip: <path>              a tracked file not read at all (the licence's author credit)
+
+Text inside a block marked `<!-- origin: user | immutable: true -->` is the user's own words,
+which no agent edits. A hit there is printed under HELD, for the user to decide, and does not
+fail the run.
+
+Wired into `/workforce dev wrap` (procedures/wrap.md Step 3), which runs before the
+maintainer commits a release and pushes it.
+"""
+import os
+import re
+import subprocess
+import sys
+
+# A block marker stands at the start of its line. The same text inside a JSON string or a
+# quoted example is test data about markers, not the user's words.
+IMMUTABLE_RX = re.compile(
+    r"^[ \t>]*<!-- origin: user \| immutable: true -->.*?<!-- /origin -->", re.S | re.M)
+
+
+def git(root, *args):
+    r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def checkout_roots(root):
+    """This checkout, then the main checkout when this is a linked worktree."""
+    roots = [root]
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    if common:
+        main = os.path.dirname(common.rstrip("/"))
+        if main and os.path.realpath(main) != os.path.realpath(root):
+            roots.append(main)
+    return roots
+
+
+def names_file(root):
+    env = os.environ.get("WORKFORCE_PRIVATE_NAMES")
+    if env:
+        return env if os.path.isfile(env) else None
+    for r in checkout_roots(root):
+        p = os.path.join(r, ".claude", "private-names.txt")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def load(root):
+    """(path, names, allow, skip). names maps each name to its description or None.
+    None for the path when no names file exists: nothing is checked then."""
+    path = names_file(root)
+    if not path:
+        return None, {}, [], set()
+    names, allow, skip = {}, [], set()
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("allow:"):
+                allow.append(line[6:].strip())
+            elif line.startswith("skip:"):
+                skip.add(line[5:].strip())
+            elif "=>" in line:
+                n, d = line.split("=>", 1)
+                names[n.strip()] = d.strip() or None
+            else:
+                names[line] = None
+    home = os.path.expanduser("~").rstrip("/")
+    if home and home != "/" and home.count("/") >= 2:
+        names.setdefault(home, None)
+        names.setdefault(home.replace("/", "-"), None)
+    email = git(root, "config", "user.email").strip()
+    if email and "noreply" not in email:
+        names.setdefault(email, None)
+    main = checkout_roots(root)[-1]
+    parent = os.path.dirname(os.path.realpath(main))
+    own = os.path.basename(os.path.realpath(main))
+    allowed = {a.lower() for a in allow}
+    try:
+        for d in sorted(os.listdir(parent)):
+            if (d != own and not d.startswith(".") and d.lower() not in allowed
+                    and os.path.isdir(os.path.join(parent, d))):
+                names.setdefault(d, None)
+    except OSError:
+        pass
+    return path, names, allow, skip
+
+
+def matcher(names):
+    """One case-insensitive regex for every name, longest first, as whole words: a letter
+    or digit on either side means a different word, a hyphen or a dot does not."""
+    alts = sorted(names, key=len, reverse=True)
+    return re.compile(r"(?<![A-Za-z0-9])(" + "|".join(map(re.escape, alts)) +
+                      r")(?![A-Za-z0-9])", re.I)
+
+
+def masker(allow):
+    if not allow:
+        return None
+    return re.compile("|".join(map(re.escape, sorted(allow, key=len, reverse=True))), re.I)
+
+
+def scan(root, names, rx, mask, skip):
+    """(hits, held, path_hits). A hit is (file, line, name). Candidate files come from
+    `git grep`, which reads the work tree's tracked files and is fast; the exact match,
+    the masking and the immutable spans are decided here."""
+    # A coarse prefilter: any file holding a name holds that name's longest letter run.
+    words = sorted({max(re.findall(r"[A-Za-z0-9]+", n) or [n], key=len) for n in names})
+    args = ["grep", "-I", "-l", "-i", "-F"]
+    for w in words:
+        args += ["-e", w]
+    files = [f for f in git(root, *args).splitlines() if f and f not in skip]
+    hits, held = [], []
+    for f in files:
+        try:
+            with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        spans = [m.span() for m in IMMUTABLE_RX.finditer(text)]
+        pos = 0
+        for n, line in enumerate(text.split("\n"), 1):
+            start = pos
+            pos += len(line) + 1
+            probe = mask.sub(lambda m: " " * len(m.group(0)), line) if mask else line
+            for m in rx.finditer(probe):
+                at = start + m.start()
+                row = (f, n, m.group(0))
+                (held if any(a <= at < b for a, b in spans) else hits).append(row)
+    path_hits = []
+    for f in git(root, "ls-files").splitlines():
+        if f in skip:
+            continue
+        probe = mask.sub(lambda m: " " * len(m.group(0)), f) if mask else f
+        for m in rx.finditer(probe):
+            path_hits.append((f, m.group(0)))
+    return hits, held, path_hits
+
+
+def main(argv):
+    root = git(os.getcwd(), "rev-parse", "--show-toplevel").strip()
+    if not root:
+        print("private-names: not inside a git checkout", file=sys.stderr)
+        return 2
+    path, names, allow, skip = load(root)
+    if not path:
+        print("private-names: no names file (.claude/private-names.txt or "
+              "$WORKFORCE_PRIVATE_NAMES); nothing to check")
+        return 0
+    if "--list" in argv:
+        print(f"private-names: {len(names)} names from {path} and this machine, "
+              f"{len(allow)} allowed, {len(skip)} skipped")
+        return 0
+    rx = matcher(names)
+    hits, held, path_hits = scan(root, names, rx, masker(allow), skip)
+    for f, n, name in hits:
+        print(f"{f}:{n}: {name}")
+    for f, name in path_hits:
+        print(f"{f}: {name} (in the file's path)")
+    if held:
+        print(f"\nHELD — inside the user's immutable blocks, for the user to decide "
+              f"({len(held)}):")
+        for f, n, name in held:
+            print(f"  {f}:{n}: {name}")
+    total = len(hits) + len(path_hits)
+    print(f"\nprivate-names: {total} hit(s) in tracked files, {len(held)} held, "
+          f"names from {path}")
+    return 1 if total else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """wf-turn-budget — tell a capped employee it is near its turn limit, once, in time to write.
 
-THE DEFECT, MEASURED. Session `52aabcb1` in odyssey-alive dispatched 18 orders; the 2 that
+THE DEFECT, MEASURED. Session `52aabcb1` in a business-site project dispatched 18 orders; the 2 that
 hit `maxTurns` were both BUILD orders, both had already finished and verified their main
 work, and both returned **no report at all**. One was cut at about call 42, during cleanup
 and verification. A cut-off is not a failure the orchestrator can read: the run simply
@@ -78,7 +78,7 @@ import sys
 # brief and still hand back. For the measured IC cap of 40 that is turn 32.
 #
 # FINAL is `maxTurns - 3`, and the 3 is the room to obey it. IT WAS `- 2`, AND THE
-# END-TO-END RUN OF COMMIT d782174 MEASURED WHY THAT IS ONE TOO FEW: a `maxTurns: 20` IC
+# END-TO-END RUN OF COMMIT 5c60ba7 MEASURED WHY THAT IS ONE TOO FEW: a `maxTurns: 20` IC
 # took the final injection on turn 18, spent turn 19 writing `OUTPUT.md` and turn 20
 # writing `HANDOFF.md`, and the cap arrived before it could reply — so both files existed
 # on disk and the `HANDOFF` verdict never reached the manager, which is the silence this
@@ -199,7 +199,7 @@ def final_pending(home, state, cap):
 
 # ── the continuation brief's shape ───────────────────────────────────────────
 # THESE SEVEN HEADINGS ARE A CONTRACT WITH `org.md` RUNG 12b, which is the consumer that
-# reads the brief and RESUMES THE SAME AGENT from it (e06d730; a fresh agent of the role
+# reads the brief and RESUMES THE SAME AGENT from it (aabc4c6; a fresh agent of the role
 # starts the work over, which is the defect K8 removes). Rung 12b verifies "sections 3-7
 # filled, the work order in section 1 reproduced verbatim", and before 2026-10-12 that
 # pointed at a format defined in no file on disk — `wf-handoff`, the producer, had been
@@ -296,7 +296,7 @@ BUDGET_MARK = (os.path.commonprefix([WARN_MARK, FINAL_MARK])
 
 # ── the call that ends a run ─────────────────────────────────────────────────
 # A HAND-BACK IS THE LAST CALL OF A RUN, SO A NOTICE ON IT IS READ BY THE NEXT ONE. MEASURED
-# 2026-10-30, odyssey-alive session `be539307`, design-evaluator `a4cc76dc67d9761e0`, cap 40:
+# 2026-10-30, a business-site project session, design-evaluator `a4cc76dc67d9761e0`, cap 40:
 # run 1 handed back a FAIL report with `SubagentHandback` on its 38th call, and this hook's
 # `PostToolUse` for THAT call was the one that crossed `final_at` (count 37, one row behind).
 # The final notice landed after the report had already gone. The parent then resumed the
@@ -326,7 +326,7 @@ END_TURN = "end_turn"
 
 
 # ── a job started in the last fifth of the budget ─────────────────────────────
-# MEASURED 2026-10-22, mutze-studio run `org-20261022T115924Z-necklacescale`: an IC took
+# MEASURED 2026-10-22, a film-studio project run `org-20261022T115924Z-necklacescale`: an IC took
 # the 80% notice on turn 32, launched two renders with `nohup … &` on its NEXT call, and
 # handed back. Both renders finished and nothing woke it or its manager; the results sat
 # unread for about 20 minutes. The notice had gone out before the job existed, so it could
@@ -638,7 +638,7 @@ def count_turns(path, offset, needles=(), pending=False):
         except ValueError:
             continue
         # A ROW THE HOST ATTACHED TO THE TURN IN PROGRESS IS NOT A PROMPT. Calling `Skill`
-        # writes the skill's body as a user text row (MEASURED 2026-10-30, odyssey-alive
+        # writes the skill's body as a user text row (MEASURED 2026-10-30, a business-site project
         # `a4cc76dc67d9761e0` row 41), and reading an image writes `[Image: original …]` the
         # same way. The host marks both: `sourceToolUseID` names the call that produced the
         # row (all 457 skill loads on this machine carry it, no parent message does), and

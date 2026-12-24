@@ -1031,9 +1031,9 @@ Bare `"Bash"` grants all Bash commands (equivalent to `"Bash(*)"`), so the grant
 **MEASURED 2026-08-04, from the harness's own warning on a real tree it had granted:**
 
 ```
-Permission allow rule (.claude/settings.local.json): Write(//…/odyssey-alive/**) is not
+Permission allow rule (.claude/settings.local.json): Write(//…/my-project/**) is not
 matched by file permission checks — only Edit(path) rules are.
-Use Edit(//…/odyssey-alive/**) instead (Edit rules cover all file-editing tools).
+Use Edit(//…/my-project/**) instead (Edit rules cover all file-editing tools).
 ```
 
 `Edit(path)` covers **every file-editing tool**, `Write` included. `Write(path)` matches nothing — it

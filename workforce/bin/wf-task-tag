@@ -115,14 +115,14 @@ INJECTED = re.compile(
 NOTIFICATION = re.compile(r"^\s*<task-notification\b", re.I)
 
 # A PEER SESSION'S REQUEST IS AN ASK, though `INJECTED` matches it. MEASURED 2026-10-30 in
-# odyssey-alive `de3efe49`: the save-issue session's request (transcript row 1863, a whole
+# a business-site project: the save-issue session's request (transcript row 1863, a whole
 # turn) and wf-dev's (row 2008, delivered into a running turn as a `queued_command`) both
 # reached this event, and the tag this hook wrote holds both prompts as the bare tag,
 # `<cross-session-message from="…" from-name="…" from-mode="prompting">\n…\n
 # </cross-session-message>`, with no "Another Claude session sent a message" line before
 # it and no trailing note after it. Those are how the transcript renders the row, and the
 # line is matched as optional in case a payload ever carries it. `<[a-z-]+-message` refused
-# both, so neither opened an issue; nor did five mutze-studio requests in this repository's
+# both, so neither opened an issue; nor did five a film-studio project requests in this repository's
 # `e1d85496`. THE TAG NAME DECIDES, read from the text because the payload carries no
 # `origin`: a subagent's hand-back is `<agent-message`, and it and every other `INJECTED`
 # opener still open nothing. THE ASK IS THE BODY between the tags, never the tag line.
@@ -164,7 +164,7 @@ def peer_request(prompt):
     body = m.group(3).strip() if m else ""
     if not body:
         # THE SAME ASK UNDER THE OTHER ENVELOPE: a line typed into this session's prompt by a
-        # peer's messenger (`[agent-msg from=cw-dev 22:08Z] …`). There is no address to reply
+        # peer's messenger (`[agent-msg from=core-dev 22:08Z] …`). There is no address to reply
         # to by `SendMessage`, so `from` and `from-name` are both the sender's name.
         n = PEER_HEADER.match(text)
         body = text[n.end():].strip() if n else ""
@@ -179,8 +179,8 @@ def peer_request(prompt):
 
 
 # THE ISSUE A PEER'S MESSAGE CONTINUES: `re: <session>/<issue>`, the first 8 characters of a
-# session id and an issue id there. MEASURED 2026-11-23 in odyssey-alive `6d306850`: i7 sent
-# pw-dev a request, and pw-dev's six replies opened i8 to i13, one issue each. The hook's
+# session id and an issue id there. MEASURED 2026-11-23 in a business-site project: i7 sent
+# a peer session a request, and a peer session's six replies opened i8 to i13, one issue each. The hook's
 # guidance has a new thread start with the session's own marker and a reply with the marker
 # the message it answers arrived with (`agent_say_line`), and a peer's message carrying one
 # continues that issue (`continued_issue`). TWO PLACES, because 5 of those 6 replies were a pointer ("Long message,
@@ -433,8 +433,8 @@ KINDS = [
     # "whatever rules that you enter in need to be smart enough that they'll work in any
     # situation that's relative to the sensory data." The five kinds above ask about FACTS;
     # most of what a user types asks for WORK — "do a face replacement on X with Y's face",
-    # "Let's start T7", "please report it to cw-dev" — and none of those matched anything.
-    # MEASURED 2026-11-09 over mutze-studio `30e77777` and `0cb6fb41`: every user prompt
+    # "Let's start T7", "please report it to this repository's session" — and none of those matched anything.
+    # MEASURED 2026-11-09 over a film-studio project: every user prompt
     # behind the five unchecked result claims (a face swap called done, "the face clearly
     # changed" at RMSE 0.024, a page called updated, a wrong output filed under the final
     # name) classified as NOTHING, so no juror could sit on any of them.
@@ -450,14 +450,14 @@ KINDS = [
     # over the reply's outcome words was measured at 49.8% of replies and rejected; this one
     # reads the ask, before any of the answer exists, the way every kind above does.
     #
-    # MEASURED 2026-11-09, head only (`HEAD_ONLY`): 217 of 482 typed mutze-studio prompts
+    # MEASURED 2026-11-09, head only (`HEAD_ONLY`): 217 of 482 typed a film-studio project prompts
     # (45.0%) in the 40 newest transcripts, 118 of 180 (65.6%) in this repository's own.
     # That is a large share BY DESIGN — most messages ask for work — and it is affordable
     # only because the kind is `JURY_ONLY` below: it seats the touch juror and never blocks
     # on a count of zero runs, since a draft, an answer or a plan is work no run closes.
     #
     # THE ANECDOTE BEHIND THIS ROW, kept here and out of the emitted text for the reason
-    # given above `world`: in mutze-studio `30e77777` a turn called a face swap done that had
+    # given above `world`: in a film-studio project a turn called a face swap done that had
     # put the same picture in both slots, and called a second one changed at an RMSE of 0.024.
     ("work", re.compile(
         _WORK_LEAD + _WORK_VERB + r"\b(?!\s*(?:is|was|are|were|of)\b)"
@@ -565,7 +565,7 @@ CHOOSER_RULE = (
 )
 
 
-# WHAT THE TERMINAL DOES TO A LINK AND TO A DRAFT. User report 2026-10-28, odyssey-alive,
+# WHAT THE TERMINAL DOES TO A LINK AND TO A DRAFT. User report 2026-10-28, a business-site project,
 # on two slips in one session. A Sources list written as markdown links `[title](url)`:
 # "none of those link sources are clickable" — the terminal makes a bare https:// URL
 # clickable and does nothing with link syntax. An email draft shown as a `>` blockquote,
@@ -926,7 +926,7 @@ def state_component(payload):
     PARENT session's `session_id`, identical on `SubagentStart`, `PostToolUse` and
     `SubagentStop`. So a file keyed by `session_id` alone is ONE slot shared by the main
     session and every concurrent agent. While agents were never judged that was harmless;
-    once they are (K2, 034b5d6), it means each agent reads the tag the USER's message wrote
+    once they are (K2, 2e6c4c2), it means each agent reads the tag the USER's message wrote
     and is judged against that message instead of its own work order, and two agents
     finishing at once read and write the same file. The user's ask of 2026-10-12: *"we may
     have multiple widened events that are being tracked at any one time, and so is that also
@@ -951,7 +951,7 @@ def tag_path(payload):
     on the machine can see. A link planted at it would aim the hook's write at any file the
     user can write and hand the hook's read a file it was never given (CWE-59). The same
     rule covers `wf-asks.<sid>.json` beside it and `wf-widen`'s flag and closeout: one
-    pattern, `wf-turn-budget`'s (3c7431c), never a second design.
+    pattern, `wf-turn-budget`'s (5579c64), never a second design.
     """
     d = payload.get("scratchpad_dir") or os.environ.get("TMPDIR") or "/tmp"
     sid = state_component(payload)
@@ -1031,7 +1031,7 @@ def checklist_items(cl):
 #
 # THE DEFECT IT REPLACES. `start_checklist` below removes last turn's checklist on every
 # user message. That is correct for a per-TURN artifact and wrong for the work: MEASURED in
-# this project's own session of 2026-10-12, the skul-dev fix and the turn-limit work were
+# this project's own session of 2026-10-12, the games-site session fix and the turn-limit work were
 # open at the same time and each new message erased the other's items. Worse, an agent
 # dispatched for an issue hands back AFTER the turn that sent it has ended, so its result
 # arrived with nothing left to judge it against.
@@ -1090,7 +1090,7 @@ MAX_ISSUES = 40
 # same set: `item_done`, which decides whether an issue can close, and the context line that
 # tells the session which words to write.
 #
-# MEASURED 2026-10-13 in odyssey-alive's session `37f162e1`: six issues were reported open on
+# MEASURED 2026-10-13 in a business-site project's session: six issues were reported open on
 # every Stop and the list only grew. Three of i4's items were marked `answered` — the session
 # had answered the question, which IS the work for a question — and `answered` was not in this
 # set, so the issue could never close and the kickback repeated forever.
@@ -1123,7 +1123,7 @@ CARRY_ASK = 200
 
 # HOW MANY OPEN ITEMS OF THIS PROJECT'S EARLIER SESSIONS ONE TURN CARRIES AND SHOWS, newest
 # issue first with any issue an agent is working ahead of the rest (`earlier_sessions`). The
-# user, 2026-11-21: "I've opened multiple to-do items on tr-dev, but they don't seem to be
+# user, 2026-11-21: "I've opened multiple to-do items on a peer session, but they don't seem to be
 # showing under the work list." Every /clear or restart is a new session id and a new ledger
 # file, so the list showed this session's issues alone while `index.json` still listed the
 # rest. Ten: a project with dozens of stale issues gets ten rows and a
@@ -1144,13 +1144,13 @@ STANDING = "standing"
 # AN EARLIER SESSION'S ISSUE STILL OPEN THIS MANY DAYS AFTER IT OPENED IS NO LONGER CARRIED OR
 # SHOWN (`_elsewhere_open`). It is not deleted: it stays open in its session's own file, and
 # the session is told once how many items left the carry (`AGED_LINE`). MEASURED 2026-12-04 in
-# mutze-studio: 35 session files, 472 asks, 117 still open, and the oldest of them took the
+# a film-studio project: 35 session files, 472 asks, 117 still open, and the oldest of them took the
 # `ELSEWHERE_MAX` slots and came back on every Work list. The producer, relayed by that
 # session: "holding specific information that helps them do their job is one thing, but line
 # per line dialogue is way overboard". This session's own issues are never aged here
 # (`carry_forward`). AN ISSUE WITH NO `opened_at` IS AGED OUT: the stamp shipped on
-# 2026-11-09 (5d26b8cb), so one without it was opened by an older release: on 2026-12-04 the
-# 2 such open issues in this repository and the 13 in odyssey-alive sit in files last written
+# 2026-11-09 (539933f5), so one without it was opened by an older release: on 2026-12-04 the
+# 2 such open issues in this repository and the 13 in a business-site project sit in files last written
 # between 2026-10-13 and 2026-11-09.
 AGE_OUT_DAYS = 14
 
@@ -1181,7 +1181,7 @@ def _open_nofollow(path, flags, mode=0o600):
     THIS LEDGER LIVES IN A REPOSITORY, which is what makes the flag load-bearing rather
     than decorative: the path is predictable, a checkout is shared, and a link planted at
     `issues/<session>.json` would otherwise aim this hook's write at whatever it points to.
-    The pattern is `wf-turn-budget`'s (3c7431c) and is deliberately not a second design.
+    The pattern is `wf-turn-budget`'s (5579c64) and is deliberately not a second design.
 
     The flag is absent on some platforms; `getattr` keeps this importable there.
     """
@@ -1277,7 +1277,7 @@ def issues_dir(payload, create=False):
     rather than an audit: the ledger holds the user's prompts, which do not belong in a
     repository, and a rule only an audit adds reaches no project until somebody re-audits
     it. The precedent is measured — the retired commitments ledger at
-    `.claude/workforce/commitments.json` was git-TRACKED in nsayka-wawa and odyssey-alive,
+    `.claude/workforce/commitments.json` was git-TRACKED in a games-site project and a business-site project,
     and on 2026-10-10 a local edit to it on a live server would have made a
     `git pull --ff-only` conflict.
 
@@ -1489,7 +1489,7 @@ def prune_dead_rows(d, sessions, sid, live=None):
 
     A SESSION THE REGISTRY SHOWS GONE (`live`, from `live_sessions`) has its finished issues
     dropped too, though their agents still read `running`. MEASURED 2026-10-29 in
-    mutze-studio: `0555de28`, last written 2026-10-18, its transcript and agent meta files no
+    a film-studio project: `0555de28`, last written 2026-10-18, its transcript and agent meta files no
     longer on disk, was listed with eight issues whose every item was done and whose agents
     read `running` (i53 had eight). `agents_finished` and `agents_stopped` run only in the
     owning session, and a subagent cannot outlive the session that spawned it, so for a
@@ -1604,7 +1604,7 @@ def close_issue(iss):
 
     WHY THE TIME (2026-11-10). The ledger recorded `state` and no time, so `bin/replay-seating`
     could only rebuild what a past Stop carried from TODAY's states: an issue closed after the
-    Stop read as never carried, and a whole-session replay of mutze `30e77777` showed Stop 2007
+    Stop read as never carried, and a whole-session replay of a film-studio project showed Stop 2007
     fall from "seated touch [carried i1]" to none with no code change behind it.
 
     A CLOSED ISSUE KEEPS ITS OUTCOME AND ITS ASK, NOT THE MESSAGE (`AGE_OUT_DAYS` gives the
@@ -1681,14 +1681,14 @@ def current_issue(led):
     `link_agent` records nothing rather than inventing one.
 
     WITH WORK OPEN, because a turn a hand-back starts has no message of its own, and the
-    newest issue may already be finished. MEASURED 2026-12-05 in mutze-studio session
+    newest issue may already be finished. MEASURED 2026-12-05 in a film-studio project session
     `f69bd293`: i4's one item was `done` and i1 still had an open item, the hand-back
     turn's spawn carried no `Issue:` line, and agent `afc03bc486b2163fe`, doing i1's Senna
     work, was linked to i4. `judge_issue` then held finished i4 as PROCESSING on an agent
     doing other work, and i1 read KICKBACK while its work was in flight.
 
     A RUNNING AGENT IS NOT WORK OPEN, because that agent may be the misfiled one. The first
-    version of this rule (5de390d5) counted an agent `running` too, and that let one wrong
+    version of this rule (d83c9ecd) counted an agent `running` too, and that let one wrong
     link draw the next: an unlabeled spawn that lands on a finished issue is `running`
     there, the issue then reads as having work open, and every later unlabeled spawn goes
     there as well. The same `f69bd293` ledger showed it: finished i4 held a `running`
@@ -1753,7 +1753,7 @@ def related_issue(payload, ask):
     and 468 of them are a slash command of two or three words, `/agenda today` on 30 days
     or `/workforce dev wrap`, the same command on a different day and not the same ask. The
     one pair of twelve words or more is one peer notice delivered to two sessions of
-    `university`, which is the same ask. Newest session first, as the index lists them."""
+    a course project, which is the same ask. Newest session first, as the index lists them."""
     k = _note_key(ask or "")
     if len(k.split()) < CHECKLIST_MIN_WORDS:
         return None
@@ -1887,10 +1887,10 @@ def continued_issue(led, payload):
                  and reply_marker(i, who) == text), None)
 
 
-# WHOSE ID A MARKER CARRIES (oa-work's rule, adopted 2026-11-23): a NEW thread carries the
+# WHOSE ID A MARKER CARRIES (a business-operations session's rule, adopted 2026-11-23): a NEW thread carries the
 # sender's own `re: <session>/<issue>`; a REPLY carries the marker the message it answers
-# arrived with, the recipient's, verbatim. MEASURED 2026-11-23: tr-dev answered
-# `re: b59b3de3/i3` with `re: 26dc3176/i5`, and pw-dev answered oa-work with
+# arrived with, the recipient's, verbatim. MEASURED 2026-11-23: a peer session answered
+# `re: b59b3de3/i3` with `re: 26dc3176/i5`, and a peer session answered a business-operations session with
 # `re: cc906fe7/i7`, each its own id, so each reply opened an issue on the receiving side.
 # A foreign marker is therefore recorded on the issue its message opens or continues, per
 # sender, and the turn's guidance names it for the reply (`agent_say_line`).
@@ -2024,8 +2024,8 @@ def stale_notice(iss):
     MEASURED 2026-10-29 over the 144 ledgers under `~` (fixtures and worktrees
     excluded): 14 issues have a prompt `INJECTED` matches, all idle notices. None holds an item
     the session wrote or an agent. 11 were closed by their sessions, 2 are open on their
-    fallback alone (`efwnow.com` `00f55692` i2, `university` `bcf48e2e` i3), and 1 is open with
-    no item (`university` `c978bd75` i25, already `stale_empty`).
+    fallback alone (a client site, a course project), and 1 is open with
+    no item (a course project, already `stale_empty`).
 
     `prune_dead_rows` asks this of ANOTHER session's file, so a prompt that is not a string is
     read as one rather than raising.
@@ -2175,7 +2175,7 @@ def absorb_items(led, issue_id, items, title=""):
         reopen_issue(own)
     if not mine and any(i.get("fallback") is True for i in issue_items(own)):
         return
-    # AN EMPTY LIST NEVER ERASES ITEMS THE SESSION WROTE. MEASURED 2026-10-28, mutze session
+    # AN EMPTY LIST NEVER ERASES ITEMS THE SESSION WROTE. MEASURED 2026-10-28, a film-studio project session
     # `6caae2f5`: i22's one written item was gone by the session's end, `items: []`. Both
     # ways here end in that write: a list holding nothing for this issue (another turn's
     # file, or a carry-only one), and a fold refused over a running agent (the fold was
@@ -2190,7 +2190,7 @@ def carry_forward(led, skip=None, limit=MAX_CARRIED):
     """The still-open items of this session's EARLIER open issues, newest issue first, as the
     rows this turn's checklist carries.
 
-    THE DEFECT THIS CLOSES, measured 2026-10-13 in odyssey-alive's session `37f162e1`: an item
+    THE DEFECT THIS CLOSES, measured 2026-10-13 in a business-site project's session: an item
     could only be updated during the turn that wrote it. `start_checklist` replaces the
     per-turn checklist on every message and `absorb_items` copies the outgoing list onto ITS
     OWN issue alone, so once a turn ended its open items were frozen — there was no path by
@@ -2231,7 +2231,7 @@ def carry_forward(led, skip=None, limit=MAX_CARRIED):
 def untitled_issues(led, skip=None):
     """The ids of this session's open issues that have no title yet, oldest first.
 
-    THE DEFECT THIS CLOSES, measured 2026-10-14 in odyssey-alive's session `a609a11d`: i9 was
+    THE DEFECT THIS CLOSES, measured 2026-10-14 in a business-site project's session: i9 was
     opened before titles shipped, and only the message that opens an issue was ever asked
     for a title, so i9 printed as an excerpt on every Stop with no way to get one. `skip` is
     this message's own issue, which its `"title"` field already covers.
@@ -2239,7 +2239,7 @@ def untitled_issues(led, skip=None):
     ONLY AN ISSUE THE ISSUES LINE KEEPS SHOWING. One judged `open` (nothing recorded against
     it) is never printed, and one judged `closed` closes at the next Stop. One judged
     `tracked` holds only the hook's fallback, which `track_message` retires at the next user
-    message's Stop. MEASURED 2026-10-29 in mutze-studio `29c3e592`: "No title yet on i2, i3"
+    message's Stop. MEASURED 2026-10-29 in a film-studio project: "No title yet on i2, i3"
     was on every message for two queued follow-ups in that state. Asking any of the three
     for a title is noise.
     """
@@ -2357,7 +2357,7 @@ def working_label(iss, dead=False, item=None):
     it says nothing.
 
     `item` ASKS FOR ONE ROW'S LABEL: only the agents that hold that item. MEASURED 2026-11-23
-    in odyssey-alive `6d306850`: i4's five rows each read `working (engineering-site,
+    in a business-site project: i4's five rows each read `working (engineering-site,
     platform-lead)`, though each agent held some of them. An agent whose spawn named items
     (`spawn_order`) holds the ones whose `item_key` it recorded; one that named none, or
     whose keys match no item the issue holds now (the list was reworded), holds every row,
@@ -2416,7 +2416,7 @@ def earlier_sessions(payload):
 
     THE INDEX NAMES THEM AND THE FILE DECIDES. `index.json` (`refresh_index`) lists the
     sessions holding open work, already pruned of what `prune_dead_rows` found finished:
-    MEASURED 2026-11-21 in tmux-revive, `c6040b20` i7 is open in its file on its fallback
+    MEASURED 2026-11-21 in a terminal-tool project, `c6040b20` i7 is open in its file on its fallback
     alone and absent from the index, and it is not shown. An issue is taken only when its
     session key is one filename component (`bare_name`), the index lists its id, and that
     session's own file, read through `read_json_nofollow`, still holds it open and not
@@ -2489,7 +2489,7 @@ def carry_elsewhere(payload, marks=None):
     `aged_out`: `(rows, more, aged)`.
 
     THE SESSION ID IS THE KEY THAT MAKES THE ROW ADDRESSABLE. Issue ids restart at `i1` in
-    every session — tmux-revive's `ed0d294b` and `c6040b20` each have an open `i4` — so a
+    every session — a terminal-tool project's each have an open `i4` — so a
     row is `(session, issue, ask)`, and `absorb_elsewhere` takes the session back as the
     name of the file to write."""
     rows, more, aged = [], 0, []
@@ -2507,7 +2507,7 @@ def agents_over(iss, now=None):
     The record itself is never changed.
 
     A `handoff` MARK OLDER THAN `HANDOFF_STALE_AFTER` IS OVER TOO, the age at which the spawn
-    guard already stops believing it (`held_by`). MEASURED 2026-11-23 in odyssey-alive:
+    guard already stops believing it (`held_by`). MEASURED 2026-11-23 in a business-site project:
     `4e381c9f` i1, `/agenda today` of 2026-10-23, no item and two agents cut a month earlier,
     was still on `index.json` at `items_open: 0, agents_running: 0`, because `judge_issue`
     holds an issue with no items over a cut agent and nothing could ever resume it. The
@@ -2611,7 +2611,7 @@ def late_marks(payload, led):
     """Copy every FORWARD move the session wrote into this session's per-message lists onto
     the ledger: an item open there and finished in a list. How many landed.
 
-    THE DEFECT THIS CLOSES, MEASURED 2026-11-07 in tmux-revive `ca202cd9`: the session finished
+    THE DEFECT THIS CLOSES, MEASURED 2026-11-07 in a terminal-tool project: the session finished
     i31's and i33's asks by setting "done" in `wf-asks.<sid>.i31.json` and `.i33.json`, the
     lists of the messages that opened them, after those messages' Stops had absorbed them.
     Nothing reads a list again after its own turn, so the ledger kept both issues open while
@@ -2682,7 +2682,7 @@ def track_message(led, issue_id, written):
     """At the Stop ending a USER message's turn: retire earlier fallbacks, and record this
     message as one fallback item when the session itemized nothing.
 
-    THE GAP, MEASURED 2026-10-14 in odyssey-alive's session `a609a11d`: a session that never
+    THE GAP, MEASURED 2026-10-14 in a business-site project's session: a session that never
     writes its checklist leaves an issue with no items, `judge_issue` calls that `open`, and
     `wf-widen` prints nothing — two hours of work on `/agenda today` showed no ISSUES at all.
     The user: *"it gives transparency on what is being worked on."* So the message itself
@@ -2718,7 +2718,7 @@ def track_message(led, issue_id, written):
     before its own turn began; it is the later message, so nothing has replaced it yet.
 
     A PEER SESSION'S REQUEST (`peer`) SUPERSEDES NOTHING EITHER. It opens an issue like a
-    user's message, but another session speaking is not the user moving on: in odyssey-alive
+    user's message, but another session speaking is not the user moving on: in a business-site project
     `de3efe49` (2026-10-30) wf-dev's two replies would each have retired the user's tracked
     issue. Its own fallback is retired by the next message the user sends, as any is.
     """
@@ -2899,7 +2899,7 @@ def agents_finished(led, payload):
     """Mark `returned` every `running` entry that is not a live round. The count.
 
     A RESUMED AGENT IS LINKED AGAIN, so one id can sit on several issues. MEASURED
-    2026-10-28, mutze session `6caae2f5`: `af88605b6ba45d04d` was `running` on six issues
+    2026-10-28, a film-studio project session: `af88605b6ba45d04d` was `running` on six issues
     after it had finished, and those issues held forever. One agent runs one round at a
     time, so every `running` entry older than the id's newest one is over. The newest is
     over when the harness's meta file says `"finished": true`; that key is harness state,
@@ -3009,7 +3009,7 @@ def relink_agent(payload, led):
 # `Issue: i4` or `Issue: i4 items 2, 3`, at the start of a line of the Agent prompt. ANCHORED,
 # because an order opens with the user's words quoted verbatim and those can mention an id in
 # passing; a free scan for `i4` would link an agent to whatever the user happened to cite.
-# MEASURED 2026-11-23 in odyssey-alive `6d306850`: i5 "VIP rotation" holds business-analyst,
+# MEASURED 2026-11-23 in a business-site project: i5 "VIP rotation" holds business-analyst,
 # claude, platform-lead twice and business-books, and some of them served i4, because each
 # spawn went to the newest open issue. Every one of that session's 25 Agent prompts opened
 # `REQUEST (verbatim):`, so a line of the order's own is where the id goes.
@@ -3028,7 +3028,7 @@ def spawn_order(payload, aid):
     `SubagentStart` CARRIES NO PROMPT (platform.md fact 22b (d)). The harness's meta file for
     the agent names the `toolUseId` of the Agent call that started it, and the main
     transcript holds that call with its `prompt`, so the order is read from there. MEASURED
-    2026-11-23 over the 25 spawns of odyssey-alive `6d306850`: this event's own row in each
+    2026-11-23 over the 25 spawns of a business-site project: this event's own row in each
     agent's transcript is stamped 0.3 s to 42 s after the call's row. Whether the call's row
     is always ON DISK by this event is not measured, so when it is not found the task
     description is read for the same line, and then nothing is named (`current_issue`).
@@ -3144,7 +3144,7 @@ def agent_resumed(payload, led):
     `wf-turn-budget` calls this on the first tool call after a cut, so an entry never sits
     at `handoff` while the agent is working and `judge_issue` never asks the user to resume
     an agent that is already resumed. A resume DOES fire `SubagentStart` for a background
-    agent — MEASURED 2026-10-28, mutze session `6caae2f5`, seven `link_agent` entries for
+    agent — MEASURED 2026-10-28, a film-studio project session, seven `link_agent` entries for
     one id — so `link_agent` may already have put it back to `running` on the current
     issue. The `handoff` it left on the older issue is that round's mark, and it is
     retired to `returned` here: left alone, `held_by` refuses this role's spawns and the
@@ -3250,7 +3250,7 @@ def name_agents(ids):
     sentences built from them land in `permissionDecisionReason` and in the stop's
     `systemMessage`: the model's context and the user's channel. A caller that joins
     first and validates second is a caller that can forget the second half, and one did:
-    421a89c validated the deny and left the `Stop` quoting whatever the ledger said
+    1848295 validated the deny and left the `Stop` quoting whatever the ledger said
     (fixture `widen-handoff-a-planted-agent-id-is-never-quoted`).
 
     AN UNNAMEABLE ID IS DROPPED, NOT ESCAPED. `bare_name` is an allowlist, so there is no
@@ -3516,7 +3516,7 @@ CHECKLIST_MIN_WORDS = 12
 
 # A SLASH COMMAND THE USER TYPED IS A NEW PIECE OF WORK HOWEVER SHORT IT IS. The word gate
 # above exists for the continuation reply ("commit it", "yes"); `/agenda today` is two words
-# and invokes a whole procedure. MEASURED 2026-10-14 in odyssey-alive's session `a609a11d`:
+# and invokes a whole procedure. MEASURED 2026-10-14 in a business-site project's session:
 # the user's first message was `/agenda today`, it opened no issue because it was under the
 # gate, and ISSUES printed nothing for two hours of work on it. The hook sees the command as
 # typed — that session's ledger records the later one as "/org for now, could you …" — so
@@ -3598,7 +3598,7 @@ def opens_issue(prompt):
 # copy that drifts. (`bin/check`'s grep for the carried words was the pin on them; it was
 # retired on 2026-10-14, and nothing pins them now.)
 # THE KEY SET NAMES `"titles"` WHEN THE TITLES LINE IS SAID (`checklist_head`). MEASURED
-# 2026-10-29 in mutze-studio `29c3e592`: with the head listing three keys, the session read
+# 2026-10-29 in a film-studio project: with the head listing three keys, the session read
 # `"titles"` as outside the file's schema and never wrote it.
 CHECKLIST_HEAD = ("Asks checklist for this message: %s. It holds "
                   "{\"prompt\", \"items\", \"carried\"%s}")
@@ -3618,7 +3618,7 @@ ELSEWHERE_LINE = ("\"carried\" also holds %d open item(s) from this project's ea
 # the count last said (`open_turn`), so a new count is said again and an unchanged one is not.
 AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged out of the "
              "carry (still in .claude/workforce/issues/).")
-# SEVERAL OPEN ITEMS ARE PARTITIONED, NOT QUEUED. MEASURED 2026-11-02 in runpod-claude-gateway
+# SEVERAL OPEN ITEMS ARE PARTITIONED, NOT QUEUED. MEASURED 2026-11-02 in a GPU-gateway project
 # `89bbc493`: the user sent about twelve asks while a turn ran (installers, README and images,
 # Docker packaging, setup and update commands), they touched disjoint files, and the session
 # worked them one at a time in the main thread. i1 to i10 hold `agents: 0`; only i11 has
@@ -3633,7 +3633,7 @@ AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged
 # without an org, on both checklist variants (`earlier_lines`), so the hand-back turn that
 # frees the session hears it too. Who each subagent is stays the dispatch line's to say:
 # `DISPATCH_LINE` where there is an org, `DISPATCH_NO_ORG` where there is none.
-# ADVISORY, NEVER A GATE, for the reason the checklist display gives (ef16aca).
+# ADVISORY, NEVER A GATE, for the reason the checklist display gives (1bca142).
 # THE LAST SENTENCE, issue i6 (2026-12-22): this line was said many times in the session
 # that overheated the machine, and the user found "it was the shell scripts and not the agents".
 # So it says the agents still overlap and the heavy jobs queue on their own (`wf-heavy`), and
@@ -3651,7 +3651,7 @@ PARTITION_LINE = ("With this many items open they are partitioned rather than wo
 # THE LAST TURN IGNORED THE PARTITION LINE, said back to the model at the next submit, ahead
 # of the line itself. `wf-widen.worked_inline` decides it at Stop and leaves the mark under
 # `INLINE_KEY` on the ledger; the Stop after this one rewrites or clears it. MEASURED
-# 2026-11-07 in tmux-revive `ca202cd9`: the line alone was ignored on eight messages.
+# 2026-11-07 in a terminal-tool project: the line alone was ignored on eight messages.
 INLINE_KEY = "inline"
 INLINE_LINE = ("The last turn worked %d open items across %s in this thread and spawned no "
                "subagent, which is what the next sentence rules out.")
@@ -3660,7 +3660,7 @@ INLINE_LINE = ("The last turn worked %d open items across %s in this thread and 
 TITLES_LINE = ("No title yet on %s: give each a few words in "
                "\"titles\": {\"<id>\": \"<title>\"}.")
 # A PEER SESSION'S REQUEST NAMES ITS SENDER, AND SAYS WHAT A NOTICE THAT ASKS NOTHING GETS.
-# MEASURED on 1.82.0 in odyssey-alive `de3efe49`, once a peer's message opened i8: the line
+# MEASURED on 1.82.0 in a business-site project, once a peer's message opened i8: the line
 # never said who sent it, though the issue records `peer`. And a pure FYI from a peer opens an
 # issue too, deliberately, since a hook cannot tell an FYI from a request without classifying
 # free text; so the session is told how to close one. Said on a peer's message only.
@@ -3720,7 +3720,7 @@ CHECKLIST_NAMED = re.compile(r"(/[^\s'\"`<>|;&()]*/)?(wf-asks\.[A-Za-z0-9_.-]{1,
 SHOW_LIST = ("Show the user this work list now, as the first text of your reply and before "
              "your next tool call:\n")
 # THE MEMO KEY THAT HOLDS WHICH LISTS THE DISPLAY HAS ALREADY LED WITH `PARTITION_LINE`.
-# MEASURED 2026-11-02 in runpod-claude-gateway `89bbc493`: i1 was ONE message carrying 16 asks,
+# MEASURED 2026-11-02 in a GPU-gateway project: i1 was ONE message carrying 16 asks,
 # with nothing carried at its submit, so the submit's count was zero and `earlier_lines` said
 # nothing. The display is the first moment the asks are on disk, and it fires before the work,
 # so it says the line there. Not a list name (those start `wf-asks.`), so it cannot collide.
@@ -3736,10 +3736,10 @@ def checklist_display(payload):
     (`PARTITION_SAID`).
 
     THE LIST IS SHOWN BEFORE THE WORK, which nothing did. MEASURED 2026-10-29 in
-    mutze-studio `29c3e592`: the only display of a list was the WORK block at Stop, after
+    a film-studio project: the only display of a list was the WORK block at Stop, after
     the work it listed. The checklist line asks for the list in a tool call of its own,
     first (`start_checklist`), and this is what that call shows. NEVER A GATE: the blocking
-    checklist that shipped once was removed (ef16aca) because nearly every follow-up defect
+    checklist that shipped once was removed (1bca142) because nearly every follow-up defect
     came from it. This reads, and says.
 
     THE PATH IS TAKEN FROM THE CALL, and then confirmed. A `PostToolUse` payload carries no
@@ -3778,7 +3778,7 @@ def sync_list(at, iid, cl):
     return the ledger. Only onto issue `iid`, open or closed.
 
     WHAT THE SESSION WROTE MID-TURN WAS ON DISK ONLY IN THE SCRATCHPAD UNTIL THE STOP.
-    MEASURED 2026-11-23 in odyssey-alive `6d306850`: i15's title, its split items and an item
+    MEASURED 2026-11-23 in a business-site project: i15's title, its split items and an item
     found along the way reached the ledger at the Stop, and until then the ledger and
     `index.json` held the hook's unsplit fallback, which is what another session reads under
     OPEN FROM EARLIER SESSIONS. This display already reads the list to show it, so it lands
@@ -3887,7 +3887,7 @@ def restore_carried(at, path, rec, cl):
     """Put back every carried row the session's write dropped from the list at `path`. How
     many went back.
 
-    THE DEFECT THIS CLOSES, MEASURED 2026-11-07 in tmux-revive `ca202cd9`: on every message the
+    THE DEFECT THIS CLOSES, MEASURED 2026-11-07 in a terminal-tool project: on every message the
     session rewrote its list whole with `"carried": []`, so the rows the hook had put there
     were gone and nothing could close i26's, i31's, i33's or i35's open items. An emptied list
     never closed anything (`absorb_carried` writes only rows that exist); it only lost the
@@ -3931,7 +3931,7 @@ def issue_number(iid):
 
 
 # THE REST OF THE SESSION'S OPEN WORK, SHOWN UNDER THE LIST JUST WRITTEN. MEASURED 2026-11-07
-# in tmux-revive `ca202cd9`: i31, i32 and i33 were sent while i31's turn ran, all three were
+# in a terminal-tool project: i31, i32 and i33 were sent while i31's turn ran, all three were
 # open, and each display listed its own message alone. The user: "I'm also not seeing a list
 # of work items to denote that you are tracking each of these asks separately."
 ALSO_OPEN = "STILL OPEN FROM EARLIER MESSAGES"
@@ -4059,7 +4059,7 @@ def earlier_records(tag):
     `~/Work` `b6047346`: the next message was enqueued at 17:21:55 and its
     `UserPromptSubmit` fired then, mid-turn; turn 1's `Stop` came at 17:21:59. With one
     record per slot that Stop read message 2's record, so the jury was handed "please reach
-    out to @mutze-dev…" as turn 1's ask and the WORK line tracked i2. `3ca2e8f7` shows the
+    out to @<peer>…" as turn 1's ask and the WORK line tracked i2. `3ca2e8f7` shows the
     same order with the queued message delivered INTO the running turn instead.
 
     SO THE REPLACED RECORD IS KEPT, and the Stop picks the one its turn answered
@@ -4244,7 +4244,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
     #
     # THE LIST IS WRITTEN IN A TOOL CALL OF ITS OWN, FIRST, because that write is what hands
     # it back to the session to show (`checklist_display`). MEASURED 2026-10-29 in
-    # mutze-studio `29c3e592`: the session wrote i1's four items in the same Bash call as its
+    # a film-studio project: the session wrote i1's four items in the same Bash call as its
     # first real work, and the only display was the WORK block at Stop, after the work. A
     # queued message is told the same sentence for its own file, since every submit's line
     # is built here.
@@ -4278,20 +4278,20 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
 
 
 # THE DEFAULT DISPATCH, SAID ON EVERY MESSAGE THAT OPENS AN ISSUE IN A PROJECT WITH AN ORG.
-# The user, relayed from mutze-studio on 2026-10-29: "The whole idea is that when we have
+# The user, relayed from a film-studio project on 2026-10-29: "The whole idea is that when we have
 # jobs done, agents go do them and workforce manages them. this allows for multiple issues to
 # be worked on at one time. I should[n't] have to run audit or invoke the org skill to make
 # that work out of the box." MEASURED the same day in `29c3e592`: i1 to i6 were all worked
 # inline, `agents: []` on every one, in a project with 27 employees. Nothing routed an issue
 # to an employee unless `/org` was invoked, and `/org` is a per-project copy only an audit
-# rewrites. ADVISORY, NEVER A GATE, for the reason the checklist display gives (ef16aca).
+# rewrites. ADVISORY, NEVER A GATE, for the reason the checklist display gives (1bca142).
 #
 # NO ROSTER: the harness already lists every agent type with its description to the main
 # session. THE RULE IS RUNG 3 OF `references/procedures/org.md` in its own terms, the lowest
 # node whose scope covers the job, and the Lead half is said only when the chart names one.
 #
 # A PROJECT WITH NO ORG GETS THE DISPATCH TOO, as `DISPATCH_NO_ORG`, because the line was
-# never about the org. MEASURED 2026-11-08 in tmux-revive `2dca2a45`, a project that never
+# never about the org. MEASURED 2026-11-08 in a terminal-tool project, a project that never
 # ran audit: i1 was diagnosed, edited, tested and installed in the main thread, 18 tool calls
 # besides the checklist's own two, and holds `agents: []`. There is no chart there, so this
 # function returned "" and nothing in the turn said a job could go to a subagent at all; the
@@ -4433,7 +4433,7 @@ SPAWN_LINE = (" An agent spawned for it has a line \"Issue: %s\" in its prompt, 
 # rule (`MARK_TEXT` has the measurement): a new thread carries the sender's own marker, and a
 # reply carries the one the message it answers arrived with. THE MARKER GOES ALONE ON THE
 # FIRST LINE: agent-say 1.2.56 copies it into the header only when the first line is exactly
-# `re: <8 lowercase hex>/i<1-4 digits>`. Measured 2026-11-25: mutze-dev wrote
+# `re: <8 lowercase hex>/i<1-4 digits>`. Measured 2026-11-25: a film-studio session wrote
 # `re: 43c2a56a/i18 — Thanks…` on one line, no header marker was sent, and the reply did not
 # thread. "Starts with" was the wording that produced it.
 AGENT_SAY_LINE = (" A new thread this session opens with a peer through agent-say about this "
@@ -4542,7 +4542,7 @@ def carry_only_checklist(p, carried, untitled, inline=None, aged=0):
     session has earlier issues with open items or no title. `("", None)` when it has neither.
 
     THE TURN A DISPATCHED ITEM IS FINISHED ON IS AN INJECTED TURN, which is the half of the
-    carry 1.77.4 could not reach. MEASURED 2026-10-13 in odyssey-alive's session `629732ff`:
+    carry 1.77.4 could not reach. MEASURED 2026-10-13 in a business-site project's session:
     turn 1 was the user's ask, the session wrote its one item, dispatched a background agent
     and replied "handed off", and the `Stop` ended that turn with the item correctly open.
     TURN 2 WAS THE HAND-BACK — "Another Claude session sent a message", which `INJECTED`
@@ -4586,7 +4586,7 @@ def carry_only_checklist(p, carried, untitled, inline=None, aged=0):
 #
 # A hand-back or a task notification is not the user's ask, and `classify` keeps refusing
 # it (`INJECTED`). But the turn it opens is where the work lands and where the result is
-# reported, and MEASURED 2026-11-09 on mutze-studio: 584 of 912 Stops (64%) were opened by
+# reported, and MEASURED 2026-11-09 on a film-studio project: 584 of 912 Stops (64%) were opened by
 # one, so 64% of turns could never seat a juror. Both unchecked "done" claims in `30e77777`
 # (rows 1399 and 1576) were written in turns a background job's notification opened.
 #
@@ -4787,7 +4787,7 @@ def inherited_hits(payload, prompt):
 # ─────────────────────────────────────────────────────────────────────────────────
 # A TURN WITH NO DOCKET OF ITS OWN IS TRIED ON THE OPEN WORK IT CARRIES.
 #
-# MEASURED 2026-11-09 in mutze-studio `30e77777` by `bin/replay-seating`: Stops 2007 and 2203
+# MEASURED 2026-11-09 in a film-studio project by `bin/replay-seating`: Stops 2007 and 2203
 # were opened by a peer's message that asked for nothing, and both replies restated the
 # state of the session's running work ("the third run ... is still on the pod", about a job
 # that had already failed). Neither message, the message it pointed at, nor a hand-back
@@ -4805,7 +4805,7 @@ def inherited_hits(payload, prompt):
 # later turn that diagnosed nothing (`wf-widen.seating`). The jury is told the senses came
 # from these issues (`ask.carried`) and tries the claims the turn made about that work.
 #
-# MEASURED over the 40 newest mutze-studio transcripts (1,322 Stops): 19.5 more seated
+# MEASURED over the 40 newest a film-studio project transcripts (1,322 Stops): 19.5 more seated
 # juries per 100 Stops counting the issues still open in the ledger today, 34.5 counting
 # every earlier issue that held an item; the live rate lies between. Of ten newly seated
 # Stops read by hand, nine made a claim about the state or result of open work; one only
@@ -5248,7 +5248,7 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
 
 
 # THE USER'S OWN WORDS, RELAYED BY ANOTHER SESSION, ARE AN ASK LIKE A TYPED MESSAGE. MEASURED
-# 2026-12-01 in pythom-space `91266c64`: the user spoke to a claude.ai session on a voice call,
+# 2026-12-01 in a shop project: the user spoke to a claude.ai session on a voice call,
 # which passed their words on with send_message. Each one opened a turn here as a
 # `<task-notification>` of type `queued-remote-notifications`, which opens no asks
 # (`INJECTED`), and the words themselves came back only in the `ReadNotifications` result the

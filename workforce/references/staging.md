@@ -128,7 +128,7 @@ handbook fine and then cannot invoke what the handbook tells it to.
 `## Procedure` invokes a project skill is `UNAVAILABLE`, never `FAIL`.** Report it as unprobed and name
 the remedy: re-run from a session in that tree.
 
-*Measured 2026-08-03. Thirteen handbooks were probed for `apps-odyssey-alive` from a session in
+*Measured 2026-08-03. Thirteen handbooks were probed for an apps project from a session in
 `claude-workforce`. Twelve passed — their probe tasks happened not to invoke a project skill — and the
 thirteenth returned `FAIL: … Unknown skill: copy-truth` for a skill that is present on disk. A
 throwaway agent confirmed it: `SKILL.md` present, and the name absent from the executor's own

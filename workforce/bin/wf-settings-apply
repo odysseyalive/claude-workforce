@@ -222,7 +222,7 @@ SHIPPED_HOOKS = {
     # rows it owns.
     "wf-org-sync": ("PostToolUse", "Edit|Write|MultiEdit|NotebookEdit|Bash"),
     "wf-org-sync@sessionstart": ("SessionStart", None),
-    # THE TURN LIMIT, ANNOUNCED BEFORE IT ARRIVES. Measured in odyssey-alive session
+    # THE TURN LIMIT, ANNOUNCED BEFORE IT ARRIVES. Measured in a business-site project session
     # `52aabcb1` (2026-10-12): of 18 dispatches, the 2 that hit `maxTurns` were both
     # build orders, both had finished and verified their main work, and both returned
     # NO REPORT — the run ends mid-sentence and the manager sees nothing. An agent
@@ -263,14 +263,14 @@ SHIPPED_HOOKS = {
     # second name because presence is decided by script and event. Before a page is
     # published or a question is put to the user, the hook hands the session the user's own
     # words for the open issue, as `additionalContext`, with no spawn. MEASURED in
-    # mutze-studio `30e77777` (2026-11-09): a chooser re-asked whose face Sarah's was after
+    # a film-studio project (2026-11-09): a chooser re-asked whose face Sarah's was after
     # the user had named both pictures, and a shared page was called updated while the page
     # the user meant was not. Both were made with the ask out of view.
     # It also names the general-work model on a general spawn that names none (2026-12-21).
     "wf-turn-budget@agentspawn": ("PreToolUse", "Agent|Artifact|AskUserQuestion"),
     # NO BASH COMMAND RUNS WITH A STDIN NOTHING WILL CLOSE. The host closes a command's
     # stdin unless the command text holds a `<`, and then leaves it a socket that never
-    # closes; anything reading it hangs, in the background too. MEASURED in mutze-studio
+    # closes; anything reading it hangs, in the background too. MEASURED in a film-studio project
     # `30e77777` (2026-11-09): two agents' shells ran 7 and 11 hours on a trailing `ls`.
     # It says what to add and never changes the command: a changed input makes auto mode
     # refuse every call after it in the same response. Its header has the measurements.
@@ -288,7 +288,7 @@ SHIPPED_HOOKS = {
     "wf-webfetch-guard": ("PreToolUse", "WebFetch"),
     # THE MAIN SESSION STAYS FREE FOR THE NEXT MESSAGE, ENFORCED AT THE CALL. User, 2026-11-19:
     # "the current session is free to take on more tasks, instead of having the actual request
-    # queued". MEASURED in tmux-revive `a933f135`: the submit context's dispatch sentence was
+    # queued". MEASURED in a terminal-tool project: the submit context's dispatch sentence was
     # ignored, every edit was made inline through Bash, and foreground Bash calls with
     # 520000-920000 ms timeouts left the user's messages Queued. Main session only (no
     # `agent_id`): it denies a foreground Bash call whose `timeout` exceeds the host's 120000
@@ -346,7 +346,7 @@ PRIOR_MATCHERS = {
 # passing turns. This read "~10%", a round figure nothing measured. An agent hook that analysed every Stop would
 # spend a subagent per turn to conclude there was nothing to do.
 #
-# THE READ PATH IS READ, GREP AND GLOB, NEVER BASH. MEASURED 2026-11-07 in tmux-revive
+# THE READ PATH IS READ, GREP AND GLOB, NEVER BASH. MEASURED 2026-11-07 in a terminal-tool project
 # `ca202cd9`, an auto-mode session in a project with no Bash allow rule: five of six verdicts
 # said Bash was denied, and the jurors judged from the flag alone, one of them still able to
 # count lines in README.md. The hook cannot ask for a permission, so the prompt names the
@@ -2757,7 +2757,7 @@ def do_unwire_copy(root, kinds, execute, scope="project"):
 # ──────────────────────────────────────────── the GIT half of the same heal (2026-10-10)
 #
 # THE RETIRED PIN GUARD HAD TWO HALVES AND THIS FILE HEALED ONE. `wf-pin-check` was deleted
-# from the distribution in 1.30.2 (90fb341) and `RETIRED_HOOKS` above removes its SETTINGS
+# from the distribution in 1.30.2 (836e13a) and `RETIRED_HOOKS` above removes its SETTINGS
 # registration — but the guard's other half was never a settings row at all.
 # `--install-hook` pointed `core.hooksPath` at a directory INSIDE the repository and copied
 # the 48 KB script into it, so every commit in every project that ever ran it still
@@ -2781,7 +2781,7 @@ def do_unwire_copy(root, kinds, execute, scope="project"):
 
 # THE EXACT VALUE `--install-hook` SET, AND THE WHOLE OF THE RECOGNITION. Compared `==`
 # against `git config --local --get core.hooksPath`, never as a prefix, a suffix or a
-# substring: ~/lab/apps-odyssey-alive points core.hooksPath at
+# substring: an apps project points core.hooksPath at
 # `.claude/workforce/maintainers/git-hooks`, that project's OWN hook directory holding its
 # own pre-commit and commit-msg, and any looser test reaches it.
 #
@@ -2938,7 +2938,7 @@ def _git_heal_plan(root, top, guard_dir, target, prior, owned, recorded=None, re
             deletes.append((src, "the wf-pin-check header"))
             continue
         # ANYTHING ELSE IN THERE IS A HOOK THE REPOSITORY MAY STILL NEED — the git-lfs set
-        # in nsayka-wawa, or a `pre-commit` somebody wrote themselves.
+        # in a games-site project, or a `pre-commit` somebody wrote themselves.
         if not copy_ok:
             kept.append((rel(src), f"{target or 'the hooks directory'} is not a directory "
                                    f"inside this project, so nothing is copied into it"))
@@ -2961,7 +2961,7 @@ def _git_heal_plan(root, top, guard_dir, target, prior, owned, recorded=None, re
             deletes.append((src, f"byte-identical to {rel(dst)}"))
         else:
             # NEITHER COPY IS THE OBVIOUS ONE, so both stay and the difference is reported.
-            # Measured 2026-10-10 in nsayka-wawa, all four git-lfs copies were identical to
+            # Measured 2026-10-10 in a games-site project, all four git-lfs copies were identical to
             # the ones in `.git/hooks` — which is the only reason a directory can ever go.
             kept.append((rel(src), f"it differs from {rel(dst)}, so both are left in place"))
 
@@ -2994,7 +2994,7 @@ def _copy_no_follow(src, dst):
     afterwards, so between the two a link can appear at that name — and this is a heal that
     may be running in two sessions at once. The kernel decides here instead, and an
     existing name or a link at it raises rather than being followed. `shutil.copy2` has no
-    such option (CWE-59/CWE-367, review of 73c5908).
+    such option (CWE-59/CWE-367, review of 4161f18).
     """
     import stat
     nofollow = getattr(os, "O_NOFOLLOW", 0)
@@ -3053,8 +3053,8 @@ def _usable_prior(prior, root, top, owned_path):
     """`(effective, why_refused)` — the prior hooks path to APPLY, and why it was not.
 
     A TRACKED RECORD MUST NOT CHOOSE WHERE GIT LOOKS FOR EXECUTABLE HOOKS, which is the
-    finding against 73c5908 and the rule this encodes. `.settings-owned.json` is tracked in
-    nsayka-wawa and odyssey-alive (measured 2026-10-10), so on a clone its `prior` is
+    finding against 4161f18 and the rule this encodes. `.settings-owned.json` is tracked in
+    a games-site project and a business-site project (measured 2026-10-10), so on a clone its `prior` is
     whatever the tree's author wrote — and this value goes to `git config --local
     core.hooksPath`, after which every commit in that clone runs whatever executable sits
     in the named directory. A tracked `prior` plus a tracked `pre-commit` under it is a
@@ -3148,7 +3148,7 @@ def heal_git_hooks(root, execute, quiet=False, progress=None):
               if isinstance(owned.get("git_config"), dict) else None)
     # `prior` IS TRUSTED ONLY WHEN THE RECORD IS ABOUT THIS VALUE. A record whose `set_to`
     # is something else describes a different config, and restoring ITS `prior` would set
-    # core.hooksPath to a value nothing here measured. apps-odyssey-alive shows a third
+    # core.hooksPath to a value nothing here measured. an apps project shows a third
     # shape exists (`{"restored": "unset by audit-…"}`), and that is not a dict with a
     # `prior` either — it reads as "no recorded prior", which is the safe answer.
     prior, recorded, refused = None, None, None
@@ -3300,8 +3300,8 @@ def _git_print(out, execute, quiet):
         line = (f"HEALED  unwired the retired wf-pin-check git hook from this project: "
                 f"core.hooksPath -> {out['shown']}, and {names}.")
         # THE DELETION HAS TO BE COMMITTED OR IT ONLY HEALS THIS CLONE. Tracked in
-        # nsayka-wawa and odyssey-alive, measured 2026-10-10; untracked (gitignored) in
-        # hither-lands and playwright-mcp, where there is nothing to say. `None` is the
+        # a games-site project and a business-site project, measured 2026-10-10; untracked (gitignored) in
+        # a tileset project and playwright-mcp, where there is nothing to say. `None` is the
         # third answer and it is said rather than guessed either way: asserting "unstaged"
         # about files nothing could classify would be a claim this run did not measure, and
         # silence would hide a commit the other clones need (review of 862da37).

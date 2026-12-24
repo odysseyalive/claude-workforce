@@ -44,7 +44,7 @@ with this number so a per-file check is possible.
   agent + reasoning evaluator** with an invocation-independent character pass, so a
   single context-isolated run can no longer bypass the mechanical gate.
 - **v1** (2026-06-12) — Initial release. Portable AI-text-signature library
-  (`text-tells.md`): the odyssey-alive text-eval pattern set (64 patterns merged
+  (`text-tells.md`): the business-site project text-eval pattern set (64 patterns merged
   2026-06-11 + wit-shaped noise 2026-06-12), generalized to project-agnostic wording,
   plus 24 research-verified additions (WP:AISIGNS, Pangram 2026): markdown/heading
   tells, pipeline-artifact residue, chat-frame/sycophancy leakage, and corpus-level

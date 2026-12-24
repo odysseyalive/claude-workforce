@@ -2,7 +2,7 @@
 # upstream-reopen-carried — row 25
 
 - status: **resolved** in `1.81.0` (2026-11-05)
-- project root: `/home/you/odyssey-alive`
+- project root: `/home/you/acme-site`
 - source: `.claude/workforce/deferred.md:1340` (§audit-20261016T161326Z (workforce 1.79.0) — re-measured, nothing new added)
 - run id: `audit-20261016T161326Z`
 - installed workforce: `1.79.0`

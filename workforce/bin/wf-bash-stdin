@@ -11,7 +11,7 @@ with three calls in one session: a heredoc then `readlink /proc/$$/fd/0` read `s
 `sed 's/<after>/x/'` then the same read `socket:[…]`; `[ 1 -lt 2 ]` then the same read
 `/dev/null`.
 
-WHAT IT COST. mutze-studio `30e77777`, two agents: `b1wp3gxsx` (a `python3 - <<'EOF'`
+WHAT IT COST. a film-studio project, two agents: `b1wp3gxsx` (a `python3 - <<'EOF'`
 heredoc) and `bh8i2qhz5` (a `sed` whose text held `<after>`) each ended in a bare `ls`, which
 that machine aliases to `eza`, and `eza` reads file names from stdin when stdin is not a
 terminal. Both shells ran for 7 and 11 hours. The fix is not about `eza`: `cat`, `read`, a
@@ -36,7 +36,7 @@ reviewed it". MEASURED 2026-11-10 on 2.1.322, interactive, auto mode:
   · the transcript holds none of the response's tool calls when PreToolUse runs, and every
     call's PreToolUse fires within 2 ms of the first. So no hook can tell whether its call
     has siblings after it.
-The first case was also measured in mutze-studio `30e77777` on 2.1.319. Over the 374
+The first case was also measured in a film-studio project on 2.1.319. Over the 374
 transcripts that mention a backgrounded command, 7,285 of 28,973 Bash calls held `<`, and
 298 responses (390 calls) had a call after a `<` Bash call that the rewrite would have got
 refused. A rewrite can't be told apart from that refusal, so every mode gets the note now.

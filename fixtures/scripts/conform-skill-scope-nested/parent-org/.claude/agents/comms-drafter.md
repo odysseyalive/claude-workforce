@@ -1,6 +1,6 @@
 ---
 name: comms-drafter
-tools: Read, Write, Skill(pythom-space:triage-playbook), Skill(product-management:brainstorm)
+tools: Read, Write, Skill(shop-space:triage-playbook), Skill(product-management:brainstorm)
 disallowedTools: Agent
 ---
 <!-- ORG-RECORD START -->
@@ -15,7 +15,7 @@ Drafts replies from the triaged inbox.
 ## Chain of Command
 Terminal tier.
 ## Procedure
-1. Invoke `Skill(pythom-space:triage-playbook)` and read the rule for the thread.
+1. Invoke `Skill(shop-space:triage-playbook)` and read the rule for the thread.
 2. Draft the reply.
 ## Verification
 `test -s draft.md` exits 0.

@@ -2,7 +2,7 @@
 # upstream-reopen-carried — row PL-U1
 
 - status: **resolved** in `1.81.0` (2026-11-05)
-- project root: `/home/you/odyssey-alive`
+- project root: `/home/you/acme-site`
 - source: `.claude/workforce/deferred.md:10` (§Added by order `org-20261003T160030Z-finadv-records`, 2026-10-03 — outside audit Step 6b)
 - run id: `audit-20261016T161326Z`
 - installed workforce: `1.79.0`

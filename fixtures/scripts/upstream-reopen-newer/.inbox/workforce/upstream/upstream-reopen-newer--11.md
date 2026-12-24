@@ -2,7 +2,7 @@
 # upstream-reopen-newer — row 11
 
 - status: **resolved** in `1.72.1` (2099-12-31)
-- project root: `/home/you/university`
+- project root: `/home/you/campus`
 - source: `.claude/workforce/deferred.md:31` (§Carried, re-verified 2026-09-25)
 - run id: `audit-20260925T180537Z`
 - installed workforce: `1.72.0`

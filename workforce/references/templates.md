@@ -200,7 +200,7 @@ releases ago is healed rather than left behind. Items **below** the END marker a
 own**, ratified by its user, wrapped in `origin: user | immutable: true`, and never touched by
 anything.
 
-*Added 2026-09-11, and it is the half the restoration above was missing. Commit `90fb341` deleted
+*Added 2026-09-11, and it is the half the restoration above was missing. Commit `836e13a` deleted
 shipped items 11, 12 and 13; restoring them to this template reaches every org built AFTER the
 restoration and **no org that already exists**, because `operating-principles` declared no
 machine-owned region and `wf-companion` therefore reports it UNMANAGED and refuses to write. That is

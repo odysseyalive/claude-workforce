@@ -66,10 +66,10 @@ a reworded directive. Appending an item inside one user block changes that block
 
 **Byte-identical blocks in one file share one row**, because a key is unique. Removing one of two
 identical copies loses none of the user's words and is not reported. *Measured 2026-11-09: no file in
-mutze-studio's 326 blocks held a duplicate.*
+a film-studio project's 326 blocks held a duplicate.*
 
 **A LEGACY row ends `:directive:<N>`.** Through 1.86.1 rows were keyed by position, and one block inserted
-above others read every block below it as DRIFT: mutze-studio 0a97ef7 (2026-11-09) showed 97 DRIFT rows,
+above others read every block below it as DRIFT: a film-studio project (2026-11-09) showed 97 DRIFT rows,
 96 of them blocks that had only moved, and `--execute` had written 12 slots with the digest of the block
 above them while the inserted blocks got no row. Every reader still parses a legacy row and reads it by
 its digest alone. `wf-stamp.migrate_sidecar` rewrites a legacy sidecar by content, **carrying every digest
@@ -96,7 +96,7 @@ ruling that an indented line in markdown IS a code block. `bin/baseline` had est
 measured it: 68 naive against 37 anchored, 46% inflation, *"a marker quoted inside a sentence is
 documentation about the format, not a span opener."*
 
-**Found by a real `/workforce audit` on `odyssey-alive`** (`audit-20260805T222157Z`), which reproduced
+**Found by a real `/workforce audit` on a business-site project** (`audit-20260805T222157Z`), which reproduced
 the contradiction against its untouched pre-audit sidecar and generated to the readers' rule while
 filing `DEF-2026-08-05-checksum-index-shift-indented-marker` upstream. The spec was the outlier, so the
 spec moved. A template that needs its markers seen ships them at column 0. A line quoting a START marker inside a JSON string literal — as `enforcement.md` § The machine-owned
@@ -186,7 +186,7 @@ writes rows over it and `wf-conform` demands rows over it, so the two cannot dis
 blocks need a row. `wf-protect-directives` reads the same scratch list and stays quiet there, so the
 hook never fires on a block the sidecar has no row for. `retired/` joined the list 2026-09-16: audit
 Step 6-F lifts every span into `CATALOG-ANCHOR.md` before it archives a catalog there, so the archive
-is a copy guarded at source (apps-odyssey-alive DEF-Q-19, 8 unstamped archive blocks). It writes the canonical row, re-parses its own output
+is a copy guarded at source (an apps project, 8 unstamped archive blocks). It writes the canonical row, re-parses its own output
 before counting the write, and prints `INV-SIDECAR` (`references/invariants.md` row 48) with every
 count including the zeroes.
 
@@ -223,7 +223,7 @@ rewrite either.*
 what it holds now, prints each digest it records and retires, and leaves every other file's DRIFT where
 it was. The authority is the contract half's: an AMD record that names the file by its project-relative
 path, or an audit run directory; anything else is refused, exit 2, nothing written. The project-wide
-`--restamp` remains for `audit` Step 5-STAMP. *Added 2026-11-09 after mutze-studio could record an
+`--restamp` remains for `audit` Step 5-STAMP. *Added 2026-11-09 after a film-studio project could record an
 authorized insert only by re-blessing every unrelated drift row in the tree.*
 
 **The `contract-stamp` half has a script, and until 2026-09-05 it had none.**

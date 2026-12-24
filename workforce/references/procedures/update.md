@@ -368,8 +368,8 @@ replacement. It does not read a handbook, walk the chart, reconcile a checksum, 
 conformance. Those belong to `verify` (detection) and `audit` (treatment), and the division is stated
 once in `verify.md` § Detection vs treatment. **`wf-due` in step 7 is not an exception**: it reads each
 handbook once to compare its template passages, one record line per `Org: yes` release, and the
-three Core skills. MEASURED 2026-12-01: 0.2 s for odyssey-alive's 22 handbooks and 0.3 s for
-mutze-studio's 32 (2.3 MB). It answers only whether an audit is due — never whether a handbook conforms.
+three Core skills. MEASURED 2026-12-01: 0.2 s for a business-site project's 22 handbooks and 0.3 s for
+a film-studio project's 32 (2.3 MB). It answers only whether an audit is due — never whether a handbook conforms.
 
 The reason is cost, and the cost is not incidental. A conformance sweep scales with the size of the
 **org**, not the size of the release, so bolting one onto `update` makes staying current expensive in

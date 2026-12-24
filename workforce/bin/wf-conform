@@ -212,7 +212,7 @@ EXTRACT_CITE_RX = re.compile(r"\.claude/skills/([^/`\s]+)/([^`\s:]+):(\d+)")
 # THE SLUG OPENS WHERE NO NAME CHARACTER PRECEDES IT, never at a `\b`. `\b` fires at a
 # hyphen, so `\b`-opened this read `mcp__e2e-proof-mcp` as the slug `proof-mcp` too — the
 # same hyphen trap the `MCP_TOOL_RX` note above records — and reported a server nobody
-# named as missing. Seen live on 1.95.0: three odyssey-alive handbooks that granted
+# named as missing. Seen live on 1.95.0: three a business-site project handbooks that granted
 # `mcp__e2e-proof-mcp` failed the body-vs-grant row on `proof-mcp`. The lookbehind refuses
 # a start after a hyphen or a word character (`_` included, so a slug never starts inside
 # a `mcp__<server>` token, which `MCP_TOOL_RX` already reads whole). Fixtures
@@ -227,9 +227,9 @@ SOURCES_SKILL_RX = re.compile(r"\bSkill\(\s*([^()\s]+)\s*\)")
 # ONLY ONE. `handbook-templates.md` § Sources (since 1.78.0) gives every IC the line
 # `Skill(records-code-map)` — map before you search — with no `## Procedure` step, and
 # the dead-pointer row read the template's own line as a defect in every handbook that
-# applied it faithfully. FILED 2026-10-16 against 1.79.0 (odyssey-alive upstream inbox,
+# applied it faithfully. FILED 2026-10-16 against 1.79.0 (a business-site project upstream inbox,
 # row 30): 17 new advisories across 21 handbooks. MEASURED 2026-11-04 on 1.83.2: 18
-# such rows on odyssey-alive, every one of them the template line.
+# such rows on a business-site project, every one of them the template line.
 #
 # The access-channel rule exists so a role's TRUTH is actually reached through the
 # gateway that holds it (`org-design.md` § The access channel). The code map holds no
@@ -260,7 +260,7 @@ PROHIBITION_RX = re.compile(r"\bNEVER\b|\bMUST NOT\b|\bSTOP\b|\bdo not\b|\bdon't
 # rather than a ban. So the check reported the remedy it recommends as the violation
 # it recommends the remedy for.
 #
-# MEASURED 2026-08-05 on odyssey-alive: 22 of 22 `invokes only skills that spawn
+# MEASURED 2026-08-05 on a business-site project: 22 of 22 `invokes only skills that spawn
 # nothing` failures were correctly re-homed steps. Not one was an IC reaching past
 # its ceiling. The org had discharged the finding in full and the checker still held
 # `INV-VERIFY` red, which deferred the succession sweep it gates.
@@ -278,7 +278,7 @@ ROUTING_RX = re.compile(r"\bESCALATE\b|\bis run by\b|\bnot yours to run\b|\besca
 # authored before 2026-09-10 carries the second. Used by the `Regression:` row only, which
 # is advisory, so a role this misses loses a report and no role is failed by it.
 # THE RESOLVER HALF MATCHES THE KIND ARGUMENT, not the word `code` anywhere on the line.
-# MEASURED 2026-10-12 on the university corpus: `\bwf-catalog\b[^\n]*\bcode\b` matched
+# MEASURED 2026-10-12 on the course project corpus: `\bwf-catalog\b[^\n]*\bcode\b` matched
 # `text-evaluator.md:90`, a `Negative:` line routing the TEXT catalog whose parenthetical
 # explains the dash as "the same two code points, in the resolver's regex spelling". A
 # PROSE role was advised to add a `Regression:` line it has nothing to run twice for, and
@@ -318,7 +318,7 @@ SHELL_ARG_RX = re.compile(r"(?:^|\s)(?:--?[A-Za-z][\w-]*|\S*[\w.]/\S+|\S+\.[A-Za
 
 # A SKILL IN INVOCATION POSITION. The slash follows a space, a quote or a bracket, never
 # a word, a `/` or a placeholder's closing `>`: `studio/production/<film>/scene-plan-<scene>.md`
-# read as `/scene-plan` (MEASURED 2026-10-18, mutze-studio). And the name ends the token:
+# read as `/scene-plan` (MEASURED 2026-10-18, a film-studio project). And the name ends the token:
 # `\b` let the match stop at the hyphen inside `scene-plan-`, so the trailing-hyphen
 # filter below never saw the hyphen it exists to catch.
 SKILL_CALL_RX = re.compile(r"(?<![\w/>])/([a-z][a-z0-9-]{2,})(?![\w-])")
@@ -368,7 +368,7 @@ DEFAULT_LENGTH_CEILING = 172
 # median 96 characters, 113 bytes per line across the file. The number bounds a
 # handbook only while that density holds, and nothing was checking that it did.
 #
-# MEASURED 2026-09-10 on a live 9-handbook org (`apps-odyssey-alive`): every one
+# MEASURED 2026-09-10 on a live 9-handbook org (an apps project): every one
 # of its five IC handbooks sits at 169-172 lines — right at the ceiling — while
 # ranging from 30 KB to 95,832 B. The largest passes `body_lines <= ceiling` at
 # 172 lines and 557 bytes per line, with one line of 14,540 characters. It is
@@ -395,7 +395,7 @@ MEASURED_BYTES_PER_LINE = 113
 # in agreement.
 NEAR_FLOOR_RATIO = 1.75
 
-# A MEASURED FLOOR, RECORDED ONCE, READ ON EVERY RUN (apps-odyssey-alive DEF-Q-23, 2026-09-16).
+# A MEASURED FLOOR, RECORDED ONCE, READ ON EVERY RUN (an apps project, 2026-09-16).
 # A relocation pass that stops at a floor it measured writes the floor down with
 # `wf-stamp --floor`, and the length row reports it instead of ordering the same split
 # again. MEASURED on that host: five IC handbooks at 24,132 to 34,658 B, each relocated in
@@ -419,7 +419,7 @@ LENGTH_FLOORS_HEADER = (
 # Step 5d clause insertion leaves it standing. A row with no basis cell is the whole file,
 # as every row written before 2026-10-22 was, and it is still compared as the whole file:
 # reading an old whole-file number as an authored one would loosen it by the size of the
-# generated block, silently. MEASURED on odyssey-alive (row 28): seven floors recorded
+# generated block, silently. MEASURED on a business-site project (row 28): seven floors recorded
 # 2026-09-25 were voided by the 2026-10-07 restamp alone, +69 B each, zero content change.
 FLOOR_BASIS = "authored"
 FLOOR_ROW_RX = re.compile(
@@ -501,7 +501,7 @@ def _generated_lines(body):
 # Step 5d inserts into every handbook that lacks it, so no author wrote it and none can
 # relocate it. `procedure-for-procedures.md` § A mandated section is allowance: "When a new
 # section is made mandatory, it grows the allowance." The length row counted all of it as
-# authored body. MEASURED 2026-10-10 on nsayka-wawa (DEF-Q-001): twelve ICs at or under 172
+# authored body. MEASURED 2026-10-10 on a games-site project: twelve ICs at or under 172
 # lines before Step 5d and 184 to 187 after it inserted only these clauses, which forced a
 # relocation split of text the author had not written.
 #
@@ -518,7 +518,7 @@ MANDATED_CLAUSES = (
     ("Reporting", "write the output.md incrementally"),
     ("Reporting", "say the state, not the journey"),
     # Both template-mandated since 1.89.0 and inserted by Step 5d, and left out of this
-    # list until amishwbf.com's W4 (2026-11-21): `interworx-auditor` went to 174 lines
+    # list until a client website's (2026-11-21): `interworx-auditor` went to 174 lines
     # against 172 with these 6 lines counted as authored, and the split ordered was of
     # text no author wrote.
     ("Sources", "skill(records-code-map)"),
@@ -786,7 +786,7 @@ def section(body, heading):
 # `## Backed by peers` (handbook-templates.md § IC; procedures/handbook.md § Step 1.5).
 # A quote opens with `> "`. Its `backs:` line names the phrase of the opening it
 # supports. `It backs, in your opening:` is the same field in the form the first org
-# to carry the section wrote before the template named it (mutze-studio, 28
+# to carry the section wrote before the template named it (a film-studio project, 28
 # handbooks, 2026-11-04); refusing it would fail a correct handbook on its spelling.
 PEER_QUOTE_RX = re.compile(r'^>\s*"', re.M)
 PEER_BACKS_RX = re.compile(r'^(?:backs:|It backs, in your opening:)\s*"(.+)"', re.M | re.I)
@@ -801,7 +801,7 @@ def peers_problems(body, peers):
     across a line is still that phrase, and quoting one mid-sentence lowers its first
     letter and turns its inner double quotes to single ones. Measured on the first
     org that carried the section: 2 of 29 correct `backs:` lines, across 28
-    handbooks, differed from their opening in exactly those two ways (mutze-studio
+    handbooks, differed from their opening in exactly those two ways (a film-studio project
     composer and script-writer).
     """
     def fold(t):
@@ -887,7 +887,7 @@ def check_adopted(path, body, res):
     it against the handbook template reports a dozen failures about a contract it
     was never under — which is noise that trains a reader to ignore the report.
 
-    Found by RUNNING this against a real brownfield project (odyssey-alive, three
+    Found by RUNNING this against a real brownfield project (a business-site project, three
     hand-authored agents, six failures, every one of them wrong). Re-reading the
     script did not find it; `CLAUDE.md` says that is the normal outcome.
 
@@ -1166,7 +1166,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
     # (platform.md § DOCUMENTED)." It was wired to the blocking channel anyway, two
     # functions above the advisory channel that exists for exactly this — so a row
     # declaring itself never a refusal set a non-zero exit, and `INV-VERIFY` reads that
-    # exit. MEASURED 2026-08-05 on odyssey-alive: 14 such rows, gating a sweep.
+    # exit. MEASURED 2026-08-05 on a business-site project: 14 such rows, gating a sweep.
     #
     # The ceiling is a CHOSEN budget (~2.5× a filled IC template), not a measurement,
     # and this project bars a DOCUMENTED fact from becoming a blocking check.
@@ -1246,8 +1246,8 @@ def check_handbook(path, body, res, ceiling, floors=None):
         #
         # NEAR ITS FLOOR ONLY. Until 2026-12-21 this branch took every IC whose floor was over
         # the ceiling, however far above that floor it sat: 42 handbooks on two hosts
-        # (mutze-studio 33, amishwbf.com 9) were observed at 25,775 lines against 12,717
-        # reachable, mutze-studio's accountant.md at 657 against 313. Only a handbook under
+        # (a film-studio project, a client website) were observed at 25,775 lines against 12,717
+        # reachable, a film-studio project's accountant.md at 657 against 313. Only a handbook under
         # NEAR_FLOOR_RATIO times its floor lands here now; the rest are ordered below, to the
         # floor and never to the ceiling.
         res.advise(
@@ -1514,7 +1514,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
         # script's advisory rows as "the between-audit detector" that Step 5d is the
         # fix for. Both pointed at a row that did not exist.
         #
-        # MEASURED 2026-09-05 on odyssey-alive: 19 governed handbooks, every one
+        # MEASURED 2026-09-05 on a business-site project: 19 governed handbooks, every one
         # stamped 1.13.0, against an installed 1.17.0 — four minor releases, and
         # `wf-conform` reported 34 advisories, none of them this. The drift surfaced
         # only because a `/org` dispatch block was found six clauses behind BY HAND.
@@ -1529,7 +1529,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
         # tracking, `wf-passages` holds that "a recorded handbook's stamp is never read; its
         # line is the evidence and the stamp only a summary", and the audit fast path records
         # passages without moving the stamp (`audit.md` § The fast path step 5). So this row fired
-        # on every handbook of a passages-era org on every run: the TicketTomato peer saw all
+        # on every handbook of a passages-era org on every run: the ticketing project peer saw all
         # 11 (2026-12-05). The stamp is still the evidence for a legacy handbook with no line.
         recorded = passages_advice(n, body, res)
         inst = installed_version()
@@ -1556,7 +1556,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
     # cannot do its job — and omitting `tools:` entirely does NOT have this problem,
     # because absence inherits every configured server (fact 14).
     #
-    # Measured 2026-08-03 by `/workforce verify` against apps-odyssey-alive:
+    # Measured 2026-08-03 by `/workforce verify` against an apps project:
     # `design-imagery` and `research-analyst` passed all 138 checks here and could not
     # reach nanobanana-mcp / playwright-mcp. Every check was about text; none compared
     # the text to the grant. The gap was introduced by the same change that closed the
@@ -1593,7 +1593,7 @@ def check_handbook(path, body, res, ceiling, floors=None):
     _acts = "\n".join(l for l in _acts_raw.splitlines() if not PROHIBITION_RX.search(l))
     # HTML comments say nothing an employee does, and the sidecar's own closing marker
     # `<!-- /origin -->` matched the command grammar in every handbook carrying a user
-    # block. MEASURED 2026-10-18 on mutze-studio: 8 handbooks advised `/origin`.
+    # block. MEASURED 2026-10-18 on a film-studio project: 8 handbooks advised `/origin`.
     _acts = re.sub(r"<!--.*?-->", " ", _acts, flags=re.S)
     # ROUTED SKILLS — collected from the RAW text, per numbered step, before the
     # prohibition filter runs. Two orderings had to be got right and neither is obvious:
@@ -1992,7 +1992,7 @@ def check_removal_set(root, body, staging, res):
          T-order at all. `conversion-taxonomy.md` decided those removals and — until
          2026-08-06 — contained the string "journal" zero times.
 
-    Measured on odyssey-alive across three consecutive audits: `skill-builder`
+    Measured on a business-site project across three consecutive audits: `skill-builder`
     dispositioned SUPERSEDED GENERATOR / removed entirely, `.claude/skills/skill-builder/`
     on disk the whole time, ZERO journal rows naming it, 32 `T7` rows and ZERO `T7c`
     rows. Every run printed `INV-SUCCESSION  sweep NOT executed — removal set is empty`
@@ -2060,7 +2060,7 @@ def check_removal_set(root, body, staging, res):
             shown += f" (+{len(tried) - 4} more)"
         # THE DETAIL DESCRIBES THE RESULT, and `--json` writes it for passing rows too.
         # It used to say "the undo it names is at none of: <paths>" whether or not the
-        # search found it. MEASURED 2026-09-16 on apps-odyssey-alive: the row for
+        # search found it. MEASURED 2026-09-16 on an apps project: the row for
         # `work-reap-audit-20260911T152332Z` read `"ok": true` with that sentence, the undo
         # tree on disk at the first path listed, and an audit filed the reap as having
         # lost its undo. The reap was right; this sentence was not.
@@ -2301,7 +2301,7 @@ def check_journal(root, res):
     reads the journal to check a claim the journal makes about itself. A row can say
     `prior-sha: see .orig` with no `.orig` anywhere and satisfy it.
 
-    Measured 2026-08-03 on apps-odyssey-alive: journal row 101 marked `skill-builder`
+    Measured 2026-08-03 on an apps project: journal row 101 marked `skill-builder`
     at T7, status COMMITTED, `prior-sha` reading `see .orig`, and ZERO `.orig` files on
     disk. The sweep is the only command that deletes and this is its only single-file
     undo; the gate in front of it could not tell the difference between an undo that
@@ -2788,7 +2788,7 @@ def check_sidecar(root, res):
 
         <sha256>  <path-relative-to-project-root>
 
-    KEYED BY CONTENT, NOT POSITION (mutze-studio 0a97ef7, 2026-11-09). A row names a text the
+    KEYED BY CONTENT, NOT POSITION (a film-studio project, 2026-11-09). A row names a text the
     file must hold, wherever it sits, so a block that moves still matches and an inserted
     block is only unstamped. Stamped text that is gone fails: as DRIFT when the file gained
     unstamped text in the same change (an edit), as a missing block when it gained none. A
@@ -2903,7 +2903,7 @@ def check_sidecar(root, res):
     # `.claude/workforce/directives/` before it is ever staged. Stamping the copy
     # guards nothing and makes the sidecar describe bytes that exist to be deleted.
     #
-    # MEASURED 2026-09-10 on apps-odyssey-alive: 846 markdown files under work/ and
+    # MEASURED 2026-09-10 on an apps project: 846 markdown files under work/ and
     # staging/ — 236 run directories, 298 MB, none of it ever reaped — walked by every
     # verify, producing the org's ONLY hard failure: 8 unstamped blocks, 5 of them
     # inside an August run report and a staged tree already dispositioned for removal.
@@ -3226,7 +3226,7 @@ def check_anti_gaslight(n, body, res):
 # Catalog skill directory name -> the `--kind` that resolves it. ONLY the kinds
 # `wf-catalog` actually serves, and this table must never outrun `CATALOGS` there. It
 # listed `image-eval` and `ui-design` for a few hours while the resolver served only three
-# kinds, and 5 of 13 flagged handbooks on odyssey-alive then cited ONLY unresolvable
+# kinds, and 5 of 13 flagged handbooks on a business-site project then cited ONLY unresolvable
 # catalogs — 38% false positives whose prescribed remedy was a command that exits 2.
 # **A detector that fires where the fix cannot run is worse than silence.** Both were added
 # back on 2026-09-10, when the catalogs themselves shipped, so every name here resolves;
@@ -3241,7 +3241,7 @@ CATALOG_KIND = {
     "code-evaluator": "code",
     "security-evaluator": "security",
     "ui-design": "ui",
-    "design-eval": "ui",          # a third spelling, measured on apps-odyssey-alive
+    "design-eval": "ui",          # a third spelling, measured on an apps project
 }
 CATALOG_PATH_RX = re.compile(
     r"\.claude/skills/(text-eval|code-evaluator|security-evaluator|ui-design"
@@ -3253,7 +3253,7 @@ _INSTALL_PREFIX_RX = re.compile(r"(?:~|\$HOME|\$\{HOME\})/$")
 
 
 def _catread_kept(skill, tail, ctx):
-    """Is this citation one the migration leaves readable? The three measured on amishwbf.com
+    """Is this citation one the migration leaves readable? The three measured on a client website
     (W1, 2026-11-21) were all reported, and healing any of them would have broken a read
     that works. The set is `wf-catalog`'s own, never a second list here:
 
@@ -3307,7 +3307,7 @@ def check_catalog_read(n, body, res, tally):
     for line in body.splitlines():
         if "wf-catalog" in line:
             continue
-        # EVERY CITATION ON THE LINE, not the first: `voice-editor.md:145` on amishwbf.com
+        # EVERY CITATION ON THE LINE, not the first: `voice-editor.md:145` on a client website
         # names two project-only files on one Sources line.
         for m in CATALOG_PATH_RX.finditer(line):
             if _INSTALL_PREFIX_RX.search(line[:m.start()]):
@@ -3339,7 +3339,7 @@ def check_catalog_read(n, body, res, tally):
 def check_retired_kind_read(n, body, res, cat, root):
     """A handbook reading a catalog kind `wf-catalog` no longer serves, by `--kind <kind>`.
 
-    MEASURED ON amishwbf.com (W3, 2026-11-21): `swatch-engineer` and `design-critic` read the
+    MEASURED ON a client website (2026-11-21): `swatch-engineer` and `design-critic` read the
     image catalog through `wf-catalog --kind image`, which has exited 2 since 1.88.0 removed
     the kind, and `audit` Step 5d item 2c said an image citation was "NOT healed and not
     flagged". The project's copy had gone to the install on 2026-09-25, so the corpus was in
@@ -3385,7 +3385,7 @@ def check_design_direction(n, body, res, tally):
     `/ui-design direct` step lands in `## Procedure` for an IC and, because a delegating
     tier has no `## Procedure`, as a READY condition on the orders a Lead writes — stated in
     its `## Guardrails` COMPLETENESS list, or in the Sources row that names the record.
-    Measured 2026-10-29 on `apps-odyssey-alive` (DEF-Q-25): two of its three UI-producing
+    Measured 2026-10-29 on an apps project: two of its three UI-producing
     roles are Leads, `audit` 2d gave the step half nowhere to land, and the project wrote
     the obligation into each Lead's Sources row by hand. Both rows read healed here.
 
@@ -3436,7 +3436,7 @@ def check_catalog_pins(n, body, res, pins):
     """A handbook's `<kind>-ref-version: N` pin against the anchor its catalog now carries.
 
     A release that bumps a catalog's anchor leaves every check pinned to the old one
-    unpassable, and nothing said so. MEASURED 2026-10-09 on odyssey-alive (row 29): 1.76.0
+    unpassable, and nothing said so. MEASURED 2026-10-09 on a business-site project (row 29): 1.76.0
     took the ui catalog from `ui-design-ref-version: 1` in two files to `2` in four, and
     `design-evaluator`'s Check — a grep for the old pin — could no longer pass. Only a cold
     probe found it. Read in `## Procedure` and `## Verification`, where a handbook runs
@@ -3500,7 +3500,7 @@ PROBE_CITE_RX = re.compile(r"`##([^`\n]+)`")
 # a list connector is never parsed, only the numbers between the citation and the next
 # citation in the same cell, and the one connector read is the one that makes a RANGE.
 # `to` was missing until 2026-10-18: "steps 1 to 22" covered 1 and 22 and nothing between,
-# which reported art-director, director-of-photography and sound-mixer on mutze-studio with
+# which reported art-director, director-of-photography and sound-mixer on a film-studio project with
 # 20, 16 and 18 gaps their tables did not have. A number inside a word (`A1`) is no step.
 PROBE_SPAN_RX = re.compile(r"(?<!\w)(\d+)\b(?:\s*(?:[-–]|\bto\b)\s*(\d+)\b)?")
 # A STEP NAMED WITHOUT ITS SECTION. "Steps 1, 2" and "The consult order paragraph and step
@@ -4119,7 +4119,7 @@ def check_self_contradiction(n, body, res, tally):
 
 
 # THE WRITE LIST A CARVE-OUT NAMES. Guard 3 above skips a carve-out sentence because its
-# tokens are the PERMITTED region — and then nothing read that region at all. odyssey-alive
+# tokens are the PERMITTED region — and then nothing read that region at all. a business-site project
 # BB-U1/U4, 2026-10-03: `business-books` § Guardrails reads "NEVER edit files outside
 # `~/org/`, … `.claude/skills/ynab/data/*.jsonl` and your reporting directory",
 # three work orders in one session required edits to `.claude/skills/ynab/scripts/*.py`,
@@ -4154,7 +4154,7 @@ HISTORY_RX = re.compile(r"\b(?:removed|deleted|renamed|retired|formerly|was|were
                         re.I)
 # WHAT FOLLOWS THE OBJECT IS NOT ANOTHER OBJECT. "Write the report to the path in
 # `## Reporting`, in the shape of `references/output-format.md`" names a template it
-# writes nothing to — measured on odyssey-alive's `content-evaluator`.
+# writes nothing to — measured on a business-site project's `content-evaluator`.
 # A PARENTHETICAL CITATION ENDS THE OBJECT TOO (i2 round 7, R220). "Write the `AMD`
 # (personnel-templates.md § AMD)" cites a template it writes nothing to; on a project-local
 # install that name resolves to the installed reference, so correct DEF and 6-K orders were
@@ -4363,7 +4363,7 @@ def _bind_ic_slots(root, lead, body, allow):
 def check_write_list(root, n, body, res, tally, index):
     """The § Guardrails write list, held against what orders this employee to write.
 
-    THREE READERS OF ONE LIST (odyssey-alive BB-U1, BB-U3, BB-U4, BB-U5):
+    THREE READERS OF ONE LIST (a business-site project):
 
       Procedure and Reporting — an edit ordered on a path the list does not cover is the
         same contradiction `check_self_contradiction` reports, from the side guard 3 skips.
@@ -4562,10 +4562,10 @@ SCOPED_SKILL_RX = re.compile(r"\bSkill\(\s*([\w./-]+):([\w-]+)\s*\)")
 
 
 def check_skill_scope_names(root, path, n, body, res):
-    """A skill named in a form only another root resolves (pythom-space row 1, 2026-10-04).
+    """A skill named in a form only another root resolves (a shop project, 2026-10-04).
 
     A handbook registered in two orgs by symlink — a nested project adopted into its
-    parent — named every skill `Skill(pythom-space:triage-playbook)`. The parent lists the
+    parent — named every skill `Skill(shop-space:triage-playbook)`. The parent lists the
     nested skill under that directory scope; the project's own root lists it as
     `triage-playbook`, so both cold probes run from the project failed on it. Fires when
     the skill is local to THIS root, the scope is not a directory here that holds it, and

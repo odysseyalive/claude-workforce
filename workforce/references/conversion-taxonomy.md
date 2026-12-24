@@ -462,7 +462,7 @@ DEGRADED and stated; never abort, never infer a PASS") applied to an orchestrato
 and it is the "reads as success" hazard (`procedure-for-procedures.md`; `principles.md`) in its most dangerous
 form — not a node silently doing the work itself, but a node **inventing** the work it could not get done.
 
-**Measured 2026-08-26, apps-odyssey-alive.** A `/copy-truth` skill dispatched its `interface-claim-auditor`
+**Measured 2026-08-26, an apps project.** A `/copy-truth` skill dispatched its `interface-claim-auditor`
 — a skill-owned agent spawned via `Task` — from inside `platform-engineer`, itself a dispatched subagent,
 so the auditor spawn was nested and never reported back. The skill's flow ended at `auditor → verdict →
 caller applies the fix` with **no branch for a missing verdict**. Under a pipeline that demanded a verdict,
@@ -736,7 +736,7 @@ the journal, never from `dispositions.md` prose"* — correctly, because the jou
 actually staged — and **nothing here wrote a journal row.** Until 2026-08-06 this file contained the
 string `journal` zero times.
 
-*Measured on `odyssey-alive` across three consecutive audits: `skill-builder` dispositioned* **SUPERSEDED
+*Measured on a business-site project across three consecutive audits: `skill-builder` dispositioned* **SUPERSEDED
 GENERATOR · removed entirely** *in `dispositions.md`, `.claude/skills/skill-builder/` on disk the whole
 time, and* **zero journal rows naming it** *— so every run printed `INV-SUCCESSION  sweep NOT executed —
 removal set is empty  NOT UPHELD` and every run was right about the journal and silent about why.
@@ -839,7 +839,7 @@ every eligible skill is **either converted or carries by name the rule that refu
 0 converted` with no per-skill rule name is `NOT UPHELD` and **blocks the sweep**, because a succession
 that converted nothing has not superseded anything and the deletion it would authorize is unearned.
 
-*This is the invariant the `odyssey-alive` run of 2026-08-04 would have failed. It reported 37 eligible,
+*This is the invariant the business-site project run of 2026-08-04 would have failed. It reported 37 eligible,
 0 converted, named no refusing rule for any of them, and closed with "this is the make-before-break state
 the design intends, not a partial failure." The immutable directive four screens above had already
 settled it: **"a run that reports near-zero conversion yield on one should say so rather than call it
@@ -849,7 +849,7 @@ correct."***
 sessions where it will not fit," closing with "a succession that dies half-way through the batch is why
 the per-skill transaction exists, but it is not a plan." Containment plus a verified backup **is** the
 plan — that sentence invented a risk the design had already eliminated. Every deferral in the
-`odyssey-alive` run of 2026-08-04 hung off it: **37 of 37 conversions postponed, against a cap of 200
+a business-site project run of 2026-08-04 hung off it: **37 of 37 conversions postponed, against a cap of 200
 with 20 spent.** Neither the subtraction nor the "will not fit" threshold existed anywhere in the
 project — a gate with no number, which a cautious reading resolves as* stop *every time.*
 

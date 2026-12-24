@@ -12,7 +12,7 @@ queue, made every command surface it, and made each command drain the rows addre
 never built is the drain for rows addressed to **nobody** — and that is where runs put the work they
 declined to finish.
 
-Measured on `odyssey-alive`, 2026-08-04. The run closed with six rows. Against `deferred.md`'s own
+Measured on a business-site project, 2026-08-04. The run closed with six rows. Against `deferred.md`'s own
 legitimacy rule, four were malformed:
 
 | Row | `discharged by` | Verdict |

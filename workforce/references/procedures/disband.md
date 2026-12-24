@@ -93,7 +93,7 @@ file: `wf-settings-apply` the allow rules and hook registrations it added (`perm
 journal records conversions, registrations and marks, and no row in it names a created skill either.
 
 *Corrected 2026-09-14: this step removed a created artifact when `.settings-owned.json` named workforce
-as its creator. The one writer of that record, `wf-settings-apply`'s config stamp, was removed in 1abb09f.*
+as its creator. The one writer of that record, `wf-settings-apply`'s config stamp, was removed in c2508bc.*
 
 *Added 2026-08-04. Step 2 restores demoted skills and nothing enumerated created ones, so a data skill a
 run authored survived every disband — residue by the definition of the standing directive, in the

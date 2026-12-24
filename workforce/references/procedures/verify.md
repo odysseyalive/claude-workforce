@@ -104,7 +104,7 @@ absent, 2, 1, absent** (`evaluators.md` § Where a catalog resolves from).
 `wf-conform` carries `INV-CATREAD` — a governed handbook whose tier-3 self-check is grounded on a
 literal `.claude/skills/<catalog>/…` path rather than on `wf-catalog`. That path is what Step 6-F
 removes, so a project reading clean on `INV-CATALOG` can still hold a dozen handbooks that a migration
-would break: measured 2026-09-10 on `odyssey-alive`, **13 of them**. Print the count beside
+would break: measured 2026-09-10 on a business-site project, **13 of them**. Print the count beside
 `INV-CATALOG`, including a zero, and name the fix as `audit` Step 5d item 2c. The row is ADVISORY in
 `wf-conform` and stays advisory here — every org authored before 2026-09-10 carries the old form,
 because it is the form that shipped. `INV-CATREAD` counts a property of handbook files, not of a run,
@@ -265,7 +265,7 @@ and told the user `verify` re-runs it (`procedures/audit/step-7-close.md` Step 7
   from the design's. Report it against the org, not against any one handbook.
 
 **This is the SECOND of the three spawns `verify` makes. The other two write nothing, and this one
-writes only the measurement above.** The first is the throwaway ambient-policy probe in the table above — a verdict about spawning at zero attempts is a reading, not a measurement — and the third is the applied-model canary in the subsection below. *Corrected 2026-08-04: this line read "the one place `verify` spawns anything", and an executor believing it skips the probe whose absence cost an entire `odyssey-alive` run.* Spawning a canary is
+writes only the measurement above.** The first is the throwaway ambient-policy probe in the table above — a verdict about spawning at zero attempts is a reading, not a measurement — and the third is the applied-model canary in the subsection below. *Corrected 2026-08-04: this line read "the one place `verify` spawns anything", and an executor believing it skips the probe whose absence cost an entire a business-site project run.* Spawning a canary is
 observation; recording what it observed does not touch the org. The record is `wf-apply …
 --record-canary --execute`, called by `--run-canary --execute` itself; never compose the file by hand.
 On `PASS`, name `/workforce amend` as what clears the `Tier ceiling: unverified this run` marks —
@@ -593,7 +593,7 @@ by id and age; the fix is `ledger accept <id>` or a rejection, both the user's c
 ## The upstream inbox — a queued workforce defect that reached nobody
 
 **The one deferred category `deferred.md` lets survive a run is a fix in ANOTHER repository, and until
-2026-09-25 nothing on the other end read it.** MEASURED that day on `university`: seven surviving rows,
+2026-09-25 nothing on the other end read it.** MEASURED that day on a course project: seven surviving rows,
 every one a defect in this distribution, three of them carried through three or more audits — one of
 them re-verified and re-filed across 2026-08-20, 2026-09-14 and 2026-09-25 before a run gave up and did
 the work by hand. The row was correctly written, correctly classified and correctly carried; the reader

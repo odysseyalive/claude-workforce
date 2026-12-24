@@ -47,7 +47,7 @@ panel runs on the remainder. `NONE` is recorded with its denominator and the pan
 
 The run prints **`INV-PRIORART`** — siblings searched, how many carried skills, and the verdict.
 
-**Measured 2026-09-04 on `pythom-space`:** this step did not exist, and a run reached one action away
+**Measured 2026-09-04 on a shop project:** this step did not exist, and a run reached one action away
 from authoring a data skill the user had already built twice, in projects sitting beside the target.
 The user caught it in one sentence. **A product that depends on the user knowing their own inventory
 is not doing this job**, and the search costs a directory listing and a grep.
@@ -265,7 +265,7 @@ stamps `.claude/workforce/staging/agents/<name>.md`, the T1 path above, prints
 `+ stamped   <name> (staged .claude/workforce/staging/agents/<name>.md)`, and records the write in
 `.claude/workforce/stamp-ledger.jsonl`. It touches no other handbook: without `--agent` the command
 walks every registered handbook and also upgrades any PRE-FOLD stamp it finds, which is a write on a
-handbook this hire never named (odyssey-alive PL-U2, PL-U3).
+handbook this hire never named (a business-site project).
 
 `contract-stamp` hashes the normalized `## Procedure` + `## Verification`, and the field lives in the
 `ORG-RECORD` block, which is **not** part of either section — so writing it cannot change the digest it
@@ -365,7 +365,7 @@ skill by either.
 when it was written and stopped being true on 2026-08-04, when T7c was inserted and made the mark
 conditional. **The insertion moved the mark and left its definition pointing at the step it moved off**,
 and defined no row for the step it moved to — so the removal set had two readings that differ by every
-converted skill in the run.* Measured on `odyssey-alive`, three consecutive audits: **32 `T7` rows, 32
+converted skill in the run.* Measured on a business-site project, three consecutive audits: **32 `T7` rows, 32
 `.orig` files, ZERO `T7c` rows.** Read as written, the removal set was all 32 — every one of them
 reduced, still invocable, and required by directive one to keep working. Read as the run actually read
 it, the removal set was empty and the sweep it gates has never fired. **A definition whose two readings
@@ -384,7 +384,7 @@ text it could not enter the removal set at all** (`conversion-taxonomy.md` § Wh
 That file names `the generator itself | removed` and — before this was written — contained the string
 `journal` zero times. `sweep.md` § Procedure step 3 derives the removal set *from the journal, never from
 `dispositions.md` prose*, which is the right rule pointed at a table nothing was writing into. The
-result on `odyssey-alive` was `INV-SUCCESSION  sweep NOT executed — removal set is empty  NOT UPHELD`,
+result on a business-site project was `INV-SUCCESSION  sweep NOT executed — removal set is empty  NOT UPHELD`,
 run after run, with `.claude/skills/skill-builder/` on disk the whole time and `sweep.md`'s own
 reporting exemplar showing `+ skill-builder  removed (SUPERSEDED-GENERATOR)` as its worked example.
 
@@ -499,7 +499,7 @@ backward.
 
 ## The no-VCS case
 
-`apps-odyssey-alive` is a realistic target and is not a git repository. Three mechanisms substitute,
+an apps project is a realistic target and is not a git repository. Three mechanisms substitute,
 and all three are required because each covers a different failure:
 
 1. **The backup** — bulk recovery. A hard precondition: cannot be written and verified → conversion

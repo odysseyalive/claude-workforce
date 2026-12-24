@@ -13,6 +13,8 @@ classification every other claim in this project carries. An unclassified pass i
 > **No pass enters this catalog without a `defect` citation that resolves to a recorded defect —
 > a `plan/` record, a `measurements/` file, or a transaction under `plan/transactions/`.**
 
+*Those folders are the maintainer's private notes and are not in the public repository (2026-12-24).*
+
 This is the whole of what keeps the catalog from becoming doctrine. A pass with no recorded defect
 behind it is speculative guidance, and Core Principle 9c holds that guidance is a live cost paid on
 every spawn, forever. `bin/check` failed on a row whose citation did not resolve until it was retired
@@ -43,7 +45,7 @@ not a fix.*
 
 **`REPORT` is a measured verdict, never a default.** Declining to auto-apply is legitimate and often
 correct — but only with a **measured precision figure and the tree it was measured on** recorded in the
-pass's own section. "It might be wrong" is not a reason. `1 true of 2 on odyssey-alive, and the false
+pass's own section. "It might be wrong" is not a reason. `1 true of 2 on a business-site project, and the false
 one names a real file inside the playwright-mcp server` is, because someone can re-run it and disagree.
 
 A pass whose verdict is `REPORT` with no measurement is **unfinished**. `bin/check` failed on it until it
@@ -113,7 +115,7 @@ sentence is not recoverable by re-running it.
 
 **Precision 1.00, measured — not a property of the detector.** 38 of 38 rows flagged on six real
 projects were dead (2026-09-14, display mode: each path absent on disk, and each workforce row a script
-the distribution retired); the earlier figure was 3 of 3 on odyssey-alive. `wf-census` separates `DEAD`
+the distribution retired); the earlier figure was 3 of 3 on a business-site project. `wf-census` separates `DEAD`
 from `UNDECIDABLE` and only `exists is False` is taken — a bare `jq` found on `PATH` is undecidable and
 left alone. *Corrected 2026-09-14. This paragraph called 1.00 "a property of the detector rather than a
 sample", and that was false: review 2 (N1) reproduced a false positive — this pass deleted a live
@@ -167,7 +169,7 @@ kept: this pass deletes, and a question the host will not answer must not author
 `--measured-on` supplies the version where `claude` is not on PATH, the same escape hatch
 `--record-canary` carries and reconciled the same way.
 
-Measured on `apps-odyssey-alive`: **4 live collisions → 0**, all four self-declared throwaways, with
+Measured on an apps project: **4 live collisions → 0**, all four self-declared throwaways, with
 `platform-local.md` recording `TIER-LIMIT: 3` and citing those exact fixtures as its evidence.
 
 Reversal stores the **whole file** in `.settings-owned.json` § `files_removed` — a path alone could not

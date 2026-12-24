@@ -63,8 +63,8 @@ verification, never a deletion with a rationale.
 single line is `UNPLACED` or a single sacred block is still inline, and it stores the whole file in
 `.settings-owned.json` § `files_removed` before removing it.
 
-**Both real trees refused when the pass shipped** (2026-08-05): `odyssey-alive` with 70 unplaced lines
-and `apps-odyssey-alive` with 191. That was the honest state of those projects then, not a defect in the
+**Both real trees refused when the pass shipped** (2026-08-05): a business-site project with 70 unplaced lines
+and an apps project with 191. That was the honest state of those projects then, not a defect in the
 pass: their `CLAUDE.md` files still held direction that had reached no component. Both have since been
 evacuated — neither carries a `CLAUDE.md`, at the root or in `.claude/`, checked 2026-09-15. An
 evacuation is finished when the audit has relocated the lines, not when the file is gone.

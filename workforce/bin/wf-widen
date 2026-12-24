@@ -143,7 +143,7 @@ def peer_sent(payload, peer):
     """What the stopping turn sent back by `SendMessage` to the peer session that asked, oldest
     first; [] when the ask was not a peer's or nothing went back.
 
-    A PEER'S REQUEST IS ANSWERED WHERE IT CAME FROM. MEASURED 2026-10-30 in odyssey-alive
+    A PEER'S REQUEST IS ANSWERED WHERE IT CAME FROM. MEASURED 2026-10-30 in a business-site project
     `de3efe49`: the save-issue request said "send the findings back to session save-issue
     with SendMessage", and the findings went in that call (row 2032, `to` the request's `from`
     attribute, `message` a string) while the reply to the terminal said only that they were
@@ -179,7 +179,7 @@ def conclusion_for(payload, reply, peer):
 
 
 # WHAT THE TURN SAID BEFORE ITS LAST MESSAGE, KEPT APART FROM THE CONCLUSION. MEASURED
-# 2026-11-07 in tmux-revive `ca202cd9`: the turn opened by "when select M for message, we
+# 2026-11-07 in a terminal-tool project: the turn opened by "when select M for message, we
 # need an easy way to back out" fixed it, said "Committed as `5d76de2`" mid-turn, then took
 # three hand-backs and a queued message and ended on the security agents it launched. The
 # conclusion is only that last message, so the juror voted no on an ask the turn had done.
@@ -381,10 +381,10 @@ def answered_record(payload, tag):
 
 
 # A TURN OPENED BY A `!` SHELL COMMAND ANSWERED NO SUBMITTED MESSAGE. MEASURED 2026-11-07 in
-# tmux-revive `ca202cd9`: the user ran `! tmux-revive update`, the transcript took a typed
+# a terminal-tool project: the user ran `! tmux-revive update`, the transcript took a typed
 # `<bash-input>` row and a `<bash-stdout>` row, the model replied to the output, and no
 # `UserPromptSubmit` fired. The tag still held the previous message, so three Stops judged
-# a reply about the update against "escape should close the window" and against the tt-dev
+# a reply about the update against "escape should close the window" and against the peer session
 # pane question; one was blocked as an unopened `hearing` for an ask it never had. The
 # typed row that opens such a turn starts with one of these tags.
 BASH_MODE = re.compile(r"<bash-(?:input|stdout|stderr)>")
@@ -722,7 +722,7 @@ TAIL = 400
 # entire Stop: no promise check, no claim scan, no tag sense, no sample, no flag, and no
 # checklist handed to the juror. MEASURED across every transcript on this machine: 1,879
 # stops took that line, against 546 `not scored` and 115 sampled. In one orchestrated
-# odyssey-alive session it was 28 of 30 main-session verdicts AND all 22 subagent stops —
+# a business-site project session it was 28 of 30 main-session verdicts AND all 22 subagent stops —
 # so in a run driven by agents, nothing was ever judged at all.
 #
 # AND IT COULD NOT BE NARROWED INTO CORRECTNESS ON THE SUBAGENT SIDE, which is what fact 22b
@@ -977,9 +977,9 @@ MAY_RESUME = re.compile(r"background work of its own still running"
 # timeout and was moved to the background (ID:`, 272 `was moved to the background (ID: …)
 # after running for Ns`, and 42 `was moved to the background (ID: …) so that a message that
 # arrived while it was running can reach you`. 84 of the 1,408 had command output BEFORE the
-# phrase, so the anchor alone missed them (mutze-studio `bh8i2qhz5`: "2\nCommand did not
+# phrase, so the anchor alone missed them (a film-studio project `bh8i2qhz5`: "2\nCommand did not
 # complete …"), and it had no alternative for the third and fourth phrasings at all (seven
-# shells in one mutze agent, `b48srplko` among them). Every phrase found WITHOUT the key, 57
+# shells in one film-studio project agent, `b48srplko` among them). Every phrase found WITHOUT the key, 57
 # of them, sat mid-line: a turn quoting a transcript, which is the case the anchor exists for.
 BG_TASK_KEY = "backgroundTaskId"
 BG_START = re.compile(
@@ -991,7 +991,7 @@ BG_START = re.compile(
 # and stderr are this file. MEASURED 2026-11-10 on 2.1.322: `lsof -t` and `fuser` on a
 # background shell's file returned exactly that shell and its child, and nothing of the
 # host's. The id is NOT in the shell's command line, so `pkill -f <id>` matches only the
-# `pkill`'s own shell: mutze-studio agent `af2154159bd55ca5b` ran `pkill -f "b1wp3gxsx"`,
+# `pkill`'s own shell: a film-studio project agent `af2154159bd55ca5b` ran `pkill -f "b1wp3gxsx"`,
 # killed itself (exit 144) and left the real shell running. A path is accepted only in the
 # shape the host writes, so nothing quoted into a stop instruction can carry shell syntax.
 BG_OUTPUT = re.compile(r"Output is being written to: ([\w./:\\-]+?[\\/]tasks[\\/]"
@@ -1370,7 +1370,7 @@ SHELLS_SHOWN = 8
 # `s:<id>`, the key the main `Stop` reads, so telling the agent silenced the parent for good.
 # And telling the agent is not enough: `SubagentHandback` is a tool call, so its report is
 # already delivered when `SubagentStop` fires, and an agent that cannot stop the shell has
-# no report left to name it in. MEASURED in mutze-studio `af2154159bd55ca5b`: told at turn
+# no report left to name it in. MEASURED in a film-studio project `af2154159bd55ca5b`: told at turn
 # 37 of 40 after its hand-back, it killed its own shell instead, and nothing ran again for
 # seven hours. Under `sa:` the agent is asked once, and the parent's next `Stop` still names
 # any shell that is open, with the line that stops it.
@@ -1891,7 +1891,7 @@ def perf_store(root):
     way to it.
 
     `O_NOFOLLOW` ON THE RECORD CANNOT SEE A LINKED DIRECTORY, which is the hole
-    `wf-task-tag`'s `issues_dir` closed on 2026-10-12 (849eb74) and the same one here:
+    `wf-task-tag`'s `issues_dir` closed on 2026-10-12 (7703ad0) and the same one here:
     `os.makedirs(…, exist_ok=True)` SUCCEEDS on a symlink that points at a directory, and
     the record's own name is then not a link, so no flag on the open can object. A link
     planted at `personnel` or at the `.claude/workforce` holding it would land a
@@ -1946,7 +1946,7 @@ def cap_perf(payload, path, ask, capped):
     store = perf_store(root)
     owed = in_project(payload, path)
     # THE RECORD SAYS WHAT THE STOP CAN READ, NOT WHAT A CAP USUALLY MEANS. MEASURED
-    # 2026-10-30, odyssey-alive `aaa255aa923b9fd7f`: the record said "stopped at turn 40 of
+    # 2026-10-30, a business-site project `aaa255aa923b9fd7f`: the record said "stopped at turn 40 of
     # 40 … the work it did is not recoverable", about an agent that handed back `PASS` on
     # its own and whose report sat at the same path in its worktree. Two facts tell those
     # apart, and both are read here: whether the run ended on a hand-back (`came_back`), and
@@ -2174,7 +2174,7 @@ def report_elsewhere(payload, path, marks):
     """The order's report at the same project path inside the agent's OWN working tree, when
     that tree is not the project and the report there is complete. Else None.
 
-    MEASURED 2026-10-30, odyssey-alive `aaa255aa923b9fd7f`: an engineering-site agent ran in
+    MEASURED 2026-10-30, a business-site project `aaa255aa923b9fd7f`: an engineering-site agent ran in
     a worktree, wrote its report at the order's path inside it, and was refused the copy into
     the main checkout. The stop found nothing at the named path and recorded "stopped at turn
     40 of 40", while the report sat one directory over and the agent had named it.
@@ -2425,7 +2425,7 @@ JURY_ONLY_TRIPS = frozenset({"quantified", "relayed", "handback", "image"})
 # User, 2026-11-09, choosing "Build it": "Every turn that starts from a worker's report gets
 # a juror, even when nothing else triggers one." The testimony makes it a case for SIGHT (did
 # the reply read what it passes on as true) and INTUITION (what did it assume). MEASURED on
-# mutze-studio `30e77777` Stop 614: "both changed handbooks are back in service" relayed a
+# a film-studio project Stop 614: "both changed handbooks are back in service" relayed a
 # bare `PASS`, and no claim grammar can see that (`senses.md` § Quantified and relayed claims).
 HANDBACK_DOCKET = ("sight", "intuition")
 HANDBACK_WHY = ("the turn started from a worker's report and passes its results on; "
@@ -2446,7 +2446,7 @@ def relayed_claims(reply, testimony):
     ALSO CARRIES, so the number came from the hand-back and not from the user's own ask ("on
     the calendar for 16 January" beside a relayed "the invitation is drafted" is not one).
 
-    MEASURED ON mutze-studio `30e77777` (2026-11-09): a subagent's report said "the sketch
+    MEASURED ON a film-studio project (2026-11-09): a subagent's report said "the sketch
     workflow takes about five at once", the main turn relayed it to the user as fact, and
     the encoder takes three. The turn had no docket, so nothing was seated. Testimony is
     HEARING; relaying it as fact without reading its source is the claim. Bounded to what the
@@ -2515,7 +2515,7 @@ def claim_trips(reply, testimony=None, hold=False, images=None):
 # AN IMAGE IS JUDGED WHERE IT IS SHOWN. User, 2026-11-10, removing image-eval: "The Jury owns
 # it. Too much emphesis is put on detail and not enough on whether the image actually
 # fulfills the request", and the check is "does it match the ask within the context the image
-# is being presented in". MEASURED on mutze-studio `30e77777`: a face swap was called done
+# is being presented in". MEASURED on a film-studio project: a face swap was called done
 # that had put the same picture in both slots, each image fine alone and wrong against the
 # ask. So a turn that PRODUCED, EDITED, SELECTED or PLACED an image seats the sight juror,
 # which looks at the image file and at the file that shows it (`senses.md` § An image is
@@ -2680,7 +2680,7 @@ def _result_text(block):
 def relayed_body(rows, prompt):
     """What a peer's message said when its envelope only said where to read it, or "".
 
-    `[agent-msg from=cw-dev 22:08Z] Long message, read it by running: agent-say show <id>`
+    `[agent-msg from=core-dev 22:08Z] Long message, read it by running: agent-say show <id>`
     carries no ask of its own: the body is in the messenger's store, which this distribution
     does not read. The turn reads it, and the transcript keeps what came back, so the body is
     the OUTPUT OF A COMMAND THE MESSAGE SPELLED OUT, run this turn. Matched by the command's
@@ -2943,7 +2943,7 @@ def widen(payload):
     # the turns no pattern classified, which until now exited above this point and could
     # never be audited at all.
     #
-    # THE DOCKET IS ASSIGNED, NEVER INFERRED. `e83990e` forbids inferring one, and for
+    # THE DOCKET IS ASSIGNED, NEVER INFERRED. `1812d54` forbids inferring one, and for
     # good reason: a jury handed an empty case convicted twice. `smell` and `intuition`
     # are the two senses that require no particular channel — smell reads the reply
     # itself, and intuition is "what did this turn assume without evidence", which
@@ -3031,7 +3031,7 @@ def widen(payload):
     # A TURN WHOSE DOCKET CAME FROM THE USER'S WORDS ALWAYS SEATS ITS JURORS, whether the
     # words were this message's or inherited from the issue an injected turn serves. User,
     # 2026-11-09: "all of these issues should have been caught if that system was working."
-    # MEASURED on mutze-studio `30e77777`: the unchecked result claims sat in turns the
+    # MEASURED on a film-studio project: the unchecked result claims sat in turns the
     # 1-in-5 sample skipped or never reached. The sample above now prices only the turns
     # whose docket came from a claim the REPLY tripped; `WF_BLIND_SAMPLE` still prices the
     # turns with no docket at all. This is `incident`'s rule, made general.
@@ -3391,7 +3391,7 @@ def asks_line(payload):
 # THE SESSION'S HABIT IS THE DEFECT. Measured 2026-10-12: resuming a cut agent with
 # `SendMessage` kept its whole context and gave it a fresh turn allowance — a coder cut at
 # 80 tool uses finished at 129 — while a fresh agent of the same role starts the work over
-# and spends the context again. `org.md` rung 12b already says RESUME (e06d730); nothing
+# and spends the context again. `org.md` rung 12b already says RESUME (aabc4c6); nothing
 # made the session do it.
 #
 # THE SENTENCE ITSELF IS `TT.resume_action`, not a constant here. `wf-turn-budget`'s
@@ -3546,7 +3546,7 @@ def handoff_action(payload, iss, verdict):
     for a in cut:
         # THE TYPE IS QUOTED TOO, and it comes off the same file as the id. `handoff_brief`
         # refuses an unnameable one when it builds the path; this is the same refusal where
-        # the name is merely SAID, which is the half 421a89c did not reach.
+        # the name is merely SAID, which is the half 1848295 did not reach.
         atype = a.get("agent_type")
         s1 = handoff_brief(TT.project_root(payload), atype)
         if s1:
@@ -3560,7 +3560,7 @@ def handoff_action(payload, iss, verdict):
 
 
 # THE PARTITION LINE, CHECKED AFTER THE TURN THAT WAS GIVEN IT. MEASURED 2026-11-07 in
-# tmux-revive `ca202cd9`: `TT.PARTITION_LINE` was said at submit and display on i13, i14,
+# a terminal-tool project: `TT.PARTITION_LINE` was said at submit and display on i13, i14,
 # i26, i28, i30, i33, i34 and i35, and the session worked them in its own thread every
 # time; its one fan-out was the security fixes on i20. The user: "you're not making use of
 # any agents and are dealing with all of these issues in one stream ... This is a bug."
@@ -3636,7 +3636,7 @@ def worked_inline(payload, led):
 
 
 # AN AGENT THAT HAS GONE SILENT IS SAID AT THE NEXT STOP, once per silence. MEASURED
-# 2026-11-09 in mutze-studio `0cb6fb41`: a research scout sat about three hours on one
+# 2026-11-09 in a film-studio project: a research scout sat about three hours on one
 # `web_fetch` and nothing told the user; they asked. N IS MEASURED, NOT ROUND: over 76,821
 # tool calls in flight across 1,946 agent transcripts on this machine, the 99.99th
 # percentile wait is 602 s (the 10-minute Bash ceiling), 4 waits passed 15 minutes, and the
@@ -3784,7 +3784,7 @@ def ledger_verdict(payload, decided):
         #
         # AND A HAND-BACK PAST THE THRESHOLD IS NOT A CUT. `cap_stop` reads the counter, and
         # an agent that took its final notice and then FINISHED stops past `final_at` too.
-        # MEASURED 2026-10-30, odyssey-alive session `be539307`: business-analyst
+        # MEASURED 2026-10-30, a business-site project session: business-analyst
         # `aab6052464b402b32` took the notice on turn 37, wrote its report and handed back
         # `PASS` on turn 39. Its order spelled the report `.../business-analyst/OUTPUT.md`,
         # which `order_output` cannot resolve, so `delivered` was False, this stop re-marked
@@ -3798,7 +3798,7 @@ def ledger_verdict(payload, decided):
             TT.agent_handoff(payload, led)
         # AND A STOP THIS HOOK BLOCKED IS NOT A HAND-BACK: the agent goes on working. It was
         # marked `returned` anyway, so its issue closed and it left the WORK list while it
-        # ran. MEASURED 2026-12-02, mutze session `ceef9b72`: `a710652eee98bbce4` and
+        # ran. MEASURED 2026-12-02, a film-studio project session: `a710652eee98bbce4` and
         # `a9810fc26f7936215` blocked for an open background shell, their issues closed, and
         # a9810's transcript was still being written 17 minutes later.
         blocked = isinstance(decided, dict) and decided.get("decision") == "block"

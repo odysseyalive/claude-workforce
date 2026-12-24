@@ -282,7 +282,7 @@ DERIVED, not chosen: `172 × 113 = 19,436 B`**, the measured ceiling at the meas
 stated here and once in `wf-conform` (`MEASURED_BYTES_PER_LINE`), and `bin/check` asserted the two
 agree until it was retired on 2026-10-14 (nothing asserts it now), because a constant restated in a second file is the drift Core Principle 9a exists for.
 
-MEASURED 2026-09-10 on the live `apps-odyssey-alive` org: **all five of its IC handbooks sit at
+MEASURED 2026-09-10 on the live apps project org: **all five of its IC handbooks sit at
 169–172 lines — right at the ceiling — while ranging from 30,156 B to 95,832 B.** The largest passes
 `body_lines <= 172` at 172 lines and 557 bytes per line, carrying one line of 14,540 characters; it
 is 4.9× the byte weight of the artifact the ceiling was measured on, and every byte of it is injected
@@ -328,9 +328,9 @@ fixed paragraphs and its `Skill(records-code-map)` line, the tool-not-held and c
 `## Reporting` paragraphs — are listed in its `MANDATED_CLAUSES`, each capped at
 the lines it spans in the IC template, and left out of the count the ceiling compares. A clause made
 mandatory later joins that list in the same change that adds it to the template and to Step 5d.
-*Measured 2026-10-10 on nsayka-wawa: twelve ICs at or under 172 lines went to 184–187 when Step 5d
+*Measured 2026-10-10 on a games-site project: twelve ICs at or under 172 lines went to 184–187 when Step 5d
 inserted only these clauses, and a split of text no author wrote was ordered. The 1.89 pair joined
-the list late, and that cost the same thing again: measured 2026-11-21 on amishwbf.com,
+the list late, and that cost the same thing again: measured 2026-11-21 on a client website,
 `interworx-auditor` read 174 against 172 with those six template lines counted as authored.*
 
 **A recorded floor is measured on the authored body.** A floor is a statement about what an author
@@ -338,7 +338,7 @@ can still relocate, so nothing an author did not write may move it: `wf-stamp --
 handbook less its frontmatter, every `ORG-*` line and the mandated clauses, with basis `authored`.
 A row without that basis was recorded on the whole file and is still compared as the whole file, so
 an old row is never silently loosened; re-recording it moves it to the authored basis. *Measured
-2026-10-07 on odyssey-alive: seven whole-file floors were voided by a restamp alone, +69 B on the
+2026-10-07 on a business-site project: seven whole-file floors were voided by a restamp alone, +69 B on the
 ORG-RECORD line and no content change.*
 
 **172 IS NOT REACHABLE FOR EVERY IC EITHER, AND THE ADVISORY NO LONGER PRETENDS IT IS.** MEASURED
@@ -383,13 +383,13 @@ floor**, and what the row does depends on how far above it the handbook sits:
 **1.75 is the margin, and this is the only place it is written** (`wf-conform` carries it as
 `NEAR_FLOOR_RATIO`, and nothing keeps the two in agreement). The computed floor is a lower bound: it
 takes every relocatable section to its residue, and a real relocation pass keeps some binding prose
-there. *MEASURED 2026-12-21 across five hosts (hither-lands, tmux-revive, apps-odyssey-alive,
-amishwbf.com, odyssey-alive): every IC whose relocation pass stopped at a recorded floor sits 1.12 to
+there. *MEASURED 2026-12-21 across five hosts (a tileset project, a terminal-tool project, an apps project,
+a client website, a business-site project): every IC whose relocation pass stopped at a recorded floor sits 1.12 to
 1.70 times its computed floor, and the 297-line `nc-audit` handbook above sits 1.57 times its 189.
 Under 1.75 a handbook cannot be told from one already relocated, so ordering it risks the order no
 one can follow; above 1.75 no relocated handbook has been measured. On the same day 42 ICs on
-mutze-studio (33) and amishwbf.com (9) were observed with nothing ordered because their floor was over
-172: 25,775 lines against 12,717 reachable, mutze-studio's `accountant.md` at 657 against 313. Under
+a film-studio project (33) and a client website (9) were observed with nothing ordered because their floor was over
+172: 25,775 lines against 12,717 reachable, a film-studio project's `accountant.md` at 657 against 313. Under
 the margin 5 of them stay observed.* A wrong order costs one relocation pass and a recorded floor; a
 wrong exemption leaves every spawn paying for the excess, so the margin sits just above the highest
 measurement rather than far above it.
@@ -437,7 +437,7 @@ stays at or under both numbers and the evidence file is on disk, the length row 
 (`IC handbook length at its MEASURED FLOOR`) and orders nothing. The moment the handbook grows past
 either number, or the evidence is gone, the floor stops counting and the split is ordered again, with
 the reason in the row. A Lead is refused: its length is already observed, never ordered. *Added
-2026-09-16 (apps-odyssey-alive DEF-Q-23): five IC handbooks at 24,132 to 34,658 B, each relocated to a
+2026-09-16 (an apps project): five IC handbooks at 24,132 to 34,658 B, each relocated to a
 measured floor in `audit-20260914T065649Z`, were ordered to split again by the next audit.*
 
 ### Description bytes — reported, never capped

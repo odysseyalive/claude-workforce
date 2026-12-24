@@ -2,7 +2,7 @@
 
 `origin:` has five roles and only one is a paired span. Counting openers against
 closers reports the other four as orphan openers and sweep hazards; on
-odyssey-alive that was **four of five reported hazards**, every one of them
+a business-site project that was **four of five reported hazards**, every one of them
 unclosed by design.
 
 ## Hand count — one instance of each role

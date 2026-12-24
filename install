@@ -531,10 +531,10 @@ kept_slot_due() {
 # THE BUNDLE GUARD. An `agent` row writes `<agents>/<name>.md` whoever wrote it before, and
 # records it as this installer's, so when a release drops that agent the prune would remove
 # a registration some OTHER skill on the same scope still needs. Found 2026-11-10 while
-# removing image-eval (50f20ec): a project bundling its own `agents/image-validator/AGENT.md`
+# removing image-eval (ba6d40d): a project bundling its own `agents/image-validator/AGENT.md`
 # has that registration overwritten by the shipped one and recorded, so the release that
 # drops the agent prunes it. `character-scanner` is the same path: claude-enforcer's text-eval
-# bundles one, and so do projects carrying their own copy (hither-lands, odyssey-alive). So a recorded `<agents>/<name>.md` is KEPT, never pruned, while any skill
+# bundles one, and so do projects carrying their own copy (a tileset project, a business-site project). So a recorded `<agents>/<name>.md` is KEPT, never pruned, while any skill
 # under this scope's skills root still bundles `agents/<name>/AGENT.md`.
 #
 # A DEFINITION THIS RUN IS ABOUT TO PRUNE IS NOT A BUNDLE. Rule 2 walks the record in the
@@ -564,7 +564,7 @@ still_bundled() {
 # A RECORDED PATH IS DELETED ONLY INSIDE THE ROOT BEING INSTALLED. Rule 2 deleted every
 # recorded path this run did not write, wherever it pointed. MEASURED 2026-11-25: a config
 # root made by copying ~/.claude carried a record of 42 ~/.claude paths, and one `update`
-# under CLAUDE_CONFIG_DIR=~/.claude-brooke pruned 12 sibling skills and 2 agent
+# under CLAUDE_CONFIG_DIR=~/.claude-a second account pruned 12 sibling skills and 2 agent
 # registrations out of ~/.claude, a different account. A record is evidence of what a run
 # wrote, never of WHERE this run may delete.
 #
@@ -581,7 +581,7 @@ physical_path() {
 
 # True when a physical path lies in this scope's skills root, agents dir or output-styles
 # dir, each resolved the same way. A slash boundary, because `.claude` is a prefix of
-# `.claude-brooke`. A root that does not exist holds nothing, so it matches nothing.
+# `.claude-second`. A root that does not exist holds nothing, so it matches nothing.
 in_prune_scope() {
     for _ips_root in "$_real_skills_root" "$_real_agents_dir" "$_real_styles_dir"; do
         [ -n "$_ips_root" ] || continue
@@ -1068,7 +1068,7 @@ install_to_scope() {
         fi
 
         # A SIBLING NEVER OVERWRITES A SKILL THIS INSTALLER DID NOT WRITE, and the
-        # reason is measured rather than theoretical. `odyssey-alive/.claude/skills/
+        # reason is measured rather than theoretical. A business-site project's `.claude/skills/
         # text-eval/SKILL.md` carries an `origin: user | immutable: true` block of the
         # user's own directives, and `image-eval` carries project voice rules. At
         # project scope the shipped `text-eval` resolves to that exact path, so an

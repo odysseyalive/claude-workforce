@@ -146,7 +146,7 @@ def ANCHORED(rx):
     # A leading LINE-COMMENT PREFIX still counts as line start. Markers live in
     # shell and PowerShell files as `# <!-- origin: ... -->`, which is the only way
     # to carry one there — and requiring the comment to begin the line missed every
-    # such span. apps-odyssey-alive keeps user directives in exactly that shape
+    # such span. an apps project keeps user directives in exactly that shape
     # inside `hooks/*.sh`. An inline mention is still excluded: it is not at line
     # start with or without a prefix.
     return re.compile(r"^[ \t]*(?:[#;]|//|--)?[ \t]*" + rx.pattern, re.M)
@@ -221,7 +221,7 @@ def embedded_quotes(body):
 # `origin:` HAS FIVE ROLES AND ONLY ONE IS A PAIRED SPAN
 #
 # Counting openers against closers reports every other role as an orphan opener
-# and a sweep hazard. Measured on odyssey-alive: four of five reported hazards
+# and a sweep hazard. Measured on a business-site project: four of five reported hazards
 # close nothing and are unclosed BY DESIGN, and "repairing" one is the damage —
 # `text-eval/references/ai-patterns.md:64` is an append point whose own next line
 # reads "Nothing above this marker was read, moved, or modified", so a closer
@@ -1226,7 +1226,9 @@ def report(c):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    target = args[0] if args else os.path.expanduser("~/lab/odyssey-alive")
+    if not args:
+        sys.exit("usage: bin/baseline <project> [--json]")
+    target = args[0]
     c = census(target)
     if "--json" in sys.argv:
         print(json.dumps(c, indent=2, sort_keys=True))

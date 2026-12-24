@@ -279,9 +279,9 @@ def materialise_links(src, dest):
 
     Returns `[(relpath, target)]` for each one replaced.
 
-    MEASURED on the first corpus run ever taken. `university` registers two employees as
+    MEASURED on the first corpus run ever taken. a course project registers two employees as
     symlinks into a SIBLING project — `.claude/agents/comms-drafter.md ->
-    ../../pythom-space/.claude/agents/comms-drafter.md`. Copied as links, they dangle in the
+    ../../another-project/.claude/agents/comms-drafter.md`. Copied as links, they dangle in the
     snapshot, and `wf-census`, `wf-context` and `wf-conform` all exited 2 with `unreadable …
     FileNotFoundError`. That is a snapshot artefact, not a finding: on the real tree the file
     is there and every one of them exits 0. A corpus that reproduces a DIFFERENT tree
@@ -291,7 +291,7 @@ def materialise_links(src, dest):
     only when its target resolves inside the project root and outside `.claude/`. A link that
     stays inside `.claude/` is left alone — its relative path resolves in the copy exactly as
     it did in the original. And a link that ESCAPES the project root is left alone too:
-    `university` carries `.claude/workforce/negatives/ops-lead-escape-link -> /etc/hostname`,
+    a course project carries `.claude/workforce/negatives/ops-lead-escape-link -> /etc/hostname`,
     a negative fixture whose whole subject is a link that points out of the tree. Resolving
     that one would turn the fixture into an ordinary file and silence the assertion it
     exists for.
@@ -412,7 +412,7 @@ def build_install():
     themselves. MEASURED while wiring this into `bin/check`, which ran with a temp `HOME`:
     `wf-census` counted the operator's own `~/.claude/agents/` and printed `image-validator: 2
     in-skill copies` that a temp-HOME run did not, and `wf-context` charged `3,853 B
-    /home/francis/lab/CLAUDE.md` — a file in the directory ABOVE this repository, belonging to
+    ~/lab/CLAUDE.md` — a file in the directory ABOVE this repository, belonging to
     no project here. A golden that moves when the developer edits an unrelated file is not a
     golden. So every case runs under `HOME=<sandbox>/home`, whose only content is the install,
     and the throwaway copy lives inside it so the inherited-CLAUDE.md chain a spawn would pay

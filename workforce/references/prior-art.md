@@ -5,7 +5,7 @@
 The step that runs **before** `hire` decides anything. Its question is not "who should do this work"
 but "has the user already built this, somewhere I can see?"
 
-**Measured 2026-09-04, `pythom-space`.** An ask arrived through `/org` rung 10(b) — persist what a
+**Measured 2026-09-04, a shop project.** An ask arrived through `/org` rung 10(b) — persist what a
 working session discovers, so a later session can read it back. `hire` was one step from authoring a
 new data skill: a fresh directory tree, a schema derived from the ask, a citation rule invented on the
 spot. The user interrupted with one sentence naming two of their own projects. Both already carried
@@ -35,7 +35,7 @@ re-invented has not been preserved; it has been forked without anyone deciding t
 **Mechanically, and never by invention** (Core Principle 5).
 
 1. **The workspace root** is the parent of the project directory. A project at
-   `~/lab/pythom-space` gives a workspace root of `~/lab`, and its siblings are the other
+   `~/lab/my-project` gives a workspace root of `~/lab`, and its siblings are the other
    directories in it. This is a heuristic and it is stated as one: a project that is not in a
    workspace of sibling projects yields an empty set, which is a legitimate result.
 2. **Additional roots** may be named in `org-config.md` § Prior-art roots. Absent that section, only
@@ -75,7 +75,7 @@ the distinction this whole file exists to preserve.
 The run prints **`INV-PRIORART`**:
 
 ```
-INV-PRIORART  siblings 7 · with-skills 5 · match PORT awareness-ledger (apps-odyssey-alive)
+INV-PRIORART  siblings 7 · with-skills 5 · match PORT awareness-ledger (an apps project)
 INV-PRIORART  siblings 7 · with-skills 5 · match NONE
 ```
 

@@ -109,14 +109,14 @@ CATALOGS = {
                  "additions": "additions.md", "additions_anchor": "text-additions-version"},
     "security": {"skills": ("security-evaluator",), "anchor": "security-ref-version",
                  "additions": None,            "additions_anchor": None},
-    # `design-eval` is a third spelling of the same concern, measured on `apps-odyssey-alive`
+    # `design-eval` is a third spelling of the same concern, measured on an apps project
     # 2026-09-10. It is listed because a catalog nobody can NAME is a catalog nobody can
     # resolve, and the alternative is a copy that drifts under a synonym.
     # THE UI SLOT IS `rendered-checks.md`, and it always was workforce's authored half: its own
     # header calls it "the seed contribution", the entries the carried catalog did not cover. It
     # was listed as None, so the report never said the ui corpus has two provenances and a
     # project anchor recording `additions-seeded: tag=design` read against no slot. DEF-Q-12,
-    # reported 2026-09-11 from apps-odyssey-alive. Named in place rather than renamed, because
+    # reported 2026-09-11 from an apps project. Named in place rather than renamed, because
     # handbooks cite `rendered-checks.md` by name.
     "ui":       {"skills": ("ui-design", "design-eval"), "anchor": "ui-design-ref-version",
                  "additions": "rendered-checks.md", "additions_anchor": "ui-additions-version"},
@@ -287,7 +287,7 @@ def install_dir(root, kind):
     # before it was added. `install_candidates` lists the project skills root FIRST — it has
     # to, so a project-scope install is never answered from `$HOME` — and a project's own
     # hand-authored `text-eval` sits at exactly the path a shipped one would. Without the
-    # ownership test `install_dir` returned the project's own copy, so on `odyssey-alive`
+    # ownership test `install_dir` returned the project's own copy, so on a business-site project
     # `shipped_agents` read the project's agents as the shipped set, concluded the shipped
     # evaluator provided `prose-evaluator` and `structure-checker`, and removed both — two
     # agents carrying the project's voice rules that ship nowhere. The copy was also
@@ -376,7 +376,7 @@ def corpus_bearing(d):
     THE MIGRATION EMPTIES A COPY AND LEAVES THE DIRECTORY STANDING — by design, because the
     house rules, handbooks and hooks live in it (§ Migration, "The skill directory is never
     removed"). So `os.path.isdir` is not the question. It was, until 2026-09-10, and the
-    consequence was measured on a copy of odyssey-alive's `security-evaluator`: before
+    consequence was measured on a copy of a business-site project's `security-evaluator`: before
     migration `project v1 · 6 files · 573 lines`, after it `project v1 · 2 files · 142
     lines`, still answering `project`, with the taxonomy gone and the install never
     consulted. `--grep SSRF` then returned ONE hit — the `description:` line of `SKILL.md` —
@@ -431,7 +431,7 @@ def project_skill_dir(root, kind):
     copy, which is why `project_dir` requires `corpus_bearing`; retirement must not SKIP
     one, which is why this does not.
 
-    MEASURED 2026-09-10 on a copy of `odyssey-alive`: `code-evaluator` and
+    MEASURED 2026-09-10 on a copy of a business-site project: `code-evaluator` and
     `security-evaluator` had already had their corpus migrated away by an earlier design,
     so `corpus_bearing` was false, `project_dir` returned None, and `--migrate` reported
     `no-copy — nothing to migrate` while a stale `SKILL.md`, a `scripts/lint-delta.sh` and
@@ -486,7 +486,7 @@ def project_anchors(root, kind):
     `--migrate` leaves `CATALOG-ANCHOR.md` standing on purpose: it holds the supersession
     register, the `origin: user` spans lifted out of the copy, and the project's own catalog
     amendments. The resolver then answered every read from the install alone, so none of it
-    was reachable. MEASURED 2026-09-14 on apps-odyssey-alive (DEF-Q-12): a `--kind ui --grep`
+    was reachable. MEASURED 2026-09-14 on an apps project: a `--kind ui --grep`
     for the anchor's own `Project catalog amendments` heading exited 1 while the heading sat at
     `.claude/skills/design-eval/CATALOG-ANCHOR.md`. Every project rule ID was invisible to
     every read that resolves one, which is the only read tier-3 is told to make.
@@ -606,7 +606,7 @@ def norm(text):
     # writes (`wf-seed._REGION_END`). This pattern demanded `<!-- /WF-ADDITIONS:… -->`, a
     # spelling nothing has ever emitted, so the region was never stripped and the ONE file
     # per catalog that wf-seed seeds could never normalise equal. Measured 2026-09-10 on
-    # odyssey-alive's `mistake-taxonomy.md`: 24940 normed bytes against the install's 9606,
+    # a business-site project's `mistake-taxonomy.md`: 24940 normed bytes against the install's 9606,
     # classified `STAYS (differs)`; with this grammar the two are byte-identical. Both
     # spellings are accepted, because a tree seeded by some earlier hand-mirror may carry
     # either and a stripper that is wrong in one direction is how this defect started.
@@ -627,7 +627,7 @@ def install_index(root, kind):
     migrate. Removability was keyed on basename equality, so a copy holding a byte-identical
     duplicate of the shipped corpus under a different filename was unremovable FOREVER — no
     content it could ever hold would lift it, because the comparison never ran. MEASURED
-    2026-09-10 on `odyssey-alive`: the install ships `text/text-tells.md`,
+    2026-09-10 on a business-site project: the install ships `text/text-tells.md`,
     `image/image-tells.md` and `ui/ui-checks.md`; the copies hold `references/ai-patterns.md`,
     `references/watercolor.md`, `references/design-quality-catalog.md` and eighteen more.
     **Zero basename overlap across three kinds**, so `--migrate` answered `keep-all — no file
@@ -757,7 +757,7 @@ def resolve(root, kind):
     changed its evaluations silently. It is the WRONG order now that the skills themselves
     ship. The user directive of 2026-09-10 states the requirement — *"the audit of a project
     removes the old ones of the project so that the one in the user space is the one that's
-    being used ... No exceptions"* — and project-first inverted it: on `odyssey-alive` three
+    being used ... No exceptions"* — and project-first inverted it: on a business-site project three
     of five kinds answered from a stale local copy while the install carried the current
     corpus, and `update` could never change that.
 
@@ -826,14 +826,14 @@ def grep_sources(root, kind, info):
 
     THE THIRD LAYER WAS UNREACHABLE, and it is the one a retirement creates. `--migrate`
     keeps every project file a live reader cites, and those files can hold catalog rows the
-    install has never shipped: MEASURED 2026-09-25 on a copy of `university`, with the
+    install has never shipped: MEASURED 2026-09-25 on a copy of a course project, with the
     migration and the house-rules refresh both executed, `--kind image --grep 'Consistent
     edge quality'` answered `no match` while the row sat at
     `.claude/skills/image-eval/references/watercolor.md:16` — a file the migration had
     listed `STAYS … cited by` five readers. The row is not lifted into `CATALOG-ANCHOR.md`
     (only rows of a file that GOES are), and the resolver read the install plus the anchor
     and nothing else, so for three consecutive audits the project's own grader was told its
-    rule did not exist. That is deferred row 3 of `university`'s queue.
+    rule did not exist. That is deferred row 3 of a course project's queue.
 
     A file is listed ONCE, by realpath, so a project answering from its own copy does not
     appear under two layers, and a symlinked anchor does not double a hit.
@@ -841,7 +841,7 @@ def grep_sources(root, kind, info):
     `.md` ONLY on the copy layer, which is the same rule the install side already follows
     (`catalog_files`): a retirement keeps `hooks/` and `scripts/` as capability and those are
     programs, not catalog — grepping them would answer a catalog question with a shell
-    script. A kept `agents/<name>/AGENT.md` IS read, and deliberately: `university`'s row 2
+    script. A kept `agents/<name>/AGENT.md` IS read, and deliberately: a course project's row 2
     names `Line X:` as a format its grader reads literally, and that string lives in exactly
     such a file.
     """
@@ -932,7 +932,7 @@ HOUSE_ATTR_RX = re.compile(r"\b([A-Za-z][A-Za-z-]*):\s*([^|>]*?)\s*(?=\||-->|$)"
 # THE REGION'S UNMARKED PREDECESSOR. Before this producer existed, audits wrote the house
 # rules into the anchor BY HAND as a plain section headed exactly
 # `## House rules — refreshed by `/workforce audit`, run `<run>` (<date>)` — every one of
-# apps-odyssey-alive's five anchors carried one (run `audit-20260906T040806Z`, then
+# an apps project's five anchors carried one (run `audit-20260906T040806Z`, then
 # `audit-20260911T152332Z`). No marker, so `HOUSE_RX` never saw it: 1.81.0 appended a
 # second, marked region beside it, and on `image-eval` the old section's register held the
 # two real rows (the 2026-07-22 palette inversion and watercolour replacement) while the
@@ -949,7 +949,7 @@ HOUSE_ATTR_RX = re.compile(r"\b([A-Za-z][A-Za-z-]*):\s*([^|>]*?)\s*(?=\||-->|$)"
 # `<!-- WF-HOUSERULES:<skill> START … -->` … `<!-- WF-HOUSERULES:<skill> END -->` (no
 # hyphen in HOUSERULES, a skill suffix), headed `## House rules — the register and the
 # precedence clause`; on one anchor the same heading stands with no markers at all. All
-# five of odyssey-alive's anchors carried one of these AND the current region below it,
+# five of a business-site project's anchors carried one of these AND the current region below it,
 # and every one read `current`, so an evaluator read two house-rules texts. The marked
 # form is bounded by its own START/END pair with the same skill name on both; the
 # unmarked heading is bounded exactly as the first shape is. Matched left to right in one
@@ -1255,7 +1255,7 @@ def retire_seed_pin(proj, kind):
     WHY THE MIGRATION HAS TO WRITE THIS AT ALL. `wf-seed` decides whether to append its
     additions region, and its only test for "this copy is retired" was an empty directory.
     Since the retirement keeps every project file a live reader cites, a retired copy is
-    rarely empty: MEASURED 2026-09-25 on a copy of `university`, retiring `text` removes the
+    rarely empty: MEASURED 2026-09-25 on a copy of a course project, retiring `text` removes the
     one file the pin names, `references/text-tells.md`, and leaves fifteen cited files. The
     next audit's `wf-seed` then resolved the pin to the next candidate that still existed,
     `references/ai-patterns.md`, and seeded workforce's additions back into the copy that had
@@ -1363,7 +1363,7 @@ def project_only_rows(root, kind, proj, rels):
     does not, which are the ones a live grader can still be grading on.
 
     THE DELTA OF A MODIFIED SHIPPED FILE IS PROJECT CONTENT, and until now it went to
-    `retired/` with nothing live holding it. MEASURED 2026-09-25 on `university`: a project
+    `retired/` with nothing live holding it. MEASURED 2026-09-25 on a course project: a project
     grader cited *"Productive tangent — minimum/absent"* from `text-eval`'s copy and
     *"Consistent edge quality"* from `image-eval`'s `watercolor.md`; neither row is in any
     shipped catalog, and after the migration `wf-catalog --grep` for either answered `no
@@ -1451,7 +1451,7 @@ def house_state(root, kind):
     # AN EVALUATOR THE INSTALL ANSWERS FOR HAS A HOUSE-RULES FILE TO WRITE. Its anchor goes
     # where `--migrate` leaves one, `.claude/skills/<name>/CATALOG-ANCHOR.md` beside no
     # corpus, and `house_write` already creates it. Until 2026-10-18 a kind with no
-    # project directory was `no-evaluator` whatever resolved it, so mutze-studio — all five
+    # project directory was `no-evaluator` whatever resolved it, so a film-studio project — all five
     # answering from the install — read UNREFRESHED five times, each telling the user to
     # install evaluators already installed.
     if not dirs and install_dir(root, kind):
@@ -1702,7 +1702,7 @@ def shipped_agents(root, kind):
     gate states for conversions, and a retirement is subject to it for the same reason: at
     every instant the capability is reachable by one path or two, never zero.
 
-    MEASURED 2026-09-10 on `odyssey-alive`: six bundled agents across the five copies. Four
+    MEASURED 2026-09-10 on a business-site project: six bundled agents across the five copies. Four
     are project-neutral and now ship (`character-scanner`, `image-validator`,
     `code-design-advisor`, `deadcode-gardener`); `prose-evaluator` and `structure-checker`
     carry the project's own voice rules, ship nowhere, and are kept. (`image-validator`
@@ -1807,7 +1807,7 @@ def classify(root, kind):
     that the one in the user space is the one that's being used ... No exceptions."* Every
     earlier design here was a per-file identity proof — first headings-and-rows, then
     byte-identity by basename, then byte-identity by content — and each one was a reason a
-    copy could survive forever. MEASURED on `odyssey-alive`, 2026-09-10: identity by basename
+    copy could survive forever. MEASURED on a business-site project, 2026-09-10: identity by basename
     left three of five kinds at `keep-all` with zero basename overlap between the shipped
     corpus and the copy, so no content either side could ever hold would have changed the
     verdict. A proof that cannot fire is not a safeguard.
@@ -2051,7 +2051,7 @@ def cited_project_files(root, kind, proj, rels, keep_rel):
 
     RETIRING A FILE SOMETHING STILL READS IS A BREAK WITH NO MAKE. The copy goes because the
     install ships the same capability — true of the corpus, false of a file the install ships no
-    counterpart for. MEASURED 2026-09-11 on apps-odyssey-alive (DEF-Q-13 b): `graphic-system.md`
+    counterpart for. MEASURED 2026-09-11 on an apps project: `graphic-system.md`
     and `palette.md`, read by three handbooks, `/image` and `odyssey-apps`, and five text-eval
     files read by the four staying text agents, `edit-validator` and `copy-truth`, were all
     listed `retire` with nothing protecting them. The audit moved seven files and repointed 32
@@ -2069,7 +2069,7 @@ def cited_project_files(root, kind, proj, rels, keep_rel):
     § tier-3, healed by audit Step 5d 2c — so a citation of it is repointed, not protected, and
     that half is unchanged. A file carrying a shipped NAME and different CONTENT is not that
     file: its delta is the project's own, and excluding it here meant a cited one was removed
-    anyway. MEASURED 2026-09-25 on `university`: `human-markers.md` and `text-tells.md` both
+    anyway. MEASURED 2026-09-25 on a course project: `human-markers.md` and `text-tells.md` both
     differ from the install by `cmp` and are read by `text-eval/SKILL.md:69,71`,
     `finishing-chain.md:63,69` and `CATALOG-ANCHOR.md:1` — all listed `retire`, their delta
     bound for `retired/` with no live reader left. A modified file is protected exactly as a
@@ -2309,7 +2309,7 @@ def _install_spelled(cmd, start):
 # stopped calling in i2 round 7, R184, when it began reading the class itself).
 # THE REFUSAL IS KEYED ON WHAT GOES, NOT ON WHERE A PATH POINTS. It was keyed on the kind: any
 # registration whose command contained `skills/<evaluator>/` refused the whole retirement.
-# MEASURED 2026-09-11 on apps-odyssey-alive (DEF-Q-13 a): `code-evaluator`'s three enforce
+# MEASURED 2026-09-11 on an apps project: `code-evaluator`'s three enforce
 # hooks were all in the STAYS set — `hooks/` files the install does not ship are kept — and
 # the retirement was refused anyway, so the audit moved the hooks out by hand to get a
 # migration the refusal existed to protect. A registration whose file stays is not broken by
@@ -2708,7 +2708,7 @@ def retired_state(root, kind):
     A PROJECT WHOSE COPY WENT TO THE INSTALL WAS STRANDED BY THE KIND'S REMOVAL. Step 6-F
     archived the copy's corpus into `.claude/workforce/retired/<skill>-<stamp>/` because the
     install shipped it; 1.88.0 then stopped shipping it, so the corpus was in neither place a
-    reader looks. MEASURED on amishwbf.com (W3, 2026-11-21): `image-eval` held only its
+    reader looks. MEASURED on a client website (2026-11-21): `image-eval` held only its
     `CATALOG-ANCHOR.md`, the archive held `references/image-tells.md`, and two handbooks read
     `wf-catalog --kind image`, which exits 2."""
     skill = RETIRED_SKILLS[kind]

@@ -10,13 +10,13 @@ strictness: standard
 
 The style for a shareable page that IS a program rather than a page about one. Requested
 2026-12-15 (issue i1, relayed from the slp-pad session) for a demo of a "Lead Pad" app, and built
-up from Francis's reviews of the demos made with it (issues i4 to i8). In his words, these are
+up from the user's reviews of the demos made with it (issues i4 to i8). In his words, these are
 "the basic building blocks of this skill". Every demo is built on all ten, and each block's check
 sits beside it. Step 5 runs every check.
 
 ## The building blocks
 
-**0. The principle.** In Francis's words, "this artifact should be a working demo of the
+**0. The principle.** In the user's words, "this artifact should be a working demo of the
 interface. It should look and function exactly like the proposed app." It must look, operate and
 feel like the app people will be using. Every block below follows from it.
 *Check:* click through every screen as its user would: if anything you click does nothing, or a
@@ -51,7 +51,7 @@ a toolbar or tab the real app would have, block 4 is broken.
 
 **5. Presentation header and view switch.** "There needs to be a feature in the header to present
 the app to utilize the full width of the page, and a mobile select to present the app on a mobile
-device." Of the presentation header and its Demo dropdown, Francis said: "I like the header, I like
+device." Of the presentation header and its Demo dropdown, the user said: "I like the header, I like
 the dropdown explanation where you can also toggle the color scheme and phone / desktop view. That
 can stay where it is." The presentation header runs across the top of the page and holds only the
 app's identity and the Demo control, in the warn colour so nobody takes it for a feature. The Demo
@@ -61,7 +61,7 @@ loading, error) and Reset. On a real phone Show as is hidden.
 fill the page under the presentation header again, or the Demo control lacks Show as, Colour
 scheme, the data states or Reset, block 5 is broken.
 
-**6. The header is page chrome.** In Francis's words, "the header is not a functional part of the
+**6. The header is page chrome.** In the user's words, "the header is not a functional part of the
 app and shouldn't be displayed as such. The header should stay in the header, not associated with
 the app controls."
 The presentation header (the app's identity and the Demo control) is page chrome, never app

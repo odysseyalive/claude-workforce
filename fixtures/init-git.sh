@@ -2,7 +2,7 @@
 # Recreate f6's git history. IDEMPOTENT: re-running leaves the tree byte-identical.
 #
 # f6 exists to exercise evidence rank 4 — "git history, where present" — which no
-# real target has ever provided (apps-odyssey-alive is not a repository at all).
+# real target has ever provided (an apps project is not a repository at all).
 # The history CANNOT be committed: a nested .git is recorded as mode 160000 and its
 # contents do not survive a clone, so the fixture would arrive empty on every
 # checkout but the one that made it.

@@ -225,7 +225,7 @@ Mark one closed with the release that closed it — `wf-upstream --resolve <id> 
 closes when that project re-runs its own reproduction and watches it pass (`references/deferred.md`).
 `--resolve` records a claim for the next audit of that project to TEST.
 
-*Added 2026-09-25. MEASURED on `university`: seven surviving deferred rows, all of them workforce's own
+*Added 2026-09-25. MEASURED on a course project: seven surviving deferred rows, all of them workforce's own
 defects, three carried through three or more audits — and the queue's own closing mechanism was "a
 person noticing the paragraph and opening a session by hand", which `deferred.md` names as a rule with a
 reader and no producer. This is the reader.*

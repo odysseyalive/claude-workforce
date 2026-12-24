@@ -630,11 +630,11 @@ Written by `wf-timezone` (`timezone` skill), which is the only shipped writer of
 
 **Measured 2026-10-29 on Claude Code 2.1.312** (`~/.claude/sessions/*.json` `version`), Linux, two
 interactive main sessions on this host. The asks-checklist display (`wf-turn-budget`
-`checklist_shown`, a2640cb) returned `{"systemMessage": "WORK LIST …"}` on the session's write of its
+`checklist_shown`, 9f7453d) returned `{"systemMessage": "WORK LIST …"}` on the session's write of its
 list, and in both sessions the transcript recorded it as an `attachment` row of type
 `hook_system_message`, `hookEvent: "PostToolUse"`, while the person at the terminal saw nothing:
 
-- mutze-studio `29c3e592` (`~/.claude/projects/<mutze-studio project dir>/29c3e592-2018-49dc-9f6f-88508017d8ff.jsonl`):
+- a film-studio project (one session transcript under `~/.claude/projects/`):
   rows 580 and 621, `"WORK LIST  i7  Verify workforce 1.82.0"`, at `2026-10-30T04:02:25Z` and
   `04:04:13Z`. That session's producer reported seeing neither.
 - claude-workforce `e1d85496` (`~/.claude/projects/<claude-workforce project dir>/e1d85496-1e8e-4ee4-98fb-db7712c66243.jsonl`):
@@ -794,9 +794,11 @@ hesitate to run is an update path that does not mitigate anything.
 1. **Measure first.** Write a canary that reports what it *observes*, never what it expects. Instruct
    it explicitly: "report only what you actually observe; never infer from documentation."
 2. Record the evidence file path and the harness version alongside the fact. **Evidence goes in the
-   repository's `measurements/` directory, never only in `.claude/workforce/`** — the latter is
-   `.gitignore`d project state, so citing it alone leaves a clone unable to check a single measurement
-   the system rests on. Raw canary output may stay host-local; the file that ships the citation must not.
+   maintainer's `measurements/` directory, never only in `.claude/workforce/`**, which is project state
+   and gets pruned. `measurements/` is private and `.gitignore`d since 2026-12-24, because raw output
+   describes real projects and this repository is public. A clone cannot open the file, so the fact
+   states its own result here: what was run, on which version, and what was observed, with no project,
+   session or person named.
 3. Move a row from DOCUMENTED to MEASURED only when a canary covered it **on the host in question**.
 4. When a measurement contradicts documentation, **the measurement wins** — and the contradiction is
    written down here, not quietly reconciled. Fact 2 exists in this shape on purpose.

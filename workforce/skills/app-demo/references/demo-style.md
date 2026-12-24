@@ -3,7 +3,7 @@
 # Style for an interactive product demo
 
 The recipe behind `template.html`, block by block. `SKILL.md` § The building blocks holds the ten
-blocks in Francis's words and the check beside each. This file holds how the template meets them.
+blocks in the user's words and the check beside each. This file holds how the template meets them.
 The test for every line below is block 0: the demo looks, operates and feels exactly like the app
 people will be using.
 

@@ -17,5 +17,5 @@ directories that survive.
 
 | Agent | Lives in | Reached by |
 |---|---|---|
-| `patch-anchor-auditor` | `hl-dev` | `build-pipeline-lead` |
+| `patch-anchor-auditor` | `tile-dev` | `build-pipeline-lead` |
 | `premortem-analyst`, `regression-hunter`, `skeptic` | `awareness-ledger` | `playtest-lead` |
