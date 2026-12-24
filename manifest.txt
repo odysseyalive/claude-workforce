@@ -476,6 +476,12 @@ exec workforce/bin/wf-account-sync
 # is applied in the project, and the handoff skill no longer asks which account picks up. It
 # keeps the install copy, run by hand, and hosts the config-dir and store-name lookup
 # `wf-memory` imports.
+#
+# User, 2026-12-24: a pick-up must put each handoff item on the work list, so the user sees
+# nothing was forgotten. The handoff skill writes `items.json` beside JOB.md; `wf-handoff-items
+# render` writes JOB.md's item sections from it, and `load` appends one row per item to the
+# picking-up message's asks checklist. Not `wf-handoff`, which is on the retired list.
+exec workforce/bin/wf-handoff-items
 
 # ── reconcile-memory — the SIBLING that applies memory rules in the project ───────
 #

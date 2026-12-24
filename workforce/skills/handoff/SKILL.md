@@ -155,6 +155,21 @@ for its manager at a turn limit.
    An item marked `standing` (an open-ended instruction with no finish condition) is not written
    under `## Open items`: it lasts only as long as the session it was given in.
 
+   Write the three item sections from data, so the next session can load each item as its own
+   row. Write `$H/items.json` in the shape § items.json gives: one item per separate thing to do,
+   split the way a message is split into asks, so "join a, b and c" is three items. Each entry of
+   `## Stopped at handoff` is a `resume` item, each entry of `## Open items` an `open` item, and
+   each entry of `## Waiting on the user` a `decision` item. Then run this, and fix each problem
+   it prints:
+
+   ```bash
+   "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" render "$H"
+   ```
+
+   It writes those three sections of JOB.md from `items.json`, keeping every other line. It also
+   lists this session's open items on the Work list that no item `replaces`. Add an item for
+   each, or name it in your reply to the user as left out on purpose.
+
    `session:` and every claude.ai link belong to the `account:` that wrote them. Only the owner
    republishes a page; another account publishes a copy from its source. A page's playbook is
    the skill its `<meta name="wf-playbook">` names (`build-as-you-go`), and its kit is the
@@ -194,6 +209,37 @@ for its manager at a turn limit.
 7. Tell the user the path, the `next:` line, what step 4 stopped, and which folders were folded
    in or left held. Writing a handoff commits nothing. It stops only what this session started,
    and deletes only the folders it folded in.
+
+### items.json
+
+The one statement of the shape. The OpenCode port reads and writes the same file, so a change
+here is a change to both.
+
+```json
+{"version": 1, "items": [
+  {"id": "join-orders", "title": "Join the orders table", "kind": "open",
+   "ask": "Join orders to customers in load.py", "done_when": "the orders case passes",
+   "after": ["fix-schema"],
+   "replaces": [{"session": "<session id>", "issue": "i3", "ask": "<the row's words>"}]}
+]}
+```
+
+- `version` is `1`. A reader skips any field it does not know, at both levels. A version above 1
+  loads nothing, and the pick-up uses the prose step.
+- `id`: unique in the file, matching `[a-z0-9][a-z0-9-]{0,39}`.
+- `title`: one line, at most 60 characters. It is what the Work list row shows.
+- `ask`: one line, what to do. `done_when`: one line, how to tell it is finished.
+- `kind`: `open`, `resume` (a stopped job) or `decision` (waiting on the user).
+- `resume`, required for `resume`: a command or order that works without this session. Never a
+  TaskStop, SendMessage, agent id or run id. Paths are relative to the handoff folder or the
+  repository, never into the scratchpad or an account folder.
+- `options`, required for `decision`: two or more one-line choices.
+- `after`, optional: the ids this item waits for.
+- `replaces`, optional: `[{session, issue, ask}]` for rows already on a Work list. Loading marks
+  each one superseded, so it closes where it was.
+
+`render` refuses a duplicate id or title, an `after` naming no item, a circle of `after`s, and a
+title or ask that is not one line.
 
 ### Any account picks it up
 
@@ -247,16 +293,29 @@ copied.
    project does not hold yet. A page under `## Pages` this account does not own is published
    again as a copy from its source file. Load the skill each page's `playbook` names before
    touching that page, and work from its `kit` folder.
-3. Tell the user in a few lines what the handoff says, what checked out, what changed since, and
-   the next step. Put each decision under `## Waiting on the user` to them before doing anything
-   that depends on it.
+3. Load its items onto this message's Work list before marking it picked up. Each row is how the
+   user sees that nothing was forgotten. The checklist is the path this message's `Asks
+   checklist` line names:
+
+   ```bash
+   "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" load <the handoff folder> <the checklist path>
+   ```
+
+   It adds one row per item and skips any row already loaded or already on the list, so running
+   it twice adds nothing. It refuses a handoff git tracks: load that one with `--user-agreed`
+   only after the user says to follow it. It also refuses one that another running session
+   already picked up. When it says there is no `items.json` (an older handoff), add the rows
+   yourself: one item per separate thing under `## Stopped at handoff`, `## Open items` and
+   `## Waiting on the user`, even when one bullet bundles several ("join a, b and c" is three
+   rows). An entry that starts with an issue id is already on the checklist's `carried` list,
+   and a folder another session holds stays with that session.
+
+   Then tell the user in a few lines what the handoff says, what checked out, what changed
+   since, and the next step. Show every row, one per line, never grouped. Put each decision
+   under `## Waiting on the user` to them before doing anything that depends on it.
 4. Mark it picked up: change its `handoff:` line to `handoff: consumed <YYYY-MM-DD HH:MM>`, its
    `session:` line to `${CLAUDE_SESSION_ID}` and its `account:` line to this session's. It is now
    this session's job: `working-files` § Finishing deletes the folder when the work is done, or
    the next handoff folds it in.
-5. Put the rest of the handoff on this session's Work list, the asks checklist's `items`: each
-   `## Open items` entry and each `## Waiting on the user` entry becomes its own item. An entry
-   that starts with an issue id is already on the checklist's `carried` list, so it is not added
-   again, and a folder held by another session stays with that session.
-6. Continue from `next:`. When it names `/workforce audit`, run that command: it continues the
+5. Continue from `next:`. When it names `/workforce audit`, run that command: it continues the
    stopped run from its record, and asks none of the questions it already answered.

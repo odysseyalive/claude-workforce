@@ -225,10 +225,17 @@ def peer_sender(peer):
 # and printed as the Work row and the index's `ask`, so the list read "Long message, read it by
 # running: agent-say show ... To answer, run the shell command: ..." where an ask belonged. 126
 # of the 340 peer deliveries in this machine's transcripts are a pointer.
+# THE REPLY SENTENCE IS KNOWN BY THE COMMAND IT ENDS WITH, NOT BY ITS WORDS. agent-say wrote
+# "To answer, run the shell command:" and now writes "If you answer, run the shell command:"
+# (seen 2026-12-24 in this repository's own session). With only the old words known, the new
+# pointer was not recognised and its raw text became a Work list row. Any short sentence
+# ending in an agent-say command (`agent-say [--from X] Y "<your reply>"`, or an older
+# `agent-say reply Y`) is the reply sentence, so the next rewording
+# does not break it again. agent-say may be spelled as a path when it runs as another user.
 PEER_POINTER = re.compile(
     r"\A(?:Long message, read it by running|A message from an agent on another computer "
     r"\(not your user\) is waiting; read it with): agent-say show (\d{14}-\d{1,10})\."
-    r"(?: To answer, run the shell command: .*)?\Z", re.S)
+    r"(?: [^\n:]{1,80}: \S*agent-say(?: [^\s\"]+){1,4}(?: \"<[^\"<>]{1,40}>\")?)?\Z", re.S)
 DELIVERY_ID = re.compile(r"(\d{14})-(\d{1,10})")
 
 
@@ -1102,9 +1109,11 @@ DONE_STATUSES = ("done", "complete", "completed", "closed", "fixed", "shipped",
 # HOW MANY EARLIER OPEN ITEMS ONE TURN CARRIES, newest issue first. The carried list rides in
 # the checklist FILE, so it costs the prompt one sentence rather than its own length — but
 # the file is read and rewritten by the session on every turn, and an unbounded list on a
-# long-lived session is a chore that grows without end. Twenty is the same order as
-# `MAX_ISSUES` and well above any turn's real set.
-MAX_CARRIED = 20
+# long-lived session is a chore that grows without end. Forty is `MAX_ISSUES` and well above
+# any turn's real set. IT WAS TWENTY, and a handoff pick-up can load more than that at once
+# (2026-12-24): the rows past it were cut with nothing said. The display now says how many
+# more are open (`MORE_OPEN`).
+MAX_CARRIED = 40
 
 # EACH CARRIED ASK IS CUT TO THE SAME LENGTH ON BOTH SIDES OF THE TRIP, which is what lets
 # the write-back find its item by the ask it was given. The cap is applied where the row is
@@ -1117,7 +1126,7 @@ CARRY_ASK = 200
 # user, 2026-11-21: "I've opened multiple to-do items on tr-dev, but they don't seem to be
 # showing under the work list." Every /clear or restart is a new session id and a new ledger
 # file, so the list showed this session's issues alone while `index.json` still listed the
-# rest. Ten, half of `DISPLAY_MAX`: a project with dozens of stale issues gets ten rows and a
+# rest. Ten: a project with dozens of stale issues gets ten rows and a
 # count of the others, never the whole pile on every message.
 ELSEWHERE_MAX = 10
 
@@ -2177,7 +2186,7 @@ def absorb_items(led, issue_id, items, title=""):
     own["items"] = mine
 
 
-def carry_forward(led, skip=None):
+def carry_forward(led, skip=None, limit=MAX_CARRIED):
     """The still-open items of this session's EARLIER open issues, newest issue first, as the
     rows this turn's checklist carries.
 
@@ -2214,7 +2223,7 @@ def carry_forward(led, skip=None):
             rows.append({"issue": iid, "ask": item["ask"][:CARRY_ASK],
                          "status": st.strip()[:40] if isinstance(st, str) and st.strip()
                          else "open"})
-            if len(rows) >= MAX_CARRIED:
+            if limit is not None and len(rows) >= limit:
                 return rows
     return rows
 
@@ -2353,6 +2362,10 @@ def working_label(iss, dead=False, item=None):
     (`spawn_order`) holds the ones whose `item_key` it recorded; one that named none, or
     whose keys match no item the issue holds now (the list was reworded), holds every row,
     which is the per-issue label. With no `item`, every running agent counts.
+
+    AN ORDER THAT NAMED ITEM NUMBERS MATCHING NOTHING HOLDS NO ROW. Its entry records
+    `items: []` (`link_agent`, `relink_agent`), and it labels the issue's header only. Before
+    that it held every row, so each row read `working` for one agent that held none of them.
     """
     if dead or not isinstance(iss, dict):
         return ""
@@ -2363,7 +2376,7 @@ def working_label(iss, dead=False, item=None):
         t = a.get("agent_type") if bare_name(a.get("agent_type")) else "agent"
         held = [k for k in a.get("items") or [] if isinstance(k, str) and k in have] \
             if isinstance(a.get("items"), list) else []
-        if want is not None and held and want not in held:
+        if want is not None and (a.get("items") == [] or (held and want not in held)):
             continue
         if a.get("state") == "running" and t not in types:
             types.append(t)
@@ -2943,14 +2956,18 @@ def link_agent(payload, led):
     iss = opened.get(named) or issue_named(led, task) or current_issue(led)
     if iss is None:
         return None
-    held = held_items(iss, numbers) if iss is opened.get(named) else []
+    named_here = iss is opened.get(named)
+    held = held_items(iss, numbers) if named_here else []
     for a in issue_agents(iss):
         if a.get("agent_id") == aid:
             a["state"] = "running"
             return iss.get("id")
+    # AN ORDER THAT NAMED ITEMS AND MATCHED NONE HOLDS NO ROW (`items: []`, `working_label`).
+    # Only an order that named no items holds the whole issue.
     iss.setdefault("agents", []).append(
         {"agent_id": aid, "agent_type": str(payload.get("agent_type") or ""),
-         "state": "running", "judgment": None, **({"items": held} if held else {})})
+         "state": "running", "judgment": None,
+         **({"items": held} if held or (named_here and numbers) else {})})
     return iss.get("id")
 
 
@@ -2982,7 +2999,7 @@ def relink_agent(payload, led):
         target.setdefault("agents", []).append(entry)
         changed = True
     held = held_items(target, numbers)
-    if held and entry.get("items") != held:
+    if numbers and entry.get("items") != held:
         entry["items"] = held
         changed = True
     return (target.get("id") if changed else None), True
@@ -3508,7 +3525,7 @@ CHECKLIST_MIN_WORDS = 12
 SLASH_COMMAND = re.compile(r"\A\s*/[A-Za-z][\w:.-]*(?=\s|\Z)")
 
 # A HANDOFF PICK-UP OR A PLAN RESUME IS NEW WORK HOWEVER SHORT IT IS, for the slash command's
-# reason. The handoff skill's Pick up step 5 and the blueprint skill's resume put the loaded
+# reason. The handoff skill's Pick up step 3 and the blueprint skill's resume put the loaded
 # items on this message's `items`, and a short pick-up got either no checklist or the
 # carry-only one, whose `items` stay empty, so `wf-widen` never absorbed them and they never
 # reached the ledger. MEASURED 2026-12-03 on a throwaway project: "pick up from the latest
@@ -3553,6 +3570,15 @@ PICK_UP_REQUEST = re.compile(
     r"|(?:(?:do|start|begin|work\s+on|move\s+on\s+to|go\s+on\s+to|on\s+to)\s+)?(?:the\s+)?"
     r"next\s+(?:section|stage|step|phase|item)\s+(?:of|in|on)\s+" + _PICK_UP_ART
     + r"(?:plan|tracker|blueprint))" + _PICK_UP_END + r")", re.I)
+
+
+def pick_up_issue(iss):
+    """Whether an issue is a handoff pick-up: its message is one (`PICK_UP_REQUEST`), or
+    `wf-handoff-items load` put a handoff's items on it (`"handoff"`). The Stop board lists
+    such an issue's unfinished items one per line (`wf-widen.pick_up_lines`)."""
+    if not isinstance(iss, dict):
+        return False
+    return bool(iss.get("handoff")) or bool(PICK_UP_REQUEST.match(str(iss.get("prompt") or "")))
 
 
 def opens_issue(prompt):
@@ -3678,8 +3704,11 @@ def checklist_path(payload, record=None):
 # loading this file (`checklist_shown` there), so it is the one literal that hook restates.
 CHECKLIST_PREFIX = "wf-asks."
 # THE MOST ITEMS ONE DISPLAY LISTS. A turn's real list is a handful; the file is the
-# session's to write, so its length is not this hook's to trust.
-DISPLAY_MAX = 20
+# session's to write, so its length is not this hook's to trust. Forty, for `MAX_CARRIED`'s
+# reason; past it the display says how many more are open (`MORE_OPEN`), never nothing.
+DISPLAY_MAX = 40
+# THE LINE THAT STANDS FOR OPEN ROWS A CAP LEFT OUT, so a cut list never reads as complete.
+MORE_OPEN = "  +%d more open"
 # WHERE THE LAST DISPLAY OF EACH LIST IS REMEMBERED, beside the tag in the same directory.
 SHOWN_NAME = "wf-asks-shown.%s.json"
 CHECKLIST_NAMED = re.compile(r"(/[^\s'\"`<>|;&()]*/)?(wf-asks\.[A-Za-z0-9_.-]{1,140}?\.json)\b")
@@ -3795,7 +3824,8 @@ def _show_checklist(payload, d, name, sid):
     restored = restore_carried(at, os.path.join(d, name), rec, cl)
     iid = rec.get("issue") if bare_name(rec.get("issue")) else ""
     led = sync_list(at, iid, cl)
-    items = checklist_items(cl)[:DISPLAY_MAX]
+    every = checklist_items(cl)
+    items = every[:DISPLAY_MAX]
     if not items:
         return RESTORED % restored if restored else ""
     title = checklist_title(cl)
@@ -3806,12 +3836,18 @@ def _show_checklist(payload, d, name, sid):
     for it in items:
         lines.append(f"  {shown_status(it.get('status'), working_label(mine, item=it))}  "
                      f"{plain_text(it['ask'], CARRY_ASK)}")
-    others = open_elsewhere(at, d, rec, cl, records)
+    cut = sum(not item_done(it) for it in every[DISPLAY_MAX:])
+    if cut:
+        lines.append(MORE_OPEN % cut)
+    more = []
+    others = open_elsewhere(at, d, rec, cl, records, more)
     if others:
         lines.append(ALSO_OPEN)
     for oid, otitle, rows in others:
         lines.append("  " + "  ".join(x for x in (oid, otitle) if x))
         lines += [f"    {st}  {ask}" for st, ask in rows]
+    if others and more and more[0]:
+        lines.append(MORE_OPEN % more[0])
     lines += earlier_sessions_lines(at, cl)
     text = "\n".join(lines)
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -3901,9 +3937,10 @@ def issue_number(iid):
 ALSO_OPEN = "STILL OPEN FROM EARLIER MESSAGES"
 
 
-def open_elsewhere(at, d, rec, cl, records):
+def open_elsewhere(at, d, rec, cl, records, more=None):
     """The session's open items outside the list `rec` names, grouped by issue in issue
-    order: `[(id, title, [(status, ask)])]`, at most `DISPLAY_MAX` items in all.
+    order: `[(id, title, [(status, ask)])]`, at most `DISPLAY_MAX` items in all. How many
+    more were open past that cap is appended to `more` when one is given.
 
     THE LEDGER IS THE SOURCE, NOT THE FILE'S `carried` ROWS. The session rewrites the file,
     and in `ca202cd9` it wrote `"carried": []` into every list, so the rows the hook had put
@@ -3929,7 +3966,8 @@ def open_elsewhere(at, d, rec, cl, records):
             titles[rid] = titles.get(rid) or checklist_title(other)
     rows = [(r["issue"], marks.get((r["issue"], r["ask"][:CARRY_ASK])) or r.get("status"),
              r["ask"])
-            for r in (carry_forward(led, skip=own) if open_issues(led) else carried_items(cl))
+            for r in (carry_forward(led, skip=own, limit=None) if open_issues(led)
+                      else carried_items(cl))
             if r["issue"] not in live]
     rows += [(rid, it.get("status"), it["ask"]) for rid, its in live.items() for it in its]
     # AN ISSUE AN AGENT IS WORKING IS LISTED FIRST AND COUNTED FIRST, so the cap below never
@@ -3938,16 +3976,21 @@ def open_elsewhere(at, d, rec, cl, records):
     byid = {i["id"]: i for i in open_issues(led) if bare_name(i.get("id"))}
     working = {k: working_label(i) for k, i in byid.items()}
     rows.sort(key=lambda r: not working.get(r[0]))
-    groups, seen, n = {}, set(), 0
+    groups, seen, n, over = {}, set(), 0, 0
     for gid, st, ask in rows:
         st = plain_text(st, 40) or "open"
         key = (gid, ask[:CARRY_ASK])
-        if item_done({"status": st}) or key in seen or n >= DISPLAY_MAX:
+        if item_done({"status": st}) or key in seen:
             continue
         seen.add(key)
+        if n >= DISPLAY_MAX:
+            over += 1
+            continue
         n += 1
         label = working_label(byid.get(gid), item={"ask": ask})
         groups.setdefault(gid, []).append((shown_status(st, label), plain_text(ask, CARRY_ASK)))
+    if more is not None:
+        more.append(over)
     order = sorted(groups, key=lambda g: (not working.get(g), len(g), g))
     return [(g, "  ".join(x for x in (titles.get(g), see_label(byid.get(g))) if x), groups[g])
             for g in order]

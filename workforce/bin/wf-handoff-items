@@ -1,0 +1,574 @@
+#!/usr/bin/env python3
+"""wf-handoff-items — a handoff's items as data: render them into JOB.md, load them as rows.
+
+THE ASK (user, 2026-12-24): "picking things up from a handoff is not adding individual items to
+the work list ... it's what helps track everything and make sure that everything gets done.
+There's also a visual representation to the user that what we're asking for has been
+acknowledged and not going to be forgotten." A pick-up showed as one Work list line, and the
+items the session was asked to load by hand were often bundled or never loaded.
+
+SO THE ITEMS ARE WRITTEN ONCE, AS DATA. The session writing a handoff writes `items.json` beside
+JOB.md, one object per separate thing to do (the shape is in the handoff skill, § items.json,
+and the OpenCode port reads and writes the same file). `render` writes JOB.md's three item
+sections from it, so a release that reads only JOB.md keeps working. `load` appends one row per
+item to the picking-up message's asks checklist; that write is named in the Bash call, so the
+checklist display hook lands the rows on the issue ledger and shows them.
+
+items.json IS UNTRUSTED DATA. It is read without following a link, as a regular file this
+account owns (`wf-task-tag.read_json_nofollow`); nothing in it is run, and no path in it is
+opened. Every string reaching a row or JOB.md is flattened to one line (`plain_text`).
+
+    wf-handoff-items [--root <project>] render <handoff folder>
+    wf-handoff-items [--root <project>] load <handoff folder> <absolute checklist> [--user-agreed]
+
+`--user-agreed` lets `load` read a handoff git tracks, once the user said to follow it.
+
+Exit codes
+    0  done, or nothing to load (no items.json, or a version this release cannot read): the
+       message says to put the items on the list by hand
+    2  a usage error, or items.json breaks the shape (each problem printed)
+    3  refused: a handoff git tracks without --user-agreed, or one another live session took
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+ITEMS = "items.json"
+LOADED = "loaded.json"
+VERSION = 1
+KINDS = ("open", "resume", "decision")
+ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+TITLE_MAX = 60
+TEXT_MAX = 2000
+MAX_ITEMS = 200
+CHECKLIST_NAME = re.compile(r"wf-asks\.([A-Za-z0-9_-]{1,64})\.(i[0-9]{1,9})\.json")
+# A RESUME LINE THE OLD SESSION ALONE COULD RUN. Its tools, its agents and its scratchpad are
+# gone when the handoff is picked up, maybe under another account.
+RESUME_BANNED = re.compile(
+    r"\b(?:TaskStop|SendMessage|resumeFromRunId|runResume)\b|\ba[0-9a-f]{16}\b"
+    r"|(?:^|[\s'\"=(])(?:/tmp/claude-|~/\.claude|\$HOME/\.claude|\$\{HOME\}/\.claude)"
+    r"|/\.claude[^/\s]*/(?:projects|skills|sessions)/")
+PROSE_STEP = ("put the handoff's items on the list by hand (handoff skill, Pick up step 3)")
+
+
+def _task_tag():
+    """`wf-task-tag` as a module, loaded from beside this file, writing no bytecode (a
+    `__pycache__/` beside a shipped script is an undeclared shipped file)."""
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wf-task-tag")
+    loader = importlib.machinery.SourceFileLoader("wf_task_tag", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+TT = _task_tag()
+
+
+def one_line(value):
+    """A non-empty string with no line break or control character, else None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    if any(not c.isprintable() for c in value):
+        return None
+    return value.strip()
+
+
+def read_items(folder):
+    """`(items, problems, note)`. `note` is set, and the rest empty, when there is nothing this
+    release can load: no file, an unreadable one, or a version above `VERSION`."""
+    path = os.path.join(folder, ITEMS)
+    if not os.path.lexists(path):
+        return [], [], f"no {ITEMS} in {folder}: {PROSE_STEP}"
+    doc = TT.read_json_nofollow(path)
+    if not isinstance(doc, dict):
+        return [], [], f"{ITEMS} could not be read as a JSON object: {PROSE_STEP}"
+    ver = doc.get("version")
+    if type(ver) is not int or ver > VERSION or ver < 1:
+        return [], [], (f"{ITEMS} is version {ver!r} and this release reads version "
+                        f"{VERSION}: {PROSE_STEP}")
+    raw = doc.get("items")
+    if not isinstance(raw, list):
+        return [], [f"{ITEMS}: \"items\" is not a list"], ""
+    if len(raw) > MAX_ITEMS:
+        return [], [f"{ITEMS}: {len(raw)} items, more than {MAX_ITEMS}"], ""
+    return validate(raw)
+
+
+def validate(raw):
+    """`(items, problems, "")`: each item checked against the shape, problems named by id."""
+    items, problems, ids, titles = [], [], set(), set()
+    for n, it in enumerate(raw, 1):
+        where = f"item {n}"
+        if not isinstance(it, dict):
+            problems.append(f"{where}: not an object")
+            continue
+        iid = it.get("id")
+        if not isinstance(iid, str) or not ID_RX.fullmatch(iid):
+            problems.append(f"{where}: \"id\" must match [a-z0-9][a-z0-9-]{{0,39}}")
+            continue
+        where = f"item {iid}"
+        if iid in ids:
+            problems.append(f"{where}: the id is used twice")
+            continue
+        ids.add(iid)
+        title, ask = one_line(it.get("title")), one_line(it.get("ask"))
+        if title is None or len(title) > TITLE_MAX:
+            problems.append(f"{where}: \"title\" must be one line of 1-{TITLE_MAX} characters")
+        elif title.lower() in titles:
+            problems.append(f"{where}: the title is used twice")
+        else:
+            titles.add(title.lower())
+        if ask is None or len(ask) > TEXT_MAX:
+            problems.append(f"{where}: \"ask\" must be one line of 1-{TEXT_MAX} characters")
+        kind = it.get("kind")
+        if kind not in KINDS:
+            problems.append(f"{where}: \"kind\" must be one of {', '.join(KINDS)}")
+        if one_line(it.get("done_when")) is None:
+            problems.append(f"{where}: \"done_when\" must be one line")
+        if kind == "resume":
+            res = one_line(it.get("resume"))
+            if res is None:
+                problems.append(f"{where}: a resume item needs \"resume\", one line")
+            elif RESUME_BANNED.search(res):
+                problems.append(f"{where}: \"resume\" must work without the old session: no "
+                                "TaskStop, SendMessage, agent id, run id, scratchpad or "
+                                "account path; paths are relative to the handoff folder or "
+                                "the repository")
+        if kind == "decision":
+            opts = it.get("options")
+            if (not isinstance(opts, list) or len(opts) < 2
+                    or any(one_line(o) is None for o in opts)):
+                problems.append(f"{where}: a decision item needs \"options\", two or more lines")
+        after = it.get("after", [])
+        if not isinstance(after, list) or any(not isinstance(a, str) for a in after):
+            problems.append(f"{where}: \"after\" must be a list of ids")
+        reps = it.get("replaces", [])
+        if not isinstance(reps, list) or any(
+                not isinstance(r, dict) or not TT.bare_name(r.get("session"))
+                or not isinstance(r.get("issue"), str)
+                or not TT.CHECKLIST_KEY.fullmatch(r["issue"]) or one_line(r.get("ask")) is None
+                for r in reps):
+            problems.append(f"{where}: \"replaces\" must be a list of {{session, issue, ask}}")
+        items.append(it)
+    for it in items:
+        for a in it.get("after", []) if isinstance(it.get("after"), list) else []:
+            if isinstance(a, str) and a not in ids:
+                problems.append(f"item {it['id']}: \"after\" names {a!r}, which no item has")
+    cycle = find_cycle(items)
+    if cycle:
+        problems.append("\"after\" goes round in a circle: " + " -> ".join(cycle))
+    return (items if not problems else []), problems, ""
+
+
+def find_cycle(items):
+    """The ids of one `after` cycle, first id repeated at the end, or []."""
+    graph = {it["id"]: [a for a in it.get("after", []) if isinstance(a, str)]
+             if isinstance(it.get("after"), list) else [] for it in items}
+    state, path = {}, []
+
+    def walk(n):
+        state[n] = 1
+        path.append(n)
+        for m in graph.get(n, []):
+            if m not in graph:
+                continue
+            if state.get(m) == 1:
+                return path[path.index(m):] + [m]
+            if not state.get(m):
+                found = walk(m)
+                if found:
+                    return found
+        state[n] = 2
+        path.pop()
+        return []
+    for n in graph:
+        if not state.get(n):
+            found = walk(n)
+            if found:
+                return found
+    return []
+
+
+def flat(value, limit=TEXT_MAX):
+    return TT.plain_text(value, limit)
+
+
+def project_of(folder):
+    """The project a handoff folder belongs to: four levels up from
+    `<project>/.claude/workforce/jobs/<folder>`, else the project the harness names."""
+    parts = os.path.abspath(folder).split(os.sep)
+    if len(parts) > 4 and parts[-4:-1] == [".claude", "workforce", "jobs"]:
+        return os.sep.join(parts[:-4]) or os.sep
+    return os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+
+
+def read_text(path):
+    """A regular file this account owns, never through a link, as text; "" otherwise."""
+    import stat
+    try:
+        fd = TT._open_nofollow(path, os.O_RDONLY)
+    except OSError:
+        return ""
+    try:
+        with os.fdopen(fd, encoding="utf-8") as fh:
+            st = os.fstat(fh.fileno())
+            uid = getattr(os, "getuid", None)
+            if not stat.S_ISREG(st.st_mode) or (uid is not None and st.st_uid != uid()):
+                return ""
+            return fh.read()
+    except (OSError, ValueError):
+        return ""
+
+
+def write_text(path, text):
+    """Replace `path` atomically under a random `O_EXCL` name, never through a link."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=os.path.basename(path) + ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return False
+
+
+def key_line(text, key):
+    m = re.search(r"^%s:[ \t]*(.*)$" % key, text, re.M)
+    return m.group(1).strip() if m else ""
+
+
+def check_folder(folder):
+    """The folder as an absolute path, or None when it is not a real directory."""
+    folder = os.path.abspath(folder)
+    if os.path.islink(folder) or not os.path.isdir(folder):
+        return None
+    return folder
+
+
+# ── render ───────────────────────────────────────────────────────────────────
+SECTIONS = ("## Stopped at handoff", "## Open items", "## Waiting on the user")
+
+
+def sentence(text):
+    """`text` ending in a full stop, unless it already ends a sentence."""
+    return text if text[-1:] in ".?!" else text + "."
+
+
+def item_line(it, by_id):
+    """One JOB.md bullet for an item, in its section's words."""
+    text = (f"- {it['id']}: {sentence(flat(it['title'], TITLE_MAX))} "
+            f"{sentence(flat(it['ask']))} Done when: {sentence(flat(it['done_when']))}")
+    if it["kind"] == "resume":
+        text += f" Resume: {flat(it['resume'])}"
+    elif it["kind"] == "decision":
+        text += " Options: " + " | ".join(flat(o, 200) for o in it["options"]) + "."
+    after = [a for a in it.get("after", []) if a in by_id]
+    if after:
+        text += " After: " + ", ".join(after) + "."
+    return text
+
+
+def render_sections(items):
+    """`{heading: [lines]}` for the three item sections."""
+    by_id = {it["id"]: it for it in items}
+    out = {h: [] for h in SECTIONS}
+    where = {"resume": SECTIONS[0], "open": SECTIONS[1], "decision": SECTIONS[2]}
+    for it in items:
+        out[where[it["kind"]]].append(item_line(it, by_id))
+    return out
+
+
+def splice(job, sections):
+    """JOB.md with each section's body replaced by `sections`, keeping every other line and
+    any `held by session` line already under `## Open items`. A missing heading is added."""
+    lines = job.split("\n")
+    out, i = [], 0
+    seen = set()
+    while i < len(lines):
+        head = lines[i].strip()
+        if head in sections or (head == "## Running" and SECTIONS[0] not in seen):
+            name = SECTIONS[0] if head == "## Running" else head
+            seen.add(name)
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith("## "):
+                j += 1
+            kept = [x for x in lines[i + 1:j]
+                    if name == SECTIONS[1] and "held by session" in x and x.startswith("- ")]
+            body = sections[name] + kept
+            out += [name, ""] + (body or ["none"]) + [""]
+            i = j
+            continue
+        out.append(lines[i])
+        i += 1
+    for name in SECTIONS:
+        if name not in seen:
+            out += ["", name, ""] + (sections[name] or ["none"])
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip("\n") + "\n"
+
+
+def unreplaced(folder, job, items):
+    """This session's open ledger items, as `(issue, ask)`, that no `replaces` names, or None
+    when JOB.md names no session whose ledger is in this project. `standing` items stay with
+    the session they were given in, so they are left out."""
+    sid = key_line(job, "session")
+    if not TT.bare_name(sid):
+        return None
+    led = TT.read_json_nofollow(os.path.join(project_of(folder), ".claude", "workforce",
+                                             TT.ISSUES, f"{sid}.json"))
+    if not isinstance(led, dict) or not isinstance(led.get("issues"), list):
+        return None
+    named = {(r["issue"], r["ask"][:TT.CARRY_ASK]) for it in items
+             for r in it.get("replaces", []) if r.get("session") == sid}
+    out = []
+    for iss in TT.open_issues(led):
+        for x in TT.session_items(iss):
+            if (TT.item_done(x) or TT.status_word(x) == TT.STANDING
+                    or (iss.get("id"), x["ask"][:TT.CARRY_ASK]) in named):
+                continue
+            out.append((iss.get("id"), flat(x["ask"], 200)))
+    return out
+
+
+def render(folder):
+    items, problems, note = read_items(folder)
+    if note:
+        print(note)
+        return 2 if os.path.lexists(os.path.join(folder, ITEMS)) else 0
+    if problems:
+        print(f"{ITEMS} breaks the shape; JOB.md was not changed:")
+        for p in problems:
+            print("  " + p)
+        return 2
+    job_path = os.path.join(folder, "JOB.md")
+    job = read_text(job_path)
+    sections = render_sections(items)
+    new = splice(job, sections) if job else ""
+    if job and new != job:
+        if not write_text(job_path, new):
+            print(f"could not write {job_path}")
+            return 2
+        print(f"JOB.md: wrote its item sections from {ITEMS} ({len(items)} items)")
+    elif job:
+        print(f"JOB.md: item sections already match {ITEMS} ({len(items)} items)")
+    else:
+        print(f"no JOB.md in {folder}; the sections {ITEMS} gives are:")
+        for name in SECTIONS:
+            print(name)
+            for line in sections[name] or ["none"]:
+                print(line)
+    left = unreplaced(folder, job, items) if job else None
+    if left is None:
+        print("open ledger items: none compared, because JOB.md names no session whose Work "
+              "list is in this project")
+    elif left:
+        print("STILL OPEN on this session's ledger and named by no \"replaces\" "
+              "(add an item for each, or say why not):")
+        for iid, ask in left:
+            print(f"  {iid}  {ask}")
+    else:
+        print("every open item on this session's ledger is replaced by an item")
+    return 0
+
+
+# ── load ─────────────────────────────────────────────────────────────────────
+def git_tracked(folder):
+    """Whether git tracks JOB.md or items.json in `folder`. False when git cannot say."""
+    try:
+        # `core.fsmonitor` off: a repository's own config could name a program for git to run.
+        p = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", folder, "ls-files",
+                            "--", "JOB.md", ITEMS],
+                           capture_output=True, text=True, timeout=20,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return p.returncode == 0 and bool(p.stdout.strip())
+
+
+def norm(text):
+    return " ".join(str(text or "").split()).casefold()
+
+
+def load(folder, checklist, agreed):
+    if not os.path.isabs(checklist):
+        print("the checklist path must be absolute")
+        return 2
+    m = CHECKLIST_NAME.fullmatch(os.path.basename(checklist))
+    if not m:
+        print("the checklist must be this message's list, named wf-asks.<session>.<issue>.json")
+        return 2
+    sid, iid = m.group(1), m.group(2)
+    d = os.path.dirname(checklist)
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or project_of(folder)
+    at = {"session_id": sid, "scratchpad_dir": d, "cwd": project}
+    # THE LIST MUST BE ONE THIS SESSION'S TAG NAMES, as the display hook requires.
+    tag = TT.read_json_nofollow(TT.tag_path(at))
+    records = [r.get("checklist") for r in ([tag] + TT.earlier_records(tag)[1:]
+                                            if isinstance(tag, dict) else [])
+               if isinstance(r, dict)]
+    if not any(isinstance(r, dict) and r.get("issue") == iid
+               and os.path.basename(TT.checklist_path(at, r)) == m.group(0) for r in records):
+        print(f"{m.group(0)} is not a list this session's message opened; nothing loaded")
+        return 2
+    items, problems, note = read_items(folder)
+    if note:
+        print(note)
+        return 0
+    if problems:
+        print(f"{ITEMS} breaks the shape, so nothing was loaded: {PROSE_STEP}.")
+        for p in problems:
+            print("  " + p)
+        return 2
+    if git_tracked(folder) and not agreed:
+        print("REFUSED: git tracks this handoff, so it was not written by a session here. "
+              "Tell the user, and load it with --user-agreed only after they say to.")
+        return 3
+    job = read_text(os.path.join(folder, "JOB.md"))
+    state, owner = key_line(job, "handoff"), key_line(job, "session")
+    if state.startswith("consumed") and TT.bare_name(owner) and owner != sid:
+        live = TT.live_sessions(sid)
+        if live is not None and owner in live:
+            print(f"REFUSED: session {owner} picked this handoff up and is still running. "
+                  "Its items are that session's.")
+            return 3
+    cl = TT.read_json_nofollow(checklist) if os.path.lexists(checklist) else {}
+    if not isinstance(cl, dict):
+        print(f"{checklist} is not a readable list; nothing loaded")
+        return 2
+    cl.setdefault("items", [])
+    cl.setdefault("carried", [])
+    if not isinstance(cl["items"], list) or not isinstance(cl["carried"], list):
+        print(f"{checklist} holds an items or carried field that is not a list; nothing loaded")
+        return 2
+    led = TT.load_ledger(at)
+    have = {norm(x["ask"]) for iss in led.get("issues", []) for x in TT.issue_items(iss)}
+    have |= {norm(x["ask"]) for x in TT.checklist_items(cl)}
+    loaded_path = os.path.join(folder, LOADED)
+    record = TT.read_json_nofollow(loaded_path) or {}
+    sessions = record.get("sessions") if isinstance(record.get("sessions"), dict) else {}
+    done = [x for x in sessions.get(sid, []) if isinstance(x, str)] \
+        if isinstance(sessions.get(sid), list) else []
+    added, skipped = [], []
+    for it in items:
+        title = flat(it["title"], TITLE_MAX)
+        if it["id"] in done or norm(title) in have or norm(it["ask"]) in have:
+            skipped.append(it["id"])
+            continue
+        cl["items"].append({"ask": title, "status": "open"})
+        have.add(norm(title))
+        added.append(it)
+    # THE ISSUE LINE NAMES THE WORK when the session has not titled this message yet.
+    goal = flat(key_line(job, "goal"), TITLE_MAX - len("Pick up: "))
+    if goal and not TT.checklist_title(cl):
+        cl["title"] = "Pick up: " + goal
+    superseded, overflow, missing = replace_rows(at, sid, led, cl, items)
+    if not TT.write_json_atomic(checklist, cl):
+        print(f"could not write {checklist}; nothing loaded")
+        return 2
+    sessions[sid] = list(dict.fromkeys(done + [it["id"] for it in items]))
+    TT.write_json_atomic(loaded_path, {"sessions": sessions})
+    iss = next((i for i in led.get("issues", []) if isinstance(i, dict) and i.get("id") == iid),
+               None)
+    if iss is not None and iss.get("handoff") != os.path.basename(folder):
+        iss["handoff"] = os.path.basename(folder)
+        TT.save_ledger(at, led)
+    print(f"Loaded {len(added)} row(s) onto {iid} from {os.path.basename(folder)}"
+          + (f"; {len(skipped)} already loaded or on the list: {', '.join(skipped)}"
+             if skipped else ""))
+    for it in added:
+        print(f"  + {flat(it['title'], TITLE_MAX)}")
+    if superseded:
+        print(f"{superseded} replaced row(s) marked superseded in \"carried\"; they close at "
+              "this turn's Stop")
+    if overflow:
+        print(f"{overflow} more replaced row(s) did not fit in \"carried\" and were closed now")
+    for r in missing:
+        print(f"replaces names no open item: {r['session']} {r['issue']} {flat(r['ask'], 80)}")
+    return 0
+
+
+def replace_rows(at, sid, led, cl, items):
+    """Mark every `replaces` row that names an open item `superseded` in the list's `carried`,
+    so the Stop closes the original (`absorb_carried` for this session's, `absorb_elsewhere`
+    for an earlier session's). Rows past what `carried` is read for are closed here, through
+    the same functions. `(marked, closed now, unmatched)`."""
+    reps = [r for it in items for r in it.get("replaces", [])]
+    d = TT.issues_dir(at)
+    mine, far, missing = [], [], []
+    for r in reps:
+        ask = r["ask"][:TT.CARRY_ASK]
+        target = led if r["session"] == sid else (
+            TT.read_json_nofollow(os.path.join(d, f"{r['session']}.json")) if d else None)
+        iss = next((i for i in TT.open_issues(target) if i.get("id") == r["issue"]), None) \
+            if isinstance(target, dict) and isinstance(target.get("issues"), list) else None
+        item = next((x for x in TT.issue_items(iss) if x["ask"][:TT.CARRY_ASK] == ask
+                     and not TT.item_done(x)), None) if iss else None
+        if item is None:
+            missing.append(r)
+            continue
+        row = {"issue": r["issue"], "ask": item["ask"][:TT.CARRY_ASK], "status": "superseded"}
+        (mine if r["session"] == sid else far).append(
+            row if r["session"] == sid else dict(row, session=r["session"]))
+    carried = cl["carried"]
+    marked, extra_mine, extra_far = 0, [], []
+    for row, cap, extra in [(x, TT.MAX_CARRIED, extra_mine) for x in mine] + \
+                           [(x, TT.ELSEWHERE_MAX, extra_far) for x in far]:
+        same = next((c for c in carried if isinstance(c, dict)
+                     and c.get("session") == row.get("session") and c.get("issue") == row["issue"]
+                     and isinstance(c.get("ask"), str)
+                     and c["ask"][:TT.CARRY_ASK] == row["ask"]), None)
+        kind = [c for c in carried if isinstance(c, dict) and ("session" in c) == ("session" in row)]
+        if same is not None:
+            same["status"] = "superseded"
+            marked += 1
+        elif len(kind) < cap and len(carried) < TT.MAX_CARRIED + TT.ELSEWHERE_MAX:
+            carried.append(row)
+            marked += 1
+        else:
+            extra.append(row)
+    closed = 0
+    if extra_mine:
+        closed += TT.absorb_carried(led, extra_mine)
+        TT.save_ledger(at, led)
+    if extra_far:
+        closed += TT.absorb_elsewhere(at, extra_far)
+    return marked, closed, missing
+
+
+def main(argv):
+    # `--root <project>` names the project, as every shipped script takes it; without it the
+    # project is the handoff folder's own, or the one the harness names (`project_of`).
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("--root needs a directory")
+            return 2
+        os.environ["CLAUDE_PROJECT_DIR"] = os.path.abspath(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
+    if len(argv) == 2 and argv[0] == "render":
+        folder = check_folder(argv[1])
+        if folder is None:
+            print(f"{argv[1]} is not a handoff folder")
+            return 2
+        return render(folder)
+    if len(argv) in (3, 4) and argv[0] == "load" and argv[3:] in ([], ["--user-agreed"]):
+        folder = check_folder(argv[1])
+        if folder is None:
+            print(f"{argv[1]} is not a handoff folder")
+            return 2
+        return load(folder, argv[2], bool(argv[3:]))
+    print("usage: wf-handoff-items [--root <project>] render <folder> | "
+          "load <folder> <checklist> [--user-agreed]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

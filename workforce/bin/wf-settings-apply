@@ -241,6 +241,11 @@ SHIPPED_HOOKS = {
     # measured, not assumed, because platform.md fact 22 had that line as DOCUMENTED and
     # three documented claims in that file have already lost to measurement.
     "wf-turn-budget": ("PostToolUse", "*"),
+    # A BASH CALL THAT EXITS NON-ZERO FIRES `PostToolUseFailure`, NOT `PostToolUse` (fact 22e),
+    # so an asks list written by a command that failed later was never landed or shown. This
+    # row shows it, in the main thread only; an agent's failed call returns at once and never
+    # enters a turn count. `wf-heavy@failure` is the precedent.
+    "wf-turn-budget@failure": ("PostToolUseFailure", "Bash"),
     # THE SAME MECHANISM'S OTHER END, AND THE ONLY EVENT THAT CAN SAY NO. Measured in
     # trial e2e3, session `bb8a3e53` (2026-10-13): a cap-10 filer was cut, and in the SAME
     # main turn the session spawned a second filer with the `Agent` tool and then a third.

@@ -3686,6 +3686,17 @@ def silent_agents(payload, led, now=None):
     return out
 
 
+def pick_up_lines(iss):
+    """One line per unfinished item the session wrote on a pick-up issue, for the Stop board:
+    its status (or who is working it) and its words, cut at `TT.DISPLAY_MAX` with a count."""
+    left = [it for it in TT.session_items(iss) if not TT.item_done(it)]
+    lines = [f"        {TT.shown_status(it.get('status'), TT.working_label(iss, item=it))}  "
+             f"{TT.plain_text(it['ask'], TT.TITLE_MAX * 2)}" for it in left[:TT.DISPLAY_MAX]]
+    if len(left) > TT.DISPLAY_MAX:
+        lines.append("      " + TT.MORE_OPEN % (len(left) - TT.DISPLAY_MAX))
+    return lines
+
+
 def ledger_verdict(payload, decided):
     """The issue ledger's half of this stop (K2c), as (the block, the agent-written quote).
 
@@ -3875,7 +3886,16 @@ def ledger_verdict(payload, decided):
         # of the user's own words stands in for a title the session never wrote, so it is
         # printed only when there is none. `why` is not printed — the session reads the open
         # items from its carried list.
+        # EXCEPT A HANDOFF PICK-UP, WHICH LISTS EVERY UNFINISHED ITEM UNDER ITS LINE (user,
+        # 2026-12-24: "picking things up from a handoff is not adding individual items to the
+        # work list ... it's what helps track everything and make sure that everything gets
+        # done. There's also a visual representation to the user that what we're asking for
+        # has been acknowledged and not going to be forgotten."). A pick-up showed as one line,
+        # so the loaded rows were never seen. One short line per item, at every Stop, with who
+        # holds it (`TT.working_label`); past `TT.DISPLAY_MAX` the rest are counted.
         out.append(f"  {iid}  {word}  {title or '[' + ask + ']'}")
+        if TT.pick_up_issue(iss):
+            out += pick_up_lines(iss)
         # THE VERDICT ALONE IS NOT ENOUGH FOR THE TWO THAT ASK FOR SOMETHING. Every other
         # verdict is a status; these two are an instruction, and an instruction the reader
         # has to infer is one the reader infers wrong — which here means starting the work

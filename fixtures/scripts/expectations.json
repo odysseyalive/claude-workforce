@@ -11349,16 +11349,16 @@
     ]
   },
   "issues-carried-list-is-capped": {
-    "_why": "A CARRY WITH NO BOUND IS A FILE THAT GROWS FOR THE LIFE OF A SESSION. The rows ride in the checklist FILE rather than in the prompt, so the cost is the session's read and rewrite of that file on every turn, and a session twenty messages deep would be handed every item it ever left open. The newest open issue here holds exactly twenty items and the older one holds five more: the twenty land, newest issue first, and not one row of the older issue is carried. Both halves are asserted -- the ceiling and the ORDER -- because a cap that took the oldest twenty would pass a test that only counted.",
+    "_why": "A CARRY WITH NO BOUND IS A FILE THAT GROWS FOR THE LIFE OF A SESSION. The rows ride in the checklist FILE rather than in the prompt, so the cost is the session's read and rewrite of that file on every turn, and a session twenty messages deep would be handed every item it ever left open. The newest open issue here holds exactly forty items (`MAX_CARRIED`, raised from twenty on 2026-12-24) and the older one holds five more: the forty land, newest issue first, and not one row of the older issue is carried. Both halves are asserted -- the ceiling and the ORDER -- because a cap that took the oldest twenty would pass a test that only counted.",
     "after": {
       "wf-asks.s1.i3.json": {
         "not": [
           "\"issue\": \"i1\"",
-          "ask21"
+          "ask41"
         ],
         "want": [
           "\"issue\": \"i2\", \"ask\": \"ask01\"",
-          "\"ask\": \"ask20\", \"status\": \"open\""
+          "\"ask\": \"ask40\", \"status\": \"open\""
         ]
       }
     },
@@ -11369,7 +11369,7 @@
     "script": "wf-task-tag",
     "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"Now pick this up again and work through whatever is still open from the earlier messages in this session\"}",
     "want": [
-      "holds 20 still-open item(s)"
+      "holds 40 still-open item(s)"
     ]
   },
   "issues-oa-work-ledger-heals": {
@@ -11439,7 +11439,7 @@
     ]
   },
   "task-tag-short-handoff-pick-up-lands-its-items": {
-    "_why": "ISSUE i1 OF 2026-12-03, approved by the user (\"Yes, fix the hook\"). The handoff skill's Pick up step 5 puts each `## Open items` and `## Waiting on the user` entry on this message's `items`, and a pick-up is short: \"pick up from the latest handoff\" is 6 words, under `CHECKLIST_MIN_WORDS`. It got the carry-only list or none, the session's items had nowhere to land, and `wf-widen` never absorbed them. `PICK_UP_REQUEST` opens an issue and a writable list for it, so the three loaded items reach the ledger at Stop and i1 is kicked back with them open. Fails on 38d390d4, whose submit opens no list.",
+    "_why": "ISSUE i1 OF 2026-12-03, approved by the user (\"Yes, fix the hook\"). The handoff skill's Pick up step 5 puts each `## Open items` and `## Waiting on the user` entry on this message's `items`, and a pick-up is short: \"pick up from the latest handoff\" is 6 words, under `CHECKLIST_MIN_WORDS`. It got the carry-only list or none, the session's items had nowhere to land, and `wf-widen` never absorbed them. `PICK_UP_REQUEST` opens an issue and a writable list for it, so the three loaded items reach the ledger at Stop and i1 is kicked back with them open. Fails on 38d390d4, whose submit opens no list. SINCE 2026-12-24 THE STOP ALSO LISTS EACH LOADED ITEM UNDER THE ISSUE LINE (user: a pick-up is \"a visual representation to the user that what we're asking for has been acknowledged\"). Until then this row wanted the issue line alone, so it passed whether or not the items were shown, which is how a pick-up showing as one line survived. Fails on HEAD ae14f626, which prints the issue line only.",
     "before": [
       {
         "script": "wf-task-tag",
@@ -11469,7 +11469,7 @@
     "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"The handoff is read; the parser rewrite is next.\"}",
     "want": [
       "WORK",
-      "i1  KICKBACK  Handoff pick-up"
+      "i1  KICKBACK  Handoff pick-up\\n        open  Finish the parser rewrite\\n        open  Re-run the import against the March data\\n        open  Decide whether the old CSV path stays"
     ],
     "after": {
       ".claude/workforce/issues/s1.json": {
@@ -12593,6 +12593,7 @@
       "want": [
           "+ wf-heal  SessionStart  registered",
           "+ wf-widen-agent  Stop  registered",
+      "+ wf-turn-budget@failure  PostToolUseFailure  matcher Bash  registered",
           "--user)  added",
           "verified on disk: present once in"
       ],
@@ -30246,6 +30247,626 @@
     "not": [
       "Traceback",
       "LIGHT"
+    ]
+  },
+  "handoff-pick-up-rows-shown-one-per-line-at-stop": {
+    "_why": "USER, 2026-12-24: \"picking things up from a handoff is not adding individual items to the work list ... There's also a visual representation to the user that what we're asking for has been acknowledged and not going to be forgotten.\" The user's side of a pick-up: the message, `wf-handoff-items load` twice (the second adds nothing), the list shown by the hook on a Bash call that FAILED (PostToolUseFailure, so the rows land and are shown), then an uncapped general-purpose agent whose meta file arrives after SubagentStart and whose order names item 2: at Stop every open item is its own line and only item 2 says working. Fails on HEAD (ae14f626): no loader, the board prints the title line alone, the failure display says PostToolUse, and the uncapped agent is never relinked so every row says working.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 4 row(s) onto i1",
+          "  + Join the orders table"
+        ]
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 0 row(s) onto i1",
+          "4 already loaded or on the list"
+        ],
+        "after": {
+          "wf-asks.s1.i1.json": {
+            "once": [
+              "Join the orders table"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUseFailure\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"error\": \"Exit code 1\", \"tool_input\": {\"command\": \"wf-handoff-items load '${TREE}/.claude/workforce/jobs/handoff-20261224-120000' '${TREE}/wf-asks.s1.i1.json' && false\"}}",
+        "want": [
+          "\"hookEventName\": \"PostToolUseFailure\"",
+          "WORK LIST  i1  Pick up: finish the import\\n  open  Join the orders table"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "{\"ask\": \"Join the invoices table\", \"status\": \"open\"}"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}"
+      },
+      {
+        "path": "s1/subagents/agent-a1.meta.json",
+        "write": "{\"agentType\": \"general-purpose\", \"description\": \"orders join\", \"toolUseId\": \"toolu_01B\"}"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_name\": \"Read\", \"tool_input\": {\"file_path\": \"${TREE}/load.py\"}, \"tool_response\": {}}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-widen",
+    "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"last_assistant_message\": \"The handoff is loaded.\"}",
+    "exit": 0,
+    "want": [
+      "  i1  PROCESSING",
+      "        open  Join the orders table",
+      "        open  The March import, stopped at row 4000",
+      "        open  Keep the old CSV path?",
+      "        working (general-purpose)  Join the invoices table"
+    ],
+    "not": [
+      "Traceback",
+      "working (general-purpose)  Join the orders table",
+      "working (general-purpose)  The March import",
+      "working (general-purpose)  Keep the old CSV path?"
+    ]
+  },
+  "handoff-pick-up-order-naming-no-item-labels-no-row": {
+    "_why": "USER, 2026-12-24: \"picking things up from a handoff is not adding individual items to the work list ... There's also a visual representation to the user that what we're asking for has been acknowledged and not going to be forgotten.\" The user's side of a pick-up: the message, `wf-handoff-items load` twice (the second adds nothing), the list shown by the hook on a Bash call that FAILED (PostToolUseFailure, so the rows land and are shown), then an uncapped general-purpose agent whose meta file arrives after SubagentStart and whose order names item 9, which matches nothing: it holds no row, so no row says working and the issue line still says PROCESSING. Fails on HEAD (ae14f626): no loader, the board prints the title line alone, the failure display says PostToolUse, and the uncapped agent is never relinked so every row says working.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 4 row(s) onto i1",
+          "  + Join the orders table"
+        ]
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 0 row(s) onto i1",
+          "4 already loaded or on the list"
+        ],
+        "after": {
+          "wf-asks.s1.i1.json": {
+            "once": [
+              "Join the orders table"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUseFailure\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"error\": \"Exit code 1\", \"tool_input\": {\"command\": \"wf-handoff-items load '${TREE}/.claude/workforce/jobs/handoff-20261224-120000' '${TREE}/wf-asks.s1.i1.json' && false\"}}",
+        "want": [
+          "\"hookEventName\": \"PostToolUseFailure\"",
+          "WORK LIST  i1  Pick up: finish the import\\n  open  Join the orders table"
+        ],
+        "after": {
+          ".claude/workforce/issues/s1.json": {
+            "want": [
+              "{\"ask\": \"Join the invoices table\", \"status\": \"open\"}"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}"
+      },
+      {
+        "path": "s1/subagents/agent-a1.meta.json",
+        "write": "{\"agentType\": \"general-purpose\", \"description\": \"orders join\", \"toolUseId\": \"toolu_01B\"}"
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_name\": \"Read\", \"tool_input\": {\"file_path\": \"${TREE}/load.py\"}, \"tool_response\": {}}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-widen",
+    "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"last_assistant_message\": \"The handoff is loaded.\"}",
+    "exit": 0,
+    "want": [
+      "  i1  PROCESSING",
+      "        open  Join the orders table",
+      "        open  The March import, stopped at row 4000",
+      "        open  Keep the old CSV path?",
+      "        open  Join the invoices table"
+    ],
+    "not": [
+      "Traceback",
+      "working (general-purpose)  Join"
+    ]
+  },
+  "handoff-load-refuses-a-tracked-handoff": {
+    "_why": "A HANDOFF GIT TRACKS CAME WITH THE REPOSITORY, not from a session here (handoff skill, Pick up step 2), so its items are not loaded until the user says to follow it. Fails on HEAD, which has no loader.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 3,
+    "want": [
+      "REFUSED: git tracks this handoff",
+      "--user-agreed"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "not": [
+          "Join the orders table"
+        ]
+      }
+    }
+  },
+  "handoff-load-tracked-with-user-agreed-loads": {
+    "_why": "THE SAME TRACKED HANDOFF LOADS ONCE THE USER AGREED (`--user-agreed`). Fails on HEAD, which has no loader.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json",
+      "--user-agreed"
+    ],
+    "exit": 0,
+    "want": [
+      "Loaded 4 row(s) onto i1"
+    ],
+    "not": [
+      "Traceback",
+      "REFUSED"
+    ]
+  },
+  "handoff-load-refuses-one-another-live-session-took": {
+    "_why": "A HANDOFF ANOTHER SESSION PICKED UP, AND THAT SESSION STILL RUNS, IS THAT SESSION'S: loading it here would put the same work on two lists. The registry (pid 1, no procStart) shows both s1 and other1 live. Fails on HEAD, which has no loader.",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 3,
+    "want": [
+      "REFUSED: session other1 picked this handoff up and is still running"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ]
+  },
+  "handoff-load-open-with-live-writer-loads": {
+    "_why": "A HANDOFF STILL `open` LOADS THOUGH ITS WRITER STILL RUNS: the writer handed it off, and nobody has picked it up. Only `consumed` by another live session refuses. Fails on HEAD, which has no loader.",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 0,
+    "want": [
+      "Loaded 4 row(s) onto i1"
+    ],
+    "not": [
+      "Traceback",
+      "REFUSED"
+    ]
+  },
+  "handoff-load-without-items-json-says-prose-step": {
+    "_why": "AN OLDER HANDOFF HAS NO items.json: load changes nothing, exits 0, and says to add the rows by hand. Fails on HEAD, which has no loader.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 0,
+    "want": [
+      "no items.json in",
+      "Pick up step 3"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ]
+  },
+  "handoff-load-version-2-loads-nothing": {
+    "_why": "A VERSION THIS RELEASE CANNOT READ LOADS NOTHING and says to use the prose step (the shape shared with the OpenCode port). Fails on HEAD, which has no loader.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 0,
+    "want": [
+      "is version 2 and this release reads version 1",
+      "by hand"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ]
+  },
+  "handoff-render-refuses-a-broken-shape": {
+    "_why": "RENDER REFUSES WHAT BREAKS THE SHARED SHAPE, each problem named, and leaves JOB.md as it was: a duplicate id, an `after` naming no item, a circle of `after`s, a two-line title, a resume line only the old session could run (SendMessage, an agent id, a scratchpad path), a decision with no options. Fails on HEAD, which has no script.",
+    "script": "wf-handoff-items",
+    "args": [
+      "render",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 2,
+    "want": [
+      "item b: the id is used twice",
+      "item c: \"title\" must be one line",
+      "item c: \"after\" names 'zz'",
+      "goes round in a circle: a -> b -> a",
+      "item d: \"resume\" must work without the old session",
+      "item e: \"resume\" must work without the old session",
+      "item f: a decision item needs \"options\""
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/handoff-20261224-120000/JOB.md": {
+        "want": [
+          "## Open items\n- old-folder: held by session x9"
+        ]
+      }
+    }
+  },
+  "handoff-load-resume-entries-become-rows": {
+    "_why": "A STOPPED JOB IS ITS OWN ROW, and render writes its resume line into JOB.md's `## Stopped at handoff`, so a release that reads only JOB.md still restarts it. Each kind lands in its section; the held-folder line under `## Open items` is kept. Fails on HEAD, which has no script.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "  + The March import, stopped at row 4000"
+        ],
+        "after": {
+          "wf-asks.s1.i1.json": {
+            "want": [
+              "{\"ask\": \"The March import, stopped at row 4000\", \"status\": \"open\"}"
+            ]
+          }
+        }
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "render",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 0,
+    "want": [
+      "JOB.md: wrote its item sections from items.json (4 items)"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/jobs/handoff-20261224-120000/JOB.md": {
+        "want": [
+          "## Stopped at handoff\n\n- import-run: The March import, stopped at row 4000. Finish the March import. Done when: all 9000 rows are in. Resume: python3 scripts/import.py --from 4000",
+          "- join-invoices: Join the invoices table. Join invoices to customers in load.py. Done when: the invoices case passes. After: join-orders.",
+          "- old-folder: held by session x9, left in place",
+          "## Waiting on the user\n\n- csv-path: Keep the old CSV path? Should the old CSV path stay? Done when: the user has picked one. Options: keep it | remove it"
+        ]
+      }
+    }
+  },
+  "handoff-load-again-skips-finished-and-reworded-rows": {
+    "_why": "A SECOND LOAD BRINGS NOTHING BACK. After the first load the session finished two rows and removed them from the list, and reworded a third; the ledger never saw any of it. The ids this session loaded are kept in the handoff folder (`loaded.json`), so the second load adds no row. Fails on HEAD, which has no loader.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 4 row(s)"
+        ]
+      },
+      {
+        "path": "wf-asks.s1.i1.json",
+        "write": "{\"prompt\": \"pick up from the latest handoff\", \"items\": [{\"ask\": \"Join invoices to customers (reworded)\", \"status\": \"open\"}, {\"ask\": \"Keep the old CSV path?\", \"status\": \"open\"}], \"carried\": []}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 0,
+    "want": [
+      "Loaded 0 row(s) onto i1"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "not": [
+          "Join the orders table",
+          "The March import",
+          "Join the invoices table"
+        ]
+      }
+    }
+  },
+  "handoff-load-more-than-forty-items-counts-the-rest": {
+    "_why": "A LIST PAST THE CAP SAYS HOW MANY MORE ARE OPEN. 45 items load; the Work list display and the Stop board each show 40 (`DISPLAY_MAX`, raised from 20 on 2026-12-24) and then `+5 more open`. Before, 20 showed and the rest were cut with nothing said. Fails on HEAD, which has no loader and no count.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 45 row(s) onto i1"
+        ]
+      },
+      {
+        "script": "wf-turn-budget",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"tool_response\": {}, \"tool_input\": {\"command\": \"wf-handoff-items load '${TREE}/.claude/workforce/jobs/handoff-20261224-120000' '${TREE}/wf-asks.s1.i1.json'\"}}",
+        "want": [
+          "  open  Step 40 of the migration\\n  +5 more open"
+        ],
+        "not": [
+          "Step 41 of the migration"
+        ]
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-widen",
+    "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"last_assistant_message\": \"The handoff is loaded.\"}",
+    "exit": 0,
+    "want": [
+      "        open  Step 40 of the migration\\n        +5 more open"
+    ],
+    "not": [
+      "Traceback",
+      "Step 41 of the migration"
+    ]
+  },
+  "handoff-load-replaces-close-the-originals": {
+    "_why": "A ROW AN ITEM `replaces` CLOSES WHERE IT WAS, so the earlier session's list does not keep the same work open beside the new rows. 12 rows of session w1 are replaced; the submit already carried 10 of them (`ELSEWHERE_MAX`), which load marks superseded in place for the Stop's `absorb_elsewhere`, and the 2 that do not fit are closed at load through the same function. After the Stop all 12 are superseded and w1's i1 is closed and off the index. Fails on HEAD, which has no loader.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "script": "wf-handoff-items",
+        "args": [
+          "load",
+          "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+          "${TREE}/wf-asks.s1.i1.json"
+        ],
+        "want": [
+          "Loaded 12 row(s) onto i1",
+          "10 replaced row(s) marked superseded",
+          "2 more replaced row(s) did not fit"
+        ],
+        "after": {
+          ".claude/workforce/issues/w1.json": {
+            "want": [
+              "{\"ask\": \"old row 12\", \"status\": \"superseded\"}"
+            ],
+            "not": [
+              "\"ask\": \"old row 12\", \"status\": \"open\""
+            ]
+          }
+        }
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "script": "wf-widen",
+    "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"last_assistant_message\": \"The handoff is loaded.\"}",
+    "exit": 0,
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      ".claude/workforce/issues/w1.json": {
+        "want": [
+          "\"state\": \"closed\"",
+          "{\"ask\": \"old row 01\", \"status\": \"superseded\"}"
+        ],
+        "not": [
+          "\"status\": \"open\""
+        ]
+      },
+      ".claude/workforce/issues/index.json": {
+        "not": [
+          "\"w1\""
+        ]
+      }
+    }
+  },
+  "turn-budget-failure-in-an-agent-counts-nothing": {
+    "_why": "THE `@failure` ROW IS FOR THE MAIN SESSION'S CHECKLIST ONLY. A capped agent's failed Bash call returns at once: no state directory, no turn counted (the PostToolUse row already counts that agent's turns). Fails on HEAD, where this event ran the counter and made the state directory.",
+    "env": {
+      "TMPDIR": "${TREE}/tmp"
+    },
+    "script": "wf-turn-budget",
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUseFailure\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"transcript_path\": \"${TREE}/s1.jsonl\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"false\"}, \"error\": \"Exit code 1\", \"agent_id\": \"a1\", \"agent_type\": \"engineering-coder\"}",
+    "exit": 0,
+    "not": [
+      "Traceback",
+      "hookSpecificOutput"
+    ],
+    "after": {
+      "tmp/wf-turn-budget": {
+        "absent": true
+      }
+    }
+  },
+  "issues-peer-pointer-new-wording-is-never-an-item": {
+    "_why": "A PEER'S POINTER IS NOT AN ASK, whatever words its reply sentence uses: the wording agent-say writes now (seen 2026-12-24). Fails on HEAD, whose regex knew only \"To answer\" and printed the pointer text as the row.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"[agent-msg from=codex-dev 18:11Z] Long message, read it by running: agent-say show 20261224181145-445687. If you answer, run the shell command: agent-say --from cw-dev codex-dev \\\"<your reply>\\\"\"}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "exit": 0,
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"Stop\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"Read it; replying to codex-dev now.\"}",
+    "want": [
+      "i1  TRACKED  [message from codex-dev (20261224181145-445687)]"
+    ],
+    "not": [
+      "Traceback",
+      "Long message",
+      "read it by running"
+    ]
+  },
+  "issues-peer-pointer-reworded-again-is-never-an-item": {
+    "_why": "A PEER'S POINTER IS NOT AN ASK, whatever words its reply sentence uses: an invented wording, to show the reply sentence is known by the agent-say command it ends with rather than by its words. Fails on HEAD.",
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"[agent-msg from=codex-dev 18:11Z] Long message, read it by running: agent-say show 20261224181145-445687. When you reply, use: /opt/tools/agent-say --from cw-dev codex-dev \\\"<reply here>\\\"\"}"
+      }
+    ],
+    "env": {
+      "WF_BLIND_SAMPLE": "0"
+    },
+    "exit": 0,
+    "script": "wf-widen",
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"hook_event_name\": \"Stop\", \"transcript_path\": \"t.jsonl\", \"last_assistant_message\": \"Read it; replying to codex-dev now.\"}",
+    "want": [
+      "i1  TRACKED  [message from codex-dev (20261224181145-445687)]"
+    ],
+    "not": [
+      "Traceback",
+      "Long message",
+      "read it by running"
     ]
   }
 }

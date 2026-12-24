@@ -45,7 +45,8 @@ the default set. `PostToolUse` fires on every call the machine makes, most of th
 main thread of projects with no org at all. The main-thread branch exits before any
 filesystem access whatsoever — one dict lookup. An agent with no handbook costs one
 `lstat`, and an uncapped one (every Lead and CEO, which have no `maxTurns`) costs that
-plus a 4 KB read. Only a capped IC reaches the counter, and the counter reads the tail of
+plus a 4 KB read and one `isfile` for the session's ledger; where the ledger exists, its
+first call or two also read the agent's order again (`relink_once`). Only a capped IC reaches the counter, and the counter reads the tail of
 the transcript from a stored byte offset rather than the file.
 
 THE STATE IS SCRATCH AND LIVES UNDER THE SYSTEM TEMP DIR, NEVER IN THE PROJECT.
@@ -1048,6 +1049,22 @@ def relink_once(payload, path):
     return 0
 
 
+# THIS SESSION'S LEDGER FILE, named as `wf-task-tag.ledger_path` names it: the project the
+# harness named, then `.claude/workforce/issues/<session id as one filename component>.json`.
+# Restated rather than imported for `_task_tag`'s reason: this test runs on every tool call of
+# every uncapped agent, and loading the sibling costs +35 to +115 ms.
+_UNSAFE_SID = re.compile(r"[^A-Za-z0-9_-]")
+
+
+def has_ledger(payload):
+    """Whether this session's issue ledger file exists. One `os.path.isfile`."""
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd")
+    if not isinstance(root, str) or not root.strip():
+        return False
+    sid = _UNSAFE_SID.sub("_", str(payload.get("session_id") or ""))[:64] or "nosession"
+    return os.path.isfile(os.path.join(root, ".claude", "workforce", "issues", sid + ".json"))
+
+
 def mark_running(payload):
     """Put this agent back to `running` on its issue after a resume."""
     return _ledger_write(payload, lambda mod, led: mod.agent_resumed(payload, led))
@@ -1234,13 +1251,20 @@ def guard_spawn(payload):
 # checklist costs two string tests on fields already parsed, and only a call that names it
 # loads the sibling. `CHECKLIST_PREFIX` there is the literal restated below.
 CHECKLIST_PREFIX = "wf-asks."
+# THE EVENT A FAILED CALL FIRES, on the `wf-turn-budget@failure` row (`checklist_shown`).
+FAILURE_EVENT = "PostToolUseFailure"
 
 
 def checklist_shown(payload):
     """Hand the session the checklist display for this main-thread call when there is one,
-    as `PostToolUse` `additionalContext` (`checklist_display` says why not `systemMessage`).
-    Checked in the 2.1.312 binary: its `PostToolUse` branch reads
-    `hookSpecificOutput.additionalContext` when `hookEventName` is `PostToolUse`. Always 0."""
+    as `additionalContext` (`checklist_display` says why not `systemMessage`). Checked in the
+    2.1.312 binary: its `PostToolUse` branch reads `hookSpecificOutput.additionalContext`
+    when `hookEventName` is `PostToolUse`. Always 0.
+
+    A BASH CALL THAT EXITS NON-ZERO FIRES `PostToolUseFailure`, NOT `PostToolUse` (platform.md
+    fact 22e (b)), so a list written by a command that failed later was neither landed nor
+    shown. The `@failure` row runs this too, and the event name is echoed back as the one
+    the harness sent, as `wf-heavy` does."""
     ti = payload.get("tool_input")
     if not isinstance(ti, dict) or not any(
             isinstance(ti.get(k), str) and CHECKLIST_PREFIX in ti[k]
@@ -1248,8 +1272,10 @@ def checklist_shown(payload):
         return 0
     text = _task_tag().checklist_display(payload)
     if text:
+        event = payload.get("hook_event_name")
         sys.stdout.write(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PostToolUse", "additionalContext": text}}) + "\n")
+            "hookEventName": event if event == FAILURE_EVENT else "PostToolUse",
+            "additionalContext": text}}) + "\n")
     return 0
 
 
@@ -1304,6 +1330,13 @@ def main():
         # A refused spawn gets no model: the two answers never go out together.
         return 0 if guard_spawn(payload) else set_spawn_model(payload)
 
+    # ── A FAILED CALL: only the checklist display, and only in the main thread ──
+    # A failed call never enters a turn count, so an agent's returns at once.
+    if payload.get("hook_event_name") == FAILURE_EVENT:
+        if payload.get("agent_id") is not None:
+            return 0
+        return checklist_shown(payload)
+
     # ── THE FAST PATH: no file is touched in the main thread ─────────────────
     # `agent_id` absent means the main thread (MEASURED 2026-10-12), where the only work is
     # the checklist display, and a call that does not name the list touches no file there
@@ -1323,18 +1356,23 @@ def main():
     if not isinstance(root, str) or not os.path.isdir(root):
         root = os.getcwd()
     cap = read_cap(root, agent_type)
-    if cap is None:
-        return 0
-
     session_id = payload.get("session_id")
     if not bare(session_id):
         session_id = "no-session"
+    if cap is None:
+        # AN UNCAPPED AGENT'S ORDER IS READ AGAIN TOO, but only where this session keeps a
+        # ledger. MEASURED 2026-12-24: a `general-purpose` agent whose meta file arrived
+        # after `SubagentStart` never had its items recorded, so every row of its issue read
+        # `working`. A project with no ledger gets no state directory and no file (the
+        # `turn-budget-*-silent` rows).
+        if has_ledger(payload):
+            relink_once(payload, state_dir(payload, session_id, agent_id))
+        return 0
+
     tpath = agent_transcript(payload, session_id, agent_id)
     path = state_dir(payload, session_id, agent_id)
     # A CAPPED AGENT'S ORDER IS READ AGAIN HERE (`relink_once`), in the state directory this
-    # hook keeps for it anyway: an uncapped agent gets no directory and no file (the
-    # `turn-budget-*-silent` rows), and an order naming an issue is an employee's, which
-    # carries a cap.
+    # hook keeps for it anyway.
     relink_once(payload, path)
 
     if path:
