@@ -1,0 +1,36 @@
+import * as m0 from './m0.mjs';
+import * as m1 from './m1.mjs';
+import * as m2 from './m2.mjs';
+import * as m3 from './m3.mjs';
+import * as m4 from './m4.mjs';
+import * as m5 from './m5.mjs';
+import * as m6 from './m6.mjs';
+import * as m7 from './m7.mjs';
+import * as m8 from './m8.mjs';
+import * as m9 from './m9.mjs';
+import * as m10 from './m10.mjs';
+import * as m11 from './m11.mjs';
+import * as m12 from './m12.mjs';
+import * as m13 from './m13.mjs';
+import * as m14 from './m14.mjs';
+import * as m15 from './m15.mjs';
+import * as m16 from './m16.mjs';
+import * as m17 from './m17.mjs';
+import * as m18 from './m18.mjs';
+import * as m19 from './m19.mjs';
+import * as m20 from './m20.mjs';
+import * as m21 from './m21.mjs';
+import * as m22 from './m22.mjs';
+import * as m23 from './m23.mjs';
+import * as m24 from './m24.mjs';
+import * as m25 from './m25.mjs';
+import * as m26 from './m26.mjs';
+import * as m27 from './m27.mjs';
+import * as m28 from './m28.mjs';
+import * as m29 from './m29.mjs';
+// Works in Chrome, Firefox and WebKit; headless mode is a caller's choice.
+export const isChrome = () => typeof navigator !== 'undefined' &&
+  navigator.userAgent.includes('Chrome');
+export const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0 Safari/537.36';
+export const NOTE = 'run puppeteer or playwright yourself for a browser';
+export const total = () => 30;

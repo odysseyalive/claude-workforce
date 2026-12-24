@@ -28941,5 +28941,1052 @@
         ]
       }
     }
+  },
+  "heavy-gpu-escalates-while-running": {
+    "_why": "A HELD JOB THAT KEEPS THE CHIP BUSY IS ESCALATED WHILE IT STILL RUNS (relayed by a peer session, 2026-12-24: a job whose script loop never ended held one headless browser near 100%, the desktop kept locking up, and nobody was told, because the job's own notice waits for its call to return). Own fdinfo readings at 95% every 10 s: the agent's notice at 10 s stays as it was; at the span (30 s here, 120 s by default) the desktop gets kind and folder only, never the command, which here holds a token; the main session's notice is left in the lane, the same run is not escalated twice, and the main session's next prompt carries it, once. Planted defects: escalated at the first notice (step 3), every sample (the last sample step), the command in the desktop text, or the prompt not carrying it.",
+    "script": "wf-task-tag",
+    "chmod": {
+      "stub/notify-send": "0755"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/no-drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null,
+      "WF_HEAVY_GPU_ESCALATE_SECONDS": "30",
+      "WF_HEAVY_GPU_ESCALATE_EVERY": null,
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "PATH": "${TREE}/stub:/usr/bin:/bin",
+      "TMPDIR": "${TREE}",
+      "CLAUDE_PROJECT_DIR": "/fx/site"
+    },
+    "before": [
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t1000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: none"
+        ],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t10500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t20000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "NOTICE Graphics load, advice only"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t29500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t39000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "ESCALATED desktop: sent",
+          "MAIN NOTICE Graphics load held, advice only (nothing was stopped): the heavy job `node shots.mjs --token=s3cret`, started by a `general-purpose` subagent of this session (agent id a1), has kept the graphics chip over 80% busy with its own drawing for 30s and is still running (now 95%, peak 95%, read from its processes' GPU time).",
+          "The person at the screen was sent a desktop notification.",
+          "Ask that agent through SendMessage",
+          "`kill -TERM -- -5100`"
+        ],
+        "not": [
+          "NOTICE Graphics load,"
+        ],
+        "after": {
+          "stub/sent.txt": {
+            "want": [
+              "A heavy job is holding the graphics chip",
+              "A browser or 3D run in \"site\" has kept the graphics chip over 80% busy for 30s (now 95%, peak 95%) and is still running."
+            ],
+            "not": [
+              "node",
+              "s3cret"
+            ]
+          },
+          "lane/note-96150a26f6d01dcd-toolu_fx1-hot.json": {
+            "want": [
+              "\"kind\": \"hot\""
+            ]
+          }
+        }
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t48500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"/fx/site\", \"scratchpad_dir\": \".\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"how is it going\"}",
+    "exit": 0,
+    "want": [
+      "Graphics load held, advice only (nothing was stopped): the heavy job `node shots.mjs --token=s3cret`",
+      "is still running (now 95%, peak 95%"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/note-96150a26f6d01dcd-toolu_fx1-hot.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-gpu-escalation-chip-is-hedged": {
+    "_why": "A WHOLE-CHIP READING NEVER BLAMES THE JOB ON THE DESKTOP. The job's DRM handle keeps no per-client counters, so only the chip's 92% can be read: a game or another program could be drawing it. Past the span the main session is told, in words that say this does not prove the job caused it and that no desktop notification was sent; the stub notifier is never run. Planted defects: a desktop notification on a chip reading (`desktop: sent`, `stub/sent.txt` written), or the notice worded as the job's own drawing.",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json"
+    ],
+    "chmod": {
+      "stub/notify-send": "0755"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null,
+      "WF_HEAVY_GPU_ESCALATE_SECONDS": "30",
+      "WF_HEAVY_GPU_ESCALATE_EVERY": null,
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "PATH": "${TREE}/stub:/usr/bin:/bin"
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: none"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 92% chip"
+        ],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "NOTICE Graphics load, advice only"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 92% chip"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      }
+    ],
+    "exit": 0,
+    "want": [
+      "ESCALATED desktop: not sent",
+      "MAIN NOTICE Graphics load held, advice only (nothing was stopped): the graphics chip (card0) has been over 80% busy for 30s while the heavy job",
+      "That does not prove the job caused it",
+      "For that reason no desktop notification was sent."
+    ],
+    "not": [
+      "with its own drawing",
+      "desktop: sent",
+      "Traceback"
+    ],
+    "after": {
+      "stub/sent.txt": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-gpu-escalates-again-after-a-break": {
+    "_why": "A LOAD THAT DROPS AND HOLDS AGAIN IS ESCALATED AGAIN, AT MOST ONCE PER TEN MINUTES FOR ONE JOB (span 20 s and interval 60 s here). The first run escalates at 20 s (t=40); the load drops to 10% at t=50; the second run starts at t=60, is 20 s long at t=80 but only 40 s after the first escalation, so it waits, and escalates at t=100, 60 s after the first, as one 40 s run; the agent's own notice is not repeated. Planted defects: no interval (t=80 escalates), or once per job (t=100 says nothing).",
+    "script": "wf-heavy",
+    "args": [
+      "--sample",
+      "${TREE}/job/state.json"
+    ],
+    "chmod": {
+      "stub/notify-send": "0755"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/no-drm",
+      "WF_HEAVY_SAMPLE_SECONDS": "10",
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null,
+      "WF_HEAVY_GPU_ESCALATE_SECONDS": "20",
+      "WF_HEAVY_GPU_ESCALATE_EVERY": "60",
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "PATH": "${TREE}/stub:/usr/bin:/bin"
+    },
+    "before": [
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t1000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: none"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t10500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t20000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "NOTICE Graphics load"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t29500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "ESCALATED desktop: sent",
+          "for 20s"
+        ],
+        "not": []
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t30500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 10.0% job"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t40000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "ESCALATED",
+          "NOTICE"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t49500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "ESCALATED",
+          "NOTICE"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t59000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t68500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--sample",
+          "${TREE}/job/state.json"
+        ],
+        "want": [
+          "graphics: 95.0% job"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t78000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/5103/fdinfo/17"
+      }
+    ],
+    "exit": 0,
+    "want": [
+      "ESCALATED desktop: sent",
+      "with its own drawing for 40s"
+    ],
+    "not": [
+      "NOTICE Graphics load,",
+      "Traceback"
+    ]
+  },
+  "heavy-escalation-dropped-when-job-ended": {
+    "_why": "AN ESCALATION ASKS ABOUT A JOB THAT IS STILL THERE. The note names its job's shell (pid 5100 started at 9000); pid 5100 now belongs to a process started at 7777 and nothing of the job's session is left, so the main session's prompt is not told and the note is removed. Planted defect: no check that the job still runs (the text is delivered).",
+    "script": "wf-task-tag",
+    "chmod": {
+      "lane": "0700"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "TMPDIR": "${TREE}",
+      "CLAUDE_PROJECT_DIR": "/fx/site"
+    },
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"/fx/site\", \"scratchpad_dir\": \".\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"how is it going\"}",
+    "exit": 0,
+    "want": [],
+    "not": [
+      "Graphics load held",
+      "Traceback"
+    ],
+    "after": {
+      "lane/note-96150a26f6d01dcd-toolu_fx1-hot.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-escalation-reaches-main-bash-call": {
+    "_why": "THE ESCALATION REACHES THE MAIN SESSION'S NEXT BASH CALL as well as its next prompt, through the release every Bash call already runs, and no one else: not the subagent of the same session (its own notices are keyed to it), not another session, which must never read the command. Planted defects: escalations handed to any caller (a step shows the text), or left after they are handed over.",
+    "script": "wf-heavy",
+    "chmod": {
+      "lane": "0700"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_fxs2\", \"tool_input\": {\"command\": \"ls\"}, \"tool_response\": {\"stdout\": \"\"}}",
+        "want": [],
+        "not": [
+          "Graphics load held",
+          "{"
+        ]
+      },
+      {
+        "script": "wf-heavy",
+        "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_fxs1\", \"tool_input\": {\"command\": \"ls\"}, \"tool_response\": {\"stdout\": \"\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+        "want": [],
+        "not": [
+          "Graphics load held",
+          "{"
+        ],
+        "after": {
+          "lane/note-96150a26f6d01dcd-toolu_fx1-hot.json": {
+            "want": [
+              "node x.mjs"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_fxs1\", \"tool_input\": {\"command\": \"ls\"}, \"tool_response\": {\"stdout\": \"\"}}",
+    "exit": 0,
+    "want": [
+      "\"hookEventName\": \"PostToolUse\"",
+      "Graphics load held, advice only"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/note-96150a26f6d01dcd-toolu_fx1-hot.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-detect-launch-three-imports-deep": {
+    "_why": "A BROWSER LAUNCH TWO IMPORTS AWAY IS HEAVY (relayed by a peer session, 2026-12-24: the job that held the graphics chip never entered the queue, because the detector followed one import). play.mjs imports session.mjs by absolute path, which imports open-browser.mjs, which spawns a headless chromium; the command is the reported shape: a `cd`, two assignments, `timeout 3600` and redirections. Planted defect: imports followed one level (LIGHT).",
+    "script": "wf-heavy",
+    "subst": [
+      "work/play.mjs"
+    ],
+    "args": [
+      "--detect",
+      "cd ${TREE}/work/run; OUT=$PWD PORT=3000 timeout 3600 node ../play.mjs steps.json 5536 > run.log 2>&1 </dev/null",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node play.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-import-built-from-constant": {
+    "_why": "AN IMPORT PATH BUILT FROM A STRING CONSTANT IS FOLLOWED (relayed by a peer session, 2026-12-24). play.mjs names its driver through a string constant plus a literal, `import(ROOT + '/driver/session.mjs')`, defined in the same file; the driver imports the launcher. Planted defect: only literal import paths followed (LIGHT).",
+    "script": "wf-heavy",
+    "subst": [
+      "work/play.mjs"
+    ],
+    "args": [
+      "--detect",
+      "cd ${TREE}/work/run; OUT=$PWD PORT=3000 timeout 3600 node ../play.mjs steps.json 5536 > run.log 2>&1 </dev/null",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node play.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-detect-import-built-from-template": {
+    "_why": "AN IMPORT PATH BUILT FROM A STRING CONSTANT IS FOLLOWED (relayed by a peer session, 2026-12-24). play.mjs names its driver through a template literal over a string constant, `import(`${ROOT}/driver/session.mjs`)`, defined in the same file; the driver imports the launcher. Planted defect: only literal import paths followed (LIGHT).",
+    "script": "wf-heavy",
+    "subst": [
+      "work/play.mjs"
+    ],
+    "args": [
+      "--detect",
+      "cd ${TREE}/work/run; OUT=$PWD PORT=3000 timeout 3600 node ../play.mjs steps.json 5536 > run.log 2>&1 </dev/null",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node play.mjs` launches a browser"
+    ],
+    "not": [
+      "LIGHT",
+      "Traceback"
+    ]
+  },
+  "heavy-light-large-module-tree": {
+    "_why": "A SCRIPT OVER A LARGE MODULE TREE THAT ONLY MENTIONS BROWSERS STAYS LIGHT, and costs a bounded read. report.mjs imports an index of 30 modules, each importing two more levels; every one says Chrome, Firefox, WebKit, headless, puppeteer and playwright in words and a user-agent string, and launches nothing. One relative import reaches into node_modules, where a package launches chromium, and the one real launch sits at the 92nd file, past the 40-file budget. Planted defects: a mention read as a launch, a descent into node_modules, or no file budget (each reads HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "cd proj && node tools/report.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "timeout": 10,
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "HEAVY",
+      "Traceback"
+    ]
+  },
+  "bg-watch-graphics-backstop-escalates": {
+    "_why": "THE BACKSTOP FOR A JOB THE DETECTOR CALLED LIGHT (relayed by a peer session, 2026-12-24): a backgrounded shell that holds no heavy-job slot, whose chrome draws 95% on its own counters. The watcher's 30 s samples read the tree's own GPU time through wf-heavy: the agent's notice at the second reading over the line, and at 120 s the same escalation as a held job, desktop (kind `a background shell job` and folder, never the command) and the main session, whose next prompt carries it. Planted defects: no backstop (nothing at 120 s), the command in the desktop text, or the prompt not carrying it.",
+    "script": "wf-task-tag",
+    "chmod": {
+      "stub/notify-send": "0755"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/drm",
+      "WF_BG_SAMPLE_SECONDS": "30",
+      "WF_BG_STALL_SECONDS": null,
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null,
+      "WF_HEAVY_GPU_ESCALATE_SECONDS": "120",
+      "WF_HEAVY_GPU_ESCALATE_EVERY": null,
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "PATH": "${TREE}/stub:/usr/bin:/bin",
+      "TMPDIR": "${TREE}",
+      "CLAUDE_PROJECT_DIR": "/fx/site"
+    },
+    "subst": [
+      "watch/bfxgpu01.state.json"
+    ],
+    "before": [
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t1000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t29500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t58000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [
+          "NOTICE Graphics load, advice only (nothing was stopped): this agent's heavy job `node steps.mjs --token=s3cret`"
+        ],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t86500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t115000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t143500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [
+          "ESCALATED desktop: sent",
+          "MAIN NOTICE Graphics load held, advice only (nothing was stopped): the heavy job `node steps.mjs --token=s3cret`, started by a `general-purpose` subagent of this session (agent id a1), has kept the graphics chip over 80% busy with its own drawing for 2m00s",
+          "`kill -TERM -- -4241`"
+        ],
+        "not": [],
+        "after": {
+          "stub/sent.txt": {
+            "want": [
+              "A background shell job in \"site\" has kept the graphics chip over 80% busy for 2m00s (now 95%, peak 95%)"
+            ],
+            "not": [
+              "node",
+              "s3cret"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"session_id\": \"s1\", \"cwd\": \"/fx/site\", \"scratchpad_dir\": \".\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"how is it going\"}",
+    "exit": 0,
+    "want": [
+      "Graphics load held, advice only (nothing was stopped): the heavy job `node steps.mjs --token=s3cret`"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/note-96150a26f6d01dcd-bg-bfxgpu01-hot.json": {
+        "absent": true
+      }
+    }
+  },
+  "bg-watch-graphics-backstop-never-reads-the-chip": {
+    "_why": "THE BACKSTOP READS THE JOB'S OWN GPU TIME ONLY, NEVER THE WHOLE CHIP. The chrome's DRM handle keeps no per-client counters and the chip reads 97%; a light job the queue never claimed is not blamed for a chip a desktop or a game may be drawing, so nothing is told in seven samples (three minutes). Planted defect: the whole chip read (`NOTICE`, `ESCALATED`).",
+    "script": "wf-bg-watch",
+    "args": [
+      "--sample",
+      "${TREE}/watch/bfxgpu01.state.json"
+    ],
+    "chmod": {
+      "stub/notify-send": "0755"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/drm",
+      "WF_BG_SAMPLE_SECONDS": "30",
+      "WF_BG_STALL_SECONDS": null,
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null,
+      "WF_HEAVY_GPU_ESCALATE_SECONDS": "120",
+      "WF_HEAVY_GPU_ESCALATE_EVERY": null,
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "PATH": "${TREE}/stub:/usr/bin:/bin"
+    },
+    "subst": [
+      "watch/bfxgpu01.state.json"
+    ],
+    "before": [
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      }
+    ],
+    "exit": 0,
+    "want": [],
+    "not": [
+      "NOTICE",
+      "ESCALATED",
+      "Traceback"
+    ],
+    "after": {
+      "stub/sent.txt": {
+        "absent": true
+      }
+    }
+  },
+  "bg-watch-graphics-backstop-skips-a-held-job": {
+    "_why": "ONE JOB IS NEVER REPORTED TWICE. The backgrounded shell holds the heavy-job slot (its holder's slot file names shell 4241 started at 5000), so its holder reads and escalates it, and the backstop says nothing in seven samples of 95% own load. Planted defect: no check for a holder (`NOTICE`, `ESCALATED`).",
+    "script": "wf-bg-watch",
+    "args": [
+      "--sample",
+      "${TREE}/watch/bfxgpu01.state.json"
+    ],
+    "chmod": {
+      "stub/notify-send": "0755",
+      "lane": "0700"
+    },
+    "env": {
+      "WF_PROC_ROOT": "${TREE}/proc",
+      "WF_DRM_ROOT": "${TREE}/drm",
+      "WF_BG_SAMPLE_SECONDS": "30",
+      "WF_BG_STALL_SECONDS": null,
+      "WF_HEAVY_GPU_SECONDS": "10",
+      "WF_HEAVY_GPU_PERCENT": null,
+      "WF_HEAVY_GPU_ESCALATE_SECONDS": "120",
+      "WF_HEAVY_GPU_ESCALATE_EVERY": null,
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "PATH": "${TREE}/stub:/usr/bin:/bin"
+    },
+    "subst": [
+      "watch/bfxgpu01.state.json"
+    ],
+    "before": [
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t1000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t29500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t58000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t86500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t115000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t143500000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      },
+      {
+        "script": "wf-bg-watch",
+        "args": [
+          "--sample",
+          "${TREE}/watch/bfxgpu01.state.json"
+        ],
+        "want": [],
+        "not": [
+          "NOTICE",
+          "ESCALATED"
+        ]
+      },
+      {
+        "write": "pos:\t0\nflags:\t02100002\nmnt_id:\t30\ndrm-driver:\tamdgpu\ndrm-client-id:\t77\ndrm-pdev:\t0000:c4:00.0\ndrm-engine-gfx:\t172000000000 ns\ndrm-engine-compute:\t146646 ns\ndrm-total-vram:\t12 KiB\n",
+        "path": "proc/4242/fdinfo/17"
+      }
+    ],
+    "exit": 0,
+    "want": [],
+    "not": [
+      "NOTICE",
+      "ESCALATED",
+      "Traceback"
+    ],
+    "after": {
+      "stub/sent.txt": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-light-node-syntax-check": {
+    "_why": "A SYNTAX CHECK IS LIGHT: `node --check` and `node -c` before the script only parse it and run nothing, though the script spawns a headless chromium. Planted defect: the flag not read (HEAVY).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "node --check lib/driver/open-browser.mjs && node -c lib/driver/open-browser.mjs",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "LIGHT"
+    ],
+    "not": [
+      "Traceback",
+      "HEAVY"
+    ]
+  },
+  "heavy-detect-check-after-script-is-its-argument": {
+    "_why": "A `--check` AFTER THE SCRIPT IS THE SCRIPT'S OWN ARGUMENT, so the script runs and launches its browser. Planted defect: the flag read anywhere in the command (LIGHT).",
+    "script": "wf-heavy",
+    "args": [
+      "--detect",
+      "node lib/driver/open-browser.mjs --check",
+      "--cwd",
+      "${TREE}"
+    ],
+    "exit": 0,
+    "want": [
+      "HEAVY browser: `node open-browser.mjs` launches a browser"
+    ],
+    "not": [
+      "Traceback",
+      "LIGHT"
+    ]
   }
 }

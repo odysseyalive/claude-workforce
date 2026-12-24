@@ -20,6 +20,9 @@ doing I/O or printing is never flagged, however long it runs. The flag is a file
 numbers and a diagnosis: each process's state and kernel wait channel, a stdin that is an open
 socket or a pipe and who writes it, open TCP connections, a child that exited unreaped, and the
 last lines of the output. It also goes to the desktop through `notify-send` where that exists.
+It is also the graphics backstop for a job the heavy-job queue's detector called light: every
+sample reads the tree's own GPU time through `wf-heavy.backstop`, which escalates by the queue's
+rule (`wf-heavy`'s header, THE BACKSTOP); nothing is stopped.
 `pending` is how the flag reaches a model: `wf-bash-stdin` (PreToolUse on Bash) and
 `wf-task-tag` (UserPromptSubmit) put each flag in context once per recipient. The agent that
 started the shell is told to resolve it; the main session of the same session, and of any other
@@ -471,28 +474,69 @@ def clear(d, task, keep_spec=False):
                 pass
 
 
-def notify(flag):
+def desktop(summary, body):
+    """One desktop notification through `notify-send` where it exists; `wf-heavy` sends its
+    graphics-load escalation through this too. True when it was sent; silent on failure."""
     exe = shutil.which("notify-send")
     if not exe:
-        return
+        return False
     try:
-        subprocess.run([exe, "-a", "Claude Code", "Background job stalled: %s" %
-                        _flat(flag["command"], 60),
-                        "%s, no CPU, I/O or output for %s, in %s. Shell %s." % (
-                            _span(flag["elapsed"]), _span(flag["idle"]),
-                            os.path.basename(flag["project"]) or flag["project"],
-                            flag["task"])],
+        subprocess.run([exe, "-a", "Claude Code", summary, body],
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=5)
+        return True
     except (OSError, subprocess.SubprocessError):
-        pass
+        return False
 
 
-def step(spec, state, d, now):
-    """Sample once. Returns "gone" when the job has ended, else the job's state word."""
+def notify(flag):
+    desktop("Background job stalled: %s" % _flat(flag["command"], 60),
+            "%s, no CPU, I/O or output for %s, in %s. Shell %s." % (
+                _span(flag["elapsed"]), _span(flag["idle"]),
+                os.path.basename(flag["project"]) or flag["project"], flag["task"]))
+
+
+# THE GRAPHICS BACKSTOP (relayed by a peer session, 2026-12-24). A backgrounded job the queue's
+# detector called light held a graphics chip near 100% for a long time, and no holder read it.
+# Every sample also reads the tree's own GPU time through `wf-heavy.backstop`, which tells and
+# escalates by the queue's rule and skips a shell that holds a slot. Loaded once per watcher.
+_HEAVY = []
+
+
+def graphics(spec, state, procs, now, say=False):
+    try:
+        if not _HEAVY:
+            _HEAVY.append(_load_heavy())
+        return _HEAVY[0].backstop(spec, state["pid"], state.get("start") or 0,
+                                  sorted(p["pid"] for p in procs),
+                                  state.setdefault("gpu", {}), now, say) if _HEAVY[0] else []
+    except Exception:
+        return []
+
+
+def _load_heavy():
+    import importlib.machinery
+    import importlib.util
+    sys.dont_write_bytecode = True
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wf-heavy")
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_loader(
+        "wf_heavy", importlib.machinery.SourceFileLoader("wf_heavy", path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def step(spec, state, d, now, say=False):
+    """Sample once. Returns "gone" when the job has ended, else the job's state word. With
+    `say` (the fixture seam) what the graphics backstop said is left in `state["said"]`."""
     procs = tree(state["pid"], state.get("start"))
     if not procs:
         return "gone"
+    said = graphics(spec, state, procs, now, say)
+    if say:
+        state["said"] = said
     snap = snapshot(procs, spec["output"])
     prev = state.get("last")
     why = active(prev, snap, now - state.get("at", now)) if prev else "first sample"
@@ -558,7 +602,13 @@ def sample(state_path):
     spec, d = state["spec"], os.path.dirname(os.path.abspath(state_path))
     if not TASK_ID.match(str(spec.get("task"))):
         return 0
-    print(step(spec, state, d, time.time()))
+    # With `clock` the sample is taken SAMPLE_SECONDS after it, so samples are evenly spaced.
+    now = float(state["clock"]) + SAMPLE_SECONDS if "clock" in state else time.time()
+    if "clock" in state:
+        state["clock"] = now
+    print(step(spec, state, d, now, say=True))
+    for line in state.pop("said", None) or []:
+        print(line)
     flag = _read_json(_paths(d, spec["task"])["flag"])
     if flag:
         print(json.dumps(flag, indent=1))

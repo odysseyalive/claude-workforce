@@ -722,6 +722,37 @@ def stall_line(payload):
         return ""
 
 
+# A HEAVY JOB THAT HOLDS THE GRAPHICS CHIP REACHES THE MAIN SESSION'S NEXT MESSAGE (relayed by
+# a peer session, 2026-12-24). `wf-heavy` leaves the escalation as a `note-<key>-<call>-hot.json`
+# in its machine-wide lane, keyed as `wf-heavy.note_key(session, "")`; this is one listing of
+# that lane, the lane's path worked out as `wf-heavy.lane_base` does, and `wf-heavy` is loaded
+# only when a note for this session's main thread is there. The same note also reaches the
+# main session's next Bash call through `wf-heavy`'s own PostToolUse. "" on any failure.
+def heavy_line(payload):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wf-heavy")
+    if payload.get("agent_id") or not sys.platform.startswith("linux") or not os.path.isfile(path):
+        return ""
+    base = os.environ.get("WF_HEAVY_DIR")
+    if not base:
+        run = os.environ.get("XDG_RUNTIME_DIR")
+        if run and os.path.isdir(run):
+            base = os.path.join(run, "wf-heavy")
+        else:
+            import tempfile
+            base = os.path.join(tempfile.gettempdir(), "wf-heavy-%d" % os.getuid())
+    key = hashlib.sha256(json.dumps([str(payload.get("session_id") or ""), ""]).encode()
+                         ).hexdigest()[:16]
+    try:
+        if not any(n.startswith("note-%s-" % key) and n.endswith("-hot.json")
+                   for n in os.listdir(base)):
+            return ""
+        mod = _sibling_module(path)
+        lane = mod.lane_base(create=False)
+        return mod.take_notes(payload, [lane], kinds=("hot",)) if lane else ""
+    except Exception:
+        return ""
+
+
 def _sibling_module(path):
     """A sibling script loaded as a module, with no bytecode left in the shipped directory."""
     import importlib.machinery
@@ -5062,11 +5093,13 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
     """Open this message's checklist and issue, write the turn's tag, and return the context
     the session is handed: `head`, the checklist line, and the senses the ask needs. `old_tag`
     is the tag being replaced and `earlier` the records the new one keeps; `stall` adds
-    `stall_line`. The ONE body for a typed message (`main`) and the user's words another
+    `stall_line` and `heavy_line`. The ONE body for a typed message (`main`) and the user's words another
     session relayed (`relayed_turn`), so the two can never open an ask differently."""
     # THE AGED-OUT COUNT LAST SAID (`AGED_LINE`) rides on the tag, so it is said once per count.
     _said = old_tag.get("aged_said") if isinstance(old_tag, dict) else None
     _notes = {"aged_said": _said}
+    _stall = "\n\n".join(x for x in (stall_line(payload), heavy_line(payload)) if x) \
+        if stall else ""
     checklist_line, checklist_record = start_checklist(
         payload, previous_checklist(payload, old_tag), earlier, _notes)
     if _notes.get("aged") and AGED_LINE % (_notes["aged"], AGE_OUT_DAYS) in checklist_line:
@@ -5117,8 +5150,7 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
                            "checklist": checklist_record, "earlier": earlier,
                            **({"carried_docket": _carried} if _carried else {}),
                            **_peer, **_repeat, **_aged})
-        return "\n\n".join(x for x in (*head, checklist_line,
-                                        stall_line(payload) if stall else "") if x)
+        return "\n\n".join(x for x in (*head, checklist_line, _stall) if x)
 
     # Never fatal: the injection below still lands, and the Stop half degrades quietly.
     write_json_atomic(tag_path(payload),
@@ -5167,7 +5199,6 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
         lines.append(f"Senses are described at `{SENSES_DOC}`.")
     if checklist_line:
         lines += ["", checklist_line]
-    _stall = stall_line(payload) if stall else ""
     if _stall:
         lines += ["", _stall]
     return "\n".join(lines)

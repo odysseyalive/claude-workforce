@@ -686,8 +686,12 @@ are never capped, and a light command is never held or denied.
 - **What is heavy.** `wf-heavy`'s detector reads the Bash command: a whole test suite (`vitest`,
   `jest`, `playwright test`, `pytest`, `npm test` and the package script it names, `cargo test`, ...),
   a parallel build (`vite build`, `webpack`, `make -j`, `npm run build`, ...), a browser launch, and a
-  `node`/`python`/`bun` script whose file, direct imports or a heredoc in the same command launch a
-  browser. Light: a typecheck, a lint, `--help`, a dev server, a watcher, and one named test file
+  `node`/`python`/`bun` script whose file, imports or a heredoc in the same command launch a
+  browser. Imports are followed four levels deep, by a relative or absolute literal or a path built
+  from a string constant in the same file (`import(ROOT + '/x.mjs')`, a template literal), never
+  into `node_modules`, and within 40 files and 2 MiB (relayed by a peer session, 2026-12-24: a
+  launch two imports away was read as light, so the job never entered the queue). Light: a
+  typecheck, a lint, `--help`, `node --check`, a dev server, a watcher, and one named test file
   unless the command gives it more than 120 s.
 - **How it waits.** `wf-dispatch-guard` holds the call in its PreToolUse hook until the call's ticket
   is first in line and a slot is free, then lets the original command through the normal permission
@@ -717,6 +721,22 @@ are never capped, and a light command is never held or denied.
   session, keep pictures small while only numbers are measured, and two things to try that are not
   yet measured to help: a frame cap or a held page clock, and software drawing where pixels do not
   matter. It arrives when the call returns, or for a background job at that agent's next Bash call.
+- **A load that holds is escalated while the job runs.** Relayed by a peer session, 2026-12-24: a
+  job whose script loop never ended held one headless browser near 100%, the desktop kept locking
+  up, and nobody was told, because that notice waits for the call to return. Over 80% unbroken for
+  120 s, while the job still runs, goes further, once per unbroken run and again after a break at
+  most once per 10 minutes for one job: a desktop notification through `notify-send` naming the
+  kind of job, its project folder, how long and at what load, never the command (it can hold a
+  password), sent only on the job's own reading, so a game or another program never produces one
+  that blames a job; and a notice to the main session of the session that started the job, at its
+  next prompt (`wf-task-tag`) and its next Bash call, naming the job, the agent that started it and
+  how to stop it, so it can ask that agent what the job is doing or stop it. A whole-chip reading
+  reaches the main session only, worded as not proving the job caused it. An escalation whose job
+  has ended before it is read is dropped. A backgrounded job the detector called light is read by
+  its `wf-bg-watch` watcher instead, by the same rule, on its own GPU time only, unless it holds a
+  slot. **Nothing is stopped, paused or throttled, and there is no default time limit, and that is
+  deliberate:** the user rejected a timeout for this class of problem (*"I don't think a timeout is
+  robust enough."*, `wf-bg-watch`'s header), and the queue's rule is that nothing is stopped.
 - **Browsers left running are named, never killed.** The holder remembers the job's browser
   processes, pid and start time, every 2 s, because one that left the session is reparented out of
   the job's tree when its parent dies. When the job's shell has ended and some still run, the same
@@ -727,14 +747,15 @@ are never capped, and a light command is never held or denied.
 - **Setting.** `WORKFORCE_HEAVY_JOBS` in the `env` of `settings.json`: unset is 1 for the whole
   computer, a number allows that many at once, `N/session` gives each Claude session its own N, and
   `off` turns the queue off. `wf-heavy --status` shows who holds the slot, its last graphics
-  reading and any recorded load, who waits, and notices not yet handed over. Linux only:
+  reading, any recorded or escalated load, who waits, and notices not yet handed over. Linux only:
   on macOS and Windows the queue is off. Any error lets the command run.
 - **What it cannot see.** A heavy process that no Bash tool call starts (an MCP server's browser), a
   script whose browser launch is hidden behind a package import, and work sent over `ssh`. The CPU
   share above is the backstop. Of graphics load: anything drawn by a process outside the job's tree
   (an MCP server's browser, the compositor drawing a headed window), a GPU whose driver keeps no
   per-client counters and reports no `gpu_busy_percent` (NVIDIA's own driver),
-  a light command (only a job that holds the slot is read), and a load shorter than about 10 s. A
+  a light command in the foreground (only a job that holds the slot, or a backgrounded one, is
+  read), and a load shorter than about 10 s. A
   browser started and orphaned within 2 s, or one whose process name is not a known browser's,
   is not named when left running; and a notice for an agent that makes no further Bash call is
   never delivered (it is pruned after a day or when its Claude process ends).
