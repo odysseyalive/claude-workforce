@@ -758,9 +758,39 @@ are never capped, and a light command is never held or denied.
 - **A permission prompt left open over 2 minutes** gives the slot back. If it is approved later, the
   job goes to the head of the queue and takes the slot when the job running then ends, so the two
   overlap only for the rest of that job.
+- **One browser place for one session, by setting.** The user, 2026-12-24, asked whether two
+  browser runs may run at once, chose *"Two, with a heat stop"* (none starts second above 80
+  degrees); and of a session whose work is looking at pages, *"it should always have a browser"*.
+  A project may keep one place on the computer for the browser runs of one of its sessions:
+  `"WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer"` in the `env` of its `settings.json`, where
+  `reviewer` is the tmux pane's `@agent` option (`tmux set-option -p @agent reviewer`). The hook reads
+  it through the `$TMUX` and `$TMUX_PANE` that `claude` inherits from its pane, so the session's
+  subagents count as that session; outside tmux, with the option unset, or when it cannot be read,
+  there is no place. Only a run that is a browser run and nothing else takes it: a command that is
+  also a suite or a build counts as a suite, and when unsure it is not a browser run. That session's
+  suites and builds, and every other session's browser runs, take the ordinary turn as before. A
+  second run of the session waits for the place, not the turn. There is one place on the computer:
+  when two projects each name a session, those sessions share it, first come first served. The
+  place exists only with the default single turn: with `WORKFORCE_HEAVY_JOBS` off there is no queue
+  and no place, and with a number above 1 or `N/session` the session's browser runs take the turn as
+  that setting says and no place is added.
+- **Never more than two, with a heat stop.** While the place is held, at most two heavy jobs run,
+  counted across every lane: a job starts beside it only when no other slot is held. Whichever job
+  would start second, the browser run or an ordinary job, starts only while the computer reads
+  below 80 C: the hotter of processor and graphics chip from hwmon (`k10temp`, `zenpower`,
+  `coretemp`, `cpu_thermal`; `amdgpu`, `radeon`, `nouveau`, `i915`, `xe`), each a mean over 10 s so
+  one peak means nothing. `WF_HEAVY_HEAT_DEGREES` and `WF_HEAVY_HEAT_SECONDS` change the line and
+  the window. With no readable sensor, no second job starts, which is one job at a time as before.
+  The wait ends by itself when the mean drops below the line or the other job ends, and the waiting
+  message says it waits for heat and what the computer reads. A browser run waiting for the place
+  lets an ordinary job that came before it start first. While the place is free, a number above 1
+  works as before, with no cap and no heat stop. **The queue never stops or slows a job already
+  running, however hot it gets:** it decides only whether a second one starts. A project that wants
+  a running browser slowed when hot does that in its own launcher.
 - **Setting.** `WORKFORCE_HEAVY_JOBS` in the `env` of `settings.json`: unset is 1 for the whole
   computer, a number allows that many at once, `N/session` gives each Claude session its own N, and
-  `off` turns the queue off. `wf-heavy --status` shows who holds the slot, its last graphics
+  `off` turns the queue off. `WORKFORCE_HEAVY_BROWSER_SESSION` keeps the browser place above.
+  `wf-heavy --status` shows who holds the slot and the browser place, its last graphics
   reading, any recorded or escalated load, who waits, and notices not yet handed over. Linux only:
   on macOS and Windows the queue is off. Any error lets the command run.
 - **What it cannot see.** A heavy process that no Bash tool call starts (an MCP server's browser), a

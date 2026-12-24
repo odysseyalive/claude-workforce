@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""wf-heavy — one heavy shell job at a time on this computer; the rest wait their turn.
+"""wf-heavy — one heavy shell job at a time on this computer; the rest wait their turn. A
+project may keep one more place for the browser runs of one of its sessions, with a heat stop.
 
 THE ASK (user, 2026-12-22, issues i4, i6, i7). The computer overheated while "10+ agents" ran
 "over 17 shells scrips, churning 100% of my cpu", and "it was the shell scripts and not the
@@ -132,6 +133,47 @@ If the prompt is approved later, the holder, still watching for up to LATE (an h
 shell, puts a ticket at the head of the queue and takes the next free slot. The only overlap is
 the rest of the job that took the slot meanwhile; nothing queued starts beside the late one.
 
+THE BROWSER PLACE (user, 2026-12-24). Asked whether two browser runs may run on the computer at
+once, the user chose "Two, with a heat stop" (none starts second above 80 degrees). Then, of a
+session whose whole work is looking at pages: "it should always have a browser", it "should not
+be sitting idle". And the mechanism is for every project, not one: "There should be no project
+specific information in this public repository." So a project may keep ONE place on the computer
+for the browser runs of ONE of its sessions: `WORKFORCE_HEAVY_BROWSER_SESSION=<name>` in its
+settings.json `env`. The name is the tmux pane's `@agent` option (`tmux set-option -p @agent
+reviewer`), read with `tmux display-message` through the `$TMUX` and `$TMUX_PANE` that `claude`
+inherits from the pane and every hook inherits from `claude`, so a subagent is its session.
+MEASURED 2026-12-24: every running `claude` process's environment held both, and the read
+returned the pane's name. Outside tmux, with the option unset, or when the read fails, there is
+no place. Only a browser run and nothing else takes it: the detector's `browser` kind across
+every part of the command (`kinds`), so a command that is also a suite or a build is a suite.
+That session's suites and builds take the ordinary turn, and other sessions' browser runs share
+the ordinary turn as before. The place is `slot-b` in the machine-wide lane with its own line
+`qb/`, first come first served: when two projects each name a session, those sessions share the
+one place in order of arrival, and a run waits for the place rather than taking the turn. It
+exists only under the default one turn for the whole computer: with `WORKFORCE_HEAVY_JOBS` off
+there is no gate and no place, and with `N` above 1 or `N/session` the named session's browser
+runs take the ordinary turn as that setting says, so the place never raises a total the user set.
+
+NEVER MORE THAN TWO, AND A HEAT STOP. While the place is held at most MOST (2) heavy jobs run,
+counted across the machine-wide lane, every per-session lane and the place: an ordinary call
+starts beside it only when no other slot is held, and the place is taken only when at most one
+slot is. Whichever job would start second, on either side, starts only while the computer reads
+below HOT (80 C, `WF_HEAVY_HEAT_DEGREES`): the hotter of processor and graphics chip, from
+hwmon's `temp1_input` of a processor (`k10temp`, `zenpower`, `coretemp`, `cpu_thermal`) or
+graphics chip (`amdgpu`, `radeon`, `nouveau`, `i915`, `xe`), each a mean over HEAT_SECONDS (10 s,
+`WF_HEAVY_HEAT_SECONDS`) so one peak means nothing. No readable sensor, or a mean not yet a full
+window, means no second job, which is the one-at-a-time rule as before. The waiting call reads
+again every poll, so a wait ends by itself once the mean is below the line or the other job
+ends, and its message says it waits for heat and what it reads. A call waiting for the place
+defers to an ordinary call that came before it while the turn is free, so it never passes a
+suite by a poll's lead. Every such decision is made under the machine-wide lane's lock, which a
+per-session lane's call takes first. While the place is free, `N` above 1 is as before, with no
+cap and no heat stop; a project with the queue off never enters it and is not counted. THE QUEUE
+NEVER STOPS, PAUSES OR SLOWS A JOB ALREADY RUNNING, however hot the computer gets: it decides
+only whether a second one starts. A project that wants its running browser slowed when hot does
+that in its own launcher. `WF_HWMON_ROOT` and `--proof-owner` (a stand-in for the call's
+`claude`, named only in a `WF_HEAVY_DIR` lane) exist for fixtures.
+
 FIFO. A waiter's ticket is a file `q/t-<time_ns>-<key>` it holds an `flock` on; a ticket whose
 lock is free and whose kept time has passed is dead and pruned. Every decision is made under
 `lane.lock`. A waiter takes a slot when fewer live tickets are ahead of it than slots are free.
@@ -142,6 +184,7 @@ that are not Bash tool calls never reach the gate at all.
 
 THE SETTING. `WORKFORCE_HEAVY_JOBS` in the environment (settings.json `env`): unset = 1 for the
 whole computer, `N` = N at once, `off` or `0` = no gate, `N/session` = N per Claude session.
+`WORKFORCE_HEAVY_BROWSER_SESSION=<name>` keeps the browser place above for that session.
 The lane is `$XDG_RUNTIME_DIR/wf-heavy` (else `<tmp>/wf-heavy-<uid>`), a 0700 directory owned by
 this user; anything else there (a link, another owner, group or world access) turns the gate
 off rather than trusting it. `WF_HEAVY_DIR` names the lane for proofs and fixtures.
@@ -155,6 +198,7 @@ Usage
     wf-heavy --status                           who holds the slots and who waits
     wf-heavy --hold                             the detached holder (started by `gate`)
     wf-heavy --sample <state> [--ended]         one holder sample against a saved state
+    wf-heavy --proof-owner <seconds>            a stand-in owner for fixtures (WF_HEAVY_DIR)
     wf-heavy                                    hook mode: PostToolUse / PostToolUseFailure
 """
 import fcntl
@@ -169,6 +213,7 @@ import tempfile
 import time
 
 SETTING = "WORKFORCE_HEAVY_JOBS"
+BROWSER_SETTING = "WORKFORCE_HEAVY_BROWSER_SESSION"
 
 
 def _env_float(name, default):
@@ -212,6 +257,19 @@ try:
     TICK = float(os.sysconf("SC_CLK_TCK"))
 except (AttributeError, ValueError, OSError):
     TICK = 100.0
+# The reserved browser place (THE BROWSER PLACE in the header): its slot name in the
+# machine-wide lane, the most heavy jobs that may run at once while it is in use, and the heat
+# stop for whichever of two jobs starts second: below HOT degrees, read as the hotter of the
+# processor and the graphics chip, each a mean over HEAT_SECONDS.
+PLACE = "b"
+MOST = 2
+HOT = _env_float("WF_HEAVY_HEAT_DEGREES", 80)
+HEAT_SECONDS = _env_float("WF_HEAVY_HEAT_SECONDS", 10)
+HWMON = os.environ.get("WF_HWMON_ROOT") or "/sys/class/hwmon"
+HEAT_CHIPS = re.compile(r"\A(?:k10temp|zenpower|coretemp|cpu_thermal|amdgpu|radeon|nouveau|"
+                        r"i915|xe)\Z")
+# A session name: the value a tmux pane's `@agent` option may hold for this setting.
+PANE_NAME = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_.:+=-]{0,63}\Z")
 NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _UNSAFE = re.compile(r"[^A-Za-z0-9_.-]")
 
@@ -597,7 +655,7 @@ def _segment(words, cwd, env, bodies, depth):
             return None
         body = _package_script(cwd, name)
         if body is not None and depth < 3:
-            hit = detect(body, cwd, depth + 1, {})
+            hit = detect(body, cwd, depth + 1, {"-all": env.get("-all")})
             return (hit[0], "`%s run %s` runs %s" % (prog, name, hit[1])) if hit else None
         if LIGHT_SCRIPT.match(name):
             return None
@@ -652,7 +710,7 @@ def _shell(prog, target, by_path, cwd, env, bodies, depth):
             by_path and not (name.endswith(".sh") or SH_BANG.match(text)):
         return None
     state["seen"].add(key)
-    hit = detect(text, cwd, depth + 1, {"-sh": state})
+    hit = detect(text, cwd, depth + 1, {"-sh": state, "-all": env.get("-all")})
     return (hit[0], "`%s` runs %s" % (os.path.basename(prog) if by_path else
                                       "%s %s" % (prog, name), hit[1])) if hit else None
 
@@ -679,7 +737,8 @@ def _script(prog, target, cwd, env, bodies):
 
 def detect(command, cwd=None, depth=0, env=None):
     """(kind, why) when this Bash command is a heavy job, else None. kind is one of
-    `test`, `build`, `browser`."""
+    `test`, `build`, `browser`. With a list under `env["-all"]` every heavy part of the
+    command is read and its kind added there (`kinds`); the first is still returned."""
     if not isinstance(command, str) or depth > 3 or not PREFILTER.search(command):
         return None
     env = dict(env or {})
@@ -697,6 +756,7 @@ def detect(command, cwd=None, depth=0, env=None):
         quotes.append(m.group(0))
         return "\x00%d\x00" % (len(quotes) - 1)
     code = QUOTED.sub(_hold, code)
+    first = None
     for seg in SEP.split(code):
         words = _words(seg, quotes)
         if not words:
@@ -709,9 +769,19 @@ def detect(command, cwd=None, depth=0, env=None):
                 env["PWD"] = target
             continue
         hit = _segment(words, cwd, env, bodies, depth)
-        if hit:
+        if hit and env.get("-all") is None:
             return hit
-    return None
+        if hit:
+            env["-all"].append(hit[0])
+            first = first or hit
+    return first
+
+
+def kinds(command, cwd=None):
+    """Every kind of heavy job this command runs, read through all of its parts."""
+    found = []
+    detect(command, cwd, 0, {"-all": found})
+    return set(found)
 
 
 # ── the lane ────────────────────────────────────────────────────────────────────────────
@@ -726,6 +796,86 @@ def setting():
     except ValueError:
         n = 1
     return (max(1, min(n, 64)), scope.startswith("session")) if n > 0 else None
+
+
+def browser_session():
+    """The session name this project's `WORKFORCE_HEAVY_BROWSER_SESSION` keeps the browser
+    place for, or None when it is unset or not a session name."""
+    want = (os.environ.get(BROWSER_SETTING) or "").strip()
+    return want if PANE_NAME.match(want) else None
+
+
+def pane_name():
+    """The name of the tmux pane this Claude session runs in: the pane's `@agent` option, read
+    from the tmux server this process runs under. `claude` inherits `$TMUX` and `$TMUX_PANE`
+    from the pane's shell and every hook inherits them from `claude`, so a subagent's call
+    reads its session's pane. None outside tmux, or when the option is unset or unreadable."""
+    pane = os.environ.get("TMUX_PANE") or ""
+    if not os.environ.get("TMUX") or not re.fullmatch(r"%\d{1,6}", pane):
+        return None
+    try:
+        out = subprocess.run(["tmux", "display-message", "-p", "-t", pane, "#{@agent}"],
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                             timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    name = out.stdout.strip() if out.returncode == 0 else ""
+    return name if PANE_NAME.match(name) else None
+
+
+def place_for(command, cwd, hit, conf):
+    """The session name when this call takes the browser place, else None: a browser run and
+    nothing else (one that is also a suite or a build counts as a suite), under the default
+    one turn for the whole computer, from the session this project's setting names."""
+    name = browser_session()
+    if (not name or conf != (1, False) or hit[0] != "browser"
+            or kinds(command, cwd) != {"browser"}):
+        return None
+    return name if pane_name() == name else None
+
+
+def heat_sensors():
+    """The `temp1_input` of every processor and graphics chip that hwmon reports."""
+    try:
+        names = sorted(os.listdir(HWMON))
+    except OSError:
+        return []
+    return [os.path.join(HWMON, n, "temp1_input") for n in names
+            if HEAT_CHIPS.match(_read_text(os.path.join(HWMON, n, "name"), 64).strip())]
+
+
+class Heat:
+    """The heat stop's reading, kept by one waiting call: each sensor read once a poll and
+    averaged over its last HEAT_SECONDS, and the hottest mean taken, so one peak means
+    nothing. `now` keeps the latest mean for the waiting message, None when nothing reads."""
+
+    def __init__(self):
+        self.seen, self.sensors, self.now, self.full = {}, None, None, False
+
+    def read(self, t):
+        """Degrees, or None while nothing can be read or the mean is not yet a full window."""
+        if self.sensors is None:
+            self.sensors = heat_sensors()
+        for path in self.sensors:
+            raw = _read_text(path, 32).strip()
+            if raw.lstrip("-").isdigit():
+                self.seen.setdefault(path, []).append((t, int(raw) / 1000.0))
+        for path in list(self.seen):
+            rs = self.seen[path]
+            while len(rs) > 1 and t - rs[1][0] >= HEAT_SECONDS:
+                rs.pop(0)       # the oldest goes once the next one spans the window alone
+            if t - rs[-1][0] > HEAT_SECONDS:
+                del self.seen[path]     # a sensor that stopped reading
+        means = [sum(c for _, c in rs) / len(rs) for rs in self.seen.values()]
+        self.now = max(means) if means else None
+        self.full = bool(means) and all(t - rs[0][0] >= 0.9 * HEAT_SECONDS
+                                        for rs in self.seen.values())
+        return self.now if self.full else None
+
+
+def _cool(heat, t):
+    degrees = heat.read(t)
+    return degrees is not None and degrees < HOT
 
 
 def _safe_dir(path, create):
@@ -1004,9 +1154,57 @@ def holders(lane):
     return out
 
 
-def _tickets(lane, mine_name, now):
-    """The live tickets in arrival order; prunes the dead ones. Called under lane.lock."""
-    q = os.path.join(lane, "q")
+SLOT_FILE = re.compile(r"\Aslot-(?:\d+|%s)\Z" % PLACE)
+
+
+def _lanes(top):
+    """The machine-wide lane and every per-session lane under it."""
+    try:
+        return [top] + [os.path.join(top, n) for n in sorted(os.listdir(top))
+                        if n.startswith("s-")]
+    except OSError:
+        return [top]
+
+
+def places_held(top):
+    """(how many heavy jobs hold a place in any lane, whether the browser place is one). A
+    place is held while its lock is; the lock is tried and let go at once."""
+    held, place = 0, False
+    for ln in _lanes(top):
+        try:
+            names = os.listdir(ln)
+        except OSError:
+            continue
+        for n in names:
+            if not SLOT_FILE.match(n):
+                continue
+            try:
+                fd = _open(os.path.join(ln, n), os.O_RDWR)
+            except OSError:
+                continue
+            try:
+                if not _try_lock(fd):
+                    held += 1
+                    place = place or (ln == top and n == "slot-" + PLACE)
+            finally:
+                os.close(fd)
+    return held, place
+
+
+def _slot_free(lane, k):
+    try:
+        fd = _open(os.path.join(lane, "slot-%s" % k))
+    except OSError:
+        return False
+    try:
+        return _try_lock(fd)
+    finally:
+        os.close(fd)
+
+
+def _tickets(q, mine_name, now):
+    """The live tickets of queue directory `q` in arrival order; prunes the dead ones. Called
+    under lane.lock."""
     live = []
     for name in sorted(os.listdir(q)):
         if not name.startswith("t-"):
@@ -1031,9 +1229,9 @@ def _tickets(lane, mine_name, now):
     return live
 
 
-def _ticket(lane, key):
-    """(fd, name) of this caller's ticket: a kept one with the same key, or a new one."""
-    q = os.path.join(lane, "q")
+def _ticket(q, key):
+    """(fd, name) of this caller's ticket in queue directory `q`: a kept one with the same
+    key, or a new one."""
     for name in sorted(os.listdir(q)):
         if name.startswith("t-") and name.endswith("-" + key):
             try:
@@ -1056,18 +1254,30 @@ def _deny(reason):
 
 
 MAIN_REASON = (
-    "Held for the heavy-job queue, then denied so this main session stays free: this computer "
-    "runs one heavy shell job at a time (test suites, builds, browser or 3D runs; this command "
-    "is one because %s). The slot is held by %s, started by %s, running for %s; %d waiting "
-    "ahead of this command. Hand this command to a background subagent, whose call waits its "
-    "turn by itself and starts when the slot frees, or re-issue it later: its place in the "
-    "queue is kept for %d minutes. Light commands are never held.")
+    "Held for the heavy-job queue, then denied so this main session stays free: %s. %s%d waiting ahead of this command. Hand this command to a "
+    "background subagent, whose call waits its turn by itself and starts when it may, or "
+    "re-issue it later: its place in the queue is kept for %d minutes. Light commands are "
+    "never held.")
 AGENT_REASON = (
-    "Still queued after %s: this computer runs one heavy shell job at a time (test suites, "
-    "builds, browser or 3D runs; this command is one because %s). The slot is busy and %d "
-    "other queued commands are ahead of this one. The slot is held by %s, started by %s, running for %s.%s Run the same command "
-    "again to keep waiting; its place in the queue is kept for %d minutes. Light commands "
-    "are never held.")
+    "Still queued after %s: %s. %s%d other queued commands "
+    "are ahead of this one.%s Run the same command again to keep waiting; its place in the "
+    "queue is kept for %d minutes. Light commands are never held.")
+RULE_TURN = ("this computer runs one heavy shell job at a time (test suites, builds, browser "
+             "or 3D runs; this command is one because %s)")
+RULE_BESIDE = (", and one more place kept for the browser runs of one session, never more than "
+               "two heavy jobs in all")
+RULE_PLACE = ("this computer keeps one place for the browser runs of the session `%s`, beside "
+              "its one turn for every other heavy job (this command is a browser run because "
+              "%s)")
+HELD = "%s held by %s, started by %s, running for %s. "
+WHY = {
+    "own": "The browser place is taken by an earlier browser run, or one waits for it first; "
+           "this one starts after it. ",
+    "full": "Two heavy jobs already run, the most this computer allows at once. ",
+    "heat": "Waiting for the heat stop: a second heavy job starts only while this computer "
+            "reads below %d C (the hotter of processor and graphics chip, a mean over %s), "
+            "and %s. The wait ends by itself once it is cooler or the other job ends. ",
+}
 SELF_NOTE = (" That job is this agent's own: if it is waiting on this command, stop it first "
              "(KillShell or kill), or it holds the slot until it ends or sits idle for "
              "%s." % _span(IDLE))
@@ -1080,75 +1290,142 @@ def gate(payload):
         return None
     ti = payload.get("tool_input") or {}
     command = ti.get("command") if isinstance(ti, dict) else None
-    hit = detect(command, payload.get("cwd") or os.getcwd())
+    cwd = payload.get("cwd") or os.getcwd()
+    hit = detect(command, cwd)
     if not hit:
         return None
     rows = ancestry()
-    me = owner(rows)
+    me = owner(rows) or proof_owner_row()
     if not me:
         return None
     slots, per_session = conf
-    lane = lane_dir((me["pid"], me["start"]) if per_session else None)
-    if not lane:
+    top = lane_dir(None)
+    lane = lane_dir((me["pid"], me["start"])) if per_session else top
+    if not lane or not top:
         return None
     sids = {s["sid"] for s in rows}
-    for info in holders(lane):
+    for info in holders(lane) + (holders(top) if lane != top else []):
         if info.get("shell_sid") in sids:
             return None      # inside a job that holds a slot: never queue behind itself
+    place = place_for(command, cwd, hit, conf)
+    qdir = os.path.join(top, "q" + PLACE) if place else os.path.join(lane, "q")
+    if not _safe_dir(qdir, True):
+        return None
     main = not payload.get("agent_id")
     hold = MAIN_HOLD if main else AGENT_HOLD
     key = hashlib.sha256(json.dumps([payload.get("session_id"), payload.get("agent_id"),
                                      command]).encode()).hexdigest()[:16]
-    tfd, tname = _ticket(lane, key)
-    started = time.time()
+    tfd, tname = _ticket(qdir, key)
+    started, heat, why = time.time(), Heat(), None
     try:
         while True:
             now = time.time()
-            lfd = _open(os.path.join(lane, "lane.lock"))
+            locks = []
             try:
-                fcntl.flock(lfd, fcntl.LOCK_EX)
-                live = _tickets(lane, tname, now)
+                # The machine-wide lane's lock first, always, so every decision about the
+                # browser place and the total is made under one lock.
+                for ln in dict.fromkeys((top, lane)):
+                    locks.append(_open(os.path.join(ln, "lane.lock")))
+                    fcntl.flock(locks[-1], fcntl.LOCK_EX)
+                live = _tickets(qdir, tname, now)
                 ahead = live.index(tname) if tname in live else 0
-                free = []
-                for k in range(slots):
-                    sfd = _open(os.path.join(lane, "slot-%d" % k))
+                where = top if place else lane
+                k, why = (_place_turn(top, tname, ahead, heat, now) if place
+                          else _ordinary_turn(lane, top, slots, ahead, heat, now))
+                if k is not None:
+                    sfd = _open(os.path.join(where, "slot-%s" % k))
                     if _try_lock(sfd):
-                        free.append((k, sfd))
-                    else:
-                        os.close(sfd)
-                if ahead < len(free):
-                    k, sfd = free.pop(0)
-                    for _k, other in free:
-                        os.close(other)
-                    _take(lane, k, sfd, payload, command, me, hit, slots)
-                    os.unlink(os.path.join(lane, "q", tname))
-                    return None
-                for _k, other in free:
-                    os.close(other)
+                        _take(where, k, sfd, payload, command, me, hit, slots, place)
+                        os.unlink(os.path.join(qdir, tname))
+                        return None
+                    os.close(sfd)
+                    why = "turn"
             finally:
-                os.close(lfd)
+                for fd in locks:
+                    os.close(fd)
             if now - started >= hold:
-                return _queued(lane, tfd, payload, hit, ahead, main, now - started)
+                return _queued(top, lane, tfd, payload, hit, ahead, main, now - started,
+                               place, why, heat)
             time.sleep(POLL)
     finally:
         os.close(tfd)
 
 
-def _queued(lane, tfd, payload, hit, ahead, main, waited):
-    _write_json_fd(tfd, {"kept_until": time.time() + KEEP})
-    infos = holders(lane)
-    info = min(infos, key=lambda i: i.get("go", 0)) if infos else {}
-    cmd, who = _what(info, payload), _who(info, payload) if info else "another job"
+def _ordinary_turn(lane, top, slots, ahead, heat, now):
+    """(slot, None) when this call may take an ordinary slot now, else (None, why). As it
+    always was while the browser place is free. While the place is held this call would be
+    the second job: it starts only when nothing else runs and it is cool."""
+    free = [k for k in range(slots) if _slot_free(lane, k)]
+    if ahead >= len(free):
+        return None, "turn"
+    held, place = places_held(top)
+    if place and held >= MOST:
+        return None, "full"
+    if place and not _cool(heat, now):
+        return None, "heat"
+    return free[0], None
+
+
+def _place_turn(top, tname, ahead, heat, now):
+    """(PLACE, None) when this call may take the browser place now, else (None, why). First
+    in its own line, the place free, at most one other job running or about to start, and
+    with one, cool."""
+    held, place = places_held(top)
+    if ahead or place:
+        return None, "own"
+    if _ordinary_first(top, tname, now):
+        held += 1
+    if held >= MOST:
+        return None, "full"
+    if held and not _cool(heat, now):
+        return None, "heat"
+    return PLACE, None
+
+
+def _ordinary_first(top, tname, now):
+    """True when an ordinary call that came before this one waits in the machine-wide line
+    while the turn is free: it starts first, and this call would be the second job."""
+    mine = tname.split("-")[1]
+    return _slot_free(top, 0) and any(
+        n.split("-")[1] < mine for n in _tickets(os.path.join(top, "q"), None, now))
+
+
+def _held_text(info, payload, what):
     running = _span(time.time() - info.get("go", time.time()))
     idle = time.time() - info.get("busy", time.time())
     if idle >= 2 * SAMPLE:
         running += ", idle (no CPU) for the last %s; a job idle %s gives up its turn" % (
             _span(idle), _span(IDLE))
+    return HELD % (what, _what(info, payload), _who(info, payload), running)
+
+
+def _queued(top, lane, tfd, payload, hit, ahead, main, waited, place, why, heat):
+    _write_json_fd(tfd, {"kept_until": time.time() + KEEP})
+    infos = holders(lane) + ([i for i in holders(top) if i.get("slot") == PLACE]
+                             if lane != top else [])
+    turn = sorted((i for i in infos if i.get("slot") != PLACE), key=lambda i: i.get("go", 0))
+    kept = [i for i in infos if i.get("slot") == PLACE]
+    said = []
+    for info in (kept + turn[:1] if place else turn[:1] + kept):
+        said.append(_held_text(info, payload, "The browser place kept for `%s` is" % _flat(
+            info.get("place"), 64) if info.get("slot") == PLACE else "The slot is"))
+    if not said:
+        said.append(HELD % ("The slot is", "a heavy job", "another job", "0s"))
+    if why == "heat":
+        read = ("it reads %d C" % round(heat.now) if heat.full else
+                "the mean is still being taken (%d C so far)" % round(heat.now)
+                if heat.now is not None else
+                "the temperature cannot be read here, so no second job starts")
+        said.append(WHY["heat"] % (HOT, _span(HEAT_SECONDS), read))
+    elif why in WHY:
+        said.append(WHY[why])
+    rule = (RULE_PLACE % (place, hit[1]) if place
+            else RULE_TURN % hit[1] + (RULE_BESIDE if kept else ""))
     if main:
-        return _deny(MAIN_REASON % (hit[1], cmd, who, running, ahead, KEEP // 60))
-    note = SELF_NOTE if "this same agent" in who else ""
-    return _deny(AGENT_REASON % (_span(waited), hit[1], ahead, cmd, who, running,
-                                 note, KEEP // 60))
+        return _deny(MAIN_REASON % (rule, "".join(said), ahead, KEEP // 60))
+    note = SELF_NOTE if any("this same agent" in _who(i, payload) for i in infos) else ""
+    return _deny(AGENT_REASON % (_span(waited), rule, "".join(said), ahead, note,
+                                 KEEP // 60))
 
 
 def _write_json_fd(fd, obj):
@@ -1157,7 +1434,7 @@ def _write_json_fd(fd, obj):
     os.write(fd, json.dumps(obj).encode())
 
 
-def _take(lane, k, sfd, payload, command, me, hit, slots):
+def _take(lane, k, sfd, payload, command, me, hit, slots, place=None):
     """Hand slot k's lock to a detached holder, which keeps it while the job runs."""
     info = {"slot": k, "command": _flat(command, 300), "eval": eval_text(command),
             "kind": hit[0], "cwd": str(payload.get("cwd") or ""), "tool_use_id": str(payload.get("tool_use_id") or ""),
@@ -1166,7 +1443,9 @@ def _take(lane, k, sfd, payload, command, me, hit, slots):
             "agent_type": str(payload.get("agent_type") or ""),
             "owner": me["pid"], "owner_start": me["start"], "go": time.time(),
             "seen": children(me["pid"]), "slots": slots}
-    path = os.path.join(lane, "slot-%d.json" % k)
+    if place:
+        info["place"] = place
+    path = os.path.join(lane, "slot-%s.json" % k)
     _write_json(path, info)
     env = dict(os.environ, WF_HEAVY_SLOT_FD=str(sfd), WF_HEAVY_SLOT=path)
     try:
@@ -1176,6 +1455,45 @@ def _take(lane, k, sfd, payload, command, me, hit, slots):
                          start_new_session=True, cwd="/")
     finally:
         os.close(sfd)
+
+
+def proof_owner(seconds):
+    """The fixture seam (`--proof-owner <seconds>`): start a stand-in for the `claude` process
+    that owns a call, living at most 120 s, and name it in the fixture's own lane, which only
+    `WF_HEAVY_DIR` names. A gate with no `claude` above it takes the live one named there as
+    its owner, so the holder it starts keeps its place until the stand-in ends. Each call
+    names a new stand-in; a holder keeps the one it started with."""
+    lane = lane_base(create=True) if os.environ.get("WF_HEAVY_DIR") else None
+    try:
+        secs = min(120.0, max(0.0, float(seconds)))
+    except ValueError:
+        lane = None
+    if not lane:
+        print("no fixture lane: --proof-owner needs WF_HEAVY_DIR and a number of seconds")
+        return 1
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(%r)" % secs],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True, cwd="/")
+    st = _stat(child.pid) or {}
+    _write_json(os.path.join(lane, "proof-owner.json"), {"pid": child.pid,
+                                                         "start": st.get("start")})
+    print("OWNER for %ss" % secs)
+    return 0
+
+
+def proof_owner_row():
+    """The live stand-in owner `--proof-owner` named in the fixture lane, else None. Only
+    with `WF_HEAVY_DIR` set, which nothing but a proof or a fixture sets."""
+    if not os.environ.get("WF_HEAVY_DIR"):
+        return None
+    lane = lane_base(create=False)
+    info = _json(os.path.join(lane, "proof-owner.json")) if lane else {}
+    try:
+        pid, start = int(info.get("pid")), int(info.get("start"))
+    except (TypeError, ValueError):
+        return None
+    s = _stat(pid)
+    return s if s and s["start"] == start and s["state"] not in ("Z", "X") else None
 
 
 # ── the holder ──────────────────────────────────────────────────────────────────────────
@@ -1514,9 +1832,8 @@ def _held(pid, start):
     base = lane_base(create=False)
     if not base:
         return False
-    lanes = [base] + [os.path.join(base, n) for n in os.listdir(base) if n.startswith("s-")]
     return any(i.get("shell_pid") == pid and i.get("shell_start") == start
-               for ln in lanes for i in holders(ln))
+               for ln in _lanes(base) for i in holders(ln))
 
 
 def backstop(spec, root, start, pids, g, now, say=False):
@@ -1644,11 +1961,13 @@ def _late(info, lane, seen, want):
             lfd = _open(os.path.join(lane, "lane.lock"))
             try:
                 fcntl.flock(lfd, fcntl.LOCK_EX)
-                for k in range(int(info.get("slots") or 1)):
-                    fd = _open(os.path.join(lane, "slot-%d" % k))
+                # A late browser-place job takes that place back; an ordinary one, a slot.
+                ks = [PLACE] if info.get("slot") == PLACE else range(int(info.get("slots") or 1))
+                for k in ks:
+                    fd = _open(os.path.join(lane, "slot-%s" % k))
                     if _try_lock(fd):
                         info.update(slot=k, go=time.time(), late=True)
-                        return shell, fd, os.path.join(lane, "slot-%d.json" % k)
+                        return shell, fd, os.path.join(lane, "slot-%s.json" % k)
                     os.close(fd)
             finally:
                 os.close(lfd)
@@ -1799,12 +2118,12 @@ def status():
     if not lane:
         print("no lane yet")
         return 0
-    lanes = [lane] + [os.path.join(lane, n) for n in sorted(os.listdir(lane))
-                      if n.startswith("s-")]
-    for ln in lanes:
+    for ln in _lanes(lane):
         for info in holders(ln):
-            print("HOLDS slot-%s %s for %s, busy %s ago: %s" % (
-                info.get("slot"), info.get("session", "")[:8],
+            print("HOLDS %s %s for %s, busy %s ago: %s" % (
+                "the browser place kept for %s" % _flat(info.get("place"), 64)
+                if info.get("slot") == PLACE else "slot-%s" % info.get("slot"),
+                info.get("session", "")[:8],
                 _span(time.time() - info.get("go", 0)),
                 _span(time.time() - info.get("busy", time.time())), _flat(info.get("command"), 100)))
             g, hot = info.get("gpu") or {}, info.get("gpu_hot")
@@ -1823,9 +2142,10 @@ def status():
                     "its own processes" if esc.get("how") == "job" else "whole chip",
                     "the main session and the desktop are told" if esc.get("desktop")
                     else "the main session is told"))
-        q = os.path.join(ln, "q")
-        for name in sorted(os.listdir(q)) if os.path.isdir(q) else []:
-            print("QUEUED %s" % name)
+        for qname, label in (("q", ""), ("q" + PLACE, "for the browser place ")):
+            q = os.path.join(ln, qname)
+            for name in sorted(os.listdir(q)) if os.path.isdir(q) else []:
+                print("QUEUED %s%s" % (label, name))
         for name in sorted(os.listdir(ln)):
             if name.startswith("note-") and name.endswith(".json"):
                 note = _json(os.path.join(ln, name))
@@ -1882,6 +2202,8 @@ def main(argv):
         return 0
     if "--status" in argv:
         return status()
+    if argv[:1] == ["--proof-owner"] and len(argv) == 2:
+        return proof_owner(argv[1])
     if argv[:1] == ["--sample"] and len(argv) in (2, 3):
         return sample(argv[1], argv[2:] == ["--ended"])
     if "--hold" in argv:

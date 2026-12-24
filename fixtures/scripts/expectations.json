@@ -28262,6 +28262,1059 @@
       }
     }
   },
+  "heavy-place-setting-off-changes-nothing": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "WITHOUT WORKFORCE_HEAVY_BROWSER_SESSION THE QUEUE IS AS IT WAS: one heavy job at a time, so a browser run of the very session a setting could name waits behind a suite, cool or not, and no browser place is taken. Planted defect: the place given without the setting.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": null,
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "one heavy shell job at a time",
+      "The slot is held by a test suite"
+    ],
+    "not": [
+      "browser place",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-beside-a-suite-when-cool": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE NAMED SESSION'S BROWSER RUN STARTS BESIDE A SUITE in the browser place a project's setting keeps for it, when the computer reads below the heat stop. Planted defect: the browser run waiting for the one turn as before.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "want": [
+          "\"place\": \"reviewer\"",
+          "\"kind\": \"browser\""
+        ]
+      },
+      "lane/slot-0.json": {
+        "want": [
+          "vitest"
+        ]
+      }
+    }
+  },
+  "heavy-place-beside-another-browser-when-cool": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE NAMED SESSION'S BROWSER RUN STARTS BESIDE ANOTHER SESSION'S BROWSER RUN, which holds the ordinary turn, when cool. Planted defect: two browsers never allowed together.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_other\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "playwright"
+            ]
+          }
+        }
+      },
+      {
+        "write": "reviewer\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"chromium --headless about:blank\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "want": [
+          "\"place\": \"reviewer\"",
+          "chromium"
+        ]
+      }
+    }
+  },
+  "heavy-place-waits-when-hot": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE SECOND JOB WAITS FOR THE HEAT STOP: with a suite running and the graphics chip's mean at 86 C, the named session's browser run does not start, and its message says it waits for heat. Planted defect: no heat check.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for the heat stop",
+      "below 80 C",
+      "it reads 86 C",
+      "ends by itself once it is cooler or the other job ends"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-waits-when-unreadable": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "NO READABLE PROCESSOR OR GRAPHICS SENSOR MEANS NO SECOND JOB: only a disk's sensor is there, so the computer keeps one heavy job at a time. Planted defect: unreadable read as cool.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for the heat stop",
+      "the temperature cannot be read here"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-ordinary-second-waits-when-hot": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "AN ORDINARY JOB STARTING SECOND OBEYS THE SAME HEAT STOP: the browser place took its run with no heat check, being the only job, and a suite arriving after it waits while hot. Planted defect: the ordinary turn ignoring the browser place.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_place\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-b.json": {
+            "want": [
+              "\"place\": \"reviewer\""
+            ]
+          }
+        }
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_s\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for the heat stop",
+      "it reads 86 C",
+      "The browser place kept for `reviewer` is held by"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-ordinary-second-starts-when-cool": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "AN ORDINARY JOB STARTS SECOND BESIDE THE BROWSER PLACE WHEN COOL. Planted defect: the browser place taking the ordinary turn.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_place\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-b.json": {
+            "want": [
+              "\"place\": \"reviewer\""
+            ]
+          }
+        }
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_s\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "want": [
+          "vitest"
+        ]
+      }
+    }
+  },
+  "heavy-place-third-job-waits": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "A THIRD HEAVY JOB WAITS, cool or not: the turn and the browser place are both held, never more than two at once. Its message names both holders. Planted defect: the cap counting only the ordinary slots.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_place\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-b.json": {
+            "want": [
+              "\"place\": \"reviewer\""
+            ]
+          }
+        }
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s3\", \"tool_use_id\": \"toolu_3\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx jest\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "The slot is held by a test suite",
+      "The browser place kept for `reviewer` is held by a browser or 3D run",
+      "never more than two heavy jobs in all"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "heavy-place-own-second-browser-waits": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE NAMED SESSION'S SECOND BROWSER RUN WAITS FOR THE BROWSER PLACE its first holds, and does not take the free ordinary turn. Planted defect: a second browser place.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_place\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-b.json": {
+            "want": [
+              "\"place\": \"reviewer\""
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b2\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"chromium --headless about:blank\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "The browser place is taken by an earlier browser run"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-its-suite-waits-in-line": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE NAMED SESSION'S SUITE USES THE ORDINARY TURN: it waits behind another session's suite and never takes the browser place. Planted defect: every heavy job of the session given the place.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      },
+      {
+        "write": "reviewer\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run --project web\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "one heavy shell job at a time"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-e2e-counts-as-suite": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "A COMMAND THAT IS BOTH A BROWSER RUN AND A SUITE COUNTS AS A SUITE, even when its first heavy part is the browser: it waits in the ordinary line. Planted defect: the kind read from the first heavy part alone.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      },
+      {
+        "write": "reviewer\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png && npx playwright test\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "one heavy shell job at a time"
+    ],
+    "not": [
+      "browser place",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-other-session-cannot-take": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "ANOTHER SESSION'S BROWSER RUN CANNOT TAKE THE BROWSER PLACE: the project's setting names `reviewer` and this pane is `builder`, so it waits for the one turn. Planted defect: the place given to any session of the project.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s3\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "one heavy shell job at a time"
+    ],
+    "not": [
+      "browser place",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-unreadable-name-gets-none": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "A SESSION WHOSE NAME CANNOT BE READ GETS NO BROWSER PLACE: tmux prints nothing and fails for this pane, so its browser run waits for the one turn. Planted defect: an empty name matched.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "one heavy shell job at a time"
+    ],
+    "not": [
+      "browser place",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-heat-wait-ends-when-other-job-ends": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "A WAIT FOR HEAT ENDS BY ITSELF WHEN THE OTHER JOB ENDS: hot, a suite holds the turn and its owner ends after 4 s, which frees the turn, and the browser run waiting for heat then starts as the only job, with no heat check. Planted defect: a heat wait decided once.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "12",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "4"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-b.json": {
+        "want": [
+          "\"place\": \"reviewer\""
+        ]
+      },
+      "lane/slot-0.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-place-status-shows-both": {
+    "_why": "--status SHOWS BOTH HOLDERS: the ordinary turn's suite and the browser place's run, named as the place kept for the session. Planted defect: status reading slot-0 only.",
+    "script": "wf-heavy",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_suite\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_place\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-b.json": {
+            "want": [
+              "\"place\": \"reviewer\""
+            ]
+          }
+        }
+      }
+    ],
+    "args": [
+      "--status"
+    ],
+    "exit": 0,
+    "want": [
+      "HOLDS slot-0 s2",
+      "npx vitest run",
+      "HOLDS the browser place kept for reviewer s1",
+      "npx playwright screenshot"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
   "heavy-detect-verbose-pytest": {
     "_why": "A VERBOSE FLAG IS NOT A VERSION FLAG: `pytest -v` runs the whole suite, and so does `jest -w 4`, whose `-w` is a worker count. Planted defect: `-v` or `-w` read as light.",
     "script": "wf-heavy",
