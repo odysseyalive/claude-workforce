@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""wf-heavy — one heavy shell job at a time on this computer; the rest wait their turn. A
-project may keep one more place for the browser runs of one of its sessions, with a heat stop.
+"""wf-heavy — one heavy shell job at a time on this computer; the rest wait their turn, and none
+starts while the computer is hot. A project may keep one more place for the browser runs of one
+of its sessions.
 
 THE ASK (user, 2026-12-22, issues i4, i6, i7). The computer overheated while "10+ agents" ran
 "over 17 shells scrips, churning 100% of my cpu", and "it was the shell scripts and not the
@@ -134,7 +135,8 @@ shell, puts a ticket at the head of the queue and takes the next free slot. The 
 the rest of the job that took the slot meanwhile; nothing queued starts beside the late one.
 
 THE BROWSER PLACE (user, 2026-12-24). Asked whether two browser runs may run on the computer at
-once, the user chose "Two, with a heat stop" (none starts second above 80 degrees). Then, of a
+once, the user chose "Two, with a heat stop" (none starts second above 80 degrees; since
+2026-12-27 none starts first either, A HEAT STOP FOR EVERY JOB below). Then, of a
 session whose whole work is looking at pages: "it should always have a browser", it "should not
 be sitting idle". And the mechanism is for every project, not one: "There should be no project
 specific information in this public repository." So a project may keep ONE place on the computer
@@ -168,11 +170,30 @@ ends, and its message says it waits for heat and what it reads. A call waiting f
 defers to an ordinary call that came before it while the turn is free, so it never passes a
 suite by a poll's lead. Every such decision is made under the machine-wide lane's lock, which a
 per-session lane's call takes first. While the place is free, `N` above 1 is as before, with no
-cap and no heat stop; a project with the queue off never enters it and is not counted. THE QUEUE
-NEVER STOPS, PAUSES OR SLOWS A JOB ALREADY RUNNING, however hot the computer gets: it decides
-only whether a second one starts. A project that wants its running browser slowed when hot does
-that in its own launcher. `WF_HWMON_ROOT` and `--proof-owner` (a stand-in for the call's
-`claude`, named only in a `WF_HEAVY_DIR` lane) exist for fixtures.
+cap, and each start takes the heat stop below; a project with the queue off never enters it and
+is not counted.
+
+A HEAT STOP FOR EVERY JOB (user, 2026-12-27: "when we test multiple instances of the game, the
+system overheats and crashes"). The computer went dark on 22 and 26 December under heavy jobs,
+and the stop above held only a second job, so the first started at any temperature; a 3D game
+project then put a heat check before the first and only browser run in its own launcher. Now a
+call that would take a free slot with no other job beside it, the browser place's included, and
+every start under `N` above 1 or `N/session`, waits while the computer reads HOT or more, with
+the same holds, denials and kept place as any queued call (`_cool_start`). No delay when cool:
+one reading below HOT starts it at once. A reading at or over HOT holds it until the mean over
+HEAT_SECONDS is below HOT, so one peak while cooling and one early dip decide nothing, and a
+ticket denied while hot keeps that reading for its retry. No readable sensor starts it (fail
+open); the second job's rule above is unchanged. Only the first of a line waits on heat, so
+order stays: a call with an earlier one still waiting while slots are free needs the mean too,
+and never starts on a dip ahead of it. A computer kept hot by something outside the queue (the
+person playing a game) starts nothing, however long: the subagent is denied after AGENT_HOLD and
+the main session after MAIN_HOLD as for any queued call, and the denial says it waits for heat
+and not another job, what the computer reads, and, when no heavy job of the queue runs, that
+the heat comes from something else, so the agent can tell the person. THE QUEUE NEVER STOPS,
+PAUSES OR SLOWS A JOB ALREADY RUNNING, however hot the computer gets: it decides only whether
+one more starts. A project that wants its running browser slowed when hot does that in its own
+launcher. `WF_HWMON_ROOT` and `--proof-owner` (a stand-in for the call's `claude`, named only
+in a `WF_HEAVY_DIR` lane) exist for fixtures.
 
 FIFO. A waiter's ticket is a file `q/t-<time_ns>-<key>` it holds an `flock` on; a ticket whose
 lock is free and whose kept time has passed is dead and pruned. Every decision is made under
@@ -259,7 +280,7 @@ except (AttributeError, ValueError, OSError):
     TICK = 100.0
 # The reserved browser place (THE BROWSER PLACE in the header): its slot name in the
 # machine-wide lane, the most heavy jobs that may run at once while it is in use, and the heat
-# stop for whichever of two jobs starts second: below HOT degrees, read as the hotter of the
+# stop for every start (A HEAT STOP FOR EVERY JOB): below HOT degrees, read as the hotter of the
 # processor and the graphics chip, each a mean over HEAT_SECONDS.
 PLACE = "b"
 MOST = 2
@@ -847,19 +868,25 @@ def heat_sensors():
 class Heat:
     """The heat stop's reading, kept by one waiting call: each sensor read once a poll and
     averaged over its last HEAT_SECONDS, and the hottest mean taken, so one peak means
-    nothing. `now` keeps the latest mean for the waiting message, None when nothing reads."""
+    nothing. `now` keeps the latest mean for the waiting message, None when nothing reads;
+    `last` the hottest single reading of this poll; `hot` that a call that would start with
+    no other job beside it has read HOT or more, so it now needs the mean (`_cool_start`)."""
 
     def __init__(self):
         self.seen, self.sensors, self.now, self.full = {}, None, None, False
+        self.last, self.hot = None, False
 
     def read(self, t):
         """Degrees, or None while nothing can be read or the mean is not yet a full window."""
         if self.sensors is None:
             self.sensors = heat_sensors()
+        self.last = None
         for path in self.sensors:
             raw = _read_text(path, 32).strip()
             if raw.lstrip("-").isdigit():
-                self.seen.setdefault(path, []).append((t, int(raw) / 1000.0))
+                c = int(raw) / 1000.0
+                self.seen.setdefault(path, []).append((t, c))
+                self.last = c if self.last is None else max(self.last, c)
         for path in list(self.seen):
             rs = self.seen[path]
             while len(rs) > 1 and t - rs[1][0] >= HEAT_SECONDS:
@@ -874,8 +901,24 @@ class Heat:
 
 
 def _cool(heat, t):
+    """The second job's heat stop: a full mean below HOT, and nothing readable is never cool."""
     degrees = heat.read(t)
     return degrees is not None and degrees < HOT
+
+
+def _cool_start(heat, t, behind=False):
+    """The heat stop of a job that starts with no other beside it, or under `N` above 1:
+    nothing readable starts it, and so does one reading below HOT, at once. A reading at or
+    over HOT holds it until the mean over HEAT_SECONDS is below HOT, so neither one peak nor
+    one early dip decides. `behind`, a call with an earlier one still waiting while slots
+    are free, needs that mean too, so it never starts on a dip ahead of a call held hot."""
+    degrees = heat.read(t)
+    if heat.now is None:
+        return True
+    heat.hot = heat.hot or (heat.last if heat.last is not None else heat.now) >= HOT
+    if heat.hot or behind:
+        return degrees is not None and degrees < HOT
+    return True
 
 
 def _safe_dir(path, create):
@@ -1277,7 +1320,13 @@ WHY = {
     "heat": "Waiting for the heat stop: a second heavy job starts only while this computer "
             "reads below %d C (the hotter of processor and graphics chip, a mean over %s), "
             "and %s. The wait ends by itself once it is cooler or the other job ends. ",
+    "cool": "Waiting for this computer to cool, not for another job: no heavy job starts while "
+            "it reads %d C or more (the hotter of processor and graphics chip), and %s. It "
+            "starts by itself once the mean over %s is below that. ",
 }
+WHY_OUTSIDE = ("No heavy job of this queue is running, so the heat comes from something else on "
+               "this computer, such as a game or another program; tell the user so, since "
+               "waiting here will not cool it. ")
 SELF_NOTE = (" That job is this agent's own: if it is waiting on this command, stop it first "
              "(KillShell or kill), or it holds the slot until it ends or sits idle for "
              "%s." % _span(IDLE))
@@ -1317,6 +1366,8 @@ def gate(payload):
                                      command]).encode()).hexdigest()[:16]
     tfd, tname = _ticket(qdir, key)
     started, heat, why = time.time(), Heat(), None
+    # A kept ticket denied while hot keeps that reading: its retry needs the mean too.
+    heat.hot = _json(os.path.join(qdir, tname)).get("hot") is True
     try:
         while True:
             now = time.time()
@@ -1352,9 +1403,10 @@ def gate(payload):
 
 
 def _ordinary_turn(lane, top, slots, ahead, heat, now):
-    """(slot, None) when this call may take an ordinary slot now, else (None, why). As it
-    always was while the browser place is free. While the place is held this call would be
-    the second job: it starts only when nothing else runs and it is cool."""
+    """(slot, None) when this call may take an ordinary slot now, else (None, why). While the
+    browser place is free, as it always was but for the heat stop every start takes. While the
+    place is held this call would be the second job: it starts only when nothing else runs
+    and it is cool."""
     free = [k for k in range(slots) if _slot_free(lane, k)]
     if ahead >= len(free):
         return None, "turn"
@@ -1363,13 +1415,15 @@ def _ordinary_turn(lane, top, slots, ahead, heat, now):
         return None, "full"
     if place and not _cool(heat, now):
         return None, "heat"
+    if not place and not _cool_start(heat, now, ahead > 0):
+        return None, "cool"
     return free[0], None
 
 
 def _place_turn(top, tname, ahead, heat, now):
     """(PLACE, None) when this call may take the browser place now, else (None, why). First
     in its own line, the place free, at most one other job running or about to start, and
-    with one, cool."""
+    with one, cool; alone, not hot."""
     held, place = places_held(top)
     if ahead or place:
         return None, "own"
@@ -1379,6 +1433,8 @@ def _place_turn(top, tname, ahead, heat, now):
         return None, "full"
     if held and not _cool(heat, now):
         return None, "heat"
+    if not held and not _cool_start(heat, now):
+        return None, "cool"
     return PLACE, None
 
 
@@ -1400,23 +1456,27 @@ def _held_text(info, payload, what):
 
 
 def _queued(top, lane, tfd, payload, hit, ahead, main, waited, place, why, heat):
-    _write_json_fd(tfd, {"kept_until": time.time() + KEEP})
+    _write_json_fd(tfd, {"kept_until": time.time() + KEEP, "hot": heat.hot})
     infos = holders(lane) + ([i for i in holders(top) if i.get("slot") == PLACE]
                              if lane != top else [])
     turn = sorted((i for i in infos if i.get("slot") != PLACE), key=lambda i: i.get("go", 0))
     kept = [i for i in infos if i.get("slot") == PLACE]
     said = []
-    for info in (kept + turn[:1] if place else turn[:1] + kept):
+    # Held for heat with a slot free, no holder is named: it waits for no other job.
+    for info in ([] if why == "cool" else kept + turn[:1] if place else turn[:1] + kept):
         said.append(_held_text(info, payload, "The browser place kept for `%s` is" % _flat(
             info.get("place"), 64) if info.get("slot") == PLACE else "The slot is"))
-    if not said:
+    if not said and why != "cool":
         said.append(HELD % ("The slot is", "a heavy job", "another job", "0s"))
+    read = ("it reads %d C" % round(heat.now) if heat.full else
+            "the mean is still being taken (%d C so far)" % round(heat.now)
+            if heat.now is not None else
+            "the temperature cannot be read here, so no second job starts")
     if why == "heat":
-        read = ("it reads %d C" % round(heat.now) if heat.full else
-                "the mean is still being taken (%d C so far)" % round(heat.now)
-                if heat.now is not None else
-                "the temperature cannot be read here, so no second job starts")
         said.append(WHY["heat"] % (HOT, _span(HEAT_SECONDS), read))
+    elif why == "cool":
+        said.append(WHY["cool"] % (HOT, read, _span(HEAT_SECONDS))
+                    + (WHY_OUTSIDE if not places_held(top)[0] else ""))
     elif why in WHY:
         said.append(WHY[why])
     rule = (RULE_PLACE % (place, hit[1]) if place

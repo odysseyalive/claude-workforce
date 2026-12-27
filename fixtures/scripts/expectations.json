@@ -28469,7 +28469,7 @@
       "bin/tmux": "0755"
     },
     "exit": 0,
-    "_why": "THE SECOND JOB WAITS FOR THE HEAT STOP: with a suite running and the graphics chip's mean at 86 C, the named session's browser run does not start, and its message says it waits for heat. Planted defect: no heat check.",
+    "_why": "THE SECOND JOB WAITS FOR THE HEAT STOP: with a suite running (started while cool, since no job starts first while hot) and the graphics chip's mean then at 86 C, the named session's browser run does not start, and its message says it waits for heat. Planted defect: no heat check.",
     "env": {
       "WF_HEAVY_DIR": "${TREE}/lane",
       "WORKFORCE_HEAVY_JOBS": null,
@@ -28511,6 +28511,10 @@
             ]
           }
         }
+      },
+      {
+        "write": "86000\n",
+        "path": "hwmon/hwmon1/temp1_input"
       }
     ],
     "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_b\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
@@ -28601,7 +28605,7 @@
       "bin/tmux": "0755"
     },
     "exit": 0,
-    "_why": "AN ORDINARY JOB STARTING SECOND OBEYS THE SAME HEAT STOP: the browser place took its run with no heat check, being the only job, and a suite arriving after it waits while hot. Planted defect: the ordinary turn ignoring the browser place.",
+    "_why": "AN ORDINARY JOB STARTING SECOND OBEYS THE SAME HEAT STOP: the browser place took its run while cool, being the only job, then the chip reads 86 C, and a suite arriving after it waits while hot. Planted defect: the ordinary turn ignoring the browser place.",
     "env": {
       "WF_HEAVY_DIR": "${TREE}/lane",
       "WORKFORCE_HEAVY_JOBS": null,
@@ -28647,6 +28651,10 @@
       {
         "write": "builder\n",
         "path": "pane-name"
+      },
+      {
+        "write": "86000\n",
+        "path": "hwmon/hwmon1/temp1_input"
       }
     ],
     "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_s\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
@@ -29158,13 +29166,13 @@
       "bin/tmux": "0755"
     },
     "exit": 0,
-    "_why": "A WAIT FOR HEAT ENDS BY ITSELF WHEN THE OTHER JOB ENDS: hot, a suite holds the turn and its owner ends after 4 s, which frees the turn, and the browser run waiting for heat then starts as the only job, with no heat check. Planted defect: a heat wait decided once.",
+    "_why": "A WAIT AT THE HEAT STOP ENDS BY ITSELF WHEN THE OTHER JOB ENDS: a suite holds the turn and the mean over 30 s is not yet taken, so the browser run waits as the second job; the suite's owner ends after 4 s, which frees the turn, and the browser run then starts as the only job, on one reading below the line. Planted defect: a heat wait decided once.",
     "env": {
       "WF_HEAVY_DIR": "${TREE}/lane",
       "WORKFORCE_HEAVY_JOBS": null,
       "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
       "WF_HWMON_ROOT": "${TREE}/hwmon",
-      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_SECONDS": "30",
       "WF_HEAVY_HEAT_DEGREES": null,
       "WF_HEAVY_MAIN_HOLD": "12",
       "WF_HEAVY_AGENT_HOLD": "3",
@@ -29224,6 +29232,410 @@
           "\"place\": \"reviewer\""
         ]
       },
+      "lane/slot-0.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-heat-first-job-waits-until-cool": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE FIRST JOB WAITS WHILE THE COMPUTER IS HOT AND STARTS BY ITSELF ONCE IT COOLS (user, 2026-12-27: \"when we test multiple instances of the game, the system overheats and crashes\"). Nothing else runs; the graphics chip reads 95 C, dips to 70 C for 0.6 s, is back at 95 C, and reads 60 C from 4 s on (the stand-in tmux, which the gate runs once as the call starts, writes it). The browser run of a session the browser place is not kept for starts only after the 60 C reading, so the sensor file holds 60000 when the call returns. Planted defects: no heat check for the first job (it starts at 95 C), or a single reading below the line starting it after a hot one (it starts on the dip at 70 C).",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "3",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "20",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_cool\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "want": [
+          "playwright"
+        ]
+      },
+      "hwmon/hwmon1/temp1_input": {
+        "want": [
+          "60000"
+        ]
+      }
+    }
+  },
+  "heavy-heat-first-job-denied-while-hot": {
+    "script": "wf-dispatch-guard",
+    "exit": 0,
+    "_why": "A COMPUTER KEPT HOT BY SOMETHING OUTSIDE THE QUEUE STARTS NOTHING, AND THE DENIAL SAYS SO: no heavy job runs, the graphics chip reads 86 C, and a subagent's suite is held, then denied after its hold with no forced start; the message says it waits for heat and not another job, what the computer reads, that the heat comes from something else, and names no job holding a slot. Planted defects: no heat check for the first job (it starts), or the old fallback naming another job.",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": null,
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "/usr/bin:/bin",
+      "TMUX": null,
+      "TMUX_PANE": null,
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_hot\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for this computer to cool, not for another job",
+      "no heavy job starts while it reads 80 C or more",
+      "it reads 86 C",
+      "No heavy job of this queue is running",
+      "tell the user so",
+      "Run the same command again"
+    ],
+    "not": [
+      "Traceback",
+      "The slot is held",
+      "second heavy job"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-heat-first-job-cool-starts-at-once": {
+    "script": "wf-dispatch-guard",
+    "exit": 0,
+    "timeout": 3,
+    "_why": "NO DELAY WHEN COOL: with nothing running and the chips at 60 C and 55 C, the first job starts on its first reading, well inside 3 s although the mean takes 10 s here. Planted defect: the first job waiting for a full mean, as the second does (it runs past the 3 s).",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": null,
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "10",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "20",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "/usr/bin:/bin",
+      "TMUX": null,
+      "TMUX_PANE": null,
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_c\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "want": [
+          "vitest"
+        ]
+      }
+    }
+  },
+  "heavy-heat-first-job-no-sensor-starts": {
+    "script": "wf-dispatch-guard",
+    "exit": 0,
+    "timeout": 3,
+    "_why": "NO READABLE SENSOR STARTS THE FIRST JOB (fail open): only a disk's sensor is there, nothing runs, and the suite starts at once. Planted defect: unreadable read as hot, as for the second job (denied after its hold).",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": null,
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "20",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "/usr/bin:/bin",
+      "TMUX": null,
+      "TMUX_PANE": null,
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_n\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [],
+    "not": [
+      "deny",
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "want": [
+          "vitest"
+        ]
+      }
+    }
+  },
+  "heavy-heat-retry-after-hot-needs-the-mean": {
+    "script": "wf-dispatch-guard",
+    "exit": 0,
+    "_why": "ONE EARLY DIP DOES NOT START A RETRY: a subagent's suite is denied while the chip reads 86 C; the chip then reads 60 C, and the same command run again keeps its kept ticket's hot reading, so it waits for the mean over 5 s rather than starting on that one reading, and is denied again after its 2 s hold. Planted defect: the hot reading not kept with the ticket (the retry starts at once).",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": null,
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "5",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "2",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "/usr/bin:/bin",
+      "TMUX": null,
+      "TMUX_PANE": null,
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_r1\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "want": [
+          "\"permissionDecision\": \"deny\"",
+          "Waiting for this computer to cool"
+        ],
+        "not": [
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "absent": true
+          }
+        }
+      },
+      {
+        "write": "60000\n",
+        "path": "hwmon/hwmon1/temp1_input"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"tool_use_id\": \"toolu_r2\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for this computer to cool",
+      "the mean is still being taken (60 C so far)"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "lane/slot-0.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-heat-every-start-with-two-slots": {
+    "script": "wf-dispatch-guard",
+    "exit": 0,
+    "_why": "WITH TWO SLOTS EVERY START TAKES THE HEAT STOP: WORKFORCE_HEAVY_JOBS=2, a suite started while cool holds one slot, the chip then reads 86 C, and a second session's suite does not take the free slot; its message says it waits for heat, not another job, and does not blame something outside the queue, since a job of it runs. Planted defect: no heat stop while the browser place is free (it starts).",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": "2",
+      "WORKFORCE_HEAVY_BROWSER_SESSION": null,
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "1",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "/usr/bin:/bin",
+      "TMUX": null,
+      "TMUX_PANE": null,
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_s1\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-0.json": {
+            "want": [
+              "vitest"
+            ]
+          }
+        }
+      },
+      {
+        "write": "86000\n",
+        "path": "hwmon/hwmon1/temp1_input"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_s2\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for this computer to cool, not for another job",
+      "it reads 86 C"
+    ],
+    "not": [
+      "Traceback",
+      "No heavy job of this queue is running"
+    ],
+    "after": {
+      "lane/slot-1.json": {
+        "absent": true
+      }
+    }
+  },
+  "heavy-heat-second-job-needs-a-full-mean": {
+    "script": "wf-dispatch-guard",
+    "chmod": {
+      "bin/tmux": "0755"
+    },
+    "exit": 0,
+    "_why": "THE SECOND JOB'S RULE IS UNCHANGED: beside the browser place's run, an ordinary suite needs the mean over the whole window below the line, and one cool reading (60 C) is not enough while that mean is still being taken (10 s here), so it is denied after its hold. Planted defect: the second job taking the first job's rule (it starts on one reading).",
+    "env": {
+      "WF_HEAVY_DIR": "${TREE}/lane",
+      "WORKFORCE_HEAVY_JOBS": null,
+      "WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer",
+      "WF_HWMON_ROOT": "${TREE}/hwmon",
+      "WF_HEAVY_HEAT_SECONDS": "10",
+      "WF_HEAVY_HEAT_DEGREES": null,
+      "WF_HEAVY_MAIN_HOLD": "3",
+      "WF_HEAVY_AGENT_HOLD": "3",
+      "WF_HEAVY_GRACE": null,
+      "PATH": "${TREE}/bin:/usr/bin:/bin",
+      "TMUX": "/tmp/wf-fixture-tmux,1,0",
+      "TMUX_PANE": "%5",
+      "WF_PROC_ROOT": null,
+      "WF_DRM_ROOT": null
+    },
+    "before": [
+      {
+        "script": "wf-heavy",
+        "args": [
+          "--proof-owner",
+          "25"
+        ],
+        "want": [
+          "OWNER"
+        ]
+      },
+      {
+        "script": "wf-dispatch-guard",
+        "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s1\", \"tool_use_id\": \"toolu_place\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx playwright screenshot about:blank shot.png\"}}",
+        "not": [
+          "deny",
+          "Traceback"
+        ],
+        "after": {
+          "lane/slot-b.json": {
+            "want": [
+              "\"place\": \"reviewer\""
+            ]
+          }
+        }
+      },
+      {
+        "write": "builder\n",
+        "path": "pane-name"
+      }
+    ],
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Bash\", \"session_id\": \"s2\", \"tool_use_id\": \"toolu_s\", \"cwd\": \"${TREE}\", \"tool_input\": {\"command\": \"npx vitest run\"}}",
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "Waiting for the heat stop",
+      "the mean is still being taken (60 C so far)"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
       "lane/slot-0.json": {
         "absent": true
       }

@@ -710,7 +710,7 @@ are never capped, and a light command is never held or denied.
   not run, a dev server, a watcher, and one named test file unless the command gives it more than
   120 s.
 - **How it waits.** `wf-dispatch-guard` holds the call in its PreToolUse hook until the call's ticket
-  is first in line and a slot is free, then lets the original command through the normal permission
+  is first in line, a slot is free and the computer is not hot (below), then lets the original command through the normal permission
   flow, unchanged. Its Bash timeout, and any `timeout N` in it, start only when it runs. A subagent is
   held up to 8 minutes, then told it is still queued and to run the same command again, with its
   place kept 5 minutes. The main session is held 20 seconds, then told what holds the slot and to give
@@ -762,7 +762,7 @@ are never capped, and a light command is never held or denied.
   overlap only for the rest of that job.
 - **One browser place for one session, by setting.** The user, 2026-12-24, asked whether two
   browser runs may run at once, chose *"Two, with a heat stop"* (none starts second above 80
-  degrees); and of a session whose work is looking at pages, *"it should always have a browser"*.
+  degrees; since 2026-12-27 none starts first either, below); and of a session whose work is looking at pages, *"it should always have a browser"*.
   A project may keep one place on the computer for the browser runs of one of its sessions:
   `"WORKFORCE_HEAVY_BROWSER_SESSION": "reviewer"` in the `env` of its `settings.json`, where
   `reviewer` is the tmux pane's `@agent` option (`tmux set-option -p @agent reviewer`). The hook reads
@@ -786,9 +786,23 @@ are never capped, and a light command is never held or denied.
   The wait ends by itself when the mean drops below the line or the other job ends, and the waiting
   message says it waits for heat and what the computer reads. A browser run waiting for the place
   lets an ordinary job that came before it start first. While the place is free, a number above 1
-  works as before, with no cap and no heat stop. **The queue never stops or slows a job already
-  running, however hot it gets:** it decides only whether a second one starts. A project that wants
-  a running browser slowed when hot does that in its own launcher.
+  works as before, with no cap, and each start takes the heat stop below.
+- **No job starts while the computer is hot.** User, 2026-12-27: *"when we test multiple instances
+  of the game, the system overheats and crashes"*; the computer went dark on 22 and 26 December
+  under heavy jobs, and a 3D game project had added a heat check before its own first browser run.
+  So the first job too, the browser place's included, and every start under a number above 1 or
+  `N/session`, waits while the computer reads 80 C or more, with the same holds, denials and kept
+  place as any queued call. When cool there is no delay: one reading below 80 C starts it at once.
+  A reading at or over 80 C holds it until the mean over 10 s is below the line, so one peak while
+  cooling and one early dip decide nothing, and a command denied while hot keeps that reading for
+  its retry. With no readable sensor the first job starts as before; the second job's rule above
+  is unchanged. Only the first of a line waits on heat, so the order stays. A computer kept hot by
+  something outside the queue, such as a game, starts nothing however long: the call is denied
+  after its hold, and the message says it waits for heat and not another job, what the computer
+  reads, and, when no heavy job of the queue runs, that the heat comes from something else, so the
+  agent can tell the person. **The queue never stops or slows a job already running, however hot
+  it gets:** it decides only whether one more starts. A project that wants a running browser
+  slowed when hot does that in its own launcher.
 - **Setting.** `WORKFORCE_HEAVY_JOBS` in the `env` of `settings.json`: unset is 1 for the whole
   computer, a number allows that many at once, `N/session` gives each Claude session its own N, and
   `off` turns the queue off. `WORKFORCE_HEAVY_BROWSER_SESSION` keeps the browser place above.

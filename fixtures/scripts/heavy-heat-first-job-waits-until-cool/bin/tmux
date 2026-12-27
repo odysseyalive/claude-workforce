@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for tmux: the pane's `@agent` name is the file `pane-name` beside this folder.
+# It also stands in for a computer cooling down, since the gate runs it once as the call
+# starts and runs no other program a fixture can supply: the graphics chip reads 95 C, dips
+# to 70 C for 0.6 s at 1 s, is back at 95 C, and reads 60 C from 4 s on. Once the case's
+# tree is removed the writes fail, so nothing is left behind.
+d="$(dirname "$0")/.."
+t="$d/hwmon/hwmon1/temp1_input"
+( sleep 1; printf 70000 > "$t"; sleep 0.6; printf 95000 > "$t"; sleep 2.4
+  printf 60000 > "$t" ) </dev/null >/dev/null 2>&1 &
+exec cat "$d/pane-name" 2>/dev/null
