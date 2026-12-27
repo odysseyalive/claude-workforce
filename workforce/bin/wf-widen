@@ -3753,7 +3753,10 @@ def keep_going(payload, led, record, queue, reply, decided, moved, path):
             or (isinstance(decided, dict) and decided.get("decision") == "block")):
         return ""
     left = TT.workable(queue)
-    waits = [r for r in queue if r["cls"] == 5]
+    # A BATCH'S ROWS WAITING ON A TEST ARE NOT THE USER'S TO ANSWER (`TT.waiting_on_test`): with
+    # only those left in the batch in hand, nothing is workable and the turn ends as it is.
+    tested = {id(r) for r in TT.waiting_on_test(queue)}
+    waits = [r for r in queue if r["cls"] == 5 and id(r) not in tested]
     if not (left or waits) or any(a.get("state") == "running" for iss in TT.open_issues(led)
                        for a in TT.issue_agents(iss)):
         return ""

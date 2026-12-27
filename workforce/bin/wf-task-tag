@@ -2179,6 +2179,9 @@ def absorb_items(led, issue_id, items, title=""):
     # the issue's own fallback items marked so, and only a mark matching one still there is
     # kept, so no item the session wrote can make itself the hook's.
     fallbacks = {i["ask"] for i in issue_items(own) if i.get("fallback") is True}
+    # A ROW'S BATCH SURVIVES A REWRITE: an item the list names without one keeps the one the
+    # issue holds (`wf-handoff-items load` writes it).
+    held = {i["ask"]: i for i in issue_items(own)}
     closed = own.get("state") == "closed"
     finished = {i["ask"]: i["status"] for i in issue_items(own) if item_done(i)} \
         if closed else {}
@@ -2195,6 +2198,9 @@ def absorb_items(led, issue_id, items, title=""):
         link = it.get("issue")
         if isinstance(link, str) and link != issue_id and link in known:
             row["continues"] = link
+        batch = batch_of(it) or batch_of(held.get(it["ask"]))
+        if batch:
+            row["batch"] = batch
         mine.append(row)
         stamp_item(own, row)
     if title:
@@ -2318,6 +2324,36 @@ def waiting(status):
     return status_word({"status": status}).startswith(WAITING_WORDS)
 
 
+# A ROW MAY NAME A BATCH, AND THE QUEUE HANDS OUT ONE BATCH AT A TIME (`place_rows`). The user,
+# 2026-12-27, to a session of a 3D game project: "it is important that in the handoff, items are
+# groups in such a fashion that multiple like items can me dealt with at once and tested until
+# completed before moving to the next batch." MEASURED on 1.124.0 with two batches of three rows:
+# once batch 1 was built and its rows read "waiting: <tester> tests it", the queue handed out
+# batch 2, and a fault the tester reported in batch 1 sorted behind batch 2. A batch's name has
+# the shape of a handoff item id; anything else is no batch.
+BATCH_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+# THE ONE LINE THAT SAYS WHICH BATCH IS IN HAND, after the rows and the `MORE_ROWS` line.
+BATCH_ROWS = "  batch %s%s: %d open, %d waiting"
+
+
+def batch_name(value):
+    """`value` when it is a batch name (`BATCH_NAME`), else None."""
+    return value if isinstance(value, str) and BATCH_NAME.fullmatch(value) else None
+
+
+def batch_of(item):
+    """The batch an item names (`"batch"`), or None."""
+    return batch_name(item.get("batch")) if isinstance(item, dict) else None
+
+
+def holds(item):
+    """Whether an unfinished row keeps its batch in hand: open, or waiting on a test or another
+    session ("waiting ..."). A row blocked, put to the user or standing does not, or one
+    question to the user would stop every batch behind it."""
+    word = status_word(item)
+    return not item_done(item) and (word.startswith("waiting") or not waiting(word))
+
+
 def moves(iss, item, want, own):
     """Whether marking `item` with `want` moves the queue (`QUEUE_MOVED`): an unfinished row that
     was not waiting is finished or put to the user, and it is backlog. `own` None is an
@@ -2333,11 +2369,13 @@ def moves(iss, item, want, own):
 
 
 def absorb_carried(led, rows, own=(), tally=None):
-    """Write each carried row's STATUS, and its one-line `proof` when it has one, back onto the
-    issue it names. How many items changed. A mark that moves the queue (`moves`, `own` passed
+    """Write each carried row's STATUS, its one-line `proof` when it has one, and its `batch`
+    when it names one, back onto the issue it names. How many items changed. A mark that moves
+    the queue (`moves`, `own` passed
     through) is counted under `QUEUE_MOVED` on `tally`, this ledger by default.
 
-    STATUS ONLY, AND ONLY ONTO AN ITEM ALREADY THERE. This write reaches an issue other than
+    STATUS (AND PROOF AND BATCH) ONLY, AND ONLY ONTO AN ITEM ALREADY THERE. This write reaches
+    an issue other than
     the one this turn opened, so it could corrupt another issue's record, and the three things
     it must never do are the three things it cannot do here: it never appends (the item is
     found, or the row is dropped), never reorders (each item is edited in place), and never
@@ -2377,6 +2415,10 @@ def absorb_carried(led, rows, own=(), tally=None):
                 hit = True
             if proof and item.get("proof") != proof:
                 item["proof"] = proof
+                hit = True
+            # A ROW GIVEN A BATCH MOVES THERE: how a peer's or a tester's fault joins its batch.
+            if batch_of(row) and item.get("batch") != row["batch"]:
+                item["batch"] = row["batch"]
                 hit = True
             landed += hit
     return landed
@@ -2573,8 +2615,11 @@ def work_queue(at, led, mine=()):
     close now reopens that issue (`reopens`), in its own file.
 
     OLDEST FIRST WITHIN A CLASS, so a row that joins later waits behind the ones before it and
-    none starves; the waiting rows go last, so they never hide the work."""
+    none starves; the waiting rows go last, so they never hide the work. A row that names a
+    batch is placed by `place_rows`, which also fills each row's `"batch"`, `"lock"` and
+    `"hand"`; in a queue with no batch every row's place is what it was before batches."""
     rows, passed = [], led.get(PASSED_KEY) if isinstance(led.get(PASSED_KEY), dict) else {}
+    declared = []
     for key, lg, dead in [(None, led, False)] + earlier_sessions(at):
         reopened = False
         for iss in lg.get("issues", []):
@@ -2587,6 +2632,9 @@ def work_queue(at, led, mine=()):
                 reopened = True
             if stale(iss) or (dead and over_when_dead(iss)):
                 continue
+            age = (str(iss.get("opened_at") or ""), key or "", issue_number(iss["id"]))
+            if isinstance(iss.get("batches"), list):
+                declared.append((age, iss["batches"]))
             for n, item in enumerate(issue_items(iss)):
                 if item_done(item) or (key and status_word(item) == STANDING):
                     continue
@@ -2596,16 +2644,77 @@ def work_queue(at, led, mine=()):
                        else "open", "iss": iss, "item": item, "dead": dead}
                 n_passed = passed.get(row_ref(row))
                 row["cls"] = row_class(key, iss, item, dead, mine)
-                row["rank"] = ranked(row["cls"], n_passed if type(n_passed) is int else 0,
-                                     (str(iss.get("opened_at") or ""), key or "",
-                                      issue_number(iss["id"]), n))
+                row["rank"] = (n_passed if type(n_passed) is int else 0,) + age + (n,)
                 rows.append(row)
         if reopened and key is None:
             save_ledger(at, led)
         elif reopened:
             reopen_in_file(os.path.join(issues_dir(at), f"{key}.json"), dead)
+    place_rows(rows, batch_order(declared, rows))
     rows.sort(key=lambda r: r["rank"])
     return rows
+
+
+def batch_order(declared, rows):
+    """`{batch: {"beside", "title"}}` in the order the queue takes the batches: those an issue
+    declares (`"batches"`, which `wf-handoff-items load` writes on the issue it loads onto),
+    oldest issue first and in its own order, then every other batch a row names, in the order
+    the rows were asked. `declared` is `[(issue age, its "batches")]`; `rows` carry their age
+    in `"rank"` after the times passed."""
+    order = {}
+    for _, entries in sorted(declared, key=lambda d: d[0]):
+        for e in entries:
+            name = batch_name(e.get("id")) if isinstance(e, dict) else None
+            if name and name not in order:
+                order[name] = {"beside": e.get("beside") is True,
+                               "title": plain_text(e.get("title"), TITLE_MAX)}
+    for r in sorted(rows, key=lambda r: r["rank"][1:]):
+        name = batch_of(r["item"])
+        if name and name not in order:
+            order[name] = {"beside": False, "title": ""}
+    return order
+
+
+def place_rows(rows, order):
+    """Give every row its `"batch"`, its `"lock"` and its final `"rank"`, and `"hand"` (the
+    batch's title) to each row of the batch in hand.
+
+    THE BATCH IN HAND is the first batch in `order`, not run `beside` the others, that holds a
+    row (`holds`). A ROW IS LOCKED, never handed out and never counted workable, when it is in
+    a later batch, or is backlog with no batch (a handoff's, an earlier session's, a peer's)
+    while a batch is in hand, or is in a batch and comes after a row of its own issue and batch
+    that is not finished (a queue with no batch hands rows out as it always did): the issue's
+    `"after"` maps a row's `item_key` to the keys of the rows it waits for (`wf-handoff-items
+    load` writes it, on the issue as `done_at` is, so an item keeps its `{ask, status}` shape).
+    This session's own asks with no batch, a row an agent holds and a row waiting on the user
+    are never locked. A locked row sorts behind every other, so it is
+    counted in `MORE_ROWS` and not shown.
+
+    WITHIN A BATCH a row sorts by age alone, whatever kind of row it is, so a row added later
+    joins its batch behind the rows already there: rows of a batch take the backlog's class.
+    With no batch anywhere every row keeps the place it had before batches."""
+    held = {batch_of(r["item"]) for r in rows if holds(r["item"])}
+    hand = next((b for b, v in order.items() if not v["beside"] and b in held), None)
+    pos = {b: k for k, b in enumerate(order)}
+    # ONLY AN ISSUE THAT HOLDS AN `after` MAP IS HASHED, never a thousand-row backlog.
+    unfinished = {(r["session"], r["issue"], batch_of(r["item"]), item_key(r["item"]))
+                  for r in rows if isinstance(r["iss"].get("after"), dict)}
+    for r in rows:
+        b, cls = batch_of(r["item"]), r["cls"]
+        after = r["iss"]["after"].get(item_key(r["item"])) \
+            if isinstance(r["iss"].get("after"), dict) else None
+        lock = cls not in (0, 5) and (
+            (b is not None and b != hand and not order[b]["beside"])
+            or (b is None and hand is not None and cls in (3, 4))
+            or (b is not None and isinstance(after, list) and any(
+                (r["session"], r["issue"], b, a) in unfinished
+                for a in after if isinstance(a, str))))
+        r["batch"], r["lock"] = b, lock
+        if b is not None and b == hand:
+            r["hand"] = order[b]["title"]
+        r["sc"] = 3 if b is not None and 0 < cls < 5 else cls
+        r["rank"] = ranked(r["sc"], r["rank"][0],
+                           (pos[b] if b is not None else len(order),) + r["rank"][1:], lock)
 
 
 # A ROW HANDED OUT AND NOT MOVED GOES BEHIND THE OTHER ROWS OF ITS CLASS (`pass_over`), and after
@@ -2621,10 +2730,10 @@ PASSED_KEY = "passed"
 PASS_LIMIT = 2
 
 
-def ranked(cls, passed, rest):
-    """A queue row's sort key: its class (6, the back, once passed `PASS_LIMIT` times), then
-    times passed over, then `rest`."""
-    return (6 if passed >= PASS_LIMIT else cls, passed) + tuple(rest)
+def ranked(cls, passed, rest, lock=False):
+    """A queue row's sort key: whether it is locked (`place_rows`), its class (6, the back, once
+    passed `PASS_LIMIT` times), then times passed over, then `rest`."""
+    return (bool(lock), 6 if passed >= PASS_LIMIT else cls, passed) + tuple(rest)
 
 
 def row_ref(r):
@@ -2666,7 +2775,7 @@ def pass_over(led, queue):
         n += f"{ref} {r['status']}" in given
         if n:
             now[ref] = n
-        r["rank"] = ranked(r["cls"], n, r["rank"][2:])
+        r["rank"] = ranked(r["sc"], n, r["rank"][3:], r["rank"][0])
     if now:
         led[PASSED_KEY] = now
     else:
@@ -2675,10 +2784,11 @@ def pass_over(led, queue):
 
 
 def workable(queue, partition=False):
-    """The queue's rows the session can take now: not waiting on anybody. With `partition`, only
-    the ones `PARTITION_LINE` counts: none an agent holds, and none the hook's own row of this
-    session's messages, which is a message nobody itemized yet rather than work to fan out."""
-    return [r for r in queue if r["cls"] < 5 and not (partition and (
+    """The queue's rows the session can take now: not waiting on anybody, and not locked behind
+    the batch in hand (`place_rows`). With `partition`, only the ones `PARTITION_LINE` counts:
+    none an agent holds, and none the hook's own row of this session's messages, which is a
+    message nobody itemized yet rather than work to fan out."""
+    return [r for r in queue if r["cls"] < 5 and not r.get("lock") and not (partition and (
         r["cls"] == 0 or (r["session"] is None and r["item"].get("fallback") is True)))]
 
 
@@ -2693,17 +2803,39 @@ def queue_lines(rows, under=None):
     session's with `<session, first 8> <id>`, then its status (or who is working it,
     `working_label`) and its words. `under` maps this session's issue ids to lines said under
     that issue's first row shown (the resume or decide action); each one used is removed from
-    it, so the caller sees what found no row."""
+    it, so the caller sees what found no row.
+
+    A ROW OF A BATCH SAYS ITS NAME, `[<batch>]` ahead of its words, a locked row is not shown,
+    and when a batch is in hand one more line says which and how far it is (`BATCH_ROWS`),
+    "waiting" being its rows waiting on a test or another session. The last line, because
+    this is the one display the list's display, the Stop's WORK block and its continuation all
+    print."""
     lines = []
-    for r in rows[:SHOW_ROWS]:
+    shown = [r for r in rows if not r.get("lock")][:SHOW_ROWS]
+    for r in shown:
         lead = f"{r['session'][:8]} {r['issue']}" if r["session"] else r["issue"]
         lines.append(f"  {lead}  "
                      f"{shown_status(r['status'], working_label(r['iss'], r['dead'], r['item']))}"
-                     f"  {plain_text(r['ask'], CARRY_ASK)}")
+                     f"  {'[%s] ' % r['batch'] if r.get('batch') else ''}"
+                     f"{plain_text(r['ask'], CARRY_ASK)}")
         if r["session"] is None and under:
             lines += under.pop(r["issue"], [])
-    more = len(rows) - SHOW_ROWS
-    return lines + ([MORE_ROWS % (more, "" if more == 1 else "s")] if more > 0 else [])
+    more = len(rows) - len(shown)
+    lines += [MORE_ROWS % (more, "" if more == 1 else "s")] if more > 0 else []
+    hand = [r for r in rows if r.get("hand") is not None]
+    tested = len(waiting_on_test(hand))
+    held = sum(holds(r["item"]) for r in hand)
+    if held:
+        title = hand[0]["hand"]
+        lines.append(BATCH_ROWS % (hand[0]["batch"], f" ({title})" if title else "",
+                                   held - tested, tested))
+    return lines
+
+
+def waiting_on_test(rows):
+    """The rows of a batch whose status says they wait on a test or another session
+    ("waiting ..."): they hold the batch in hand and are not the user's to answer."""
+    return [r for r in rows if r.get("batch") and status_word(r["item"]).startswith("waiting")]
 
 
 def carry_rows(queue, cl, own=None, short=False):
@@ -2714,6 +2846,8 @@ def carry_rows(queue, cl, own=None, short=False):
     have = {i["ask"][:CARRY_ASK] for i in checklist_items(cl)}
     first, rest = [], []
     for r in queue:
+        if r.get("lock"):
+            continue
         if r["session"] is None and r["issue"] == own:
             if r["ask"] in have:
                 continue
@@ -2723,7 +2857,8 @@ def carry_rows(queue, cl, own=None, short=False):
                 continue
         rest.append(r)
     return [dict({"session": r["session"]} if r["session"] else {},
-                 issue=r["issue"], ask=r["ask"], status=r["status"])
+                 issue=r["issue"], ask=r["ask"], status=r["status"],
+                 **({"batch": r["batch"]} if r.get("batch") else {}))
             for r in (first + rest)[:SHOW_ROWS]]
 
 
@@ -3910,7 +4045,7 @@ CARRIED_LINE = ("\"carried\" holds the next %d row(s) of the Work list's queue o
 # So it says the agents still overlap and the heavy jobs queue on their own (`wf-heavy`), and
 # asks nothing of the agents.
 PARTITION_MIN = 3
-PARTITION_LINE = ("With several rows of the Work list workable, the rows shown are partitioned "
+PARTITION_TEXT = ("With several rows of %s workable, the rows shown are partitioned "
                   "rather than worked one after another: grouped by the files or areas they "
                   "touch, the groups that share no file go to parallel background subagents "
                   "now, each told which files it owns and to stay out of the rest, or each in "
@@ -3919,6 +4054,21 @@ PARTITION_LINE = ("With several rows of the Work list workable, the rows shown a
                   "with it, and the rows that move up are taken the same way. Agents overlap "
                   "freely: heavy shell jobs (full test suites, builds, browser or 3D runs) take "
                   "turns through one queue for the whole computer by themselves.")
+PARTITION_LINE = PARTITION_TEXT % "the Work list"
+
+
+def partition_line(queue):
+    """`PARTITION_LINE`, speaking of the batch in hand when there is one (`place_rows`): the
+    rows it is handed then share that batch, and the rule is the same."""
+    hand = next((r["batch"] for r in queue if r.get("hand") is not None), None)
+    return PARTITION_TEXT % f"batch {hand}" if hand else PARTITION_LINE
+
+
+# SAID ON THE CHECKLIST LINE ONLY WHEN A ROW OF THE QUEUE NAMES A BATCH (`earlier_lines`).
+BATCH_LINE = ("Rows of the queue may name a \"batch\", and it hands out one batch at a time, "
+              "the first with a row still open or waiting on a test: an ask or a reported fault "
+              "that belongs to a batch gets \"batch\": \"<name>\", on its item or added to "
+              "its carried row, and joins that batch.")
 # THE LAST TURN IGNORED THE PARTITION LINE, said back to the model at the next submit, ahead
 # of the line itself. `wf-widen.worked_inline` decides it at Stop and leaves the mark under
 # `INLINE_KEY` on the ledger; the Stop after this one rewrites or clears it. MEASURED
@@ -4158,7 +4308,7 @@ def _show_checklist(payload, d, name, sid):
     if (not rec.get("partition") and name not in said
             and len(workable(queue, partition=True)) >= PARTITION_MIN):
         said.append(name)
-        lead = PARTITION_LINE + " "
+        lead = partition_line(queue) + " "
     if said:
         memo[PARTITION_SAID] = said
     write_json_atomic(memo_path, memo)
@@ -4552,8 +4702,9 @@ def earlier_lines(carried, untitled, inline=None, unmarked=(), queue=()):
     `UNMARKED_LINE` names, [] for none."""
     said = len(workable(queue, partition=True)) >= PARTITION_MIN
     return ((" " + CARRIED_LINE % (len(carried), len(queue)) if carried else "")
+            + (" " + BATCH_LINE if any(r.get("batch") for r in queue) else "")
             + (" " + inline_line(inline) if said and inline_line(inline) else "")
-            + (" " + PARTITION_LINE if said else "")
+            + (" " + partition_line(queue) if said else "")
             + (" " + TITLES_LINE % ", ".join(untitled) if untitled else "")
             + (" " + UNMARKED_LINE % ", ".join(unmarked) if unmarked else ""))
 

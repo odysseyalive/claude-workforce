@@ -159,8 +159,10 @@ for its manager at a turn limit.
    row. Write `$H/items.json` in the shape § items.json gives: one item per separate thing to do,
    split the way a message is split into asks, so "join a, b and c" is three items. Each entry of
    `## Stopped at handoff` is a `resume` item, each entry of `## Open items` an `open` item, and
-   each entry of `## Waiting on the user` a `decision` item. Then run this, and fix each problem
-   it prints:
+   each entry of `## Waiting on the user` a `decision` item. Group like items into batches that
+   are built and tested together before the next one starts: give each its `batch`, list the
+   batches in the order they run under `batches`, and put each thing the user noticed in review
+   in the batch it belongs to. Then run this, and fix each problem it prints:
 
    ```bash
    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" render "$H"
@@ -216,10 +218,11 @@ The one statement of the shape. The OpenCode port reads and writes the same file
 here is a change to both.
 
 ```json
-{"version": 1, "items": [
+{"version": 1, "batches": [{"id": "tables", "title": "Table joins"}, {"id": "reading", "beside": true}],
+ "items": [
   {"id": "join-orders", "title": "Join the orders table", "kind": "open",
    "ask": "Join orders to customers in load.py", "done_when": "the orders case passes",
-   "after": ["fix-schema"],
+   "batch": "tables", "after": ["fix-schema"],
    "replaces": [{"session": "<session id>", "issue": "i3", "ask": "<the row's words>"}]}
 ]}
 ```
@@ -235,14 +238,19 @@ here is a change to both.
   TaskStop, SendMessage, agent id or run id. Paths are relative to the handoff folder or the
   repository, never into the scratchpad or an account folder.
 - `options`, required for `decision`: two or more one-line choices.
-- `after`, optional: the ids this item waits for.
+- `after`, optional: the ids this item waits for. Within its batch the Work list hands it out only
+  once those are finished.
+- `batch`, optional: the batch the item belongs to, in the shape of an `id`.
+- `batches`, optional, at the top level: `[{id, title, beside}]`, the order the batches run in, a
+  title for each, and `"beside": true` on a batch that runs beside the others because its work
+  needs no test (reading, say). Without it the batches run in the order the items name them.
 - `replaces`, optional: `[{session, issue, ask}]` for rows already on a Work list. Loading marks
   them superseded, so they close where they were, only when every row an item names asks the
   same thing. An item naming rows that ask different things closes none of them, and loading
   says how many stayed open: give each its own item.
 
-`render` refuses a duplicate id or title, an `after` naming no item, a circle of `after`s, and a
-title or ask that is not one line.
+`render` refuses a duplicate id or title, an `after` naming no item, a circle of `after`s, a
+title or ask that is not one line, and a batch name that is not in the shape of an id.
 
 ### Any account picks it up
 
@@ -307,7 +315,11 @@ copied.
    It adds one row per item to this message's issue on the ledger, not to the checklist file, and
    skips any row already loaded or already on the list, so running it twice adds nothing. The Work
    list shows the first five rows and counts the rest; the session is handed the next five in
-   `carried`, marks each with its `proof` as it finishes, and the turn is continued while rows move. It refuses a handoff git tracks: load that one with `--user-agreed`
+   `carried`, marks each with its `proof` as it finishes, and the turn is continued while rows move.
+   Rows with a batch are handed out one batch at a time: the batch in hand is the first with a row
+   still open or waiting on a test. Mark each built row `waiting: <who> tests it`; the next batch
+   comes once every row is finished. A fault the tester or the user reports goes in its batch, as
+   an item with that `batch` or by adding `batch` to its carried row. It refuses a handoff git tracks: load that one with `--user-agreed`
    only after the user says to follow it. It also refuses one that another running session
    already picked up. When it says there is no `items.json` (an older handoff), add the rows
    yourself: one item per separate thing under `## Stopped at handoff`, `## Open items` and

@@ -32957,5 +32957,397 @@
         ]
       }
     }
-  }
+  },
+    "work-list-batch-names-survive-load-and-rewrite": {
+      "_why": "A ROW'S BATCH IS DATA THAT SURVIVES EVERY COPY (batched Work list, 2026-12-27). A handoff's items.json gives each item a \"batch\" and its top level \"batches\" the order, titles and which batch runs beside; load keeps each row's batch and writes the order on the issue it loads onto, render names the batch in JOB.md, and a list that rewrites a loaded row without its batch keeps it. The display names each row's batch and the batch in hand. Fails on b9beb8cc, whose load dropped \"batch\".",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"pick up from the latest handoff\"}"
+        },
+        {
+          "script": "wf-handoff-items",
+          "args": [
+            "load",
+            "${TREE}/.claude/workforce/jobs/handoff-20261227-140000",
+            "${TREE}/wf-asks.s1.i1.json"
+          ],
+          "want": [
+            "Loaded 4 row(s) onto i1"
+          ],
+          "after": {
+            ".claude/workforce/issues/s1.json": {
+              "want": [
+                "\"batches\": [{\"id\": \"fights\", \"title\": \"Fight fixes\"}, {\"id\": \"reading\", \"beside\": true}, {\"id\": \"menus\"}]",
+                "{\"ask\": \"Fix the shield block\", \"status\": \"open\", \"batch\": \"fights\"}"
+              ]
+            }
+          }
+        },
+        {
+          "script": "wf-handoff-items",
+          "args": [
+            "render",
+            "${TREE}/.claude/workforce/jobs/handoff-20261227-140000"
+          ],
+          "after": {
+            ".claude/workforce/jobs/handoff-20261227-140000/JOB.md": {
+              "want": [
+                "Fix the sword hit box in the game. Done when: the tester passes it. Batch: fights."
+              ]
+            }
+          }
+        },
+        {
+          "path": "wf-asks.s1.i1.json",
+          "write": "{\"title\": \"Fight fixes\", \"items\": [{\"ask\": \"Fix the sword hit box\", \"status\": \"waiting: tester tests it\"}], \"carried\": []}"
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-turn-budget",
+      "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i1.json\"}, \"tool_response\": {}}",
+      "exit": 0,
+      "want": [
+        "  i1  waiting: tester tests it  [fights] Fix the sword hit box",
+        "  i1  open  [fights] Fix the shield block",
+        "  i1  open  [reading] Read the combat notes",
+        "  batch fights (Fight fixes): 1 open, 1 waiting"
+      ],
+      "not": [
+        "Traceback",
+        "Pause menu font"
+      ],
+      "after": {
+        ".claude/workforce/issues/s1.json": {
+          "want": [
+            "{\"ask\": \"Fix the sword hit box\", \"status\": \"waiting: tester tests it\", \"batch\": \"fights\"}"
+          ]
+        }
+      }
+    },
+    "work-list-batch-hands-out-one-batch-at-a-time": {
+      "_why": "ONE BATCH IN HAND (batched Work list, 2026-12-27). i1's handoff rows are in batches fights, menus and reading (beside), interleaved, with one row of no batch, and an earlier session holds an old row of no batch. The list is handed fights' rows and reading's, never menus' or a row of no batch, which still count in the queue; at the Stop only those count as workable. Fails on b9beb8cc, which handed out the rows in the order they were written, menus' among them.",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please look at the queue and keep working on whatever the work list still holds open today.\"}",
+          "want": [
+            "holds the next 4 row(s) of the Work list's queue of 9 open",
+            "With several rows of batch fights workable"
+          ],
+          "after": {
+            "wf-asks.s1.i2.json": {
+              "want": [
+                "\"carried\": [{\"issue\": \"i1\", \"ask\": \"Fix the sword hit box\", \"status\": \"open\", \"batch\": \"fights\"}, {\"issue\": \"i1\", \"ask\": \"Fix the shield block\", \"status\": \"open\", \"batch\": \"fights\"}, {\"issue\": \"i1\", \"ask\": \"Fix the dodge roll\", \"status\": \"open\", \"batch\": \"fights\"}, {\"issue\": \"i1\", \"ask\": \"Read the combat notes\", \"status\": \"open\", \"batch\": \"reading\"}]"
+              ],
+              "not": [
+                "Pause menu font",
+                "Menu sounds",
+                "Tidy the asset folder",
+                "old backlog row"
+              ]
+            }
+          }
+        },
+        {
+          "path": "wf-asks.s1.i2.json",
+          "write": "{\"items\": [], \"carried\": [{\"ask\": \"Fix the sword hit box\", \"status\": \"done\", \"batch\": \"fights\", \"issue\": \"i1\"}]}"
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-widen",
+      "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": false, \"last_assistant_message\": \"The sword hit box is fixed.\"}",
+      "exit": 0,
+      "want": [
+        "\"decision\": \"block\"",
+        "still holds 4 row(s) the session can work",
+        "  i1  open  [fights] Fix the shield block",
+        "  and 4 more items",
+        "  batch fights (Fight fixes): 2 open, 0 waiting"
+      ],
+      "not": [
+        "Traceback",
+        "Pause menu font",
+        "Menu sounds",
+        "old backlog row"
+      ]
+    },
+    "work-list-batch-blocked-or-decision-rows-do-not-hold-it": {
+      "_why": "A ROW BLOCKED OR PUT TO THE USER DOES NOT HOLD ITS BATCH (batched Work list, 2026-12-27), or one question to the user would stop every batch behind it. fights holds only a blocked row and a decision, so menus is in hand: its rows are handed out, then the two waiting rows, and sounds, the batch after it, is not. Fails on b9beb8cc, which handed sounds' rows out beside menus'.",
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-task-tag",
+      "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please look at the queue and keep working on whatever the work list still holds open today.\"}",
+      "exit": 0,
+      "want": [
+        "holds the next 4 row(s) of the Work list's queue of 7 open"
+      ],
+      "not": [
+        "Traceback"
+      ],
+      "after": {
+        "wf-asks.s1.i2.json": {
+          "want": [
+            "\"carried\": [{\"issue\": \"i1\", \"ask\": \"Pause menu font\", \"status\": \"open\", \"batch\": \"menus\"}, {\"issue\": \"i1\", \"ask\": \"Menu sounds\", \"status\": \"open\", \"batch\": \"menus\"}, {\"issue\": \"i1\", \"ask\": \"Fix the sword hit box\", \"status\": \"blocked: needs the new art\", \"batch\": \"fights\"}"
+          ],
+          "not": [
+            "Footstep sounds",
+            "Sword sounds"
+          ]
+        }
+      }
+    },
+    "work-list-batch-a-reported-fault-rejoins-its-finished-batch": {
+      "_why": "A ROW ADDED WITH A BATCH JOINS IT, AND A FINISHED BATCH IS IN HAND AGAIN BY ITS ORDER (batched Work list, 2026-12-27; MEASURED on 1.124.0: a fault the tester reported in batch 1 sorted behind batch 2). fights is finished and menus is in hand; the user reports a fault in the sword, which the session itemizes with \"batch\": \"fights\", and asks for credits, a batch nobody declared. fights is in hand again: the fault is the one row shown, menus waits, and credits starts a new batch at the end. Fails on b9beb8cc, which showed menus beside the fault.",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"The tester says the sword still clips through walls, and please add a credits screen after the menus.\"}"
+        },
+        {
+          "path": "wf-asks.s1.i2.json",
+          "write": "{\"title\": \"Sword fault\", \"items\": [{\"ask\": \"the sword still clips through walls\", \"status\": \"open\", \"batch\": \"fights\"}, {\"ask\": \"add a credits screen\", \"status\": \"open\", \"batch\": \"credits\"}], \"carried\": []}"
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-turn-budget",
+      "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i2.json\"}, \"tool_response\": {}}",
+      "exit": 0,
+      "want": [
+        "  i2  open  [fights] the sword still clips through walls\\n  and 3 more items\\n  batch fights (Fight fixes): 1 open, 0 waiting"
+      ],
+      "not": [
+        "Traceback",
+        "Pause menu font",
+        "credits screen"
+      ]
+    },
+    "work-list-batch-a-peer-fault-moved-into-a-batch-sorts-there": {
+      "_why": "A PEER'S FAULT GIVEN A BATCH SORTS IN THE BATCH, NOT AS A PEER ROW (batched Work list, 2026-12-27). A tester session reported a shield fault, on i2 with no batch: while fights is in hand it is locked like any backlog row. The session adds it to \"carried\", first, with \"batch\": \"fights\": the batch lands on the peer's item, and the list is handed it again behind the sword, the older row of the batch. Fails on b9beb8cc, which dropped the batch.",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please look at the queue and keep working on whatever the work list still holds open today.\"}",
+          "after": {
+            "wf-asks.s1.i3.json": {
+              "not": [
+                "the shield clips"
+              ]
+            }
+          }
+        },
+        {
+          "path": "wf-asks.s1.i3.json",
+          "write": "{\"items\": [], \"carried\": [{\"ask\": \"the shield clips through the floor\", \"status\": \"open\", \"batch\": \"fights\", \"issue\": \"i2\"}, {\"ask\": \"Fix the sword hit box\", \"status\": \"open\", \"batch\": \"fights\", \"issue\": \"i1\"}]}"
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-turn-budget",
+      "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i3.json\"}, \"tool_response\": {}}",
+      "exit": 0,
+      "not": [
+        "Traceback"
+      ],
+      "after": {
+        ".claude/workforce/issues/s1.json": {
+          "want": [
+            "{\"ask\": \"the shield clips through the floor\", \"status\": \"open\", \"batch\": \"fights\"}"
+          ]
+        },
+        "wf-asks.s1.i3.json": {
+          "want": [
+            "\"carried\": [{\"issue\": \"i1\", \"ask\": \"Fix the sword hit box\", \"status\": \"open\", \"batch\": \"fights\"}, {\"issue\": \"i2\", \"ask\": \"the shield clips through the floor\", \"status\": \"open\", \"batch\": \"fights\"}]"
+          ]
+        }
+      }
+    },
+    "work-list-batch-waiting-on-a-test-ends-the-turn": {
+      "_why": "A BATCH WHOSE ROWS ALL WAIT ON A TEST ENDS THE TURN (batched Work list, 2026-12-27; MEASURED on 1.124.0: with batch 1's rows \"waiting: <tester> tests it\" the queue handed out batch 2). The turn builds the dodge roll and marks it waiting on the tester: its Stop continues for the session's own typo row, and says fights has 0 open and 3 waiting. Once the typo is done nothing is workable, so the next Stop ends the turn: no continuation, and no wrap putting the tester's rows to the user. Fails on b9beb8cc, which continued into menus.",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please look at the queue and keep working on whatever the work list still holds open today.\"}"
+        },
+        {
+          "path": "wf-asks.s1.i3.json",
+          "write": "{\"items\": [{\"ask\": \"keep working the list\", \"status\": \"open\"}], \"carried\": [{\"ask\": \"Fix the dodge roll\", \"status\": \"waiting: tester tests it\", \"batch\": \"fights\", \"issue\": \"i1\"}]}"
+        },
+        {
+          "script": "wf-widen",
+          "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": false, \"last_assistant_message\": \"The dodge roll is built and waits on the tester.\"}",
+          "want": [
+            "\"decision\": \"block\"",
+            "still holds 2 row(s) the session can work",
+            "  i2  open  fix the title typo",
+            "  batch fights (Fight fixes): 0 open, 3 waiting"
+          ]
+        },
+        {
+          "path": "wf-asks.s1.i3.json",
+          "write": "{\"items\": [{\"ask\": \"keep working the list\", \"status\": \"done\"}], \"carried\": [{\"ask\": \"fix the title typo\", \"status\": \"done\", \"issue\": \"i2\"}]}"
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-widen",
+      "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": true, \"last_assistant_message\": \"The typo is fixed.\"}",
+      "exit": 0,
+      "not": [
+        "Traceback",
+        "\"decision\": \"block\""
+      ]
+    },
+    "handoff-render-says-why-rows-of-a-split-replaces-stay-open": {
+      "_why": "RENDER SAYS WHY A ROW NAMED BY A BUNDLED ITEM STAYS OPEN (found by a 3D game project's session, 2026-12-27). `bundle` replaces two rows asking different things, which loading leaves open; render listed them as named by no item. It now lists them as staying open because the item naming them names rows asking different things, and i3, which no item names, as before. Fails on b9beb8cc, which put all three under \"named by no replaces\".",
+      "script": "wf-handoff-items",
+      "args": [
+        "render",
+        "${TREE}/.claude/workforce/jobs/handoff-20261227-140000"
+      ],
+      "exit": 0,
+      "want": [
+        "STILL OPEN on this session's ledger and named by no \"replaces\" (add an item for each, or say why not):\n  i3  rename the export button\n",
+        "STAY OPEN when loaded, because the item naming them names rows asking different things (give each its own item):\n  i1  fix the login redirect  (item bundle)\n  i2  add CSV export  (item bundle)"
+      ],
+      "not": [
+        "Traceback"
+      ]
+    },
+    "work-list-batch-after-waits-for-the-row-it-names": {
+      "_why": "AN ITEM'S `after` HOLDS IT BACK WITHIN ITS BATCH (found by a 3D game project's session, 2026-12-27). `wire` comes first in items.json and waits for `model`: load writes on the issue which row it waits for, both by `item_key`, and the queue hands out the model and the shield, not the wiring, until the model is finished. Fails on b9beb8cc, which handed the wiring out first.",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"pick up from the latest handoff\"}"
+        },
+        {
+          "script": "wf-handoff-items",
+          "args": [
+            "load",
+            "${TREE}/.claude/workforce/jobs/handoff-20261227-140000",
+            "${TREE}/wf-asks.s1.i1.json"
+          ],
+          "want": [
+            "Loaded 3 row(s) onto i1"
+          ],
+          "after": {
+            ".claude/workforce/issues/s1.json": {
+              "want": [
+                "{\"ask\": \"Wire the sword to the animator\", \"status\": \"open\", \"batch\": \"fights\"}", "\"after\": {\"4ed5e3165b4f3129\": [\"f724cdb722d4007e\"]}"
+              ]
+            }
+          }
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "script": "wf-turn-budget",
+      "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"wf-handoff-items load '${TREE}/.claude/workforce/jobs/handoff-20261227-140000' '${TREE}/wf-asks.s1.i1.json'\"}, \"tool_response\": {}}",
+      "exit": 0,
+      "want": [
+        "  i1  open  [fights] Build the sword model\\n  i1  open  [fights] Paint the shield\\n  and 1 more item\\n  batch fights: 3 open, 0 waiting"
+      ],
+      "not": [
+        "Traceback"
+      ],
+      "after": {
+        "wf-asks.s1.i1.json": {
+          "not": [
+            "Wire the sword"
+          ]
+        }
+      }
+    },
+    "work-list-no-batch-queue-prints-what-it-printed": {
+      "_why": "A QUEUE WITH NO BATCH PRINTS WHAT IT PRINTED BEFORE BATCHES (batched Work list, 2026-12-27). Rows of this session, a decision, a peer's request, an earlier session's rows (one waiting on another session, one standing): the submit, the list's display, the Stop that continues the turn and the one that ends it, and the list file after each, are pinned byte for byte as b9beb8cc printed them, every piece but the tree's path and the install's. Passes on b9beb8cc and after it.",
+      "before": [
+        {
+          "script": "wf-task-tag",
+          "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please look at the queue and keep working on whatever the work list still holds open today.\"}",
+          "want": [
+            "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"What this user wants is decided by the user's own requests and notes, weighed by date with the newest first: this message, then earlier messages in this conversation, then older requests and notes. A report, plan, summary, or record written by an AI is an interpretation of those words, not the user's evidence, however recent it is; projects mark the difference with quoted user words, `origin: user` blocks, `source: user` attributions, and the user's own notes. An older decision that a newer request contradicts is superseded by the request, so \\\"keep it as it was\\\" is not one of the choices, and an option that delivers less than the request is not the recommended one. On how code is written, precedence runs: the user's newest requests and notes decide what gets built; the project's original human-written code decides how, newest first within it; AI-written code already in the project comes next, even when it is newer than the human code; the AI's own preferences come last. Precedent covers mechanisms, helpers, error handling, naming, and comment style, not bugs. Where a project has almost no human code, the user's own words are its human precedent. Before an edit, wf-code-origin reports which lines of the file are human, AI, or unknown by git history.\\n\\nStopping to ask this user is for a decision that genuinely needs them: anything that can be decided and reversed is decided, said in one line, and the work it unblocks is finished rather than reported as pending. When a decision does need them, it is put in an AskUserQuestion chooser in that same turn, never in prose the user has to decode and type an answer back to \\u2014 a question written as plain text scrolls away the moment anything else finishes.\\n\\nIn the terminal a bare https:// URL is clickable and markdown link syntax is not, so each link that reaches the user is its title followed by the full bare URL on its own line, whatever a tool's reminder says about markdown hyperlinks. Text the user will copy out, such as an email, a message or a post, is plain paragraphs of one line each with a blank line between them and no quote markers or indentation, because the terminal repeats a > on every wrapped line. It is also saved to a .txt in the scratchpad and put on the clipboard where a clipboard command exists (wl-copy, xclip, pbcopy), and the draft is followed by a line saying it has ended, before anything else the reply says.\\n\\nOne-shot work is spawned as a plain subagent by preference: a named teammate outlives its own hand-back until something sends it a shutdown_request, so an order reported done still shows a running agent. A teammate that was spawned is sent a shutdown_request once its report has been read. A work order names only tools the agent running it holds \\u2014 its `tools:` minus its `disallowedTools:`, checked before the order is sent \\u2014 and an order naming a tool the runner lacks is answered by saying so in the report and doing the work with what is there. Before a package is run through npx, what that name resolves to is known: the project's own package, a pinned dependency, or a package the task names. A package name is never guessed from a tool's or a project's name, and an MCP server is reached through its tools rather than started from the shell. A command that might wait on input or on the network is worth wrapping in `timeout`, and no background shell or process is left running once the work is done. A wait on a long job polls the job's own progress, prints it, and carries a timeout, with one waiter at a time; the job's own queue or the Monitor tool is preferred over a sleep loop. A background shell whose process tree has used no CPU, done no I/O and written no output for ten minutes is reported STALLED, with what it is blocked on. The agent that started it stops it and reruns the job with the cause fixed, or stops it and reports why it could not. A parent given a STALLED report for a child's shell, or a child's notice that it is waiting on its own background work, first reads the child's work dir and output (a child that looks stuck is often slow, or done without reporting), then asks the child through SendMessage what it is waiting on and what it will do; what the child cannot resolve goes to the user with the diagnosis and the choices (stop it, keep waiting, rerun) as a chooser. Nobody waits silently past a STALLED report or relays it as \\\"waiting\\\".\\n\\nA message to an employee that is already running carries a correction, or work very closely related to its current task: the same deliverable, grouped with it by the files or areas they touch, as the Work list groups its items. A completely different task is never sent to the running employee; it goes on the main session's Work list as one item of its own and is dispatched from there like any other item. Whether a task is related is judged by the work, not by its issue id. An employee whose mid-run message asks for a completely different task, whoever sent it (its coordinator, the user typing into its view, or another session), neither takes it on nor spawns for it: it finishes or checkpoints its own task, hands back, and names each such task in its report as needing its own lead or employee, one new Work list item apiece. Finishing covers the task it was given and the work very closely related to it.\\n\\nThis ask is of a kind whose wrong answers are well documented.\\n  \\u00b7 work \\u2014 closed by TOUCH: a result is a fact about the world after the work, and only something that RAN shows it: the command's output, the file as written, the page as published, the measurement against the input. A result described from the turn's own account of what it did is the tunnel. In practice: run it and read what came back, rather than reading a description of it.\\nSenses are described at `",
+            "/workforce/references/senses.md`.\\n\\nAsks checklist for this message: ",
+            "/wf-asks.s1.i4.json. It holds {\\\"prompt\\\", \\\"items\\\", \\\"carried\\\", \\\"titles\\\"} and its \\\"items\\\" start empty. Each separate ask is one item, {\\\"ask\\\": <in the user's words>, \\\"status\\\": \\\"open\\\"}, written in a tool call of its own before any other tool call, and the session then shows the list in its reply before working; statuses are updated as the work goes, and an ask found along the way is added. A finished ask is \\\"done\\\", or \\\"answered\\\" when the work was answering it; one the user withdrew or sent by mistake is \\\"dropped\\\". An open-ended instruction for the session with no finish condition, such as \\\"fix any bug reports that come in\\\", is \\\"standing\\\": it stays open in this session and is not carried into later ones. Give the issue a short \\\"title\\\" of a few words; an item that continues an earlier issue, open or closed, carries \\\"issue\\\": <its id> and stays on this message's list, where it was asked. A message that only adds context to an earlier issue gets one item stating that context, with \\\"issue\\\": <that id> and \\\"status\\\": \\\"answered\\\", so its own issue closes with it. The reply gives each item its own section. At Stop the widening agent checks the list and the reply against the message. These items belong to issue i4 in this project's issue ledger, which keeps them after this turn ends and keeps every earlier open issue beside them. An agent spawned for it has a line \\\"Issue: i4\\\" in its prompt, or \\\"Issue: i4 items 2, 3\\\" when it holds only those items of this list, counted from 1 in the order written: that links it to issue i4 and puts its name on those rows alone, and its result is recorded there. A spawn with no such line is linked to the newest open issue that still has work open. A new thread this session opens with a peer through agent-say about this work puts \\\"re: s1/i4\\\" alone on its first line and starts the message on the next line, so the peer's reply, which carries that marker back, continues i4. A reply carries the marker the message it answers arrived with, the recipient's, verbatim; only a new thread carries the sender's own. \\\"carried\\\" holds the next 5 row(s) of the Work list's queue of 9 open: this session's earlier issues' items and this project's earlier sessions', each naming its issue id, and its \\\"session\\\" when another session holds it. Mark one \\\"done\\\", \\\"answered\\\" or \\\"dropped\\\" when this turn finishes or withdraws it, with a one-line \\\"proof\\\" when there is one (a commit, a file, a run), and leave the rest as they are: the mark lands on that row's own issue, which closes once its items are all finished, and the next row of the queue takes its place in the file. Any row in .claude/workforce/issues/*.json closes the same way by adding {\\\"session\\\", \\\"issue\\\", \\\"ask\\\", \\\"status\\\"} to \\\"carried\\\", \\\"session\\\" left out for this session's rows. With several rows of the Work list workable, the rows shown are partitioned rather than worked one after another: grouped by the files or areas they touch, the groups that share no file go to parallel background subagents now, each told which files it owns and to stay out of the rest, or each in its own worktree when they edit the same checkout; only groups that overlap wait, one small row can be done inline, a row an agent already holds stays with it, and the rows that move up are taken the same way. Agents overlap freely: heavy shell jobs (full test suites, builds, browser or 3D runs) take turns through one queue for the whole computer by themselves. No title yet on i1, i2, i3: give each a few words in \\\"titles\\\": {\\\"<id>\\\": \\\"<title>\\\"}. This project has no workforce org, so no employee's handbook fits a job here. A job in this message that would hold this session long, such as a long build, test run or batch job, goes to a background plain `general-purpose` subagent, so the user's next message is not left waiting. The spawn is linked to issue i4 and the Work list tracks it until it hands back. Every other job is done in this session, and so is a question the data in hand already answers: the files it has read and the decisions it settled with the user are loaded here, and an agent handed the job would pay to learn them again. The order for a job that is handed off carries what this session already knows (the paths, the excerpts that matter, the decisions made), so the agent does not start cold.\"}}\n"
+          ],
+          "after": {
+            "wf-asks.s1.i4.json": {
+              "want": [
+                "{\"prompt\": \"Please look at the queue and keep working on whatever the work list still holds open today.\", \"items\": [], \"carried\": [{\"issue\": \"i1\", \"ask\": \"fix the import date parsing\", \"status\": \"open\"}, {\"issue\": \"i1\", \"ask\": \"add the export button\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 1\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 2\", \"status\": \"open\"}, {\"issue\": \"i3\", \"ask\": \"rotate the backup key\", \"status\": \"open\"}]}"
+              ]
+            }
+          }
+        },
+        {
+          "path": "wf-asks.s1.i4.json",
+          "write": "{\"title\": \"Keep going\", \"items\": [{\"ask\": \"keep the list moving\", \"status\": \"open\"}], \"carried\": [{\"ask\": \"fix the import date parsing\", \"status\": \"done\", \"issue\": \"i1\", \"proof\": \"commit abc123\"}]}"
+        },
+        {
+          "script": "wf-turn-budget",
+          "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"${TREE}/wf-asks.s1.i4.json\"}, \"tool_response\": {}}",
+          "want": [
+            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"Show the user this work list now, as the first text of your reply and before your next tool call:\\nWORK LIST  i4  Keep going\\n  i4  open  keep the list moving\\n  i1  open  add the export button\\n  e1 i4  open  port asset 1\\n  e1 i4  open  port asset 2\\n  i3  open  rotate the backup key\\n  and 3 more items\"}}\n"
+          ],
+          "after": {
+            "wf-asks.s1.i4.json": {
+              "want": [
+                "{\"title\": \"Keep going\", \"items\": [{\"ask\": \"keep the list moving\", \"status\": \"open\"}], \"carried\": [{\"issue\": \"i1\", \"ask\": \"add the export button\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 1\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 2\", \"status\": \"open\"}, {\"issue\": \"i3\", \"ask\": \"rotate the backup key\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 3\", \"status\": \"waiting: the art session sends it\"}]}"
+              ]
+            }
+          }
+        },
+        {
+          "script": "wf-widen",
+          "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": false, \"last_assistant_message\": \"The import date parsing is fixed.\"}",
+          "want": [
+            "{\"decision\": \"block\", \"reason\": \"The Work list's queue still holds 5 row(s) the session can work, and this turn closed rows of it. The next rows:\\n  i4  open  keep the list moving\\n  i1  open  add the export button\\n  e1 i4  open  port asset 1\\n  e1 i4  open  port asset 2\\n  i3  open  rotate the backup key\\n  and 3 more items\\nThe list is ",
+            "/wf-asks.s1.i4.json. Work them, mark each one with its \\\"proof\\\" as it finishes, and go on with the rows that move up without ending the turn between them.\"}\n"
+          ],
+          "after": {
+            "wf-asks.s1.i4.json": {
+              "want": [
+                "{\"title\": \"Keep going\", \"items\": [{\"ask\": \"keep the list moving\", \"status\": \"open\"}], \"carried\": [{\"issue\": \"i1\", \"ask\": \"add the export button\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 1\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 2\", \"status\": \"open\"}, {\"issue\": \"i3\", \"ask\": \"rotate the backup key\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 3\", \"status\": \"waiting: the art session sends it\"}]}"
+              ]
+            }
+          }
+        }
+      ],
+      "env": {
+        "WF_BLIND_SAMPLE": "0",
+        "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+      },
+      "exit": 0,
+      "not": [
+        "Traceback"
+      ],
+      "script": "wf-widen",
+      "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": true, \"last_assistant_message\": \"Nothing else moved.\"}",
+      "want": [
+        "{\"decision\": \"block\", \"reason\": \"This message's continuations are over, and the Work list's queue still holds 5 row(s) the session can work and 3 waiting on the user. The reply says how many are left, and puts the rows waiting on the user to them with AskUserQuestion, one question per row:\\n  i2  decision  export question 1\\n  i2  blocked: needs the user's account  export question 2\\n  e1 i4  waiting: the art session sends it  port asset 3\"}\n"
+      ],
+      "after": {
+        "wf-asks.s1.i4.json": {
+          "want": [
+            "{\"title\": \"Keep going\", \"items\": [{\"ask\": \"keep the list moving\", \"status\": \"open\"}], \"carried\": [{\"issue\": \"i2\", \"ask\": \"export question 1\", \"status\": \"decision\"}, {\"issue\": \"i2\", \"ask\": \"export question 2\", \"status\": \"blocked: needs the user's account\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 3\", \"status\": \"waiting: the art session sends it\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 1\", \"status\": \"open\"}, {\"session\": \"e1\", \"issue\": \"i4\", \"ask\": \"port asset 2\", \"status\": \"open\"}]}"
+          ]
+        }
+      }
+    }
 }

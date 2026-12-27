@@ -82,24 +82,65 @@ def one_line(value):
 
 
 def read_items(folder):
-    """`(items, problems, note)`. `note` is set, and the rest empty, when there is nothing this
-    release can load: no file, an unreadable one, or a version above `VERSION`."""
+    """`(items, problems, note, batches)`. `note` is set, and the rest empty, when there is
+    nothing this release can load: no file, an unreadable one, or a version above `VERSION`.
+    `batches` is the order the batches run in (`batch_order`)."""
     path = os.path.join(folder, ITEMS)
     if not os.path.lexists(path):
-        return [], [], f"no {ITEMS} in {folder}: {PROSE_STEP}"
+        return [], [], f"no {ITEMS} in {folder}: {PROSE_STEP}", []
     doc = TT.read_json_nofollow(path)
     if not isinstance(doc, dict):
-        return [], [], f"{ITEMS} could not be read as a JSON object: {PROSE_STEP}"
+        return [], [], f"{ITEMS} could not be read as a JSON object: {PROSE_STEP}", []
     ver = doc.get("version")
     if type(ver) is not int or ver > VERSION or ver < 1:
         return [], [], (f"{ITEMS} is version {ver!r} and this release reads version "
-                        f"{VERSION}: {PROSE_STEP}")
+                        f"{VERSION}: {PROSE_STEP}"), []
     raw = doc.get("items")
     if not isinstance(raw, list):
-        return [], [f"{ITEMS}: \"items\" is not a list"], ""
+        return [], [f"{ITEMS}: \"items\" is not a list"], "", []
     if len(raw) > MAX_ITEMS:
-        return [], [f"{ITEMS}: {len(raw)} items, more than {MAX_ITEMS}"], ""
-    return validate(raw)
+        return [], [f"{ITEMS}: {len(raw)} items, more than {MAX_ITEMS}"], "", []
+    items, problems, _ = validate(raw)
+    batches, bad = batch_order(doc.get("batches", []), items)
+    problems += bad
+    return (items if not problems else []), problems, "", (batches if not problems else [])
+
+
+def batch_order(raw, items):
+    """`(batches, problems)`: the optional top-level `"batches"`, each `{"id", "title"?,
+    "beside"?}` checked, then every batch an item names that it leaves out, in the order the
+    items name them. What `load` writes on the issue, where the Work list's queue reads it
+    (`wf-task-tag.batch_order`)."""
+    if not isinstance(raw, list):
+        return [], [f"{ITEMS}: \"batches\" is not a list"]
+    out, problems, seen = [], [], set()
+    for n, b in enumerate(raw, 1):
+        bid = b.get("id") if isinstance(b, dict) else None
+        if not isinstance(bid, str) or not ID_RX.fullmatch(bid):
+            problems.append(f"batch {n}: \"id\" must match [a-z0-9][a-z0-9-]{{0,39}}")
+            continue
+        if bid in seen:
+            problems.append(f"batch {bid}: the id is used twice")
+            continue
+        seen.add(bid)
+        entry = {"id": bid}
+        if "title" in b:
+            title = one_line(b["title"])
+            if title is None or len(title) > TITLE_MAX:
+                problems.append(f"batch {bid}: \"title\" must be one line of 1-{TITLE_MAX} "
+                                "characters")
+            else:
+                entry["title"] = title
+        if b.get("beside", False) not in (True, False):
+            problems.append(f"batch {bid}: \"beside\" must be true or false")
+        elif b.get("beside") is True:
+            entry["beside"] = True
+        out.append(entry)
+    for it in items:
+        if it.get("batch") and it["batch"] not in seen:
+            seen.add(it["batch"])
+            out.append({"id": it["batch"]})
+    return out, problems
 
 
 def validate(raw):
@@ -147,6 +188,9 @@ def validate(raw):
             if (not isinstance(opts, list) or len(opts) < 2
                     or any(one_line(o) is None for o in opts)):
                 problems.append(f"{where}: a decision item needs \"options\", two or more lines")
+        if "batch" in it and (not isinstance(it["batch"], str)
+                              or not ID_RX.fullmatch(it["batch"])):
+            problems.append(f"{where}: \"batch\" must match [a-z0-9][a-z0-9-]{{0,39}}")
         after = it.get("after", [])
         if not isinstance(after, list) or any(not isinstance(a, str) for a in after):
             problems.append(f"{where}: \"after\" must be a list of ids")
@@ -275,6 +319,8 @@ def item_line(it, by_id):
     after = [a for a in it.get("after", []) if a in by_id]
     if after:
         text += " After: " + ", ".join(after) + "."
+    if it.get("batch"):
+        text += f" Batch: {it['batch']}."
     return text
 
 
@@ -317,10 +363,11 @@ def splice(job, sections):
 
 
 def unreplaced(folder, job, items):
-    """This session's open ledger items, as `(issue, ask)`, that no `replaces` closes, or None
-    when JOB.md names no session whose ledger is in this project. `standing` items stay with
-    the session they were given in, so they are left out. A row named only by an item whose
-    rows ask different things is listed: loading leaves it open (`one_ask`)."""
+    """This session's open ledger items that no `replaces` closes, as `(issue, ask, item)`, or
+    None when JOB.md names no session whose ledger is in this project. `standing` items stay
+    with the session they were given in, so they are left out. `item` is None for a row no
+    item names, and the id of the item naming it when that item's rows ask different things,
+    which loading leaves open (`one_ask`)."""
     sid = key_line(job, "session")
     if not TT.bare_name(sid):
         return None
@@ -330,6 +377,8 @@ def unreplaced(folder, job, items):
         return None
     named = {(r["issue"], r["ask"][:TT.CARRY_ASK]) for it in items if one_ask(it)
              for r in it.get("replaces", []) if r.get("session") == sid}
+    split = {(r["issue"], r["ask"][:TT.CARRY_ASK]): it["id"] for it in items
+             if not one_ask(it) for r in it.get("replaces", []) if r.get("session") == sid}
     out = []
     for iss in TT.open_issues(led):
         # A USER'S REQUEST HELD ONLY BY ITS FALLBACK IS STILL OPEN WORK: only the session or
@@ -340,12 +389,13 @@ def unreplaced(folder, job, items):
             if (TT.item_done(x) or TT.status_word(x) == TT.STANDING
                     or (iss.get("id"), x["ask"][:TT.CARRY_ASK]) in named):
                 continue
-            out.append((iss.get("id"), flat(x["ask"], 200)))
+            out.append((iss.get("id"), flat(x["ask"], 200),
+                        split.get((iss.get("id"), x["ask"][:TT.CARRY_ASK]))))
     return out
 
 
 def render(folder):
-    items, problems, note = read_items(folder)
+    items, problems, note, _ = read_items(folder)
     if note:
         print(note)
         return 2 if os.path.lexists(os.path.join(folder, ITEMS)) else 0
@@ -376,10 +426,16 @@ def render(folder):
         print("open ledger items: none compared, because JOB.md names no session whose Work "
               "list is in this project")
     elif left:
-        print("STILL OPEN on this session's ledger and named by no \"replaces\" "
-              "(add an item for each, or say why not):")
-        for iid, ask in left:
+        if any(item is None for _, _, item in left):
+            print("STILL OPEN on this session's ledger and named by no \"replaces\" "
+                  "(add an item for each, or say why not):")
+        for iid, ask, _ in [x for x in left if x[2] is None]:
             print(f"  {iid}  {ask}")
+        if any(item is not None for _, _, item in left):
+            print("STAY OPEN when loaded, because the item naming them names rows asking "
+                  "different things (give each its own item):")
+        for iid, ask, item in [x for x in left if x[2] is not None]:
+            print(f"  {iid}  {ask}  (item {item})")
     else:
         print("every open item on this session's ledger is replaced by an item")
     return 0
@@ -430,7 +486,7 @@ def load(folder, checklist, agreed):
                and os.path.basename(TT.checklist_path(at, r)) == m.group(0) for r in records):
         print(f"{m.group(0)} is not a list this session's message opened; nothing loaded")
         return 2
-    items, problems, note = read_items(folder)
+    items, problems, note, batches = read_items(folder)
     if note:
         print(note)
         return 0
@@ -477,16 +533,35 @@ def load(folder, checklist, agreed):
     # file the session cannot read in one call, and the Work list shows the queue's first rows
     # and hands them to the session to mark (`TT.carry_rows`). A decision keeps that word as
     # its status, so it waits with the rows put to the user and never holds up the work.
+    #
+    # A ROW KEEPS ITS BATCH, which the queue reads (`TT.place_rows`); the batches' order and
+    # which rows come `after` which go on the issue, beside what an earlier load put there.
     rows = iss["items"] if isinstance(iss.get("items"), list) else []
+    by_id = {it["id"]: it for it in items}
+    after = iss["after"] if isinstance(iss.get("after"), dict) else {}
     for it in items:
         title = flat(it["title"], TITLE_MAX)
         if it["id"] in done or norm(title) in have or norm(it["ask"]) in have:
             skipped.append(it["id"])
             continue
-        rows.append({"ask": title, "status": "decision" if it["kind"] == "decision" else "open"})
+        row = {"ask": title, "status": "decision" if it["kind"] == "decision" else "open"}
+        if it.get("batch"):
+            row["batch"] = it["batch"]
+        # BY `TT.item_key`, a digest of the row's words, so the ledger holds each ask once.
+        waits = [TT.item_key({"ask": flat(by_id[a]["title"], TITLE_MAX)})
+                 for a in it.get("after", []) if a in by_id]
+        if waits:
+            after[TT.item_key(row)] = waits
+        rows.append(row)
         have.add(norm(title))
         added.append(it)
     iss["items"] = rows
+    if after:
+        iss["after"] = after
+    if batches:
+        had = [b for b in iss.get("batches") or [] if isinstance(b, dict)] \
+            if isinstance(iss.get("batches"), list) else []
+        iss["batches"] = had + [b for b in batches if b["id"] not in {h.get("id") for h in had}]
     # THE PICK-UP MESSAGE'S OWN ROW IS FINISHED: the handoff's rows stand for it now.
     if TT.session_items(iss):
         for x in TT.issue_items(iss):
