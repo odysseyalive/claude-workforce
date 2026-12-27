@@ -167,8 +167,8 @@ for its manager at a turn limit.
    ```
 
    It writes those three sections of JOB.md from `items.json`, keeping every other line. It also
-   lists this session's open items on the Work list that no item `replaces`. Add an item for
-   each, or name it in your reply to the user as left out on purpose.
+   lists this session's open items on the Work list that no item `replaces` one for one. Add an
+   item for each, or name it in your reply to the user as left out on purpose.
 
    `session:` and every claude.ai link belong to the `account:` that wrote them. Only the owner
    republishes a page; another account publishes a copy from its source. A page's playbook is
@@ -236,7 +236,9 @@ here is a change to both.
 - `options`, required for `decision`: two or more one-line choices.
 - `after`, optional: the ids this item waits for.
 - `replaces`, optional: `[{session, issue, ask}]` for rows already on a Work list. Loading marks
-  each one superseded, so it closes where it was.
+  them superseded, so they close where they were, only when every row an item names asks the
+  same thing. An item naming rows that ask different things closes none of them, and loading
+  says how many stayed open: give each its own item.
 
 `render` refuses a duplicate id or title, an `after` naming no item, a circle of `after`s, and a
 title or ask that is not one line.

@@ -3279,7 +3279,9 @@ def with_checklist(payload):
     # wrote. THE MARK ABOVE STILL HAPPENS: the turn did end, and `ended` is what stops the
     # next notification from reusing this list. The carried statuses are read back in
     # `ledger_verdict`, one step earlier, which is the whole point of the file.
-    if record.get("carry_only"):
+    # NOR A SHORT MESSAGE'S (`TT.SHORT_LINE`): it has an issue now so that it is recorded, and
+    # a short message was never graded before it had one.
+    if record.get("carry_only") or record.get("short"):
         return
     asks = (own_tag(payload) or {}).get("asks")
     if len(items) >= 2 or (isinstance(asks, int) and asks >= 2):
@@ -3686,6 +3688,22 @@ def silent_agents(payload, led, now=None):
     return out
 
 
+def due_issues(payload, record):
+    """The issue ids of the messages this Stop answered: `record`'s, then every older record's
+    that no Stop has ended, a message delivered into this turn (`mark_ended` ends them all
+    after this, by the same rule)."""
+    tag = TT.read_json_nofollow(tag_file(payload))
+    recs = [r.get("checklist") for r in ([tag] + earlier_of(tag) if isinstance(tag, dict)
+                                         else []) if isinstance(r, dict)]
+    out, older = [], False
+    for cl in recs:
+        older = older or cl == record
+        if (older and isinstance(cl, dict) and not cl.get("ended") and not cl.get("carry_only")
+                and TT.bare_name(cl.get("issue"))):
+            out.append(cl["issue"])
+    return out
+
+
 def pick_up_lines(iss):
     """One line per unfinished item the session wrote on a pick-up issue, for the Stop board:
     its status (or who is working it) and its words, cut at `TT.DISPLAY_MAX` with a count."""
@@ -3723,7 +3741,8 @@ def ledger_verdict(payload, decided):
                        whose agents are all back with items the session itself left open is
                        kicked back. `judge_issue` carries which is which and why. An issue
                        the session never itemized is TRACKED under the user's own message
-                       (`TT.track_message`), which is a status and never a kickback.
+                       (`TT.track_message`), which is a status and never a kickback, and
+                       stays open until the session or the user marks it.
 
                        AN AGENT CUT AT ITS TURN CAP IS NOT A FINISHED AGENT (K8). Its entry
                        is marked `handoff` by `wf-turn-budget`, and an issue holding one
@@ -3848,6 +3867,14 @@ def ledger_verdict(payload, decided):
     if (isinstance(record, dict) and not record.get("carry_only") and not record.get("ended")
             and reply is not None):
         TT.track_message(led, record.get("issue"), TT.checklist_items(cl))
+        # AND A USER'S MESSAGE THIS TURN ANSWERED THAT STILL HOLDS ONLY ITS OWN ROW IS LEFT ON
+        # THE LEDGER FOR THE NEXT SUBMIT TO SAY ONCE (`TT.UNMARKED_KEY`); marks no submit has
+        # said yet are kept beside it.
+        left = TT.unmarked_issues(led, due_issues(payload, record))
+        if left:
+            old = led.get(TT.UNMARKED_KEY)
+            led[TT.UNMARKED_KEY] = list(dict.fromkeys(
+                (old if isinstance(old, list) else []) + left))
     # WHAT THE REPLY SAID IT WOULD DO NEXT lands on its issue as `noted`, which nothing that
     # judges reads (`TT.note_intentions`). Only a reply the transcript holds, and no field is
     # no record, as it was for the retired list: the fallback text is for the scans.

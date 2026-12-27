@@ -42,7 +42,10 @@ KINDS = ("open", "resume", "decision")
 ID_RX = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 TITLE_MAX = 60
 TEXT_MAX = 2000
-MAX_ITEMS = 200
+# HOW MANY ITEMS ONE items.json MAY HOLD. It was 200, and a real handoff of 2026-12 needed 478:
+# refused, the session bundled hundreds of rows into a few items, and one item's `replaces`
+# then closed them all unchecked (`replace_rows`). A thousand holds that handoff twice over.
+MAX_ITEMS = 1000
 CHECKLIST_NAME = re.compile(r"wf-asks\.([A-Za-z0-9_-]{1,64})\.(i[0-9]{1,9})\.json")
 # A RESUME LINE THE OLD SESSION ALONE COULD RUN. Its tools, its agents and its scratchpad are
 # gone when the handoff is picked up, maybe under another account.
@@ -166,31 +169,29 @@ def validate(raw):
 
 
 def find_cycle(items):
-    """The ids of one `after` cycle, first id repeated at the end, or []."""
-    graph = {it["id"]: [a for a in it.get("after", []) if isinstance(a, str)]
+    """The ids of one `after` cycle, first id repeated at the end, or []. Walked with a stack
+    of its own, not by recursion: a chain of `MAX_ITEMS` items is deeper than Python's
+    default recursion limit."""
+    ids = {it["id"] for it in items}
+    graph = {it["id"]: [a for a in it.get("after", []) if isinstance(a, str) and a in ids]
              if isinstance(it.get("after"), list) else [] for it in items}
-    state, path = {}, []
-
-    def walk(n):
-        state[n] = 1
-        path.append(n)
-        for m in graph.get(n, []):
-            if m not in graph:
-                continue
-            if state.get(m) == 1:
+    state = {}
+    for start in graph:
+        if state.get(start):
+            continue
+        state[start] = 1
+        path, todo = [start], [iter(graph[start])]
+        while todo:
+            m = next(todo[-1], None)
+            if m is None:
+                state[path.pop()] = 2
+                todo.pop()
+            elif state.get(m) == 1:
                 return path[path.index(m):] + [m]
-            if not state.get(m):
-                found = walk(m)
-                if found:
-                    return found
-        state[n] = 2
-        path.pop()
-        return []
-    for n in graph:
-        if not state.get(n):
-            found = walk(n)
-            if found:
-                return found
+            elif not state.get(m):
+                state[m] = 1
+                path.append(m)
+                todo.append(iter(graph[m]))
     return []
 
 
@@ -316,9 +317,10 @@ def splice(job, sections):
 
 
 def unreplaced(folder, job, items):
-    """This session's open ledger items, as `(issue, ask)`, that no `replaces` names, or None
+    """This session's open ledger items, as `(issue, ask)`, that no `replaces` closes, or None
     when JOB.md names no session whose ledger is in this project. `standing` items stay with
-    the session they were given in, so they are left out."""
+    the session they were given in, so they are left out. A row named only by an item whose
+    rows ask different things is listed: loading leaves it open (`one_ask`)."""
     sid = key_line(job, "session")
     if not TT.bare_name(sid):
         return None
@@ -326,11 +328,15 @@ def unreplaced(folder, job, items):
                                              TT.ISSUES, f"{sid}.json"))
     if not isinstance(led, dict) or not isinstance(led.get("issues"), list):
         return None
-    named = {(r["issue"], r["ask"][:TT.CARRY_ASK]) for it in items
+    named = {(r["issue"], r["ask"][:TT.CARRY_ASK]) for it in items if one_ask(it)
              for r in it.get("replaces", []) if r.get("session") == sid}
     out = []
     for iss in TT.open_issues(led):
-        for x in TT.session_items(iss):
+        # A USER'S REQUEST HELD ONLY BY ITS FALLBACK IS STILL OPEN WORK: only the session or
+        # the user closes one, so a handoff that leaves it out has to say so.
+        own = TT.session_items(iss) or ([] if isinstance(iss.get("peer"), dict)
+                                        else TT.issue_items(iss))
+        for x in own:
             if (TT.item_done(x) or TT.status_word(x) == TT.STANDING
                     or (iss.get("id"), x["ask"][:TT.CARRY_ASK]) in named):
                 continue
@@ -395,6 +401,12 @@ def git_tracked(folder):
 
 def norm(text):
     return " ".join(str(text or "").split()).casefold()
+
+
+def one_ask(it):
+    """Whether every row item `it` replaces asks the same thing (`norm` of its words), which
+    is the only case in which loading closes them (`replace_rows`)."""
+    return len({norm(r["ask"]) for r in it.get("replaces", [])}) <= 1
 
 
 def load(folder, checklist, agreed):
@@ -469,7 +481,7 @@ def load(folder, checklist, agreed):
     goal = flat(key_line(job, "goal"), TITLE_MAX - len("Pick up: "))
     if goal and not TT.checklist_title(cl):
         cl["title"] = "Pick up: " + goal
-    superseded, overflow, missing = replace_rows(at, sid, led, cl, items)
+    superseded, overflow, missing, kept = replace_rows(at, sid, led, cl, items)
     if not TT.write_json_atomic(checklist, cl):
         print(f"could not write {checklist}; nothing loaded")
         return 2
@@ -492,6 +504,11 @@ def load(folder, checklist, agreed):
         print(f"{overflow} more replaced row(s) did not fit in \"carried\" and were closed now")
     for r in missing:
         print(f"replaces names no open item: {r['session']} {r['issue']} {flat(r['ask'], 80)}")
+    if kept:
+        print(f"{sum(n for _, n, _ in kept)} replaced row(s) stay open, because one item closes "
+              "one ask and each of these items names rows asking different things:")
+        for iid, n, k in kept:
+            print(f"  {iid}: {n} rows, {k} different asks")
     return 0
 
 
@@ -499,8 +516,21 @@ def replace_rows(at, sid, led, cl, items):
     """Mark every `replaces` row that names an open item `superseded` in the list's `carried`,
     so the Stop closes the original (`absorb_carried` for this session's, `absorb_elsewhere`
     for an earlier session's). Rows past what `carried` is read for are closed here, through
-    the same functions. `(marked, closed now, unmatched)`."""
-    reps = [r for it in items for r in it.get("replaces", [])]
+    the same functions. `(marked, closed now, unmatched, kept open)`.
+
+    ONE ITEM CLOSES ONE ASK. An item whose rows ask more than one thing (`norm` of their
+    words differs) closes none of them; they stay open and are counted in `kept open` as
+    `(item id, rows, different asks)`. Several rows asking the same thing are one ask, so
+    an item closes all of them. MEASURED 2026-12-27 in a game project: a 478-item handoff
+    over the old 200-item cap was bundled into a few items, and one item's `replaces` would
+    have closed hundreds of rows nobody checked."""
+    reps, kept = [], []
+    for it in items:
+        rows = it.get("replaces", [])
+        if one_ask(it):
+            reps += rows
+        else:
+            kept.append((it["id"], len(rows), len({norm(r["ask"]) for r in rows})))
     d = TT.issues_dir(at)
     mine, far, missing = [], [], []
     for r in reps:
@@ -540,7 +570,7 @@ def replace_rows(at, sid, led, cl, items):
         TT.save_ledger(at, led)
     if extra_far:
         closed += TT.absorb_elsewhere(at, extra_far)
-    return marked, closed, missing
+    return marked, closed, missing, kept
 
 
 def main(argv):

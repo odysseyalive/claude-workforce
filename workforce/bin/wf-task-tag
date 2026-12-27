@@ -237,6 +237,13 @@ PEER_POINTER = re.compile(
     r"\(not your user\) is waiting; read it with): agent-say show (\d{14}-\d{1,10})\."
     r"(?: [^\n:]{1,80}: \S*agent-say(?: [^\s\"]+){1,4}(?: \"<[^\"<>]{1,40}>\")?)?\Z", re.S)
 DELIVERY_ID = re.compile(r"(\d{14})-(\d{1,10})")
+# AGENT-SAY'S "(no reply)" NOTICE IS A DELIVERY RECEIPT, NOT A REQUEST. When a peer ends the
+# turn a message started without answering, agent-say types `[agent-msg from=NAME HH:MMZ
+# re=<marker>] (no reply) NAME finished the turn your message started and didn't reply.` into
+# the sender's pane (seen 2026-12-27 in this repository's own session). Its marker names the
+# sender's own issue, so it continued that issue with the receipt as an open item, holding
+# the request open on a line that asks nothing. It opens no issue and continues none.
+NO_REPLY = re.compile(r"\A\(no reply\) ")
 
 
 def delivery_id(text):
@@ -995,9 +1002,10 @@ def checklist_titles(cl):
     """The `"titles"` map the session wrote for EARLIER open issues, as `{id: title}`.
 
     Each id must be one bare name and each title is made safe the way `checklist_title`
-    makes its one; an entry that is neither is dropped. The valid entries are then kept to
-    `MAX_ISSUES`, because the ledger never holds more issues than that, so junk ahead of a
-    real entry cannot push it out.
+    makes its one; an entry that is neither is dropped. NO COUNT CAP: a ledger keeps every
+    open issue however many there are (`MAX_ISSUES`), so a cap here would leave the newest
+    ones untitled. A title lands only on an open, untitled issue the ledger holds
+    (`absorb_titles`), so an entry naming nothing changes nothing.
     """
     raw = cl.get("titles") if isinstance(cl, dict) else None
     if not isinstance(raw, dict):
@@ -1007,8 +1015,6 @@ def checklist_titles(cl):
         title = plain_text(title, TITLE_MAX)
         if bare_name(iid) and title:
             out[iid] = title
-            if len(out) >= MAX_ISSUES:
-                break
     return out
 
 
@@ -1082,8 +1088,12 @@ IGNORE_RULE = "*\n"
 # that delivered.
 AGENT_STATES = ("running", "returned", "handoff")
 
-# A LEDGER NOBODY CAN READ IS A LEDGER NOBODY READS. A session that genuinely opened 200
-# issues has a different problem than this file can fix.
+# HOW MANY CLOSED ISSUES A LEDGER KEEPS, counted with the open ones: past this many issues the
+# oldest CLOSED ones are trimmed (`save_ledger`). AN OPEN ISSUE IS NEVER TRIMMED. It was: the
+# cap cut the oldest issues whatever their state, and MEASURED 2026-12-27 over a game
+# project's 77 ledgers, 7 sessions had evicted 151 whole issues, open requests among them. The
+# user, 2026-12-27: "the hook records everything, and only you or the session can close a
+# request." So a session with more open issues than this keeps them all, and closes them.
 MAX_ISSUES = 40
 
 # THE WORDS A FINISHED ASK IS ACTUALLY GIVEN, declared once because two readers need the
@@ -1354,11 +1364,20 @@ def load_ledger(payload):
 
 
 def save_ledger(payload, led):
-    """Write this session's ledger and refresh the project's index. True when it landed."""
+    """Write this session's ledger and refresh the project's index. True when it landed.
+    Past `MAX_ISSUES` issues the oldest CLOSED ones are trimmed, and only those, never the
+    newest issue."""
     p = ledger_path(payload, create=True)
     if not p:
         return False
-    led["issues"] = [i for i in led.get("issues", []) if isinstance(i, dict)][-MAX_ISSUES:]
+    issues = [i for i in led.get("issues", []) if isinstance(i, dict)]
+    # THE NEWEST ISSUE IS NEVER TRIMMED, closed or not: `add_issue` numbers the next one past
+    # the highest id still in the file, and checklist files, `Issue:` lines and peer markers
+    # are keyed by id, so trimming it would hand its id to the next message.
+    top = max(issues, key=lambda i: issue_number(i.get("id")), default=None)
+    closed = [i for i in issues if i.get("state") == "closed" and i is not top]
+    trim = {id(i) for i in closed[:max(0, len(issues) - MAX_ISSUES)]}
+    led["issues"] = [i for i in issues if id(i) not in trim]
     if not write_json_atomic(p, led):
         return False
     refresh_index(payload, led)
@@ -1508,7 +1527,8 @@ def prune_dead_rows(d, sessions, sid, live=None):
     nothing running. User, 2026-11-23, on `4e381c9f` i1, a month open at zero and zero:
     such an issue "closes at the next read". The registry has to show the session gone,
     which is the bound `absorb_elsewhere` writes under too; a `tracked` issue, held by the
-    hook's fallback alone, still has an open item and is only dropped from the index. A key
+    hook's fallback alone, still has an open item, so it is never closed here, and only a
+    peer's is dropped from the index (`over_when_dead`). A key
     that is not one filename component, or a file this account cannot read as its own,
     leaves its row exactly as it was.
     """
@@ -1687,6 +1707,11 @@ def current_issue(led):
     work, was linked to i4. `judge_issue` then held finished i4 as PROCESSING on an agent
     doing other work, and i1 read KICKBACK while its work was in flight.
 
+    A SHORT MESSAGE THE SESSION NEVER ITEMIZED IS PASSED OVER (`confirm_only`) while another
+    open issue has work the session wrote. Every message opens an issue since 2026-12-27, so
+    "go ahead" is the newest, and a spawn it confirms belongs to the work it confirms. With
+    nothing else open it is still the answer.
+
     A RUNNING AGENT IS NOT WORK OPEN, because that agent may be the misfiled one. The first
     version of this rule (d83c9ecd) counted an agent `running` too, and that let one wrong
     link draw the next: an unlabeled spawn that lands on a finished issue is `running`
@@ -1695,27 +1720,36 @@ def current_issue(led):
     agent. Only the items say whether an issue is finished.
     """
     opened = open_issues(led)
+    written = any(any(not item_done(x) for x in session_items(i)) for i in opened)
     for iss in reversed(opened):
-        if any(not item_done(i) for i in issue_items(iss)):
-            return iss
+        if not any(not item_done(i) for i in issue_items(iss)):
+            continue
+        if written and confirm_only(iss):
+            continue
+        return iss
     return opened[-1] if opened else None
+
+
+def confirm_only(iss):
+    """Whether `iss` is a short message of the user's ("go ahead", `full_checklist` false)
+    that the session never itemized: what confirms earlier work rather than being work."""
+    return (not isinstance(iss.get("peer"), dict) and not session_items(iss)
+            and not full_checklist(str(iss.get("prompt") or "")))
 
 
 def add_issue(payload, led, link=None):
     """Append an issue for THIS user message and return it, or None when the message opens
     no work.
 
-    THE GATE IS `start_checklist`'S, deliberately the same one: injected text is not the
-    user's ask, and under a dozen words a message is almost always one ask and not a new
-    issue ("commit it", "yes"). A slash command the user typed opens one at any length
-    (`SLASH_COMMAND`), and so does a handoff pick-up or a plan resume (`PICK_UP_REQUEST`).
-    Reusing the gate means a message either opens an issue AND a
-    checklist or neither, so the two can never disagree about whether work started.
+    THE GATE IS `start_checklist`'S, deliberately the same one (`opens_issue`): injected text
+    is not the user's ask, and every message the user typed opens one, however short. Reusing
+    the gate means a message either opens an issue AND a checklist or neither, so the two can
+    never disagree about whether work started.
 
     EARLIER OPEN ISSUES STAY. That is the whole point of the file.
     """
     prompt = payload.get("prompt") or ""
-    if not opens_issue(prompt):
+    if not opens_issue(prompt, payload.get("peer")):
         return None
     n = 1
     for iss in led.get("issues", []):
@@ -2055,23 +2089,27 @@ def over_when_dead(iss):
     written, and does not once every written item is finished. A written item still open
     (`kickback`) keeps it listed, since that is unfinished work on record.
 
-    `tracked` DROPS TOO. It is a message the session never itemized, held only by the hook's
-    fallback, which is never evidence of undone work, and which `track_message` retires at
-    the next user message's Stop. A session that is not running has no next message; if it is
-    resumed, its own save lists the issue again from its file.
+    `tracked` KEEPS A USER'S REQUEST LISTED. It is a message the session never itemized, held
+    only by the hook's fallback, and it USED TO DROP here: MEASURED 2026-12-27 in a game
+    project, requests whose session died before they were itemized left `index.json` and so
+    every later session's list. Only the session or the user closes a request (user,
+    2026-12-27), so it stays listed and is carried into later sessions like any open item. A
+    PEER's tracked message still drops: another session's chatter, retired the same way at a
+    user message's Stop (`track_message`).
     """
-    return judge_issue(agents_over(iss))[0] in ("closed", "tracked")
+    verdict = judge_issue(agents_over(iss))[0]
+    return verdict == "closed" or (verdict == "tracked" and isinstance(iss.get("peer"), dict))
 
 
 def heal_empty(led):
-    """Close every open issue that is `stale`, its open items `superseded`. How many.
+    """Close every open issue that is `stale`, its open items `superseded`, except a user's
+    empty one, which is seeded open (below). How many changed.
 
     WHAT IT HEALS, MEASURED 2026-10-29 in `~/Work`: four issues an older release
     left open with `items: []`, listed in `index.json` with `items_open: 0`, which nothing
     would ever close — no item to mark done and no agent to come back. An audit is not what
-    reaches them, so the next message does. Each is given the user's message as its fallback
-    item, already `superseded` (a later message has arrived, which is what that status
-    means at `track_message`), and closed, which is what `judge_issue` would make of it.
+    reaches them, so the next message does. Each was given its message as its fallback item,
+    already `superseded`, and closed; a user's message now gets that item `open` instead.
 
     CALLED AT THE SUBMIT ONLY, AFTER THE OUTGOING LIST IS ABSORBED, so an issue whose items
     are still in the checklist file gets them first and is not healed. Never on a load that
@@ -2079,12 +2117,23 @@ def heal_empty(led):
 
     AN ISSUE INJECTED TEXT OPENED (`stale_notice`) is closed the same way. Its items are the
     notice and nothing else, so each one still open is marked `superseded` in place.
+
+    A USER'S MESSAGE LEFT EMPTY IS SEEDED OPEN AND NOT CLOSED. No hook marks a user's request
+    finished or superseded (user, 2026-12-27: "only you or the session can close a
+    request"), so its fallback is written `open` and the session closes it like any other.
+    A peer's or injected text's empty issue is still closed as above.
     """
     healed = 0
     for iss in open_issues(led):
         if stale_empty(iss):
-            item = fallback_item(iss.get("prompt"), "superseded", iss.get("peer"))
+            mine = (not isinstance(iss.get("peer"), dict)
+                    and not INJECTED.search(str(iss.get("prompt") or "")))
+            item = fallback_item(iss.get("prompt"), "open" if mine else "superseded",
+                                 iss.get("peer"))
             iss["items"] = [item] if item else []
+            if item and mine:
+                healed += 1
+                continue
         elif stale_notice(iss):
             for item in issue_items(iss):
                 if not item_done(item):
@@ -2222,10 +2271,12 @@ def carry_forward(led, skip=None, limit=MAX_CARRIED):
             st = item.get("status")
             rows.append({"issue": iid, "ask": item["ask"][:CARRY_ASK],
                          "status": st.strip()[:40] if isinstance(st, str) and st.strip()
-                         else "open"})
-            if limit is not None and len(rows) >= limit:
-                return rows
-    return rows
+                         else "open", **({"fallback": True} if item.get("fallback") is True
+                                         else {})})
+    # ITEMS THE SESSION WROTE FIRST, THE HOOK'S FALLBACKS AFTER, so a pile of unmarked messages
+    # never pushes written work past `limit`; each kind keeps the order above.
+    rows.sort(key=lambda r: r.get("fallback") is True)
+    return rows if limit is None else rows[:limit]
 
 
 def untitled_issues(led, skip=None):
@@ -2238,8 +2289,8 @@ def untitled_issues(led, skip=None):
 
     ONLY AN ISSUE THE ISSUES LINE KEEPS SHOWING. One judged `open` (nothing recorded against
     it) is never printed, and one judged `closed` closes at the next Stop. One judged
-    `tracked` holds only the hook's fallback, which `track_message` retires at the next user
-    message's Stop. MEASURED 2026-10-29 in a film-studio project: "No title yet on i2, i3"
+    `tracked` holds only the hook's fallback, which shows the user's own words where a title
+    would go. MEASURED 2026-10-29 in a film-studio project: "No title yet on i2, i3"
     was on every message for two queued follow-ups in that state. Asking any of the three
     for a title is noise.
     """
@@ -2695,14 +2746,17 @@ def track_message(led, issue_id, written):
     undone item, so `judge_issue` reads `session_items` for every failing verdict and gives a
     fallback its own: `tracked`.
 
-    HOW LONG AN UNMARKED ONE LIVES: until the NEXT user message's turn ends. That is the
-    checklist's own precedent — a per-turn record is replaced by the next message
-    (`start_checklist`) — held one turn longer so the carry can reach it: that next turn is
-    handed the fallback as a carried row and can mark it `done`, `answered` or `dropped`, and
-    whatever it leaves unmarked is `superseded` here, which `DONE_STATUSES` already reads as
-    finished. Injected turns (a hand-back, a notification) are not user messages and supersede
-    nothing, so the line stays up while dispatched work comes back. ISSUES therefore shows at
-    most one fallback, the newest message's, and never a pile of stale one-liners.
+    HOW LONG AN UNMARKED ONE LIVES: until the session or the user marks it. ONLY A PEER'S IS
+    RETIRED HERE. Through 1.122 every earlier unmarked fallback was `superseded` at the next
+    user message's Stop, which `DONE_STATUSES` reads as finished, so a request nobody itemized
+    closed itself. MEASURED 2026-12-27 over a game project's 77 ledgers: 35 user messages were
+    closed that way with no item the session wrote, real feature requests among them. The
+    user, 2026-12-27: "the hook records everything, and only you or the session can close a
+    request." So a user's fallback stays open and carried, the session marks it through its
+    carried row (`done`, `answered`, `dropped`), and a turn that leaves its own message unmarked
+    hears so once at the next submit (`unmarked_issues`). A peer session's unmarked message
+    (`peer`) is still `superseded` at a user message's Stop, so chatter does not pile up.
+    Injected turns (a hand-back, a notification) are not user messages and supersede nothing.
 
     THE ITEM IS NOW WRITTEN AT THE SUBMIT (`add_issue`), and only the supersede is this
     Stop's. MEASURED 2026-10-29 in `~/Work`, three issues stayed `items: []`
@@ -2712,15 +2766,14 @@ def track_message(led, issue_id, written):
     tag's one record named the newer issue — that Stop printed `i2 TRACKED` and i1 kept
     nothing. The add below remains for an issue an older release opened unseeded.
 
-    ONLY ISSUES OPENED BEFORE THIS ONE ARE SUPERSEDED. A queued message's issue is opened at
-    its enqueue, before the running turn's Stop (`earlier_records`), and that Stop now tracks
-    the earlier message's issue. Superseding every other issue would close the queued one
-    before its own turn began; it is the later message, so nothing has replaced it yet.
+    ONLY PEER ISSUES OPENED BEFORE THIS ONE ARE SUPERSEDED. A queued message's issue is opened
+    at its enqueue, before the running turn's Stop (`earlier_records`), and that Stop now
+    tracks the earlier message's issue; it is the later message, so nothing has replaced it.
 
     A PEER SESSION'S REQUEST (`peer`) SUPERSEDES NOTHING EITHER. It opens an issue like a
-    user's message, but another session speaking is not the user moving on: in a business-site project
-    `de3efe49` (2026-10-30) wf-dev's two replies would each have retired the user's tracked
-    issue. Its own fallback is retired by the next message the user sends, as any is.
+    user's message, but another session speaking is not the user moving on: in a business-site
+    project `de3efe49` (2026-10-30) wf-dev's two replies would each have retired the user's
+    tracked issue. Its own fallback is retired by the next message the user sends.
     """
     target = None
     peer = any(issue_id and iss.get("id") == issue_id and isinstance(iss.get("peer"), dict)
@@ -2729,7 +2782,7 @@ def track_message(led, issue_id, written):
         if issue_id and iss.get("id") == issue_id:
             target = iss
             continue
-        if target is not None or peer:
+        if target is not None or peer or not isinstance(iss.get("peer"), dict):
             continue
         for item in issue_items(iss):
             if item.get("fallback") is True and not item_done(item):
@@ -3405,12 +3458,12 @@ def judge_issue(iss):
                 for, and `judge_ledger` flips it to `returned` as the issue closes. AN
                 ISSUE WITH NO ITEMS AT ALL IS NOT CLOSED OVER A CUT AGENT (2026-10-13):
                 see the `handoff` row above.
-      tracked   no item the session wrote and no agent, but the hook recorded the user's
+      tracked   no item the session wrote and no agent running (a user's message keeps
+                this over returned agents; a peer's closes), but the hook recorded the user's
                 message itself as a fallback item (`track_message`) and nothing has marked
                 it finished. A status, never a failure: it says what is being worked on.
-      open      an issue with no recorded items and no agent is nothing to judge. It is the
-                shape a one-line message leaves behind, and a hook that kicked back on it
-                would fire on almost every turn.
+      open      an issue with no recorded items and no agent is nothing to judge. Every
+                issue `add_issue` opens is seeded, so this is a shape older releases left.
 
     IT NEVER INFERS AN UNDONE ITEM. The only evidence it will act on is an item the session
     wrote with a status it did not mark done — this project's rule that a blocking surface
@@ -3448,14 +3501,20 @@ def judge_issue(iss):
     if undone:
         return "kickback", "%d of %d items unaddressed: %s" % (
             len(undone), len(items), "; ".join(i["ask"][:80] for i in undone))
-    if items or agents:
-        return "closed", "%d items done, %d agents returned" % (len(items), len(agents))
     fallback = issue_items(iss)
-    if any(not item_done(i) for i in fallback):
+    unmarked = any(not item_done(i) for i in fallback)
+    # RETURNED AGENTS DO NOT CLOSE A USER'S REQUEST NOBODY MARKED. An issue with no item the
+    # session wrote closed on its agents alone ("0 items done, 1 agents returned") while its
+    # message's own row was still open; MEASURED 2026-12-27 in a game project, 51 open items
+    # sat inside closed issues. Only the session or the user closes a request (user,
+    # 2026-12-27), so it stays `tracked`. A peer's issue still closes on its agents.
+    if items or (agents and not (unmarked and not isinstance(iss.get("peer"), dict))):
+        return "closed", "%d items done, %d agents returned" % (len(items), len(agents))
+    if unmarked:
         return "tracked", "not itemized by the session"
     if fallback:
-        # THE STATUS IS NAMED, so a fallback the next message `superseded` is never read as
-        # one the session finished.
+        # THE STATUS IS NAMED, so a peer's fallback the next message `superseded` is never
+        # read as one the session finished.
         return "closed", "the message itself is %s" % " ".join(
             fallback[0]["status"].split())[:40]
     return "open", "nothing recorded against it"
@@ -3511,7 +3570,12 @@ def judge_ledger(payload, led):
 #
 # Under a dozen words a message is almost always one ask, and a checklist for "commit it"
 # or "yes" is a chore the reader pays for on every short reply. Over 1,012 real prompts on
-# this machine, 275 are under eight words.
+# this machine, 275 are under eight words. SO THE GATE DECIDES HOW MUCH A MESSAGE IS TOLD,
+# NOT WHETHER IT IS RECORDED. It used to decide both, and MEASURED 2026-12-27 in a game
+# project, orders of 6, 10 and 11 words got no issue and so no row anywhere. Every message
+# the user typed now opens an issue (`opens_issue`); one under this gate, not a slash command
+# or a pick-up, gets one short line asking for its row to be marked (`SHORT_LINE`) in place
+# of the checklist paragraph. A peer session's message still needs the gate to open one.
 CHECKLIST_MIN_WORDS = 12
 
 # A SLASH COMMAND THE USER TYPED IS A NEW PIECE OF WORK HOWEVER SHORT IT IS. The word gate
@@ -3581,13 +3645,25 @@ def pick_up_issue(iss):
     return bool(iss.get("handoff")) or bool(PICK_UP_REQUEST.match(str(iss.get("prompt") or "")))
 
 
-def opens_issue(prompt):
+def opens_issue(prompt, peer=None):
     """Whether this message opens an issue AND a checklist. The ONE gate both use, so the two
     can never disagree about whether work started (`add_issue`). Injected text never does: it
-    is not the user's ask."""
+    is not the user's ask. EVERY OTHER MESSAGE THE USER TYPED DOES, whatever its length
+    (`CHECKLIST_MIN_WORDS` says what was measured); `full_checklist` decides which line it
+    gets. A peer session's message (`peer`) opens one only past the same gate as before."""
     prompt = prompt or ""
-    if INJECTED.search(prompt):
+    if INJECTED.search(prompt) or not prompt.strip():
         return False
+    if isinstance(peer, dict):
+        return full_checklist(prompt) and not NO_REPLY.match(prompt)
+    return True
+
+
+def full_checklist(prompt):
+    """Whether a message that opens an issue gets the whole checklist paragraph: a dozen words
+    or more, a slash command the user typed, or a handoff pick-up. Any other gets
+    `SHORT_LINE`."""
+    prompt = prompt or ""
     return (len(prompt.split()) >= CHECKLIST_MIN_WORDS or bool(SLASH_COMMAND.match(prompt))
             or bool(PICK_UP_REQUEST.match(prompt)))
 
@@ -3659,6 +3735,31 @@ INLINE_LINE = ("The last turn worked %d open items across %s in this thread and 
 # the titles aren't in the issues tracker yet..."), in one sentence, until each has one.
 TITLES_LINE = ("No title yet on %s: give each a few words in "
                "\"titles\": {\"<id>\": \"<title>\"}.")
+# A SHORT MESSAGE'S WHOLE LINE (`CHECKLIST_MIN_WORDS`): its issue, where its row is, and the
+# two ways it is finished. Said in place of the checklist paragraph, so "yes" stays cheap.
+SHORT_LINE = (" This short message is issue %s, and the first row of \"carried\" is the "
+              "message itself: mark it \"answered\" when it was a comment or a plain yes, or "
+              "\"done\" once its work is; when it asks for work, write that into \"items\". "
+              "An item that only continues or confirms an earlier issue carries \"issue\": "
+              "<that id>.")
+# A USER'S MESSAGE THE TURN THAT ANSWERED IT LEFT HOLDING ONLY THE HOOK'S ROW, said once at the
+# next submit. The Stop that ends the turn finds them (`unmarked_issues`) and leaves the ids on
+# the ledger under `UNMARKED_KEY`; the next submit says them and removes the mark, so an id is
+# named once. INLINE_KEY's route, for INLINE_KEY's reason: the Stop's WORK block reaches the
+# user, and the session hears only what a submit says. ADVISORY, NEVER A GATE.
+UNMARKED_KEY = "unmarked"
+UNMARKED_LINE = ("Still only the hook's own row after the turn that answered it: %s. Mark "
+                 "each one's carried row \"done\", \"answered\" or \"dropped\".")
+
+
+def unmarked_issues(led, ids):
+    """Of the issue ids `ids`, in order and once each, the open issues a user's message opened
+    that still hold only their own unmarked fallback (`judge_issue` says `tracked`). A peer's
+    issue is never one: its fallback is retired at a user message's Stop (`track_message`)."""
+    by = {i.get("id"): i for i in open_issues(led) if bare_name(i.get("id"))}
+    return [k for k in dict.fromkeys(x for x in ids if isinstance(x, str))
+            if k in by and not isinstance(by[k].get("peer"), dict)
+            and judge_issue(by[k])[0] == "tracked"]
 # A PEER SESSION'S REQUEST NAMES ITS SENDER, AND SAYS WHAT A NOTICE THAT ASKS NOTHING GETS.
 # MEASURED on 1.82.0 in a business-site project, once a peer's message opened i8: the line
 # never said who sent it, though the issue records `peer`. And a pure FYI from a peer opens an
@@ -3869,7 +3970,7 @@ def _show_checklist(payload, d, name, sid):
     lead = ""
     if (not rec.get("partition") and name not in said
             and sum(not item_done(r) for r in items) + sum(len(r) for _, _, r in others)
-            >= PARTITION_MIN):
+            - (more[1] if len(more) > 1 else 0) >= PARTITION_MIN):
         said.append(name)
         lead = PARTITION_LINE + " "
     if said:
@@ -3940,7 +4041,8 @@ ALSO_OPEN = "STILL OPEN FROM EARLIER MESSAGES"
 def open_elsewhere(at, d, rec, cl, records, more=None):
     """The session's open items outside the list `rec` names, grouped by issue in issue
     order: `[(id, title, [(status, ask)])]`, at most `DISPLAY_MAX` items in all. How many
-    more were open past that cap is appended to `more` when one is given.
+    more were open past that cap, then how many rows shown hold only a fallback, are appended
+    to `more` when one is given.
 
     THE LEDGER IS THE SOURCE, NOT THE FILE'S `carried` ROWS. The session rewrites the file,
     and in `ca202cd9` it wrote `"carried": []` into every list, so the rows the hook had put
@@ -3964,11 +4066,11 @@ def open_elsewhere(at, d, rec, cl, records, more=None):
         if its:
             live[rid] = its
             titles[rid] = titles.get(rid) or checklist_title(other)
+    src = [r for r in (carry_forward(led, skip=own, limit=None) if open_issues(led)
+                       else carried_items(cl)) if r["issue"] not in live]
+    fallbacks = {(r["issue"], r["ask"][:CARRY_ASK]) for r in src if r.get("fallback") is True}
     rows = [(r["issue"], marks.get((r["issue"], r["ask"][:CARRY_ASK])) or r.get("status"),
-             r["ask"])
-            for r in (carry_forward(led, skip=own, limit=None) if open_issues(led)
-                      else carried_items(cl))
-            if r["issue"] not in live]
+             r["ask"]) for r in src]
     rows += [(rid, it.get("status"), it["ask"]) for rid, its in live.items() for it in its]
     # AN ISSUE AN AGENT IS WORKING IS LISTED FIRST AND COUNTED FIRST, so the cap below never
     # drops it for newer asks, and its open rows say who is on it (`working_label`).
@@ -3976,7 +4078,7 @@ def open_elsewhere(at, d, rec, cl, records, more=None):
     byid = {i["id"]: i for i in open_issues(led) if bare_name(i.get("id"))}
     working = {k: working_label(i) for k, i in byid.items()}
     rows.sort(key=lambda r: not working.get(r[0]))
-    groups, seen, n, over = {}, set(), 0, 0
+    groups, seen, n, over, shown_fb = {}, set(), 0, 0, 0
     for gid, st, ask in rows:
         st = plain_text(st, 40) or "open"
         key = (gid, ask[:CARRY_ASK])
@@ -3987,10 +4089,11 @@ def open_elsewhere(at, d, rec, cl, records, more=None):
             over += 1
             continue
         n += 1
+        shown_fb += key in fallbacks
         label = working_label(byid.get(gid), item={"ask": ask})
         groups.setdefault(gid, []).append((shown_status(st, label), plain_text(ask, CARRY_ASK)))
     if more is not None:
-        more.append(over)
+        more += [over, shown_fb]
     order = sorted(groups, key=lambda g: (not working.get(g), len(g), g))
     return [(g, "  ".join(x for x in (titles.get(g), see_label(byid.get(g))) if x), groups[g])
             for g in order]
@@ -4130,7 +4233,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
     # issue finished during a turn closes on that turn's Stop; this is the half that holds
     # when no Stop fired.
     issue_id, repeat, cont, iss = None, None, None, None
-    carried, untitled, inline, aged = [], [], None, 0
+    carried, untitled, inline, aged, unmarked = [], [], None, 0, []
     try:
         led = load_ledger(payload)
         inline = led.get(INLINE_KEY)
@@ -4155,14 +4258,21 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         # EVERY LIST'S NEWER MARKS BEFORE ANY ROW IS BUILT, and before the remove below takes
         # the ended lists away for good (`late_marks`).
         landed += late_marks(payload, led)
-        repeat = repeat_of(led, payload)
+        # WHAT THE LAST STOP FOUND UNMARKED IS SAID ONCE, HERE (`unmarked_issues`), for the
+        # ids still unmarked after this submit's own absorbs, and the mark goes.
+        marked = led.pop(UNMARKED_KEY, None)
+        if marked is not None:
+            landed += 1
+            unmarked = unmarked_issues(led, marked if isinstance(marked, list) else [])
+        notice = isinstance(payload.get("peer"), dict) and bool(NO_REPLY.match(prompt))
+        repeat = None if notice else repeat_of(led, payload)
         if repeat is not None:
             note_repeat(repeat, payload)
             landed += 1
         # A PEER'S REPLY MARKED FOR AN ISSUE OF THIS SESSION CONTINUES IT (`continued_issue`);
         # one marked for another session of this project opens an issue here that names it,
         # and that session's issue records the reply (`note_reply_elsewhere`).
-        cont = continued_issue(led, payload) if repeat is None else None
+        cont = continued_issue(led, payload) if repeat is None and not notice else None
         if cont is not None:
             continue_issue(cont, payload)
             landed += 1
@@ -4214,16 +4324,17 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         live = live_list(payload, rid, prev, earlier)
         if live is not None:
             return said.strip(), live
-        line, record = carry_only_checklist(bare, carried, untitled, inline, aged)
+        line, record = carry_only_checklist(bare, carried, untitled, inline, aged, unmarked)
         return (said.strip() + (" " + line if line else "")), record
     if cont is not None:
         return continue_checklist(payload, cont, prev, earlier, carried, untitled, inline,
-                                  aged)
+                                  aged, unmarked)
     # Injected text opens no list of its own: it is not the user's ask. IT STILL CARRIES,
     # when this session has earlier open items — see `carry_only_checklist`, which is where
     # the measured hand-back case is written down.
-    if not opens_issue(prompt):
-        return carry_only_checklist(bare, carried, untitled, inline, aged)
+    if not opens_issue(prompt, payload.get("peer")) or (
+            issue_id is None and not full_checklist(prompt)):
+        return carry_only_checklist(bare, carried, untitled, inline, aged, unmarked)
     # `issue` PAIRS THE LIST WITH THE ISSUE IT BELONGS TO, and it is what the next
     # message's absorb reads. Without it the items would have no issue to land on. `key`
     # names this message's own file (`checklist_path`).
@@ -4233,9 +4344,21 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
     if isinstance(payload.get("peer"), dict):
         record["peer"] = payload["peer"]
     # THE SUBMIT SAID `PARTITION_LINE` (`earlier_lines`), so the display does not say it again.
-    if len([r for r in carried if "session" not in r]) >= PARTITION_MIN:
+    if written_rows(carried) >= PARTITION_MIN:
         record["partition"] = True
     p = checklist_path(payload, record)
+    # A SHORT MESSAGE IS TOLD ONE LINE, NOT THE CHECKLIST PARAGRAPH (`CHECKLIST_MIN_WORDS`):
+    # its own row rides first in "carried", where marking it shows nothing (the display hook
+    # shows `items`), and the widening jury is never handed its list (`wf-widen`'s
+    # `with_checklist` reads `short`), which a short message never was before it had an issue.
+    if not full_checklist(prompt):
+        record["short"] = True
+        own = {"issue": issue_id, "ask": fallback_item(prompt)["ask"], "status": "open"}
+        if not write_json_atomic(p, {"prompt": prompt[:2000], "items": [],
+                                     "carried": [own] + carried}):
+            return "", None
+        return (checklist_head(p, untitled) + "." + SHORT_LINE % issue_id
+                + earlier_lines(carried, untitled, inline, aged, unmarked)), record
     if not write_json_atomic(p, {"prompt": prompt[:2000], "items": [],
                                  "carried": carried}):
         return "", None
@@ -4273,7 +4396,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
                "beside them." + SPAWN_LINE % (issue_id, issue_id, issue_id)
                + agent_say_line(payload, iss)
                if issue_id else "")
-            + earlier_lines(carried, untitled, inline, aged)
+            + earlier_lines(carried, untitled, inline, aged, unmarked)
             + (dispatch_line(payload, issue_id) if issue_id else "")), record
 
 
@@ -4395,29 +4518,38 @@ def checklist_head(p, untitled):
     return CHECKLIST_HEAD % (p, ", \"titles\"" if untitled else "")
 
 
-def earlier_lines(carried, untitled, inline=None, aged=0):
+def earlier_lines(carried, untitled, inline=None, aged=0, unmarked=()):
     """The sentences about this session's EARLIER issues, each said only when it has something
     to name, and each with its leading space. One builder for both checklist variants.
     `inline` is the ledger's `INLINE_KEY` mark, said only ahead of the partition line.
-    `aged` is how many earlier sessions' items `AGED_LINE` reports, 0 for none."""
+    `aged` is how many earlier sessions' items `AGED_LINE` reports, 0 for none. `unmarked`
+    are the ids `UNMARKED_LINE` names, [] for none."""
     # AN EARLIER SESSION'S ROWS NEVER REACH `PARTITION_LINE`: a new session told to fan out
     # agents over another session's stale backlog would be working what nobody asked of it.
     own = [r for r in carried if "session" not in r]
     far = len(carried) - len(own)
-    said = len(own) >= PARTITION_MIN
+    said = written_rows(carried) >= PARTITION_MIN
     return ((" " + CARRIED_LINE % len(own) if own else "")
             + (" " + ELSEWHERE_LINE % far if far else "")
             + (" " + AGED_LINE % (aged, AGE_OUT_DAYS) if aged else "")
             + (" " + inline_line(inline) if said and inline_line(inline) else "")
             + (" " + PARTITION_LINE if said else "")
-            + (" " + TITLES_LINE % ", ".join(untitled) if untitled else ""))
+            + (" " + TITLES_LINE % ", ".join(untitled) if untitled else "")
+            + (" " + UNMARKED_LINE % ", ".join(unmarked) if unmarked else ""))
+
+
+def written_rows(carried):
+    """How many of this session's carried rows hold an item the session wrote: the count
+    `PARTITION_MIN` is held to. A fallback row is a message nobody itemized yet, not a
+    backlog to fan out."""
+    return len([r for r in carried if "session" not in r and r.get("fallback") is not True])
 
 
 def inline_line(mark):
     """`INLINE_LINE` for a ledger mark `wf-widen` wrote, or "" for anything else: the ledger
     is a file in the project, so its shape is checked before a word of it is said."""
     n = mark.get("items") if isinstance(mark, dict) else None
-    if type(n) is not int or not 0 < n <= MAX_ISSUES * MAX_CARRIED:
+    if type(n) is not int or n <= 0:
         return ""
     ids = [i for i in mark.get("issues") or [] if bare_name(i)][:MAX_CARRIED]
     return INLINE_LINE % (mark["items"], ", ".join(ids)) if ids else ""
@@ -4506,7 +4638,8 @@ def live_list(payload, iid, prev, earlier):
                  and os.path.exists(checklist_path(payload, r))), None)
 
 
-def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, aged=0):
+def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, aged=0,
+                       unmarked=()):
     """The file and the line for a turn a peer's reply opened on issue `cont`: that issue's
     list, its items already in it, keyed to it, so what the session adds lands on it and
     nothing it held is lost when the list is absorbed (`absorb_items` replaces). A list of
@@ -4534,10 +4667,10 @@ def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, 
             cont.get("title"), TITLE_MAX), "items": items, "carried": carried}):
         return "", None
     return (checklist_head(p, untitled) + "." + said
-            + earlier_lines(carried, untitled, inline, aged)), record
+            + earlier_lines(carried, untitled, inline, aged, unmarked)), record
 
 
-def carry_only_checklist(p, carried, untitled, inline=None, aged=0):
+def carry_only_checklist(p, carried, untitled, inline=None, aged=0, unmarked=()):
     """The file and the line a message that opens no asks of its own still gets, when this
     session has earlier issues with open items or no title. `("", None)` when it has neither.
 
@@ -4577,7 +4710,7 @@ def carry_only_checklist(p, carried, untitled, inline=None, aged=0):
         return "", None
     return (checklist_head(p, untitled)
             + " and its \"items\" stay empty, because this message makes no asks of its "
-            "own." + earlier_lines(carried, untitled, inline, aged),
+            "own." + earlier_lines(carried, untitled, inline, aged, unmarked),
             {"prompt": "", "ended": False, "issue": None, "carry_only": True})
 
 
