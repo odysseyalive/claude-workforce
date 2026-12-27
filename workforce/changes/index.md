@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.125.0 | 2026-12-27 | changes, hooks, scripts | no | Release 1.125.0: the Work list finishes one batch before the next, and no heavy job starts while the computer is hot |
 | 1.124.0 | 2026-12-27 | changes, hooks, scripts, platform | no | Release 1.124.0: the Work list shows five items and finishes every one behind them |
 | 1.123.0 | 2026-12-27 | changes, hooks, scripts, installer | no | Release 1.123.0: the Work list keeps every request until you or the session closes it |
 | 1.122.1 | 2026-12-24 | chart, principles, audit, verify, update, changes, hooks, scripts, installer, platform | **yes** | Release 1.122.1: no project-specific information in the public files |
