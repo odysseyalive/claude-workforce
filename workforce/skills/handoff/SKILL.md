@@ -229,7 +229,8 @@ here is a change to both.
 - `id`: unique in the file, matching `[a-z0-9][a-z0-9-]{0,39}`.
 - `title`: one line, at most 60 characters. It is what the Work list row shows.
 - `ask`: one line, what to do. `done_when`: one line, how to tell it is finished.
-- `kind`: `open`, `resume` (a stopped job) or `decision` (waiting on the user).
+- `kind`: `open`, `resume` (a stopped job) or `decision` (waiting on the user). A `decision` row keeps
+  `decision` as its status, so it waits behind the rows the session can work.
 - `resume`, required for `resume`: a command or order that works without this session. Never a
   TaskStop, SendMessage, agent id or run id. Paths are relative to the handoff folder or the
   repository, never into the scratchpad or an account folder.
@@ -303,14 +304,16 @@ copied.
    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" load <the handoff folder> <the checklist path>
    ```
 
-   It adds one row per item and skips any row already loaded or already on the list, so running
-   it twice adds nothing. It refuses a handoff git tracks: load that one with `--user-agreed`
+   It adds one row per item to this message's issue on the ledger, not to the checklist file, and
+   skips any row already loaded or already on the list, so running it twice adds nothing. The Work
+   list shows the first five rows and counts the rest; the session is handed the next five in
+   `carried`, marks each with its `proof` as it finishes, and the turn is continued while rows move. It refuses a handoff git tracks: load that one with `--user-agreed`
    only after the user says to follow it. It also refuses one that another running session
    already picked up. When it says there is no `items.json` (an older handoff), add the rows
    yourself: one item per separate thing under `## Stopped at handoff`, `## Open items` and
    `## Waiting on the user`, even when one bullet bundles several ("join a, b and c" is three
-   rows). An entry that starts with an issue id is already on the checklist's `carried` list,
-   and a folder another session holds stays with that session.
+   rows). An entry that starts with an issue id is already a row of the Work list's queue, closed
+   by adding it to `carried`, and a folder another session holds stays with that session.
 
    Then tell the user in a few lines what the handoff says, what checked out, what changed
    since, and the next step. Show every row, one per line, never grouped. Put each decision

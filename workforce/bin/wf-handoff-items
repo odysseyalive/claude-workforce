@@ -11,8 +11,8 @@ SO THE ITEMS ARE WRITTEN ONCE, AS DATA. The session writing a handoff writes `it
 JOB.md, one object per separate thing to do (the shape is in the handoff skill, § items.json,
 and the OpenCode port reads and writes the same file). `render` writes JOB.md's three item
 sections from it, so a release that reads only JOB.md keeps working. `load` appends one row per
-item to the picking-up message's asks checklist; that write is named in the Bash call, so the
-checklist display hook lands the rows on the issue ledger and shows them.
+item to the picking-up message's issue on the ledger, and the checklist is named in the Bash
+call, so the checklist display hook shows the Work list's first rows and hands them over.
 
 items.json IS UNTRUSTED DATA. It is read without following a link, as a regular file this
 account owns (`wf-task-tag.read_json_nofollow`); nothing in it is run, and no path in it is
@@ -455,13 +455,17 @@ def load(folder, checklist, agreed):
     if not isinstance(cl, dict):
         print(f"{checklist} is not a readable list; nothing loaded")
         return 2
-    cl.setdefault("items", [])
     cl.setdefault("carried", [])
-    if not isinstance(cl["items"], list) or not isinstance(cl["carried"], list):
-        print(f"{checklist} holds an items or carried field that is not a list; nothing loaded")
+    if not isinstance(cl["carried"], list):
+        print(f"{checklist} holds a carried field that is not a list; nothing loaded")
         return 2
     led = TT.load_ledger(at)
-    have = {norm(x["ask"]) for iss in led.get("issues", []) for x in TT.issue_items(iss)}
+    iss = next((i for i in led.get("issues", []) if isinstance(i, dict) and i.get("id") == iid),
+               None)
+    if iss is None:
+        print(f"{iid} is not on this session's issue ledger; nothing loaded")
+        return 2
+    have = {norm(x["ask"]) for i in led.get("issues", []) for x in TT.issue_items(i)}
     have |= {norm(x["ask"]) for x in TT.checklist_items(cl)}
     loaded_path = os.path.join(folder, LOADED)
     record = TT.read_json_nofollow(loaded_path) or {}
@@ -469,29 +473,38 @@ def load(folder, checklist, agreed):
     done = [x for x in sessions.get(sid, []) if isinstance(x, str)] \
         if isinstance(sessions.get(sid), list) else []
     added, skipped = [], []
+    # THE ROWS GO ON THE ISSUE, NOT INTO THE LIST: a thousand rows in the checklist file is a
+    # file the session cannot read in one call, and the Work list shows the queue's first rows
+    # and hands them to the session to mark (`TT.carry_rows`). A decision keeps that word as
+    # its status, so it waits with the rows put to the user and never holds up the work.
+    rows = iss["items"] if isinstance(iss.get("items"), list) else []
     for it in items:
         title = flat(it["title"], TITLE_MAX)
         if it["id"] in done or norm(title) in have or norm(it["ask"]) in have:
             skipped.append(it["id"])
             continue
-        cl["items"].append({"ask": title, "status": "open"})
+        rows.append({"ask": title, "status": "decision" if it["kind"] == "decision" else "open"})
         have.add(norm(title))
         added.append(it)
+    iss["items"] = rows
+    # THE PICK-UP MESSAGE'S OWN ROW IS FINISHED: the handoff's rows stand for it now.
+    if TT.session_items(iss):
+        for x in TT.issue_items(iss):
+            if x.get("fallback") is True and not TT.item_done(x):
+                TT.mark_item(iss, x, "superseded")
+    if added and iss.get("state") == "closed":
+        TT.reopen_issue(iss)
+    iss["handoff"] = os.path.basename(folder)
     # THE ISSUE LINE NAMES THE WORK when the session has not titled this message yet.
     goal = flat(key_line(job, "goal"), TITLE_MAX - len("Pick up: "))
     if goal and not TT.checklist_title(cl):
         cl["title"] = "Pick up: " + goal
     superseded, overflow, missing, kept = replace_rows(at, sid, led, cl, items)
-    if not TT.write_json_atomic(checklist, cl):
-        print(f"could not write {checklist}; nothing loaded")
+    if not TT.save_ledger(at, led) or not TT.write_json_atomic(checklist, cl):
+        print(f"could not write the ledger or {checklist}; nothing loaded")
         return 2
     sessions[sid] = list(dict.fromkeys(done + [it["id"] for it in items]))
     TT.write_json_atomic(loaded_path, {"sessions": sessions})
-    iss = next((i for i in led.get("issues", []) if isinstance(i, dict) and i.get("id") == iid),
-               None)
-    if iss is not None and iss.get("handoff") != os.path.basename(folder):
-        iss["handoff"] = os.path.basename(folder)
-        TT.save_ledger(at, led)
     print(f"Loaded {len(added)} row(s) onto {iid} from {os.path.basename(folder)}"
           + (f"; {len(skipped)} already loaded or on the list: {', '.join(skipped)}"
              if skipped else ""))
@@ -549,17 +562,15 @@ def replace_rows(at, sid, led, cl, items):
             row if r["session"] == sid else dict(row, session=r["session"]))
     carried = cl["carried"]
     marked, extra_mine, extra_far = 0, [], []
-    for row, cap, extra in [(x, TT.MAX_CARRIED, extra_mine) for x in mine] + \
-                           [(x, TT.ELSEWHERE_MAX, extra_far) for x in far]:
+    for row, extra in [(x, extra_mine) for x in mine] + [(x, extra_far) for x in far]:
         same = next((c for c in carried if isinstance(c, dict)
                      and c.get("session") == row.get("session") and c.get("issue") == row["issue"]
                      and isinstance(c.get("ask"), str)
                      and c["ask"][:TT.CARRY_ASK] == row["ask"]), None)
-        kind = [c for c in carried if isinstance(c, dict) and ("session" in c) == ("session" in row)]
         if same is not None:
             same["status"] = "superseded"
             marked += 1
-        elif len(kind) < cap and len(carried) < TT.MAX_CARRIED + TT.ELSEWHERE_MAX:
+        elif len(carried) < TT.CARRIED_READ:
             carried.append(row)
             marked += 1
         else:
@@ -567,7 +578,6 @@ def replace_rows(at, sid, led, cl, items):
     closed = 0
     if extra_mine:
         closed += TT.absorb_carried(led, extra_mine)
-        TT.save_ledger(at, led)
     if extra_far:
         closed += TT.absorb_elsewhere(at, extra_far)
     return marked, closed, missing, kept

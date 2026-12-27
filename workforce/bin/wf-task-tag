@@ -1116,29 +1116,23 @@ DONE_STATUSES = ("done", "complete", "completed", "closed", "fixed", "shipped",
                  "answered", "dropped", "withdrawn", "cancelled", "canceled",
                  "n/a", "not needed", "superseded")
 
-# HOW MANY EARLIER OPEN ITEMS ONE TURN CARRIES, newest issue first. The carried list rides in
-# the checklist FILE, so it costs the prompt one sentence rather than its own length — but
-# the file is read and rewritten by the session on every turn, and an unbounded list on a
-# long-lived session is a chore that grows without end. Forty is `MAX_ISSUES` and well above
-# any turn's real set. IT WAS TWENTY, and a handoff pick-up can load more than that at once
-# (2026-12-24): the rows past it were cut with nothing said. The display now says how many
-# more are open (`MORE_OPEN`).
-MAX_CARRIED = 40
+# THE WORK LIST SHOWS FIVE ROWS OF ONE QUEUE, AND SAYS HOW MANY MORE (`work_queue`,
+# `queue_lines`). The user, 2026-12-27: "let's limit the work list display to 5 items and if
+# there are more in queue then the 6th line needs to say and x more items, because those x
+# more items will most likely grow, but this system needs to be robust enough to make sure
+# ALL items in the worklist get completed." So no row leaves the queue by age, by a session
+# count or by a cap: the display is cut, the queue never is. The rows shown are the rows the
+# session is handed to mark (`carry_rows`), and a row it closes is replaced at once.
+SHOW_ROWS = 5
+# HOW MANY `carried` ROWS ARE READ BACK FROM A LIST. The hook writes `SHOW_ROWS`, and the session
+# may add any row it closes; the file is the session's to write, so the read is bounded.
+CARRIED_READ = 50
 
 # EACH CARRIED ASK IS CUT TO THE SAME LENGTH ON BOTH SIDES OF THE TRIP, which is what lets
 # the write-back find its item by the ask it was given. The cap is applied where the row is
-# built (`carry_forward`) and again where the item is matched (`absorb_carried`), so a long
+# built (`work_queue`) and again where the item is matched (`absorb_carried`), so a long
 # ask matches itself rather than nothing.
 CARRY_ASK = 200
-
-# HOW MANY OPEN ITEMS OF THIS PROJECT'S EARLIER SESSIONS ONE TURN CARRIES AND SHOWS, newest
-# issue first with any issue an agent is working ahead of the rest (`earlier_sessions`). The
-# user, 2026-11-21: "I've opened multiple to-do items on a peer session, but they don't seem to be
-# showing under the work list." Every /clear or restart is a new session id and a new ledger
-# file, so the list showed this session's issues alone while `index.json` still listed the
-# rest. Ten: a project with dozens of stale issues gets ten rows and a
-# count of the others, never the whole pile on every message.
-ELSEWHERE_MAX = 10
 
 # A STANDING ASK LASTS AS LONG AS THE SESSION IT WAS GIVEN IN. An open-ended instruction with
 # no finish condition ("take incoming bug reports and fix them") never reaches `done`, so it
@@ -1146,23 +1140,10 @@ ELSEWHERE_MAX = 10
 # asks (`646c1b67`, `d52d9f0b`, `de6fea96`, all i1) rode every Work list for five weeks and
 # read to the user as handoff items that would not go away. The user, 2026-12-03: a standing
 # ask lasts only as long as the session it was given in. The session marks it with this
-# status; it stays open and carried in its own session (`carry_forward`), and no later session
-# carries or shows it (`_elsewhere_open`). A status, not a field, because a status is what
+# status; it stays open in its own session, among the rows waiting on the user, and no later
+# session carries or shows it (`work_queue`). A status, not a field, because a status is what
 # every copy of an item already keeps (`absorb_items`, `continue_checklist`, `absorb_carried`).
 STANDING = "standing"
-
-# AN EARLIER SESSION'S ISSUE STILL OPEN THIS MANY DAYS AFTER IT OPENED IS NO LONGER CARRIED OR
-# SHOWN (`_elsewhere_open`). It is not deleted: it stays open in its session's own file, and
-# the session is told once how many items left the carry (`AGED_LINE`). MEASURED 2026-12-04 in
-# a film-studio project: 35 session files, 472 asks, 117 still open, and the oldest of them took the
-# `ELSEWHERE_MAX` slots and came back on every Work list. The producer, relayed by that
-# session: "holding specific information that helps them do their job is one thing, but line
-# per line dialogue is way overboard". This session's own issues are never aged here
-# (`carry_forward`). AN ISSUE WITH NO `opened_at` IS AGED OUT: the stamp shipped on
-# 2026-11-09 (539933f5), so one without it was opened by an older release: on 2026-12-04 the
-# 2 such open issues in this repository and the 13 in a business-site project sit in files last written
-# between 2026-10-13 and 2026-11-09.
-AGE_OUT_DAYS = 14
 
 # HOW MANY STATED INTENTIONS ONE ISSUE KEEPS UNDER `noted`, newest last (`note_intentions`).
 # They are advisory and nothing judges them, so the bound only keeps the file readable.
@@ -1627,8 +1608,8 @@ def close_issue(iss):
     Stop read as never carried, and a whole-session replay of a film-studio project showed Stop 2007
     fall from "seated touch [carried i1]" to none with no code change behind it.
 
-    A CLOSED ISSUE KEEPS ITS OUTCOME AND ITS ASK, NOT THE MESSAGE (`AGE_OUT_DAYS` gives the
-    measurement). Its `prompt` is flattened and cut to `CARRY_ASK`, the cut every item and
+    A CLOSED ISSUE KEEPS ITS OUTCOME AND ITS ASK, NOT THE MESSAGE (MEASURED 2026-12-04 in a
+    film-studio project: 35 session files holding 472 asks). Its `prompt` is flattened and cut to `CARRY_ASK`, the cut every item and
     carried row already gets. NOT AT OPEN: an open issue's readers need its whole message:
     `ask_words` quotes up to `ASK_WORDS_MAX`, `served_ask` and `carried_docket` classify all of
     it, and `repeat_of` compares a whole peer body. A peer's pointer stays whole, because a cut
@@ -2146,13 +2127,15 @@ def heal_empty(led):
 
 
 def absorb_items(led, issue_id, items, title=""):
-    """Copy a finished checklist's items onto their issue, replacing what is there.
+    """Copy a finished checklist's items onto their issue, over what is there, keeping every
+    item the session wrote that the list leaves out (below).
 
     THIS IS WHAT MAKES THE WIPE SAFE. `start_checklist` removes the checklist file on every
     message, which is right for a per-turn artifact; absorbing first means the items the
     session wrote survive on the issue and the next message cannot erase them. Replacing
     rather than appending is correct because the checklist is the live view of that one
-    issue's items, statuses included: a merge would resurrect an item the session struck.
+    issue's items, statuses included: a merge would resurrect an item the session struck. An
+    item the list does not name is kept as it is, never deleted.
 
     AN EMPTY LIST DOES NOT ERASE THE HOOK'S FALLBACK (`track_message`). A session that wrote
     no items has no live view to replace it with, and erasing it here would make the turn
@@ -2162,7 +2145,7 @@ def absorb_items(led, issue_id, items, title=""):
     A CLOSED ISSUE WHOSE LIST GAINS OPEN WORK IS REOPENED. MEASURED 2026-12-21 in this
     repository's session `2ecfe6cb`: i1's items were all done, so its Stop closed it; the
     same message's list then gained five builds the user picked, the next submit landed them
-    on the closed i1, and `carry_forward` and `judge_ledger`, which read `open_issues` only,
+    on the closed i1, and the carry and `judge_ledger`, which read `open_issues` only,
     never showed them again. A list that leaves an item the session wrote open now reopens
     its issue (`reopen_issue`). AND A STALE ROW CANNOT DO IT: on a closed issue an item already
     finished keeps its finished status when the list says otherwise, because that row is
@@ -2205,6 +2188,8 @@ def absorb_items(led, issue_id, items, title=""):
                "status": it["status"] if isinstance(it.get("status"), str) else "open"}
         if it["ask"] in finished and not item_done(row):
             row["status"] = finished[it["ask"]]
+        if plain_text(it.get("proof"), CARRY_ASK):
+            row["proof"] = plain_text(it["proof"], CARRY_ASK)
         if it.get("fallback") is True and it["ask"] in fallbacks:
             row["fallback"] = True
         link = it.get("issue")
@@ -2232,51 +2217,14 @@ def absorb_items(led, issue_id, items, title=""):
     # legitimate is lost.
     if not mine and session_items(own):
         return
-    own["items"] = mine
-
-
-def carry_forward(led, skip=None, limit=MAX_CARRIED):
-    """The still-open items of this session's EARLIER open issues, newest issue first, as the
-    rows this turn's checklist carries.
-
-    THE DEFECT THIS CLOSES, measured 2026-10-13 in a business-site project's session: an item
-    could only be updated during the turn that wrote it. `start_checklist` replaces the
-    per-turn checklist on every message and `absorb_items` copies the outgoing list onto ITS
-    OWN issue alone, so once a turn ended its open items were frozen — there was no path by
-    which the session could mark an earlier issue's item done, and the pile could only grow.
-    Six issues were reported open on every Stop with several of them plainly handled.
-
-    SO THE TURN IS GIVEN THEM AGAIN, tagged with the issue each one belongs to, in a field of
-    their own. They are not this message's asks and never become them: `checklist_items` reads
-    `items` and nothing here, so the widening agent still grades the turn against the message
-    it was given.
-
-    `skip` IS THIS MESSAGE'S OWN ISSUE, which has no items yet and would be carrying itself.
-    An id that is not one bare name is dropped rather than carried, because the write-back
-    takes it back as the name of the issue to touch.
-
-    AN ISSUE AN AGENT IS WORKING COMES FIRST (`working_label`), newest first among each kind,
-    so a run of new messages never pushes it past `MAX_CARRIED` and off the list the user
-    reads (user, 2026-11-21: "it's really no good if I can't see what's currently being
-    worked on, when I add more tasks to the list").
-    """
-    rows = []
-    for iss in sorted(reversed(open_issues(led)), key=lambda i: not working_label(i)):
-        iid = iss.get("id")
-        if not bare_name(iid) or iid == skip:
-            continue
-        for item in issue_items(iss):
-            if item_done(item):
-                continue
-            st = item.get("status")
-            rows.append({"issue": iid, "ask": item["ask"][:CARRY_ASK],
-                         "status": st.strip()[:40] if isinstance(st, str) and st.strip()
-                         else "open", **({"fallback": True} if item.get("fallback") is True
-                                         else {})})
-    # ITEMS THE SESSION WROTE FIRST, THE HOOK'S FALLBACKS AFTER, so a pile of unmarked messages
-    # never pushes written work past `limit`; each kind keeps the order above.
-    rows.sort(key=lambda r: r.get("fallback") is True)
-    return rows if limit is None else rows[:limit]
+    # A LIST THAT LEAVES A ROW OUT NEVER DELETES IT. The session rewrites its list whole, and a
+    # rewrite that holds only the rows it was shown (the Work list shows five) erased every
+    # other item of the issue here; a handoff's rows live on the ledger and never in the file
+    # (`wf-handoff-items load`). So every item the session wrote that the new list does not
+    # name stays, with its status: an unfinished one stays open. A reworded ask therefore
+    # leaves its old wording open, for the session to mark, which is the cheaper error.
+    named = {r["ask"] for r in mine}
+    own["items"] = mine + [i for i in session_items(own) if i["ask"] not in named]
 
 
 def untitled_issues(led, skip=None):
@@ -2323,24 +2271,21 @@ def carried_items(cl):
     `checklist_items`' rule for the other list, with the issue id validated as the one name
     it will be used as. A `carried` that is not a list carries nothing.
 
-    CAPPED ON THE WAY IN AS WELL AS ON THE WAY OUT. The hook writes at most `MAX_CARRIED`
-    rows, but the file is the SESSION's to rewrite and the read is a plain `json.load`, so a
-    list this reader trusts is a list whose length somebody else chose — and every row costs
-    a walk of the ledger's issues and their items, on every message and every Stop. Reading
-    the same number back that `carry_forward` wrote is the bound, and it drops nothing the
-    hook put there.
+    READ BACK UP TO `CARRIED_READ` ROWS. The hook writes `SHOW_ROWS` and the session may add
+    any row it closes, but the file is the SESSION's to rewrite and the read is a plain
+    `json.load`, so a list this reader trusts is a list whose length somebody else chose, and
+    every row costs a walk of the ledger's issues.
 
-    THIS SESSION'S ROWS ONLY. A row naming a `"session"` is an earlier session's
-    (`carry_elsewhere`), and its issue id is that session's: `i4` is a different issue in
-    every ledger, so a reader of this list that took it would mark this session's own `i4`.
-    Those rows are `elsewhere_items`' to read.
+    THIS SESSION'S ROWS ONLY. A row naming a `"session"` is an earlier session's, and its issue
+    id is that session's: `i4` is a different issue in every ledger, so a reader of this list
+    that took it would mark this session's own `i4`. Those rows are `elsewhere_items`' to read.
     """
     rows = cl.get("carried") if isinstance(cl, dict) else None
     if not isinstance(rows, list):
         return []
-    return [r for r in rows[:MAX_CARRIED + ELSEWHERE_MAX]
+    return [r for r in rows[:CARRIED_READ]
             if isinstance(r, dict) and "session" not in r and bare_name(r.get("issue"))
-            and isinstance(r.get("ask"), str) and r["ask"].strip()][:MAX_CARRIED]
+            and isinstance(r.get("ask"), str) and r["ask"].strip()]
 
 
 def elsewhere_items(cl):
@@ -2350,50 +2295,107 @@ def elsewhere_items(cl):
     rows = cl.get("carried") if isinstance(cl, dict) else None
     if not isinstance(rows, list):
         return []
-    return [r for r in rows[:MAX_CARRIED + ELSEWHERE_MAX]
+    return [r for r in rows[:CARRIED_READ]
             if isinstance(r, dict) and bare_name(r.get("session"))
             and bare_name(r.get("issue")) and isinstance(r.get("ask"), str)
-            and r["ask"].strip()][:ELSEWHERE_MAX]
+            and r["ask"].strip()]
 
 
-def absorb_carried(led, rows):
-    """Write each carried row's STATUS back onto the issue it names. How many landed.
+# THE ROWS THAT WAIT ON SOMEBODY ELSE, by the first word of their status: they go last in the
+# queue (`work_queue`), so five of them never hide the sixth row, which the session can work.
+# A handoff item of kind `decision` keeps that word as its status (`wf-handoff-items load`).
+WAITING_WORDS = ("blocked", "decision", "waiting", "standing")
+# HOW MANY ROWS LEFT THE QUEUE FOR GOOD SINCE THE LAST STOP, kept on this session's ledger: a
+# backlog row finished or put to the user (`moves`). The Stop reads it and clears it, and so
+# does the submit; `wf-widen.keep_going` continues the turn only while it moves.
+QUEUE_MOVED = "queue_moved"
+# HOW MANY TIMES THE STOP CONTINUED THIS MESSAGE'S TURN, kept beside it (`wf-widen.keep_going`).
+CONTINUE_KEY = "continued"
+
+
+def waiting(status):
+    """Whether a status says the row waits on the user or on something outside (`WAITING_WORDS`)."""
+    return status_word({"status": status}).startswith(WAITING_WORDS)
+
+
+def moves(iss, item, want, own):
+    """Whether marking `item` with `want` moves the queue (`QUEUE_MOVED`): an unfinished row that
+    was not waiting is finished or put to the user, and it is backlog. `own` None is an
+    earlier session's row, always backlog; otherwise `own` is this message's issue ids, and a
+    row moves the queue when the session wrote it outside them, or a handoff loaded it. Never
+    the hook's own row of this session's messages: marking "ok" answered is not progress."""
+    if item_done(item) or waiting(item.get("status")):
+        return False
+    if not (item_done({"status": want}) or waiting(want)):
+        return False
+    return own is None or (item.get("fallback") is not True
+                           and (iss.get("id") not in own or bool(iss.get("handoff"))))
+
+
+def absorb_carried(led, rows, own=(), tally=None):
+    """Write each carried row's STATUS, and its one-line `proof` when it has one, back onto the
+    issue it names. How many items changed. A mark that moves the queue (`moves`, `own` passed
+    through) is counted under `QUEUE_MOVED` on `tally`, this ledger by default.
 
     STATUS ONLY, AND ONLY ONTO AN ITEM ALREADY THERE. This write reaches an issue other than
-    the one this turn opened, as `absorb_items` does for an item the session tagged with
-    `"issue"`, so it could corrupt another issue's record — and the three things it must
-    never do are the three things it cannot do here. It never appends (the item is found, or the row is dropped), never
-    reorders (each item is edited in place), and never resurrects (a row naming an issue that
-    has closed is ignored, and `open_issues` is what decides that).
+    the one this turn opened, so it could corrupt another issue's record, and the three things
+    it must never do are the three things it cannot do here: it never appends (the item is
+    found, or the row is dropped), never reorders (each item is edited in place), and never
+    resurrects (a row naming an issue that has closed is ignored; `open_issues` decides that).
+    ANY ROW IS ACCEPTED, the ones the hook carried and any the session added to close a row it
+    was not shown: the item has to be found either way.
 
-    An item is found by the ask CUT TO `CARRY_ASK`, the same cut `carry_forward` made on the
-    way out, so the two ends agree on long asks. A row carrying no status, or one naming an
-    item nobody can find, changes nothing.
+    An item is found by the ask CUT TO `CARRY_ASK`, the same cut `work_queue` made on the way
+    out, so the two ends agree on long asks. A row carrying no status, or one naming an item
+    nobody can find, changes nothing.
 
-    AND A FINISHED ITEM IS NEVER REOPENED BY A ROW. `carry_forward` hands out open items only,
-    so a carried row saying "open" against a finished item is a row older than the mark that
-    finished it — another message's list closing it late (`late_marks`), or rows the hook put
-    back (`restore_carried`). Moves among unfinished statuses still land.
+    AND A FINISHED ITEM IS NEVER REOPENED BY A ROW. The queue hands out open items only, so a
+    carried row saying "open" against a finished item is a row older than the mark that
+    finished it (another message's list closing it late, `late_marks`). Moves among unfinished
+    statuses still land.
     """
     landed = 0
+    tally = led if tally is None else tally
     for row in rows:
         st = row.get("status")
         if not isinstance(st, str) or not st.strip():
             continue
-        for iss in open_issues(led):
-            if iss.get("id") != row["issue"]:
+        want, proof = st.strip()[:40], plain_text(row.get("proof"), CARRY_ASK)
+        iss = next((i for i in open_issues(led) if i.get("id") == row["issue"]), None)
+        for item in issue_items(iss) if iss else ():
+            if (item["ask"][:CARRY_ASK] != row["ask"][:CARRY_ASK]
+                    or (item_done(item) and not item_done({"status": want}))):
                 continue
-            want = st.strip()[:40]
-            for item in issue_items(iss):
-                # A ROW THE SESSION LEFT ALONE IS NOT A WRITE. The count is what decides
-                # whether the ledger is saved, so counting an unchanged status would save
-                # the file on every message that carries anything.
-                if (item["ask"][:CARRY_ASK] == row["ask"] and item.get("status") != want
-                        and (item_done({"status": want}) or not item_done(item))):
-                    mark_item(iss, item, want)
-                    landed += 1
-            break
+            # A ROW THE SESSION LEFT ALONE IS NOT A WRITE. The count decides whether the
+            # ledger is saved, so counting an unchanged status would save it on every message.
+            hit = False
+            if item.get("status") != want:
+                if moves(iss, item, want, own):
+                    n = tally.get(QUEUE_MOVED)
+                    tally[QUEUE_MOVED] = (n if type(n) is int else 0) + 1
+                mark_item(iss, item, want)
+                hit = True
+            if proof and item.get("proof") != proof:
+                item["proof"] = proof
+                hit = True
+            landed += hit
     return landed
+
+
+_KEYS = {}
+
+
+def _item_keys(iss):
+    """The `item_key` of every item on `iss`, worked out once per issue and item count in this
+    process (the same list object, the same length): the queue asks `working_label` about
+    every row, and a thousand-row issue with an agent on it would otherwise hash its items a
+    million times. The issue is held in the entry, so its `id` cannot be reused meanwhile."""
+    lst = iss.get("items")
+    n = len(lst) if isinstance(lst, list) else 0
+    hit = _KEYS.get(id(iss))
+    if hit is None or hit[0] is not iss or hit[1] is not lst or hit[2] != n:
+        hit = _KEYS[id(iss)] = (iss, lst, n, {item_key(x) for x in issue_items(iss)})
+    return hit[3]
 
 
 def working_label(iss, dead=False, item=None):
@@ -2418,9 +2420,11 @@ def working_label(iss, dead=False, item=None):
     `items: []` (`link_agent`, `relink_agent`), and it labels the issue's header only. Before
     that it held every row, so each row read `working` for one agent that held none of them.
     """
-    if dead or not isinstance(iss, dict):
+    # NO AGENT RUNNING, NO LABEL, before any item is hashed: the queue asks this of every row.
+    if dead or not isinstance(iss, dict) or not any(
+            a.get("state") == "running" for a in issue_agents(iss)):
         return ""
-    have = {item_key(x) for x in issue_items(iss)} if item is not None else set()
+    have = _item_keys(iss) if item is not None else set()
     want = item_key(item) if item is not None else None
     types = []
     for a in issue_agents(iss):
@@ -2462,94 +2466,284 @@ def shown_status(status, label):
 
 
 def earlier_sessions(payload):
-    """This project's OTHER sessions' open issues, `[(session, issue, dead)]`, an issue an
-    agent is working first and newest first after that.
+    """This project's OTHER sessions' ledgers, `[(session, ledger, dead)]`, in file-name order.
 
-    THE INDEX NAMES THEM AND THE FILE DECIDES. `index.json` (`refresh_index`) lists the
-    sessions holding open work, already pruned of what `prune_dead_rows` found finished:
-    MEASURED 2026-11-21 in a terminal-tool project, `c6040b20` i7 is open in its file on its fallback
-    alone and absent from the index, and it is not shown. An issue is taken only when its
-    session key is one filename component (`bare_name`), the index lists its id, and that
-    session's own file, read through `read_json_nofollow`, still holds it open and not
-    `stale`. At most `MAX_SESSION_RECORDS` sessions are read, the newest the index lists.
+    THE FILES DECIDE, NOT `index.json`. Every ledger file in the issues directory is read: one
+    whose key is one filename component (`bare_name`), a regular file this account owns,
+    parsed through `read_json_nofollow`. The index used to name them, and MEASURED 2026-12-27
+    in a game project 6 open user requests sat in ledger files the index no longer listed,
+    so they were on no Work list. NO SESSION COUNT CAP EITHER: the cap here dropped every
+    session past the newest 64, and with them their open requests.
 
     A SESSION THE REGISTRY SHOWS RUNNING IS SKIPPED. It is a parallel session, not an earlier
     one: its own hooks rewrite its file, so a mark landed there is a lost update. `dead` is
     True when the registry answered, so every session kept is one it shows gone. `None` from
     `live_sessions` (no registry, or one not to be believed) reads every other session as
     earlier, so a host without `/proc` still lists the user's open work.
+
+    A NAME IS CHECKED AS A REGULAR FILE OF THIS ACCOUNT BEFORE IT IS OPENED, `late_marks`' rule
+    for a reader that takes its names from a listing: `read_json_nofollow` cannot refuse a
+    FIFO, whose open blocks.
     """
     d = issues_dir(payload)
-    idx = read_json_nofollow(os.path.join(d, "index.json")) if d else None
-    sessions = idx.get("sessions") if isinstance(idx, dict) else None
-    if not isinstance(sessions, dict):
+    if not d:
         return []
     sid = session_component(payload)
-    others = [k for k in sessions if k != sid and bare_name(k)][-MAX_SESSION_RECORDS:]
-    live = live_sessions(sid) if others else None
+    uid = getattr(os, "getuid", lambda: None)()
+    keys = []
+    try:
+        with os.scandir(d) as entries:
+            for e in entries:
+                k = e.name[:-len(".json")]
+                if (e.name.endswith(".json") and e.name != "index.json" and k != sid
+                        and bare_name(k) and e.is_file(follow_symlinks=False)
+                        and (uid is None or e.stat(follow_symlinks=False).st_uid == uid)):
+                    keys.append(k)
+    except OSError:
+        return []
+    live = live_sessions(sid) if keys else None
     out = []
-    for key in others:
+    for key in sorted(keys):
         if live is not None and key in live:
             continue
-        row = sessions[key]
-        listed = row.get("open") if isinstance(row, dict) else None
-        listed = {r.get("id") for r in listed if isinstance(r, dict)
-                  and bare_name(r.get("id"))} if isinstance(listed, list) else set()
         led = read_json_nofollow(os.path.join(d, f"{key}.json"))
-        if not listed or not isinstance(led, dict) or not isinstance(led.get("issues"), list):
-            continue
-        out += [(key, iss, live is not None) for iss in open_issues(led)
-                if bare_name(iss.get("id")) and iss["id"] in listed and not stale(iss)]
-    out.sort(key=lambda r: str(r[1].get("opened_at") or ""), reverse=True)
-    out.sort(key=lambda r: not working_label(r[1], r[2]))
+        if isinstance(led, dict) and isinstance(led.get("issues"), list):
+            out.append((key, led, live is not None))
     return out
 
 
-def aged_out(iss, now=None):
-    """Whether an issue opened more than `AGE_OUT_DAYS` ago, or with no `opened_at` stamp."""
-    at = _iso_seconds(iss.get("opened_at"))
-    now = time.time() if now is None else now
-    return at is None or now - at > AGE_OUT_DAYS * 86400
+def reopens(iss, dead):
+    """Whether a CLOSED issue holds a user's request still open that `judge_issue` would not
+    close now, read with its agents over when its session is gone (`agents_over`).
+
+    MEASURED 2026-12-27: 10 issues closed by older releases still hold a user's unfinished
+    row, closed on returned agents or with an item the session left open. Only the session or
+    the user closes a request (user, 2026-12-27), so such an issue is reopened and its rows
+    rejoin the queue. A peer's issue is not, and neither is one the judge closes today, such as
+    a continuation whose written items are done beside its open fallback."""
+    return (not isinstance(iss.get("peer"), dict)
+            and any(not item_done(i) for i in issue_items(iss))
+            and judge_issue(agents_over(iss) if dead else iss)[0] != "closed")
 
 
-def _elsewhere_open(payload, marks=None, aged=None):
-    """Every unfinished item of `earlier_sessions`, in its order, as
-    `(session, issue, dead, ask, status)`. `marks` maps `(session, issue id, ask)` to the
-    status a checklist file already gave that row, which wins over the ledger's, so an item
-    this turn finished is neither carried again nor shown. A `STANDING` item stays with the
-    session it was given in and is skipped. So is an item of an issue `aged_out`, which is
-    appended to `aged` when one is given, so the session can be told how many left."""
-    now = time.time()
-    for key, iss, dead in earlier_sessions(payload):
-        old = aged_out(iss, now)
-        for item in issue_items(iss):
-            ask = item["ask"][:CARRY_ASK]
-            st = (marks or {}).get((key, iss["id"], ask)) or item.get("status")
-            st = st.strip()[:40] if isinstance(st, str) and st.strip() else "open"
-            if (not item_done(item) and not item_done({"status": st})
-                    and status_word(item) != STANDING):
-                if not old:
-                    yield key, iss, dead, ask, st
-                elif aged is not None:
-                    aged.append((key, iss["id"], ask))
+def reopen_in_file(path, dead):
+    """Reopen, in the ledger at `path` read again now, every closed issue `reopens` names, and
+    write it: never the copy the queue was built from, which another hook's mark may have
+    overtaken since."""
+    led = read_json_nofollow(path)
+    if not isinstance(led, dict) or not isinstance(led.get("issues"), list):
+        return
+    hit = [i for i in led["issues"] if isinstance(i, dict) and i.get("state") == "closed"
+           and bare_name(i.get("id")) and reopens(i, dead)]
+    for iss in hit:
+        reopen_issue(iss)
+    if hit:
+        write_json_atomic(path, led)
 
 
-def carry_elsewhere(payload, marks=None):
-    """The open items of earlier sessions as carried rows, each naming its `"session"`,
-    at most `ELSEWHERE_MAX`, how many more are open, and how many were left out as
-    `aged_out`: `(rows, more, aged)`.
+def row_class(key, iss, item, dead, mine):
+    """Where a queue row sorts (`work_queue`), lowest first: 0 an agent is working it or was cut
+    at its cap holding it, 1 this message's asks (`mine`), 2 this session's other asks, 3 the
+    backlog (a handoff's rows, an earlier session's), 4 a peer session's, 5 waiting on the
+    user or blocked (`waiting`)."""
+    if waiting(item.get("status")):
+        return 5
+    if working_label(iss, dead, item) or (
+            key is None and any(a.get("state") == "handoff" for a in issue_agents(iss))):
+        return 0
+    if key is None and iss["id"] in mine:
+        return 1
+    if isinstance(iss.get("peer"), dict):
+        return 4
+    return 3 if key is not None or iss.get("handoff") else 2
 
-    THE SESSION ID IS THE KEY THAT MAKES THE ROW ADDRESSABLE. Issue ids restart at `i1` in
-    every session — a terminal-tool project's each have an open `i4` — so a
-    row is `(session, issue, ask)`, and `absorb_elsewhere` takes the session back as the
-    name of the file to write."""
-    rows, more, aged = [], 0, []
-    for key, iss, _dead, ask, st in _elsewhere_open(payload, marks, aged):
-        if len(rows) >= ELSEWHERE_MAX:
-            more += 1
-        else:
-            rows.append({"session": key, "issue": iss["id"], "ask": ask, "status": st})
-    return rows, more, len(aged)
+
+def work_queue(at, led, mine=()):
+    """EVERY OPEN ROW, as one queue: this session's ledger `led` (its marks already landed) and
+    every earlier session's (`earlier_sessions`). Each row is `{"session", "issue", "ask",
+    "status", "iss", "item", "dead", "cls", "rank"}`, `session` None for this session's, sorted by
+    `rank`: `row_class`, then how often it was handed out and not moved (`PASSED_KEY`), then
+    oldest issue first, then item order. `mine` is this message's issue ids.
+
+    WHAT IS LEFT OUT is what was left out before: a finished item, an issue `stale` holds
+    empty, one `over_when_dead` finds over in a session the registry shows gone, a live
+    session's rows (`earlier_sessions`), and an earlier session's `STANDING` row, which lasts
+    as long as the session it was given in (user, 2026-12-03). NOTHING ELSE LEAVES: no age
+    limit, no session count, no cap. A user's request in a closed issue the judge would not
+    close now reopens that issue (`reopens`), in its own file.
+
+    OLDEST FIRST WITHIN A CLASS, so a row that joins later waits behind the ones before it and
+    none starves; the waiting rows go last, so they never hide the work."""
+    rows, passed = [], led.get(PASSED_KEY) if isinstance(led.get(PASSED_KEY), dict) else {}
+    for key, lg, dead in [(None, led, False)] + earlier_sessions(at):
+        reopened = False
+        for iss in lg.get("issues", []):
+            if not isinstance(iss, dict) or not bare_name(iss.get("id")):
+                continue
+            if iss.get("state") == "closed":
+                if not reopens(iss, dead):
+                    continue
+                reopen_issue(iss)
+                reopened = True
+            if stale(iss) or (dead and over_when_dead(iss)):
+                continue
+            for n, item in enumerate(issue_items(iss)):
+                if item_done(item) or (key and status_word(item) == STANDING):
+                    continue
+                st = item.get("status")
+                row = {"session": key, "issue": iss["id"], "ask": item["ask"][:CARRY_ASK],
+                       "status": st.strip()[:40] if isinstance(st, str) and st.strip()
+                       else "open", "iss": iss, "item": item, "dead": dead}
+                n_passed = passed.get(row_ref(row))
+                row["cls"] = row_class(key, iss, item, dead, mine)
+                row["rank"] = ranked(row["cls"], n_passed if type(n_passed) is int else 0,
+                                     (str(iss.get("opened_at") or ""), key or "",
+                                      issue_number(iss["id"]), n))
+                rows.append(row)
+        if reopened and key is None:
+            save_ledger(at, led)
+        elif reopened:
+            reopen_in_file(os.path.join(issues_dir(at), f"{key}.json"), dead)
+    rows.sort(key=lambda r: r["rank"])
+    return rows
+
+
+# A ROW HANDED OUT AND NOT MOVED GOES BEHIND THE OTHER ROWS OF ITS CLASS (`pass_over`), and after
+# `PASS_LIMIT` turns to the back: five rows the session neither finishes nor parks would
+# otherwise be handed out every round and every message, and no row behind them reached. Kept on this session's ledger as
+# `{"<session>/<issue>/<item_key>": times passed}`; no row ever leaves the queue for it.
+PASSED_KEY = "passed"
+
+
+# A ROW PASSED OVER THIS OFTEN GOES TO THE BACK OF THE WHOLE QUEUE, behind the rows waiting on
+# the user, so neither the work behind it nor those rows are held up by it. It stays workable,
+# and the rows passed over take turns there, the least passed first.
+PASS_LIMIT = 2
+
+
+def ranked(cls, passed, rest):
+    """A queue row's sort key: its class (6, the back, once passed `PASS_LIMIT` times), then
+    times passed over, then `rest`."""
+    return (6 if passed >= PASS_LIMIT else cls, passed) + tuple(rest)
+
+
+def row_ref(r):
+    """A queue row's key in `PASSED_KEY`: its session ("" for this one), issue and `item_key`."""
+    return "%s/%s/%s" % (r["session"] or "", r["issue"], item_key(r["item"]))
+
+
+# THE ROWS A ROUND STARTED WITH, kept on this session's ledger as `"<row_ref> <status>"`, a digest
+# and never the words, so the ledger holds each ask once: what the submit handed the turn,
+# or what the Stop that continued it handed the next round (`hand_out`). A row the session saw
+# for a whole round is the one `pass_over` judges, never one a refill added after its last write.
+HANDED_KEY = "handed"
+
+
+def hand_out(led, rows):
+    """Record `rows` as the rows this round starts with (`HANDED_KEY`). 1 when that changed."""
+    want = ["%s/%s/%s %s" % (r.get("session") or "", r["issue"], item_key(r), r["status"])
+            for r in rows]
+    if led.get(HANDED_KEY) == want or (not want and HANDED_KEY not in led):
+        return 0
+    if want:
+        led[HANDED_KEY] = want
+    else:
+        led.pop(HANDED_KEY, None)
+    return 1
+
+
+def pass_over(led, queue):
+    """At the Stop that ends a turn or a round: every row the round started with
+    (`HANDED_KEY`) that is still in `queue` with the status it was handed is passed once more,
+    and `queue` is sorted again. Entries for rows no longer open go."""
+    handed = led.get(HANDED_KEY) if isinstance(led.get(HANDED_KEY), list) else []
+    given = {h for h in handed if isinstance(h, str)}
+    old = led.get(PASSED_KEY) if isinstance(led.get(PASSED_KEY), dict) else {}
+    now = {}
+    for r in queue:
+        ref = row_ref(r)
+        n = old.get(ref) if type(old.get(ref)) is int else 0
+        n += f"{ref} {r['status']}" in given
+        if n:
+            now[ref] = n
+        r["rank"] = ranked(r["cls"], n, r["rank"][2:])
+    if now:
+        led[PASSED_KEY] = now
+    else:
+        led.pop(PASSED_KEY, None)
+    queue.sort(key=lambda r: r["rank"])
+
+
+def workable(queue, partition=False):
+    """The queue's rows the session can take now: not waiting on anybody. With `partition`, only
+    the ones `PARTITION_LINE` counts: none an agent holds, and none the hook's own row of this
+    session's messages, which is a message nobody itemized yet rather than work to fan out."""
+    return [r for r in queue if r["cls"] < 5 and not (partition and (
+        r["cls"] == 0 or (r["session"] is None and r["item"].get("fallback") is True)))]
+
+
+# THE ONE LINE THAT STANDS FOR EVERY ROW PAST THE FIRST `SHOW_ROWS` (user, 2026-12-27: "the 6th
+# line needs to say and x more items"), the true count of the rest.
+MORE_ROWS = "  and %d more item%s"
+
+
+def queue_lines(rows, under=None):
+    """THE ONE WORK LIST DISPLAY: the first `SHOW_ROWS` rows of `work_queue`, one line each, then
+    `MORE_ROWS`. No group headers: a row of this session starts with its issue id, an earlier
+    session's with `<session, first 8> <id>`, then its status (or who is working it,
+    `working_label`) and its words. `under` maps this session's issue ids to lines said under
+    that issue's first row shown (the resume or decide action); each one used is removed from
+    it, so the caller sees what found no row."""
+    lines = []
+    for r in rows[:SHOW_ROWS]:
+        lead = f"{r['session'][:8]} {r['issue']}" if r["session"] else r["issue"]
+        lines.append(f"  {lead}  "
+                     f"{shown_status(r['status'], working_label(r['iss'], r['dead'], r['item']))}"
+                     f"  {plain_text(r['ask'], CARRY_ASK)}")
+        if r["session"] is None and under:
+            lines += under.pop(r["issue"], [])
+    more = len(rows) - SHOW_ROWS
+    return lines + ([MORE_ROWS % (more, "" if more == 1 else "s")] if more > 0 else [])
+
+
+def carry_rows(queue, cl, own=None, short=False):
+    """The `carried` rows a list is handed: the queue's first `SHOW_ROWS` rows not already in its
+    `items`, so the rows the user is shown are the rows the session can mark. `own` is the
+    list's issue; its hook row is left out, since the session writes that message's asks into
+    `items`, except on a SHORT message (`SHORT_LINE`), whose own row comes first."""
+    have = {i["ask"][:CARRY_ASK] for i in checklist_items(cl)}
+    first, rest = [], []
+    for r in queue:
+        if r["session"] is None and r["issue"] == own:
+            if r["ask"] in have:
+                continue
+            if r["item"].get("fallback") is True:
+                if short and not first:
+                    first.append(r)
+                continue
+        rest.append(r)
+    return [dict({"session": r["session"]} if r["session"] else {},
+                 issue=r["issue"], ask=r["ask"], status=r["status"])
+            for r in (first + rest)[:SHOW_ROWS]]
+
+
+def refill(path, cl, queue, own=None, short=False):
+    """Hand the list at `path` its next rows (`carry_rows`), writing it only when they changed,
+    and return them.
+    Called after the marks it carried have landed, so a row it closed gives way to the next
+    one, mid-turn. Never over a write made since `cl` was read."""
+    rows = carry_rows(queue, cl, own, short)
+    if not isinstance(cl, dict) or cl.get("carried") == rows:
+        return rows
+    # NOT OVER A NEWER WRITE. The session may have written the list again since this hook read
+    # it (parallel tool calls), and replacing that write would lose its marks: the list on
+    # disk is read again and refilled only when it is still the copy this hook read. A skipped
+    # refill costs nothing: that write's own hook lands it and refills.
+    if read_json_nofollow(path) != cl:
+        return rows
+    cl["carried"] = rows
+    write_json_atomic(path, cl)
+    return rows
 
 
 def agents_over(iss, now=None):
@@ -2575,16 +2769,18 @@ def agents_over(iss, now=None):
                              for a in issue_agents(iss)])
 
 
-def absorb_elsewhere(payload, rows):
+def absorb_elsewhere(payload, rows, tally=None):
     """Write each EARLIER SESSION's carried row's status back onto that session's own
     ledger, close the issues it finished, and take them off `index.json`. How many landed.
+    Every such mark that finishes or parks a row counts under `QUEUE_MOVED` on `tally`, this
+    session's ledger, when one is given (`moves`).
 
     `absorb_carried`'S CONTRACT, ON THE FILE THE ROW'S `"session"` NAMES: status only, onto an
     item already there, on an issue still open — never an append, a reorder or a reopen. A
-    row counts only when `earlier_sessions` shows its `(session, issue)` NOW, which is what
-    bounds the write: the key is one filename component the index lists, never this session
-    and never one the registry shows running, so a row the session edited cannot aim this
-    write at any other file or at a live session's.
+    row counts only when `earlier_sessions` reads its session NOW, which is what bounds the
+    write: the key is one filename component of a ledger file in this project's issues
+    directory, never this session and never one the registry shows running, so a row the
+    session edited cannot aim this write at any other file or at a live session's.
 
     CLOSED HERE, because nothing else will judge that ledger: its own `Stop` does not run
     again. A session the registry shows gone is judged with its `running` agents over
@@ -2596,29 +2792,29 @@ def absorb_elsewhere(payload, rows):
     So a closed id leaves the row, a touched id's `items_open` is recounted, and an emptied
     row takes its session off the index.
     """
-    shown = {(key, iss["id"]): dead for key, iss, dead in earlier_sessions(payload)} \
-        if rows else {}
-    rows = [r for r in rows if (r["session"], r["issue"]) in shown]
+    if not rows:
+        return 0
+    shown = {key: (led, dead) for key, led, dead in earlier_sessions(payload)}
     d = issues_dir(payload)
     landed = 0
-    for key in sorted({r["session"] for r in rows}):
-        p = os.path.join(d, f"{key}.json")
-        led = read_json_nofollow(p)
+    for key in sorted({r["session"] for r in rows} & set(shown)):
+        # READ AGAIN RIGHT BEFORE THE WRITE, so a copy read for the whole listing is never what
+        # is written back over a mark another hook landed in the meantime.
+        led, dead = read_json_nofollow(os.path.join(d, f"{key}.json")), shown[key][1]
         if not isinstance(led, dict) or not isinstance(led.get("issues"), list):
             continue
         its = [r for r in rows if r["session"] == key]
-        n = absorb_carried(led, its)
+        n = absorb_carried(led, its, None, {} if tally is None else tally)
         if not n:
             continue
         touched, closed = {r["issue"] for r in its}, set()
         for iss in open_issues(led):
             iid = iss.get("id")
             if (bare_name(iid) and iid in touched
-                    and judge_issue(agents_over(iss) if shown[(key, iid)] else iss)[0]
-                    == "closed"):
+                    and judge_issue(agents_over(iss) if dead else iss)[0] == "closed"):
                 close_finished(iss)
                 closed.add(iid)
-        if write_json_atomic(p, led):
+        if write_json_atomic(os.path.join(d, f"{key}.json"), led):
             landed += n
             edit_index_row(d, key, led, touched, closed)
     return landed
@@ -2676,8 +2872,7 @@ def late_marks(payload, led):
     issue `absorb_items` put it on, the message's own, which the file's key names, whatever
     issue it `"continues"`. Carried rows name their issue themselves.
 
-    IT ALSO RUNS BEFORE ANY CARRIED ROW IS BUILT (`start_checklist`, `restore_carried`,
-    `open_elsewhere`), because a row built from a ledger that has not read a list's newer
+    IT ALSO RUNS BEFORE ANY CARRIED ROW IS BUILT (`start_checklist`, `land_list`), because a row built from a ledger that has not read a list's newer
     mark hands a finished item back as open. MEASURED 2026-11-10 in this repository's
     session `f9318dba`, 17:33: i2's ask was marked `answered` in i2's list while i3 was
     queued, and i3's display restored it as an open carried row.
@@ -2685,7 +2880,7 @@ def late_marks(payload, led):
     THE SESSION'S FILES ONLY. The name must be exactly `checklist_path`'s for a keyed record
     of this session (`wf-asks.<state component>.i<N>.json`, or the bare one), in the
     directory `checklist_path` uses, and every read is `read_json_nofollow`: no link, and a
-    regular file this account owns. `open_elsewhere` reads queued lists by the same rules.
+    regular file this account owns.
 
     AND A NAME IS CHECKED AS A REGULAR FILE OF THIS ACCOUNT BEFORE IT IS OPENED, because this
     is the one reader here that takes its names from a listing. `read_json_nofollow` cannot
@@ -2807,7 +3002,7 @@ def note_intentions(led, issue_id, texts):
     close and that filled with fragments; the user retired it on 2026-10-14 ("Retire it,
     fold in"). The issue they belong to is where they are worth reading.
 
-    A FIELD OF ITS OWN, AND NOTHING THAT JUDGES READS IT. `judge_issue`, `carry_forward`,
+    A FIELD OF ITS OWN, AND NOTHING THAT JUDGES READS IT. `judge_issue`, `work_queue`,
     `unmet_asks` and both absorbs read `items`, never `noted`, so a noted intention can
     never become a KICKBACK, a HANDOFF, a carried row or a reason an issue stays open. The
     ledger never infers an undone item, and a regex reading the reply is inference. The
@@ -3122,8 +3317,10 @@ def call_prompt(lines, tool_use_id):
 
 def held_items(iss, numbers):
     """The `item_key`s of the items numbered `numbers` (from 1, in the list's order) on `iss`.
-    A number past the end names nothing; none left means the agent holds the whole issue."""
-    items = issue_items(iss)
+    A number past the end names nothing; none left means the agent holds the whole issue.
+    The items the session wrote are counted when there are any: the hook's own row of the
+    message is not on the list it numbered, and a handoff's rows sit on the ledger behind it."""
+    items = session_items(iss) or issue_items(iss)
     out = []
     for n in numbers:
         if 1 <= n <= len(items) and item_key(items[n - 1]) not in out:
@@ -3638,8 +3835,8 @@ PICK_UP_REQUEST = re.compile(
 
 def pick_up_issue(iss):
     """Whether an issue is a handoff pick-up: its message is one (`PICK_UP_REQUEST`), or
-    `wf-handoff-items load` put a handoff's items on it (`"handoff"`). The Stop board lists
-    such an issue's unfinished items one per line (`wf-widen.pick_up_lines`)."""
+    `wf-handoff-items load` put a handoff's items on it (`"handoff"`). Its first Stop continues
+    the turn with the Work list's next rows (`wf-widen.keep_going`)."""
     if not isinstance(iss, dict):
         return False
     return bool(iss.get("handoff")) or bool(PICK_UP_REQUEST.match(str(iss.get("prompt") or "")))
@@ -3678,22 +3875,19 @@ def full_checklist(prompt):
 # `"titles"` as outside the file's schema and never wrote it.
 CHECKLIST_HEAD = ("Asks checklist for this message: %s. It holds "
                   "{\"prompt\", \"items\", \"carried\"%s}")
-# THE CARRIED LIST IS ONE SENTENCE HOWEVER LONG IT IS: the rows live in the file, so the
-# prompt pays for the pointer and not for the items.
-CARRIED_LINE = ("\"carried\" holds %d still-open item(s) from this session's earlier "
-                "issues, each naming its own issue id. Mark one \"done\", \"answered\" or "
-                "\"dropped\" when this turn finishes or withdraws it and leave the rest as "
-                "they are; only a carried row's status is read back, onto the issue it "
-                "names, and that issue closes once its items are all finished.")
-# AN EARLIER SESSION'S ROWS ARE THE SAME CHORE, said in one more sentence, since their ids
-# are only unique beside the session that holds them (`carry_elsewhere`).
-ELSEWHERE_LINE = ("\"carried\" also holds %d open item(s) from this project's earlier "
-                  "sessions, each naming its \"session\" beside its issue id; mark one the "
-                  "same way, and the mark closes it in that session's own ledger.")
-# WHAT LEFT THE CARRY BY AGE (`AGE_OUT_DAYS`), said once per count in a session: the tag keeps
-# the count last said (`open_turn`), so a new count is said again and an unchanged one is not.
-AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged out of the "
-             "carry (still in .claude/workforce/issues/).")
+# THE CARRIED LIST IS ONE SENTENCE HOWEVER LONG THE QUEUE IS: the rows live in the file, so the
+# prompt pays for the pointer and not for the items. The last sentence is how a row the session
+# was not shown is closed (`absorb_carried`, `absorb_elsewhere` accept any row they can find).
+CARRIED_LINE = ("\"carried\" holds the next %d row(s) of the Work list's queue of %d open: "
+                "this session's earlier issues' items and this project's earlier sessions', "
+                "each naming its issue id, and its \"session\" when another session holds it. "
+                "Mark one \"done\", \"answered\" or \"dropped\" when this turn finishes or "
+                "withdraws it, with a one-line \"proof\" when there is one (a commit, a file, a "
+                "run), and leave the rest as they are: the mark lands on that row's own issue, "
+                "which closes once its items are all finished, and the next row of the queue "
+                "takes its place in the file. Any row in .claude/workforce/issues/*.json closes "
+                "the same way by adding {\"session\", \"issue\", \"ask\", \"status\"} to "
+                "\"carried\", \"session\" left out for this session's rows.")
 # SEVERAL OPEN ITEMS ARE PARTITIONED, NOT QUEUED. MEASURED 2026-11-02 in a GPU-gateway project
 # `89bbc493`: the user sent about twelve asks while a turn ran (installers, README and images,
 # Docker packaging, setup and update commands), they touched disjoint files, and the session
@@ -3703,8 +3897,9 @@ AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged
 # has no org chart, so `DISPATCH_LINE` was never said, and nothing said anything about the
 # BACKLOG: `CARRIED_LINE` asks only that statuses be updated.
 #
-# THE COUNT IS THE CARRIED ROWS, because they are the open items this hook knows at submit
-# time; this message's own asks are not written yet, so the display says it once they are
+# THE COUNT IS THE QUEUE'S WORKABLE ROWS (`workable`), and THE LINE SPEAKS OF THE ROWS SHOWN:
+# a session with seven hundred rows open is not told to launch agents for all of them at once.
+# This message's own asks are not written yet at submit, so the display says it once they are
 # (`PARTITION_SAID`), unless this submit already did (the record's `partition`). Said with or
 # without an org, on both checklist variants (`earlier_lines`), so the hand-back turn that
 # frees the session hears it too. Who each subagent is stays the dispatch line's to say:
@@ -3715,15 +3910,15 @@ AGED_LINE = ("%d open item(s) from earlier sessions older than %d days were aged
 # So it says the agents still overlap and the heavy jobs queue on their own (`wf-heavy`), and
 # asks nothing of the agents.
 PARTITION_MIN = 3
-PARTITION_LINE = ("With this many items open they are partitioned rather than worked one "
-                  "after another: grouped by the files or areas they touch, the groups that "
-                  "share no file go to parallel background subagents now, each told which "
-                  "files it owns and to stay out of the rest, or each in its own worktree when "
-                  "they edit the same checkout; only groups that overlap wait, one small item "
-                  "can be done inline, and an item an agent already holds stays with it. "
-                  "Agents overlap freely: heavy shell jobs (full test suites, builds, browser "
-                  "or 3D runs) take turns through one queue for the whole computer by "
-                  "themselves.")
+PARTITION_LINE = ("With several rows of the Work list workable, the rows shown are partitioned "
+                  "rather than worked one after another: grouped by the files or areas they "
+                  "touch, the groups that share no file go to parallel background subagents "
+                  "now, each told which files it owns and to stay out of the rest, or each in "
+                  "its own worktree when they edit the same checkout; only groups that overlap "
+                  "wait, one small row can be done inline, a row an agent already holds stays "
+                  "with it, and the rows that move up are taken the same way. Agents overlap "
+                  "freely: heavy shell jobs (full test suites, builds, browser or 3D runs) take "
+                  "turns through one queue for the whole computer by themselves.")
 # THE LAST TURN IGNORED THE PARTITION LINE, said back to the model at the next submit, ahead
 # of the line itself. `wf-widen.worked_inline` decides it at Stop and leaves the mark under
 # `INLINE_KEY` on the ledger; the Stop after this one rewrites or clears it. MEASURED
@@ -3804,12 +3999,6 @@ def checklist_path(payload, record=None):
 # THE NAME EVERY ASKS CHECKLIST STARTS WITH. `wf-turn-budget` tests a tool call for it before
 # loading this file (`checklist_shown` there), so it is the one literal that hook restates.
 CHECKLIST_PREFIX = "wf-asks."
-# THE MOST ITEMS ONE DISPLAY LISTS. A turn's real list is a handful; the file is the
-# session's to write, so its length is not this hook's to trust. Forty, for `MAX_CARRIED`'s
-# reason; past it the display says how many more are open (`MORE_OPEN`), never nothing.
-DISPLAY_MAX = 40
-# THE LINE THAT STANDS FOR OPEN ROWS A CAP LEFT OUT, so a cut list never reads as complete.
-MORE_OPEN = "  +%d more open"
 # WHERE THE LAST DISPLAY OF EACH LIST IS REMEMBERED, beside the tag in the same directory.
 SHOWN_NAME = "wf-asks-shown.%s.json"
 CHECKLIST_NAMED = re.compile(r"(/[^\s'\"`<>|;&()]*/)?(wf-asks\.[A-Za-z0-9_.-]{1,140}?\.json)\b")
@@ -3874,32 +4063,41 @@ def checklist_display(payload):
     return ""
 
 
-def sync_list(at, iid, cl):
-    """Land the list's items and titles on the ledger NOW, when they differ from it, and
-    return the ledger. Only onto issue `iid`, open or closed.
+def land_list(at, rec, cl, records, mine):
+    """Land what the list `cl` of record `rec` says on the ledgers NOW, and return this
+    session's ledger: its carried marks (this session's rows and earlier sessions',
+    `absorb_carried`, `absorb_elsewhere`, counted under `QUEUE_MOVED` against `mine`), its
+    items and title on its own issue, its titles map, and each list a queued message's record
+    names (`records`, not yet ended) on that message's issue. Saved when anything changed.
 
     WHAT THE SESSION WROTE MID-TURN WAS ON DISK ONLY IN THE SCRATCHPAD UNTIL THE STOP.
     MEASURED 2026-11-23 in a business-site project: i15's title, its split items and an item
     found along the way reached the ledger at the Stop, and until then the ledger and
-    `index.json` held the hook's unsplit fallback, which is what another session reads under
-    OPEN FROM EARLIER SESSIONS. This display already reads the list to show it, so it lands
-    it here, through the same absorbs the Stop runs (`absorb_items`, `absorb_titles`), and
-    the ledger says what the user was just shown. Nothing is judged or closed here: that
-    stays the Stop's, so the issue an agent spawned next is linked to does not move.
-    Written only when something changed, since a spawn's `SubagentStart` writes this file
-    too.
+    `index.json` held the hook's unsplit fallback, which is what another session reads. So
+    the list lands here, through the same absorbs the Stop runs, and the ledger says what the
+    user was just shown. Nothing is judged or closed here: that stays the Stop's, so the issue
+    an agent spawned next is linked to does not move.
+
+    THE MARKS LAND HERE TOO, which is what lets the queue's next rows rise within the turn
+    (`refill`): a row marked done leaves the queue at once instead of at the Stop.
 
     A CLOSED ISSUE IS NOT SKIPPED. An issue its Stop closed whose list then gains an open
-    item is reopened here, at once (`absorb_items`), rather than at the next submit; a list
-    that leaves every item finished changes nothing on it. MEASURED 2026-12-21 in this
-    repository's session `2ecfe6cb`: five builds added to closed i1's list were never shown."""
+    item is reopened here, at once (`absorb_items`). MEASURED 2026-12-21 in this repository's
+    session `2ecfe6cb`: five builds added to closed i1's list were never shown."""
     led = load_ledger(at)
-    if not iid or not isinstance(cl, dict) or not any(
-            isinstance(i, dict) and i.get("id") == iid for i in led.get("issues", [])):
-        return led
     before = json.dumps(led, sort_keys=True)
-    absorb_items(led, iid, checklist_items(cl), checklist_title(cl))
-    absorb_titles(led, checklist_titles(cl))
+    if isinstance(cl, dict):
+        absorb_carried(led, carried_items(cl), mine)
+        absorb_elsewhere(at, elsewhere_items(cl), led)
+        absorb_titles(led, checklist_titles(cl))
+    # AFTER THIS LIST'S OWN MARKS, which `late_marks` would otherwise land first and uncounted.
+    late_marks(at, led)
+    for r in records:
+        if not isinstance(r, dict) or not bare_name(r.get("issue")) or (
+                r is not rec and r.get("ended")):
+            continue
+        lst = cl if r is rec else read_json_nofollow(checklist_path(at, r))
+        absorb_items(led, r["issue"], checklist_items(lst), checklist_title(lst))
     if json.dumps(led, sort_keys=True) != before:
         try:
             save_ledger(at, led)
@@ -3909,8 +4107,11 @@ def sync_list(at, iid, cl):
 
 
 def _show_checklist(payload, d, name, sid):
-    """`checklist_display` for one named file in directory `d`, or "": `SHOW_LIST` and the
-    list, led by `PARTITION_LINE` when the list is the one that first reaches the count."""
+    """`checklist_display` for one named file in directory `d`, or "". The list's marks land on
+    their ledgers (`land_list`) and its `carried` is refilled from the queue (`refill`) on
+    every write; the Work list (`queue_lines`) is shown when this message's own rows or title
+    changed since the last display, led by `PARTITION_LINE` once per list. A carried mark alone
+    does not show it again: the Stop prints the rows that rose."""
     at = dict(payload, scratchpad_dir=d)
     tag = read_json_nofollow(tag_path(at))
     if not isinstance(tag, dict):
@@ -3921,42 +4122,29 @@ def _show_checklist(payload, d, name, sid):
                 and os.path.basename(checklist_path(at, r)) == name), None)
     if rec is None:
         return ""
-    cl = read_json_nofollow(os.path.join(d, name))
-    restored = restore_carried(at, os.path.join(d, name), rec, cl)
+    path = os.path.join(d, name)
+    cl = read_json_nofollow(path)
     iid = rec.get("issue") if bare_name(rec.get("issue")) else ""
-    led = sync_list(at, iid, cl)
-    every = checklist_items(cl)
-    items = every[:DISPLAY_MAX]
-    if not items:
-        return RESTORED % restored if restored else ""
+    mine = {r["issue"] for r in records if isinstance(r, dict) and bare_name(r.get("issue"))
+            and (r is rec or not r.get("ended"))}
+    led = land_list(at, rec, cl, records, mine)
+    queue = work_queue(at, led, mine)
+    if isinstance(cl, dict):
+        refill(path, cl, queue, iid or None, bool(rec.get("short")))
+    own = next((i for i in led.get("issues", []) if isinstance(i, dict) and iid
+                and i.get("id") == iid), None)
+    if not checklist_items(cl) and not session_items(own or {}):
+        return ""
     title = checklist_title(cl)
-    mine = next((i for i in open_issues(led) if iid and i.get("id") == iid), None)
-    lines = ["WORK LIST  " + "  ".join(x for x in (iid, title, see_label(mine)) if x)]
-    # THIS MESSAGE'S OWN ROWS SAY WHO IS ON THEM TOO, from its issue on the ledger, each row
-    # only the agents that hold it (`working_label`).
-    for it in items:
-        lines.append(f"  {shown_status(it.get('status'), working_label(mine, item=it))}  "
-                     f"{plain_text(it['ask'], CARRY_ASK)}")
-    cut = sum(not item_done(it) for it in every[DISPLAY_MAX:])
-    if cut:
-        lines.append(MORE_OPEN % cut)
-    more = []
-    others = open_elsewhere(at, d, rec, cl, records, more)
-    if others:
-        lines.append(ALSO_OPEN)
-    for oid, otitle, rows in others:
-        lines.append("  " + "  ".join(x for x in (oid, otitle) if x))
-        lines += [f"    {st}  {ask}" for st, ask in rows]
-    if others and more and more[0]:
-        lines.append(MORE_OPEN % more[0])
-    lines += earlier_sessions_lines(at, cl)
-    text = "\n".join(lines)
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    lines = ["WORK LIST  " + "  ".join(x for x in (iid, title, see_label(own)) if x)]
+    text = "\n".join(lines + queue_lines(queue))
+    digest = hashlib.sha256(json.dumps(
+        [title, [[i["ask"], i.get("status")] for i in issue_items(own or {})]]
+    ).encode("utf-8")).hexdigest()
     memo_path = os.path.join(d, SHOWN_NAME % sid)
     memo = read_json_nofollow(memo_path) or {}
-    said_restore = RESTORED % restored if restored else ""
     if memo.get(name) == digest:
-        return said_restore
+        return ""
     # ONE ENTRY PER LIST THE TAG STILL CARRIES, so the memo never outgrows the records.
     names = {os.path.basename(checklist_path(at, r)) for r in records if isinstance(r, dict)}
     said = memo.get(PARTITION_SAID)
@@ -3964,181 +4152,22 @@ def _show_checklist(payload, d, name, sid):
             if isinstance(said, list) else [])
     memo = {k: v for k, v in memo.items() if k in names and isinstance(v, str)}
     memo[name] = digest
-    # `PARTITION_LINE` ONCE PER LIST, AND NOT AT ALL WHEN THE SUBMIT ALREADY SAID IT. The open
-    # count is this list's items plus every other open item shown under it, so the one
-    # message that carries many asks of its own is covered too (`PARTITION_SAID`).
+    # `PARTITION_LINE` ONCE PER LIST, AND NOT AT ALL WHEN THE SUBMIT ALREADY SAID IT. The count
+    # is the queue's workable rows, this list's own asks among them (`PARTITION_SAID`).
     lead = ""
     if (not rec.get("partition") and name not in said
-            and sum(not item_done(r) for r in items) + sum(len(r) for _, _, r in others)
-            - (more[1] if len(more) > 1 else 0) >= PARTITION_MIN):
+            and len(workable(queue, partition=True)) >= PARTITION_MIN):
         said.append(name)
         lead = PARTITION_LINE + " "
     if said:
         memo[PARTITION_SAID] = said
     write_json_atomic(memo_path, memo)
-    return (said_restore + "\n" if said_restore else "") + lead + SHOW_LIST + text
-
-
-# WHAT THE SESSION IS TOLD WHEN ITS WRITE DROPPED CARRIED ROWS AND THE HOOK PUT THEM BACK.
-RESTORED = ("This list's \"carried\" rows were missing, and %d are back in the file: an "
-            "earlier issue's item is finished by marking its carried row, never by removing it.")
-
-
-def restore_carried(at, path, rec, cl):
-    """Put back every carried row the session's write dropped from the list at `path`. How
-    many went back.
-
-    THE DEFECT THIS CLOSES, MEASURED 2026-11-07 in a terminal-tool project: on every message the
-    session rewrote its list whole with `"carried": []`, so the rows the hook had put there
-    were gone and nothing could close i26's, i31's, i33's or i35's open items. An emptied list
-    never closed anything (`absorb_carried` writes only rows that exist); it only lost the
-    one place a later turn can finish them. So the rows come back while the turn can use them.
-
-    THE ROWS ARE `carry_forward`'s, built from the ledger NOW, and only an issue OLDER than the
-    list's own message: a newer message's items are on its own list, not this one. A row the
-    session kept, with whatever status it gave it, stays as written; only a missing row is
-    added, so nothing here changes a mark. Written through `write_json_atomic` onto the name
-    `_show_checklist` already confirmed is this session's.
-    """
-    if not isinstance(cl, dict):
-        return 0
-    own = rec.get("issue") if bare_name(rec.get("issue")) else None
-    led = load_ledger(at)
-    late_marks(at, led)
-    kept = carried_items(cl)
-    have = {(r["issue"], r["ask"][:CARRY_ASK]) for r in kept}
-    back = [r for r in carry_forward(led, skip=own)
-            if (r["issue"], r["ask"][:CARRY_ASK]) not in have
-            and (own is None or issue_number(r["issue"]) < issue_number(own))]
-    back = back[:max(0, MAX_CARRIED - len(kept))]
-    # AN EARLIER SESSION'S ROWS COME BACK THE SAME WAY, keyed by their session too, and the
-    # ones the session kept are kept: rewriting `carried` from this session's rows alone
-    # would drop them (`carry_elsewhere`).
-    far = elsewhere_items(cl)
-    seen = {(r["session"], r["issue"], r["ask"][:CARRY_ASK]) for r in far}
-    far_back = [r for r in carry_elsewhere(at)[0]
-                if (r["session"], r["issue"], r["ask"]) not in seen]
-    far_back = far_back[:max(0, ELSEWHERE_MAX - len(far))]
-    if not back and not far_back:
-        return 0
-    cl["carried"] = kept + back + far + far_back
-    n = len(back) + len(far_back)
-    return n if write_json_atomic(path, cl) else 0
+    return lead + SHOW_LIST + text
 
 
 def issue_number(iid):
     """The number in an issue id (`i31` is 31), or -1 for an id `add_issue` never makes."""
     return int(iid[1:]) if isinstance(iid, str) and CHECKLIST_KEY.fullmatch(iid) else -1
-
-
-# THE REST OF THE SESSION'S OPEN WORK, SHOWN UNDER THE LIST JUST WRITTEN. MEASURED 2026-11-07
-# in a terminal-tool project: i31, i32 and i33 were sent while i31's turn ran, all three were
-# open, and each display listed its own message alone. The user: "I'm also not seeing a list
-# of work items to denote that you are tracking each of these asks separately."
-ALSO_OPEN = "STILL OPEN FROM EARLIER MESSAGES"
-
-
-def open_elsewhere(at, d, rec, cl, records, more=None):
-    """The session's open items outside the list `rec` names, grouped by issue in issue
-    order: `[(id, title, [(status, ask)])]`, at most `DISPLAY_MAX` items in all. How many
-    more were open past that cap, then how many rows shown hold only a fallback, are appended
-    to `more` when one is given.
-
-    THE LEDGER IS THE SOURCE, NOT THE FILE'S `carried` ROWS. The session rewrites the file,
-    and in `ca202cd9` it wrote `"carried": []` into every list, so the rows the hook had put
-    there were gone before anything showed them. The file's carried statuses still win over
-    the ledger's, because they are this turn's marks and land at its Stop; with no ledger,
-    the file's rows are all there is. A queued message's own list, still on disk under a
-    record the tag carries, stands in for its issue, whose ledger item is only the hook's
-    fallback until that turn's Stop absorbs the list."""
-    own = rec.get("issue")
-    led = load_ledger(at)
-    late_marks(at, led)
-    titles = {i.get("id"): plain_text(i.get("title"), TITLE_MAX) for i in open_issues(led)}
-    marks = {(r["issue"], r["ask"][:CARRY_ASK]): r.get("status") for r in carried_items(cl)}
-    live = {}
-    for r in records:
-        rid = r.get("issue") if isinstance(r, dict) and r is not rec else None
-        if not bare_name(rid) or rid == own:
-            continue
-        other = read_json_nofollow(os.path.join(d, os.path.basename(checklist_path(at, r))))
-        its = checklist_items(other)
-        if its:
-            live[rid] = its
-            titles[rid] = titles.get(rid) or checklist_title(other)
-    src = [r for r in (carry_forward(led, skip=own, limit=None) if open_issues(led)
-                       else carried_items(cl)) if r["issue"] not in live]
-    fallbacks = {(r["issue"], r["ask"][:CARRY_ASK]) for r in src if r.get("fallback") is True}
-    rows = [(r["issue"], marks.get((r["issue"], r["ask"][:CARRY_ASK])) or r.get("status"),
-             r["ask"]) for r in src]
-    rows += [(rid, it.get("status"), it["ask"]) for rid, its in live.items() for it in its]
-    # AN ISSUE AN AGENT IS WORKING IS LISTED FIRST AND COUNTED FIRST, so the cap below never
-    # drops it for newer asks, and its open rows say who is on it (`working_label`).
-    # Each row names only the agents that hold it (`working_label`'s `item`).
-    byid = {i["id"]: i for i in open_issues(led) if bare_name(i.get("id"))}
-    working = {k: working_label(i) for k, i in byid.items()}
-    rows.sort(key=lambda r: not working.get(r[0]))
-    groups, seen, n, over, shown_fb = {}, set(), 0, 0, 0
-    for gid, st, ask in rows:
-        st = plain_text(st, 40) or "open"
-        key = (gid, ask[:CARRY_ASK])
-        if item_done({"status": st}) or key in seen:
-            continue
-        seen.add(key)
-        if n >= DISPLAY_MAX:
-            over += 1
-            continue
-        n += 1
-        shown_fb += key in fallbacks
-        label = working_label(byid.get(gid), item={"ask": ask})
-        groups.setdefault(gid, []).append((shown_status(st, label), plain_text(ask, CARRY_ASK)))
-    if more is not None:
-        more += [over, shown_fb]
-    order = sorted(groups, key=lambda g: (not working.get(g), len(g), g))
-    return [(g, "  ".join(x for x in (titles.get(g), see_label(byid.get(g))) if x), groups[g])
-            for g in order]
-
-
-# THIS PROJECT'S EARLIER SESSIONS' OPEN WORK, SHOWN AFTER THIS SESSION'S (`ELSEWHERE_MAX`).
-ALSO_EARLIER = "OPEN FROM EARLIER SESSIONS"
-MORE_EARLIER = "  +%d more open item(s) from earlier sessions, not listed"
-
-
-def earlier_sessions_lines(at, cl):
-    """The `ALSO_EARLIER` block under a work list, or [] when no earlier session holds open
-    work: each issue as `<session, first 8> <id>  <title>` with its open items under it, an
-    issue an agent is working first (`earlier_sessions`), at most `ELSEWHERE_MAX` items and
-    a count of the rest.
-
-    THE SAME ROWS `carry_elsewhere` HANDS THE SESSION, in the same order, so what the user
-    sees is what the session can mark. The list's own carried statuses win over the
-    ledgers', as they do in `open_elsewhere`: they are this turn's marks, landed at its Stop."""
-    marks = {(r["session"], r["issue"], r["ask"][:CARRY_ASK]): r.get("status")
-             for r in elsewhere_items(cl)}
-    groups, n, more = {}, 0, 0
-    for key, iss, dead, ask, st in _elsewhere_open(at, marks):
-        if n >= ELSEWHERE_MAX:
-            more += 1
-            continue
-        n += 1
-        g = groups.setdefault((key, iss["id"]), (plain_text(iss.get("title"), TITLE_MAX), []))
-        g[1].append((shown_status(st, working_label(iss, dead, {"ask": ask})),
-                     plain_text(ask, CARRY_ASK)))
-    if not groups:
-        return []
-    # AN ISSUE OF THIS SESSION THAT ASKS THE SAME THING SAYS SO ON BOTH SIDES (`see_label`).
-    back = {}
-    for i in open_issues(load_ledger(at)):
-        ref = see_ref(i)
-        if ref and bare_name(i.get("id")):
-            back.setdefault(ref, i["id"])
-    sid = session_component(at)
-    lines = [ALSO_EARLIER]
-    for (key, iid), (title, rows) in groups.items():
-        see = f"see {sid[:8]} {back[(key, iid)]}" if (key, iid) in back else ""
-        lines.append("  " + "  ".join(x for x in (f"{key[:8]} {iid}", title, see) if x))
-        lines += [f"    {st}  {ask}" for st, ask in rows]
-    return lines + ([MORE_EARLIER % more] if more else [])
 
 
 def previous_checklist(payload, tag=None):
@@ -4227,18 +4256,20 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
     # whose items are still on disk, and losing them there is the defect this replaces.
     #
     # AND THE CARRIED ROWS COME HOME FIRST. The outgoing list holds this session's EARLIER
-    # issues' open items (`carry_forward` below), and whatever status the turn gave them is
+    # issues' open items (`carry_rows` below), and whatever status the turn gave them is
     # written back onto THEIR issue by id — the only way an item can be finished after the
     # turn that wrote it has ended. `wf-widen`'s Stop does this too, one event earlier, so an
     # issue finished during a turn closes on that turn's Stop; this is the half that holds
     # when no Stop fired.
     issue_id, repeat, cont, iss = None, None, None, None
-    carried, untitled, inline, aged, unmarked = [], [], None, 0, []
+    carried, untitled, inline, unmarked, queue = [], [], None, [], []
     try:
         led = load_ledger(payload)
         inline = led.get(INLINE_KEY)
         cl = read_json_nofollow(p) or {}
         landed = absorb_carried(led, carried_items(cl))
+        # A NEW MESSAGE STARTS ITS OWN COUNT of rows moved and turns continued (`QUEUE_MOVED`).
+        landed += sum(led.pop(k, None) is not None for k in (QUEUE_MOVED, CONTINUE_KEY))
         # AN EARLIER SESSION'S ROW LANDS IN ITS OWN SESSION'S FILE, which that call saves;
         # this ledger is not touched by it, so it is not counted here (`absorb_elsewhere`).
         absorb_elsewhere(payload, elsewhere_items(cl))
@@ -4286,22 +4317,17 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         # to that sender carries (`record_reply_marker`, `agent_say_line`).
         if record_reply_marker(iss if iss is not None else cont, payload):
             landed += 1
-        if iss is not None or prev is not None or landed:
-            save_ledger(payload, led)
         # BUILT AFTER THE ABSORB AND AFTER THIS MESSAGE'S ISSUE EXISTS, so it reflects what
         # is open NOW: an item the last turn finished is not handed back to this one, and
         # this message's own issue is skipped rather than carrying itself. A repeat skips the
         # issue it repeats, whose items are on that issue's own list.
         skip = issue_id or next((x.get("id") for x in (repeat, cont) if x is not None), None)
-        # AND THIS PROJECT'S EARLIER SESSIONS' OPEN ITEMS AFTER THEM (`carry_elsewhere`).
-        # The aged-out count is said only when it differs from the one last said
-        # (`AGED_LINE`), which `open_turn` hands in on `notes`.
-        far, _more, aged = carry_elsewhere(payload)
-        carried = carry_forward(led, skip=skip) + far
-        if aged == (notes or {}).get("aged_said"):
-            aged = 0
-        if isinstance(notes, dict):
-            notes["aged"] = aged
+        # THE QUEUE'S FIRST ROWS, this project's earlier sessions' among them (`work_queue`).
+        queue = work_queue(payload, led, {skip} if skip else ())
+        carried = carry_rows(queue, {}, skip)
+        landed += hand_out(led, carried)
+        if iss is not None or prev is not None or landed:
+            save_ledger(payload, led)
         untitled = untitled_issues(led, skip=skip)
     except OSError:
         pass
@@ -4324,17 +4350,17 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         live = live_list(payload, rid, prev, earlier)
         if live is not None:
             return said.strip(), live
-        line, record = carry_only_checklist(bare, carried, untitled, inline, aged, unmarked)
+        line, record = carry_only_checklist(bare, carried, untitled, inline, unmarked, queue)
         return (said.strip() + (" " + line if line else "")), record
     if cont is not None:
         return continue_checklist(payload, cont, prev, earlier, carried, untitled, inline,
-                                  aged, unmarked)
+                                  unmarked, queue)
     # Injected text opens no list of its own: it is not the user's ask. IT STILL CARRIES,
     # when this session has earlier open items — see `carry_only_checklist`, which is where
     # the measured hand-back case is written down.
     if not opens_issue(prompt, payload.get("peer")) or (
             issue_id is None and not full_checklist(prompt)):
-        return carry_only_checklist(bare, carried, untitled, inline, aged, unmarked)
+        return carry_only_checklist(bare, carried, untitled, inline, unmarked, queue)
     # `issue` PAIRS THE LIST WITH THE ISSUE IT BELONGS TO, and it is what the next
     # message's absorb reads. Without it the items would have no issue to land on. `key`
     # names this message's own file (`checklist_path`).
@@ -4344,7 +4370,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
     if isinstance(payload.get("peer"), dict):
         record["peer"] = payload["peer"]
     # THE SUBMIT SAID `PARTITION_LINE` (`earlier_lines`), so the display does not say it again.
-    if written_rows(carried) >= PARTITION_MIN:
+    if len(workable(queue, partition=True)) >= PARTITION_MIN:
         record["partition"] = True
     p = checklist_path(payload, record)
     # A SHORT MESSAGE IS TOLD ONE LINE, NOT THE CHECKLIST PARAGRAPH (`CHECKLIST_MIN_WORDS`):
@@ -4355,10 +4381,10 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
         record["short"] = True
         own = {"issue": issue_id, "ask": fallback_item(prompt)["ask"], "status": "open"}
         if not write_json_atomic(p, {"prompt": prompt[:2000], "items": [],
-                                     "carried": [own] + carried}):
+                                     "carried": [own] + carried[:SHOW_ROWS - 1]}):
             return "", None
         return (checklist_head(p, untitled) + "." + SHORT_LINE % issue_id
-                + earlier_lines(carried, untitled, inline, aged, unmarked)), record
+                + earlier_lines(carried, untitled, inline, unmarked, queue)), record
     if not write_json_atomic(p, {"prompt": prompt[:2000], "items": [],
                                  "carried": carried}):
         return "", None
@@ -4396,7 +4422,7 @@ def start_checklist(payload, prev=None, earlier=(), notes=None):
                "beside them." + SPAWN_LINE % (issue_id, issue_id, issue_id)
                + agent_say_line(payload, iss)
                if issue_id else "")
-            + earlier_lines(carried, untitled, inline, aged, unmarked)
+            + earlier_lines(carried, untitled, inline, unmarked, queue)
             + (dispatch_line(payload, issue_id) if issue_id else "")), record
 
 
@@ -4518,31 +4544,18 @@ def checklist_head(p, untitled):
     return CHECKLIST_HEAD % (p, ", \"titles\"" if untitled else "")
 
 
-def earlier_lines(carried, untitled, inline=None, aged=0, unmarked=()):
-    """The sentences about this session's EARLIER issues, each said only when it has something
-    to name, and each with its leading space. One builder for both checklist variants.
-    `inline` is the ledger's `INLINE_KEY` mark, said only ahead of the partition line.
-    `aged` is how many earlier sessions' items `AGED_LINE` reports, 0 for none. `unmarked`
-    are the ids `UNMARKED_LINE` names, [] for none."""
-    # AN EARLIER SESSION'S ROWS NEVER REACH `PARTITION_LINE`: a new session told to fan out
-    # agents over another session's stale backlog would be working what nobody asked of it.
-    own = [r for r in carried if "session" not in r]
-    far = len(carried) - len(own)
-    said = written_rows(carried) >= PARTITION_MIN
-    return ((" " + CARRIED_LINE % len(own) if own else "")
-            + (" " + ELSEWHERE_LINE % far if far else "")
-            + (" " + AGED_LINE % (aged, AGE_OUT_DAYS) if aged else "")
+def earlier_lines(carried, untitled, inline=None, unmarked=(), queue=()):
+    """The sentences about the rest of the Work list, each said only when it has something to
+    name, and each with its leading space. One builder for every checklist variant. `carried`
+    are the rows the file holds and `queue` every open row (`work_queue`). `inline` is the
+    ledger's `INLINE_KEY` mark, said only ahead of the partition line. `unmarked` are the ids
+    `UNMARKED_LINE` names, [] for none."""
+    said = len(workable(queue, partition=True)) >= PARTITION_MIN
+    return ((" " + CARRIED_LINE % (len(carried), len(queue)) if carried else "")
             + (" " + inline_line(inline) if said and inline_line(inline) else "")
             + (" " + PARTITION_LINE if said else "")
             + (" " + TITLES_LINE % ", ".join(untitled) if untitled else "")
             + (" " + UNMARKED_LINE % ", ".join(unmarked) if unmarked else ""))
-
-
-def written_rows(carried):
-    """How many of this session's carried rows hold an item the session wrote: the count
-    `PARTITION_MIN` is held to. A fallback row is a message nobody itemized yet, not a
-    backlog to fan out."""
-    return len([r for r in carried if "session" not in r and r.get("fallback") is not True])
 
 
 def inline_line(mark):
@@ -4551,7 +4564,7 @@ def inline_line(mark):
     n = mark.get("items") if isinstance(mark, dict) else None
     if type(n) is not int or n <= 0:
         return ""
-    ids = [i for i in mark.get("issues") or [] if bare_name(i)][:MAX_CARRIED]
+    ids = [i for i in mark.get("issues") or [] if bare_name(i)][:CARRIED_READ]
     return INLINE_LINE % (mark["items"], ", ".join(ids)) if ids else ""
 
 
@@ -4638,8 +4651,8 @@ def live_list(payload, iid, prev, earlier):
                  and os.path.exists(checklist_path(payload, r))), None)
 
 
-def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, aged=0,
-                       unmarked=()):
+def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, unmarked=(),
+                       queue=()):
     """The file and the line for a turn a peer's reply opened on issue `cont`: that issue's
     list, its items already in it, keyed to it, so what the session adds lands on it and
     nothing it held is lost when the list is absorbed (`absorb_items` replaces). A list of
@@ -4667,10 +4680,10 @@ def continue_checklist(payload, cont, prev, earlier, carried, untitled, inline, 
             cont.get("title"), TITLE_MAX), "items": items, "carried": carried}):
         return "", None
     return (checklist_head(p, untitled) + "." + said
-            + earlier_lines(carried, untitled, inline, aged, unmarked)), record
+            + earlier_lines(carried, untitled, inline, unmarked, queue)), record
 
 
-def carry_only_checklist(p, carried, untitled, inline=None, aged=0, unmarked=()):
+def carry_only_checklist(p, carried, untitled, inline=None, unmarked=(), queue=()):
     """The file and the line a message that opens no asks of its own still gets, when this
     session has earlier issues with open items or no title. `("", None)` when it has neither.
 
@@ -4697,7 +4710,7 @@ def carry_only_checklist(p, carried, untitled, inline=None, aged=0, unmarked=())
 
     A TURN WITH NO CARRIED ROWS AND NO UNTITLED ISSUE IS UNCHANGED: no file, no line, no
     record. A short reply to a session holding nothing open is the common case, and it stays
-    free. AN EARLIER SESSION'S OPEN ITEM IS A CARRIED ROW TOO (`carry_elsewhere`), so in a
+    free. AN EARLIER SESSION'S OPEN ITEM IS A CARRIED ROW TOO (`work_queue`), so in a
     project whose index lists open work from earlier sessions every such turn gets the file
     and the line, which is the user's choice of 2026-11-21: that work on every turn's list.
     """
@@ -4710,7 +4723,7 @@ def carry_only_checklist(p, carried, untitled, inline=None, aged=0, unmarked=())
         return "", None
     return (checklist_head(p, untitled)
             + " and its \"items\" stay empty, because this message makes no asks of its "
-            "own." + earlier_lines(carried, untitled, inline, aged, unmarked),
+            "own." + earlier_lines(carried, untitled, inline, unmarked, queue),
             {"prompt": "", "ended": False, "issue": None, "carry_only": True})
 
 
@@ -4925,7 +4938,7 @@ def inherited_hits(payload, prompt):
 # state of the session's running work ("the third run ... is still on the pod", about a job
 # that had already failed). Neither message, the message it pointed at, nor a hand-back
 # named an ask, so no juror sat. The work was named all the same: the asks checklist's
-# `carried` rows (`carry_forward`) are the ledger's open issues, each with its id and the
+# `carried` rows (`carry_rows`) are the ledger's open issues, each with its id and the
 # user's own words. Those words are classified like any message, and the senses they
 # summon are this turn's docket. It is the ledger the session keeps, never the
 # newest-issue guess `served_ask` refuses to make.
@@ -4947,7 +4960,7 @@ CARRIED_PROMPT_MAX = 400
 
 
 def carried_docket(led, skip=None):
-    """`{"hits", "issues"}` for the open issues this turn carries (`carry_forward`), or None
+    """`{"hits", "issues"}` for this session's earlier open issues with work open, or None
     when none of their words summon a sense. `skip` is this message's own issue.
 
     Newest issue first, one hit per kind, each marked with the issue it came from.
@@ -4955,7 +4968,9 @@ def carried_docket(led, skip=None):
     `CARRIED_PROMPT_MAX`, for the jury."""
     by_id = {i.get("id"): i for i in led.get("issues", []) if isinstance(i, dict)}
     hits, issues, seen = [], [], set()
-    for iid in dict.fromkeys(r["issue"] for r in carry_forward(led, skip=skip)):
+    for iid in [i.get("id") for i in reversed(open_issues(led))
+                if bare_name(i.get("id")) and i.get("id") != skip
+                and any(not item_done(x) for x in issue_items(i))]:
         words = (by_id.get(iid) or {}).get("prompt")
         found = classify(words) if isinstance(words, str) else []
         if not found:
@@ -5271,16 +5286,11 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
     is the tag being replaced and `earlier` the records the new one keeps; `stall` adds
     `stall_line` and `heavy_line`. The ONE body for a typed message (`main`) and the user's words another
     session relayed (`relayed_turn`), so the two can never open an ask differently."""
-    # THE AGED-OUT COUNT LAST SAID (`AGED_LINE`) rides on the tag, so it is said once per count.
-    _said = old_tag.get("aged_said") if isinstance(old_tag, dict) else None
-    _notes = {"aged_said": _said}
+    _notes = {}
     _stall = "\n\n".join(x for x in (stall_line(payload), heavy_line(payload)) if x) \
         if stall else ""
     checklist_line, checklist_record = start_checklist(
         payload, previous_checklist(payload, old_tag), earlier, _notes)
-    if _notes.get("aged") and AGED_LINE % (_notes["aged"], AGE_OUT_DAYS) in checklist_line:
-        _said = _notes["aged"]
-    _aged = {"aged_said": _said} if type(_said) is int else {}
     # A REPEAT DELIVERY'S TAG SAYS SO, and `earlier_records` drops it when it is replaced.
     _repeat = {"repeat_of": _notes["repeat_of"]} if _notes.get("repeat_of") else {}
     # A PEER'S SENDER RIDES ON THE TAG (`peer_request`, which `main` folded into `payload`).
@@ -5325,7 +5335,7 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
                            "senses": [], "asks": _n, "asks_why": _how,
                            "checklist": checklist_record, "earlier": earlier,
                            **({"carried_docket": _carried} if _carried else {}),
-                           **_peer, **_repeat, **_aged})
+                           **_peer, **_repeat})
         return "\n\n".join(x for x in (*head, checklist_line, _stall) if x)
 
     # Never fatal: the injection below still lands, and the Stop half degrades quietly.
@@ -5351,7 +5361,7 @@ def open_turn(payload, old_tag, earlier, head, stall=False):
                        "checklist": checklist_record,
                        "earlier": earlier,
                        **({"docket_from": docket_from} if docket_from else {}),
-                       **_peer, **_repeat, **_aged})
+                       **_peer, **_repeat})
 
     # STATED AS FACTS ABOUT THE ASK, NEVER AS AN INSTRUCTION. The hooks reference is
     # explicit that text framed as an out-of-band command trips the prompt-injection

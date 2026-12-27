@@ -3704,15 +3704,76 @@ def due_issues(payload, record):
     return out
 
 
-def pick_up_lines(iss):
-    """One line per unfinished item the session wrote on a pick-up issue, for the Stop board:
-    its status (or who is working it) and its words, cut at `TT.DISPLAY_MAX` with a count."""
-    left = [it for it in TT.session_items(iss) if not TT.item_done(it)]
-    lines = [f"        {TT.shown_status(it.get('status'), TT.working_label(iss, item=it))}  "
-             f"{TT.plain_text(it['ask'], TT.TITLE_MAX * 2)}" for it in left[:TT.DISPLAY_MAX]]
-    if len(left) > TT.DISPLAY_MAX:
-        lines.append("      " + TT.MORE_OPEN % (len(left) - TT.DISPLAY_MAX))
-    return lines
+# THE STOP CONTINUES A TURN THAT IS WORKING THROUGH THE QUEUE (`keep_going`). The user,
+# 2026-12-27: "this system needs to be robust enough to make sure ALL items in the worklist get
+# completed." A turn that closed backlog rows and ends with rows left is handed the next ones,
+# at most `CONTINUE_MAX` times per message. Claude Code ends a turn by itself after 8 Stop blocks
+# in a row (platform.md fact 30, documented, not measured), so the six rounds and the one that wraps
+# up stay under it. A turn that moved nothing, asks the user something, has an agent on a row,
+# or was blocked for another reason is never continued: those are the stops the user allows.
+CONTINUE_MAX = 6
+CONTINUE_REASON = ("The Work list's queue still holds {left} row(s) the session can work, and "
+                   "this turn closed rows of it. The next rows:\n{rows}\nThe list is {path}. "
+                   "Work them, mark each one with its \"proof\" as it finishes, and go on with "
+                   "the rows that move up without ending the turn between them.")
+CONTINUE_WRAP = ("This message's continuations are over, and the Work list's queue still holds "
+                 "{left} row(s) the session can work and {waits} waiting on the user. The reply "
+                 "says how many are left{ask}")
+CONTINUE_ASK = (", and puts the rows waiting on the user to them with AskUserQuestion, one "
+                "question per row:\n{rows}")
+QUESTION_TOOL = "AskUserQuestion"
+
+
+def question_pending(payload):
+    """Whether this turn's last tool call was `AskUserQuestion`: the user is being asked."""
+    last = None
+    for row in turn_rows(payload.get("transcript_path")):
+        msg = row.get("message") if row.get("type") == "assistant" else None
+        for b in (msg.get("content") if isinstance(msg, dict) else None) or []:
+            if isinstance(b, dict) and b.get("type") == "tool_use":
+                last = b.get("name")
+    return last == QUESTION_TOOL
+
+
+def keep_going(payload, led, record, queue, reply, decided, moved, path):
+    """The reason to continue this main Stop's turn with the queue's next rows, or "".
+
+    ALL OF THESE HOLD, OR IT IS "": the main session's own Stop, not in plan mode; nothing
+    else blocked it; rows the session can work are left (`TT.workable`); no agent is running
+    on an issue of this session; the reply's last `TAIL` characters ask nothing (`HANDOFF`, the
+    OpenCode port's pattern) and no `AskUserQuestion` is pending; and the queue MOVED since the
+    last Stop (`moved`, `TT.QUEUE_MOVED`), or this is the first Stop of a handoff pick-up.
+    At most `CONTINUE_MAX` per message, counted under `TT.CONTINUE_KEY`. When the rounds end,
+    by the cap, because nothing moved or because only rows waiting on the user are left, a
+    turn that WAS continued at least once is blocked ONCE more to say how many rows are left
+    and put the waiting ones to the user (`CONTINUE_WRAP`). A turn never continued, such as a
+    plain question, is never wrapped."""
+    if (payload.get("hook_event_name") not in (None, "Stop") or payload.get("agent_id")
+            or payload.get("permission_mode") == "plan" or reply is None
+            or (isinstance(decided, dict) and decided.get("decision") == "block")):
+        return ""
+    left = TT.workable(queue)
+    waits = [r for r in queue if r["cls"] == 5]
+    if not (left or waits) or any(a.get("state") == "running" for iss in TT.open_issues(led)
+                       for a in TT.issue_agents(iss)):
+        return ""
+    if HANDOFF.search(str(reply)[-TAIL:]) or question_pending(payload):
+        return ""
+    st = led.get(TT.CONTINUE_KEY) if isinstance(led.get(TT.CONTINUE_KEY), dict) else {}
+    n = st.get("n") if type(st.get("n")) is int else 0
+    own = next((i for i in TT.open_issues(led) if isinstance(record, dict)
+                and i.get("id") == record.get("issue")), None)
+    first = (not payload.get("stop_hook_active") and isinstance(record, dict)
+             and not record.get("ended") and TT.pick_up_issue(own))
+    if left and (moved or first) and n < CONTINUE_MAX:
+        led[TT.CONTINUE_KEY] = {"n": n + 1}
+        return CONTINUE_REASON.format(left=len(left), path=path,
+                                      rows="\n".join(TT.queue_lines(queue)))
+    if not n or st.get("told"):
+        return ""
+    led[TT.CONTINUE_KEY] = {"n": n, "told": True}
+    return CONTINUE_WRAP.format(left=len(left), waits=len(waits), ask=(CONTINUE_ASK.format(
+        rows="\n".join(TT.queue_lines(waits)[:4])) if waits else "."))
 
 
 def ledger_verdict(payload, decided):
@@ -3751,23 +3812,19 @@ def ledger_verdict(payload, decided):
                        escalated to the user with the agent's own HANDOFF section 1, because
                        a resume that changed nothing will not change anything on a third.
 
-    IT NEVER BLOCKS AND IT NEVER COSTS `widen` ITS DECISION. The verdict is a line, joined
-    to whatever `widen` already decided by `main`. The kickback this ledger can ask for
-    rests on an item the SESSION wrote and did not mark done, so there is no inference in
-    it; a new blocking surface resting on an inference is what this project's rule about a
-    zero-known-wrong-fire gate forbids.
+    IT NEVER COSTS `widen` ITS DECISION, AND IT BLOCKS FOR ONE REASON ONLY: to continue a
+    turn that is working through the queue (`keep_going`), and only when `widen` blocked
+    nothing. Its Work list is otherwise a line, joined to whatever `widen` already decided by
+    `main`. The continuation rests on facts the ledger recorded (rows the session itself
+    marked finished or waiting since the last Stop, rows left it can work) and on the reply
+    asking nothing, not on a reading of the work. Returns `(text, quote, continue)`.
     """
-    # A CONTINUATION IS NOT JUDGED AGAIN, BUT AN AGENT'S STOP IS STILL RECORDED. The main
-    # `Stop`'s loop guard is why this returned on `stop_hook_active`, and it returned for
-    # `SubagentStop` too, so an agent whose stop had been blocked once (a background shell
-    # still open) handed back `PASS` on a continuation that recorded nothing: the `handoff`
-    # the final turn-budget notice had written two minutes earlier stayed, and the spawn
-    # guard refused the next engineering-coder for an agent that had finished. MEASURED
-    # 2026-11-10, this repository, `ad43558b02c2df16b`: notice 00:34:59Z, `PASS` 00:35:34Z.
-    # The record below writes the ledger and blocks nothing, so it cannot loop.
+    # A CONTINUATION LANDS ITS MARKS TOO. It returned at once here, so a turn the Stop
+    # continued (`keep_going`) recorded nothing of what it closed until the next message;
+    # now every Stop lands the list and judges the ledger, and a continuation prints nothing
+    # unless it continues again. `widen` stays off there: it returns on `stop_hook_active`.
     subagent_stop = payload.get("hook_event_name") == "SubagentStop"
-    if payload.get("stop_hook_active") and not subagent_stop:
-        return "", ""
+    again = bool(payload.get("stop_hook_active")) and not subagent_stop
     led = TT.load_ledger(payload)
     if subagent_stop:
         # THE JUDGMENT IS WHAT THIS HOOK JUST SAID about the hand-back: its block reason
@@ -3823,129 +3880,105 @@ def ledger_verdict(payload, decided):
         blocked = isinstance(decided, dict) and decided.get("decision") == "block"
         if TT.agent_returned(payload, led, judgment, delivered, cut=cut, blocked=blocked):
             TT.save_ledger(payload, led)
-        return "", ""
-    # THE CARRIED STATUSES LAND BEFORE THE JUDGMENT. This turn's checklist carries the still-
-    # open items of this session's EARLIER issues (`TT.carry_forward`), and the session marks
-    # the ones it finished or the user withdrew. Reading them here means an earlier issue
-    # finished during THIS turn closes on THIS Stop, rather than surviving one more kickback
-    # until the next message's absorb — which is the pile the user was looking at on
-    # 2026-10-13. STATUS ONLY, onto the issue each row names: `TT.absorb_carried` cannot add,
-    # reorder or resurrect an item on an issue this turn did not open.
-    # THE TITLES FOR EARLIER UNTITLED ISSUES land here too, onto open issues only, so this
-    # Stop's ISSUES line already shows them (`TT.absorb_titles`).
-    earlier = checklist(payload)[0] or {}
-    TT.absorb_carried(led, TT.carried_items(earlier))
-    # AN EARLIER SESSION'S CARRIED ROW LANDS IN THAT SESSION'S OWN FILE, by the `"session"`
-    # the row names, and closes there (`TT.absorb_elsewhere`); this ledger is not touched.
-    TT.absorb_elsewhere(payload, TT.elsewhere_items(earlier))
-    TT.absorb_titles(led, TT.checklist_titles(earlier))
+        return "", "", False
+    before = json.dumps(led, sort_keys=True)
+    # THE CARRIED STATUSES LAND BEFORE THE JUDGMENT. This turn's checklist carries the queue's
+    # next rows (`TT.carry_rows`), and the session marks the ones it finished or the user
+    # withdrew. Reading them here means an issue finished during THIS turn closes on THIS Stop.
+    # STATUS ONLY, onto the issue each row names (`TT.absorb_carried`); an earlier session's
+    # row lands in that session's own file (`TT.absorb_elsewhere`). Each one that moved the
+    # queue is counted (`TT.QUEUE_MOVED`). The titles for earlier untitled issues land too.
+    cl, record = checklist(payload)
+    mine = set(due_issues(payload, record)) if isinstance(record, dict) else set()
+    TT.absorb_carried(led, TT.carried_items(cl), mine)
+    TT.absorb_elsewhere(payload, TT.elsewhere_items(cl), led)
+    TT.absorb_titles(led, TT.checklist_titles(cl))
     # AND THEN THE MESSAGE IS TRACKED, AFTER THE CARRY SO A FALLBACK THE SESSION MARKED IS NOT
     # SUPERSEDED OVER ITS MARK. Only at the Stop that ends a USER message's turn, which is the
-    # tag's record saying so: a record exists only for a message that opened a checklist,
-    # `carry_only` marks an injected or short turn, and `ended` is `with_checklist`'s once-per-
-    # list mark, set after this. A side query (`confirmed_reply` None) is mid-turn, before the
-    # session may have written its list. `TT.track_message` carries the rule and its why.
-    # THE MESSAGE'S OWN ITEM IS NOT WRITTEN HERE ANY MORE: `TT.add_issue` seeds it at the
-    # submit, because a Stop that never ran, or a record a queued message had replaced, left
-    # it unwritten (measured 2026-10-29). This Stop supersedes the earlier ones.
-    cl, record = checklist(payload)
+    # tag's record saying so: `carry_only` marks an injected turn, and `ended` is
+    # `with_checklist`'s once-per-list mark, set after this. A side query (`confirmed_reply`
+    # None) is mid-turn, before the session may have written its list.
     reply, how = TL.confirmed_reply(payload)
-    # THIS TURN'S LIST LANDS ON ITS ISSUE AT ITS OWN STOP, title and continuations included,
-    # rather than at the next message: an issue's items and title were one turn behind.
-    # Gated exactly like `track_message` below: a side query is mid-turn, before the list is
-    # finished, and absorbing a half-written list would record this issue on a partial view.
+    # THIS TURN'S LIST LANDS ON ITS ISSUE AT ITS OWN STOP, title and continuations included.
     if (isinstance(record, dict) and not record.get("carry_only") and record.get("issue")
             and not record.get("ended") and reply is not None):
         TT.absorb_items(led, record.get("issue"), TT.checklist_items(cl), TT.checklist_title(cl))
     # AND THE MARKS THE SESSION WROTE INTO AN EARLIER MESSAGE'S LIST after that turn's Stop,
-    # forward moves only (`TT.late_marks`): after this turn's own list, so a late file can
-    # finish an item and never reopen one.
+    # forward moves only (`TT.late_marks`).
     TT.late_marks(payload, led)
     TT.agents_stopped(led, payload.get("transcript_path"))
     TT.agents_finished(led, payload)
-    silent = silent_agents(payload, led)
+    silent = [] if again else silent_agents(payload, led)
     if (isinstance(record, dict) and not record.get("carry_only") and not record.get("ended")
             and reply is not None):
         TT.track_message(led, record.get("issue"), TT.checklist_items(cl))
         # AND A USER'S MESSAGE THIS TURN ANSWERED THAT STILL HOLDS ONLY ITS OWN ROW IS LEFT ON
-        # THE LEDGER FOR THE NEXT SUBMIT TO SAY ONCE (`TT.UNMARKED_KEY`); marks no submit has
-        # said yet are kept beside it.
+        # THE LEDGER FOR THE NEXT SUBMIT TO SAY ONCE (`TT.UNMARKED_KEY`).
         left = TT.unmarked_issues(led, due_issues(payload, record))
         if left:
             old = led.get(TT.UNMARKED_KEY)
             led[TT.UNMARKED_KEY] = list(dict.fromkeys(
                 (old if isinstance(old, list) else []) + left))
     # WHAT THE REPLY SAID IT WOULD DO NEXT lands on its issue as `noted`, which nothing that
-    # judges reads (`TT.note_intentions`). Only a reply the transcript holds, and no field is
-    # no record, as it was for the retired list: the fallback text is for the scans.
+    # judges reads (`TT.note_intentions`).
     noted_on, noted = None, []
-    if how != "absent" and isinstance(reply, str) and reply.strip():
+    if how != "absent" and isinstance(reply, str) and reply.strip() and not again:
         noted_on, noted = TT.note_intentions(
             led, record.get("issue") if isinstance(record, dict) else None, capture(reply))
     rows = TT.judge_ledger(payload, led)
     # Only a Stop whose reply the transcript holds: a side query is mid-turn. THE OLD MARK
-    # GOES ON EVERY PATH, the one with no open issue included, or the next submit would say
-    # a backlog that no longer exists.
-    inline = worked_inline(payload, led) if rows and reply is not None else None
-    stale = led.pop(TT.INLINE_KEY, None) is not None
-    if inline:
-        led[TT.INLINE_KEY] = inline
-    if not rows:
-        if stale or silent:
-            TT.save_ledger(payload, led)
-        return ("WORK\n" + "\n".join(silent), "") if silent else ("", "")
-    TT.save_ledger(payload, led)
-    out, quotes = [], []
+    # GOES ON EVERY PATH, or the next submit would say a backlog that no longer exists.
+    inline = worked_inline(payload, led) if rows and reply is not None and not again else None
+    if not again:
+        led.pop(TT.INLINE_KEY, None)
+        if inline:
+            led[TT.INLINE_KEY] = inline
+    # THE ONE QUEUE, after the judgment, and the list handed its next rows (`TT.refill`).
+    queue = TT.work_queue(payload, led, mine)
+    moved = led.pop(TT.QUEUE_MOVED, 0)
+    # A ROW HANDED OUT AND LEFT AS IT WAS goes behind the rest of its class, and after two
+    # turns to the back, so it never jams the head (`TT.pass_over`). Only at a turn's real end.
+    if reply is not None:
+        TT.pass_over(led, queue)
+    path = TT.checklist_path(payload, record) if isinstance(record, dict) else ""
+    if path and isinstance(cl, dict) and os.path.lexists(path):
+        TT.hand_out(led, TT.refill(path, cl, queue, record.get("issue"),
+                                   bool(record.get("short"))))
+    go = keep_going(payload, led, record, queue, reply, decided, moved, path)
+    if json.dumps(led, sort_keys=True) != before:
+        TT.save_ledger(payload, led)
+    if go or again:
+        return go, "", bool(go)
+    # THE WORK BLOCK IS THE ONE DISPLAY (`TT.queue_lines`): the queue's first rows and how many
+    # more. A cut agent's ONE action goes under its issue's first row shown, and an issue with
+    # no row shown (a cut agent on an issue that records no items) gets a line of its own: it
+    # is the only instruction to resume that agent. A resume is never a fresh agent.
+    out, quotes, under = [], [], {}
     for iid, verdict, _why, ask, iss in rows:
-        # An issue with nothing recorded against it is not reported. It is the shape a
-        # one-line message leaves behind, and naming it on every Stop would be noise. A
-        # CLOSED one is not reported either (user, 2026-10-14: "why have a bunch of lines
-        # that say Closed?") — the ledger keeps it; the line would only grow the list.
-        if verdict in ("open", "closed"):
-            continue
-        title = TT.plain_text(iss.get("title"), TT.TITLE_MAX) if isinstance(iss, dict) else ""
-        # HOLD READS AS "PROCESSING" to the user (2026-10-14): agents are working on it. The
-        # agents themselves are not listed — "adding individual ... running agents to the
-        # issues is going to confuse things and clutter things up."
-        word = "PROCESSING" if verdict == "hold" else verdict.upper()
-        # STATUS AND TITLE, NOTHING ELSE (user, 2026-10-14: "We don't need to say one item's
-        # done or three agents returned ... The title just needs to go there."). The excerpt
-        # of the user's own words stands in for a title the session never wrote, so it is
-        # printed only when there is none. `why` is not printed — the session reads the open
-        # items from its carried list.
-        # EXCEPT A HANDOFF PICK-UP, WHICH LISTS EVERY UNFINISHED ITEM UNDER ITS LINE (user,
-        # 2026-12-24: "picking things up from a handoff is not adding individual items to the
-        # work list ... it's what helps track everything and make sure that everything gets
-        # done. There's also a visual representation to the user that what we're asking for
-        # has been acknowledged and not going to be forgotten."). A pick-up showed as one line,
-        # so the loaded rows were never seen. One short line per item, at every Stop, with who
-        # holds it (`TT.working_label`); past `TT.DISPLAY_MAX` the rest are counted.
-        out.append(f"  {iid}  {word}  {title or '[' + ask + ']'}")
-        if TT.pick_up_issue(iss):
-            out += pick_up_lines(iss)
-        # THE VERDICT ALONE IS NOT ENOUGH FOR THE TWO THAT ASK FOR SOMETHING. Every other
-        # verdict is a status; these two are an instruction, and an instruction the reader
-        # has to infer is one the reader infers wrong — which here means starting the work
-        # over with a fresh agent.
         if verdict in ("handoff", "escalate"):
             action, quote = handoff_action(payload, iss, verdict)
-            out.append("         " + action)
+            under[iid] = ["         " + action]
             if quote:
                 quotes.append(quote)
-    # A NOTED LINE IS ADVISORY, NEVER A VERDICT: lower case where a verdict is upper, and not
-    # counted in the header. Only this turn's new wordings, so a plan is shown once.
+    out += TT.queue_lines(queue, under)
+    # AN AGENT ON AN ISSUE WITH NO OPEN ROW is still said, so what is being worked never drops
+    # off the list (user, 2026-11-21): one line for the issue, who is on it and its words.
+    listed = {r["issue"] for r in queue if r["session"] is None}
+    for iid, verdict, _why, ask, iss in rows:
+        title = TT.plain_text(iss.get("title"), TT.TITLE_MAX) or "[" + ask + "]"
+        if iid in under:
+            out += [f"  {iid}  {verdict.upper()}  {title}"] + under.pop(iid)
+        elif verdict == "hold" and iid not in listed:
+            out.append(f"  {iid}  {TT.working_label(iss) or 'working'}  {title}")
+    # A NOTED LINE IS ADVISORY, NEVER A VERDICT: lower case, and only this turn's new wordings.
     for text in noted:
         out.append(f"  {noted_on}  noted  {text}")
     if inline:
         out.append(INLINE_SAID % (inline["items"], ", ".join(inline["issues"])))
     out += silent
     if not out:
-        return "", ""
-    # THE COUNT IS OF ISSUES, NOT OF LINES. An issue asking for a resume carries a second
-    # line, and `len(out)` would report two issues judged where one was.
-    head = "WORK"
-    return (head + "\n" + "\n".join(out),
-            "\n".join(quotes))
+        return "", "", False
+    return "WORK\n" + "\n".join(out), "\n".join(quotes), False
 
 
 def main():
@@ -3959,9 +3992,9 @@ def main():
     # checklist hand-off: its input is a file in somebody's repository, and a crash here
     # used to mean this hook exited 1 and printed nothing at all.
     try:
-        _issues, _quoted = ledger_verdict(payload, decided)
+        _issues, _quoted, _go = ledger_verdict(payload, decided)
     except Exception:
-        _issues, _quoted = "", ""
+        _issues, _quoted, _go = "", "", False
     # THE ASKS LINE GOES TO `systemMessage` ONLY, never to a block's `reason`: it is an
     # observation about the reply's shape and must never hold a session (`asks_line`).
     try:
@@ -3973,7 +4006,11 @@ def main():
             decided = {}
         prior = decided.get("systemMessage") or ""
         decided["systemMessage"] = (prior + "\n" if prior else "") + _asks
-    if _issues:
+    if _go:
+        # THE QUEUE CONTINUES THE TURN (`keep_going`): the reason is the next rows, said to the
+        # session, and no other block was decided, or it would not have been given.
+        decided = dict(decided or {}, decision="block", reason=_issues)
+    elif _issues:
         if isinstance(decided, dict):
             # Joined to the decision rather than replacing it: a blocked Stop still has to
             # say what it blocked on, and the issue list is context for the same reader.
