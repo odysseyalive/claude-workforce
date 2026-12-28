@@ -17560,6 +17560,103 @@
       }
     }
   },
+  "widen-record-holds-an-earlier-run": {
+    "_why": "THE JUROR READS A RECORD OF THE SESSION, BECAUSE IT CANNOT SEARCH ONE. On the maintainer's host a hook agent has Read only (no Grep or Glob, Bash refused), and 149 of 308 checkable noes over 15 days had their evidence in an earlier turn's output. The flag names `record`, a digest beside it: its first line says the whole session and this turn are in it, the earlier turn's test run is there by row, newest turn first, and a half-written line is skipped without failing the hook. Fails on 1.125.0, whose flag names no record.",
+    "script": "wf-widen",
+    "exit": 0,
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "0"
+    },
+    "stdin_raw": "{\"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The parser handles leap years now, and the date tests pass.\"}",
+    "want": [
+      "sampled for audit"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-widen-flag.s1.json": {
+        "want": [
+          "\"record\": \"./wf-widen-record.s1.txt\""
+        ]
+      },
+      "wf-widen-record.s1.txt": {
+        "want": [
+          "whole session: yes; this turn complete: yes",
+          "7 HOOK Another Claude session sent a message",
+          "8 SAID The parser handles leap years now",
+          "2 CALL Bash python3 -m pytest tests/test_dates.py",
+          "3 RESULT tests/test_dates.py .... 4 passed in 0.03s",
+          "1 USER fix the date parser for leap years"
+        ],
+        "not": [
+          "a half-written"
+        ]
+      }
+    }
+  },
+  "widen-record-cap-says-turn-incomplete": {
+    "_why": "THE RECORD SAYS WHEN AN ABSENCE IN IT MEANS NOTHING. This turn's thirty log reads pass the 30,000-character cap, so the walk back from the reply stops inside the turn: the first line says neither the whole session nor this turn is complete, the newest rows are kept, and the oldest read and the earlier turn are not there. A juror then abstains rather than voting no for a run it cannot see.",
+    "script": "wf-widen",
+    "exit": 0,
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "1"
+    },
+    "stdin_raw": "{\"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"None of the thirty logs has the timeout.\"}",
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-widen-record.s1.txt": {
+        "want": [
+          "whole session: no; this turn complete: no",
+          "SAID None of the thirty logs has the timeout.",
+          "CALL Bash cat logs/part29.log"
+        ],
+        "not": [
+          "cat logs/part0.log",
+          "USER check every log file",
+          "fix the date parser"
+        ]
+      }
+    }
+  },
+  "widen-record-goes-with-the-flag-on-continuation": {
+    "_why": "THE RECORD LIVES EXACTLY AS LONG AS THE FLAG. A continuation Stop deletes the flag (changes/1.56.0.md), and the record beside it goes in the same step, so no digest of a session outlives the audit it was written for.",
+    "script": "wf-widen",
+    "exit": 0,
+    "stdin_raw": "{\"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"hook_event_name\": \"Stop\", \"stop_hook_active\": true, \"last_assistant_message\": \"The parser handles leap years now, and the date tests pass.\"}",
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-widen-flag.s1.json": {
+        "absent": true
+      },
+      "wf-widen-record.s1.txt": {
+        "absent": true
+      }
+    }
+  },
+  "tag-clears-the-record-with-the-flag": {
+    "_why": "THE NEXT MESSAGE CLEARS LAST TURN'S RECORD WITH ITS FLAG. wf-task-tag removes the widen flag at the head of every turn; the record is removed with it, so a juror never reads a digest of a turn the user has moved past.",
+    "script": "wf-task-tag",
+    "exit": 0,
+    "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"thanks\"}",
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-widen-flag.s1.json": {
+        "absent": true
+      },
+      "wf-widen-record.s1.txt": {
+        "absent": true
+      }
+    }
+  },
   "widen-handback-no-docket-seated": {
     "_why": "a film-studio project Stop 614. A turn opened by a worker's PASS passed its result on (\"back in service\", \"republished\") with no docket from any source and no claim any grammar sees. User, 2026-11-09: every turn that starts from a worker's report gets a juror. Sight and intuition are seated every time, and nothing blocks.",
     "script": "wf-widen",

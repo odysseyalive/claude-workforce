@@ -1224,7 +1224,12 @@ def read_json_nofollow(path, default=None):
 
 
 def write_json_atomic(path, obj):
-    """Replace `path` atomically, and never through a link. True when it landed.
+    """`write_text_atomic` of `obj` as JSON. True when it landed."""
+    return write_text_atomic(path, json.dumps(obj))
+
+
+def write_text_atomic(path, text):
+    """Replace `path` atomically, and never through a link, mode 0600. True when it landed.
 
     THE TEMPORARY NAME IS RANDOM AND CREATED `O_EXCL`, which is `tempfile.mkstemp`'s whole
     contract and the same call `wf-ledger.atomic_write` makes. It was `<path>.<pid>` until
@@ -1250,7 +1255,7 @@ def write_json_atomic(path, obj):
         return False
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(obj, fh)
+            fh.write(text)
         os.replace(tmp, path)
         return True
     except OSError:
@@ -5410,9 +5415,14 @@ def main():
     try:
         d = payload.get("scratchpad_dir") or os.environ.get("TMPDIR") or "/tmp"
         sid = session_component(payload)
-        os.remove(os.path.join(d, f"wf-widen-flag.{sid}.json"))
-    except OSError:
-        pass
+    except (OSError, TypeError, ValueError):
+        d = sid = None
+    # AND THE RECORD BESIDE IT (`wf-widen.record_digest`), which lives exactly as long.
+    for name in (f"wf-widen-flag.{sid}.json", f"wf-widen-record.{sid}.txt") if sid else ():
+        try:
+            os.remove(os.path.join(d, name))
+        except OSError:
+            pass
 
     # Read before either write below replaces the tag that holds it. ITS RECORD IS KEPT as
     # the new tag's `earlier`, because a queued message's submit lands before the running
