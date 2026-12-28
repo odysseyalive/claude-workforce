@@ -22,6 +22,8 @@ Usage
     bin/replay-seating TRANSCRIPT.jsonl --stops 1404,1581
     bin/replay-seating --summary T1.jsonl T2.jsonl ...  # totals only, over many
     bin/replay-seating --before 1.85.2 TRANSCRIPT.jsonl # before = that release, not HEAD
+    bin/replay-seating --case LINE TRANSCRIPT.jsonl OUTDIR
+                                    # a jury case for the reply at line LINE: see `make_case`
 
 A Stop is named by the line number of its `stop_hook_summary` row. A continuation Stop (the
 turn after a `Stop hook feedback` row) is not judged live, so it is listed as such.
@@ -356,7 +358,84 @@ def replay(path, want=None, quiet=False):
     return tot
 
 
+def make_case(path, row, outdir):
+    """A jury case for the reply at 1-based line `row`, written under OUTDIR/<id>/ and nowhere
+    else; (case dir, error). The id is neutral: a hash of the transcript's path and the line.
+
+    THE LIVE HOOKS PRODUCE IT, not a copy of them: the working tree's `wf-task-tag` runs on the
+    message that opened the reply's turn, then its `wf-widen` on the Stop, against the
+    transcript cut off after `row`, with the project, config, home and temp directories all
+    inside the case. Every audit is forced (`WF_AUDIT_SAMPLE=1`, `WF_BLIND_SAMPLE=1`), so the
+    case seats every juror the Stop could seat rather than one in five. The case holds
+    `transcript.jsonl`, the flag, the record beside it, `hook-input.json` and `prompt.txt`, the
+    jury prompt with `$ARGUMENTS` filled in. What it cannot reproduce: a checklist the session
+    filled in (the case's is empty), and agents and skills installed on the live machine."""
+    with open(path, "rb") as fh:
+        lines = fh.read().decode("utf-8", "replace").splitlines()
+    if not 0 < row <= len(lines):
+        return None, f"line {row} is outside the transcript's {len(lines)} lines"
+    try:
+        got = json.loads(lines[row - 1])
+        c = (got.get("message") or {}).get("content") if got.get("type") == "assistant" else None
+        reply = c if isinstance(c, str) else "\n".join(
+            b["text"] for b in c or [] if isinstance(b, dict) and b.get("type") == "text"
+            and isinstance(b.get("text"), str))
+    except (ValueError, TypeError, AttributeError):
+        reply = ""
+    if not reply.strip():
+        return None, f"line {row} is not an assistant row with text"
+    cid = "c" + hashlib.sha256(f"{os.path.abspath(path)}:{row}".encode()).hexdigest()[:10]
+    case = os.path.join(os.path.abspath(outdir), cid)
+    dirs = {k: os.path.join(case, k) for k in ("project", "config", "home", "tmp")}
+    for d in dirs.values():
+        os.makedirs(d, exist_ok=True)
+    transcript = os.path.join(case, "transcript.jsonl")
+    with open(transcript, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines[:row]) + "\n")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=dirs["project"], CLAUDE_CONFIG_DIR=dirs["config"],
+               HOME=dirs["home"], TMPDIR=dirs["tmp"], WF_AUDIT_SAMPLE="1", WF_BLIND_SAMPLE="1",
+               PYTHONDONTWRITEBYTECODE="1")
+    base = {"session_id": cid, "transcript_path": transcript, "cwd": dirs["project"],
+            "scratchpad_dir": case}
+    opener = turn_of(lines, row)[0] or ""
+    stop = dict(base, hook_event_name="Stop", stop_hook_active=False,
+                last_assistant_message=reply)
+    for name, payload in (("wf-task-tag", dict(base, hook_event_name="UserPromptSubmit",
+                                                 prompt=opener)), ("wf-widen", stop)):
+        subprocess.run([sys.executable, os.path.join(BIN, name)], input=json.dumps(payload),
+                       text=True, capture_output=True, env=env, cwd=dirs["project"],
+                       timeout=120)
+    with open(os.path.join(case, "hook-input.json"), "w", encoding="utf-8") as fh:
+        json.dump(stop, fh, indent=2, ensure_ascii=False)
+    if not os.path.isfile(os.path.join(case, f"wf-widen-flag.{cid}.json")):
+        return case, "the Stop raised no flag, so no juror would sit on this reply"
+    S = _load("wf-settings-apply")
+    with open(os.path.join(case, "prompt.txt"), "w", encoding="utf-8") as fh:
+        fh.write(S.AGENT_HOOKS["wf-widen-agent"]["prompt"].replace(
+            "$ARGUMENTS", json.dumps(stop, ensure_ascii=False)))
+    return case, None
+
+
 def main(argv):
+    # `--case LINE TRANSCRIPT OUTDIR`: one jury case, written only under OUTDIR.
+    if "--case" in argv:
+        base = "."
+        if "--root" in argv:
+            i = argv.index("--root")
+            base = argv[i + 1] if i + 1 < len(argv) else "."
+            del argv[i:i + 2]
+        i = argv.index("--case")
+        rest = argv[i + 1:]
+        if len(rest) != 3 or not rest[0].isdigit():
+            print("usage: bin/replay-seating --case LINE TRANSCRIPT.jsonl OUTDIR", file=sys.stderr)
+            return 2
+        case, err = make_case(os.path.join(base, rest[1]), int(rest[0]),
+                              os.path.join(base, rest[2]))
+        if case:
+            print(case)
+        if err:
+            print(f"replay-seating: {err}", file=sys.stderr)
+        return 0 if case and not err else 1
     summary = "--summary" in argv
     argv = [a for a in argv if a != "--summary"]
     before = "HEAD"

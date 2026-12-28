@@ -17454,6 +17454,40 @@
       }
     }
   },
+  "replay-seating-case-builds-a-jury-case": {
+    "_why": "A JURY CASE FROM A RECORDED REPLY, WRITTEN ONLY UNDER OUTDIR. The live wf-task-tag and wf-widen run on the cut transcript with every directory inside the case, so the flag, the record and the filled-in prompt are what the live Stop would hand the jury for that reply; the case path is printed.",
+    "script": "../../bin/replay-seating",
+    "args": [
+      "--case",
+      "8",
+      "t.jsonl",
+      "out"
+    ],
+    "exit": 0,
+    "want": [
+      "/out/c"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "replay-seating-case-refuses-a-user-row": {
+    "_why": "A CASE IS BUILT ONLY FOR AN ASSISTANT REPLY. Line 7 is the hand-back that opened the turn, so nothing is built and the reason is printed.",
+    "script": "../../bin/replay-seating",
+    "args": [
+      "--case",
+      "7",
+      "t.jsonl",
+      "out"
+    ],
+    "exit": 1,
+    "want": [
+      "line 7 is not an assistant row with text"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
   "replay-seating-before-release": {
     "_why": "'before' was HEAD, so once a change was committed before and after were the same files. A release number names the commit that set WORKFORCE-VERSION to it in version.md; 1.86.0 was set by 9ed78bc.",
     "script": "../../bin/replay-seating",
