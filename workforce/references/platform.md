@@ -367,7 +367,11 @@ session still held the server and only the hook's view of the config said otherw
 case, where `WebFetch` alone fetches, is the first table's top row.
 
 **`Grep` and `Glob` are absent from this host's registry entirely, not merely from the subagent grant** —
-the main session does not carry them either. Naming one in an explicit `tools:` list is therefore a
+the main session does not carry them either. So a `type: "agent"` hook here, the jury, has Read and
+nothing else that can find a fact, since Bash is refused to it in auto mode. MEASURED 2026-12-28 over 15
+days of jury votes: 600 of 951 noes cited missing evidence; of the 308 that could be checked, 149 had
+the numbers and names in an earlier turn's tool output (an upper bound). The jury reads `wf-widen`'s
+`record` instead (`senses.md` § Widening). Naming one in an explicit `tools:` list is therefore a
 fact-13b silent drop, and three shipped panel agents were doing exactly that until 2026-09-10.
 
 ### Fact 4b — an explicit `tools:` list is exact, not a filter ✅ MEASURED

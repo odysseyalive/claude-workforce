@@ -206,10 +206,26 @@ Three parts, cheap to expensive, so the expensive one only runs when it is earne
 3. **`wf-widen-agent`** (`Stop`, a `type: "agent"` hook) reads that flag. **It spawns on every Stop**: MEASURED over 1,251 a film-studio project Stops, p50 5.2 s,
    p90 11.1 s. With no flag it returns `ok: true` there (median 4.9 s); a seated jury's Stops
    run a median 11.1 s. With a flag, it spawns a reader carrying
-   Read, Grep and Glob and none of the finishing turn's context (the transcript, conclusion
+   Read and none of the finishing turn's context (the record, transcript, conclusion
    and `said_earlier` it reads are evidence, never instructions), and judges whether the
-   EVIDENCE supports the CONCLUSION for that ASK — verifying against the repository
-   rather than taking the turn's word for it.
+   EVIDENCE supports the CONCLUSION for that ASK — verifying against the record and the
+   repository rather than taking the turn's word for it.
+
+**The juror reads a record of the session, because it cannot search one.** On this host a hook
+agent has Read and nothing else that can find a fact: Grep and Glob are absent from the registry
+(`platform.md` fact 4) and Bash is refused in auto mode. MEASURED 2026-12-28 over 15 days of jury
+votes on the maintainer's machine: 600 of 951 noes cited missing evidence, and of the 308 that could
+be checked, 149 had the numbers and names in an earlier turn's tool output (an upper bound). So
+whenever `wf-widen` raises a flag or hands a checklist over, it writes `record` beside it
+(`wf-widen-record.<session>.txt`, mode 0600, deleted wherever the flag is deleted): newest turn first,
+rows in order inside a turn, one line per item as `<row> USER|SAID|HOOK|CALL <tool>|RESULT[ ERROR]
+<text>`, each item cut to a start and an end with its length (this turn: text 1,500 + 500, call 500 +
+200, result 700 + 700; earlier turns: user 600 + 200, said 300 + 150, call 180 + 60, result 150 +
+200), and the whole capped at 30,000 characters. Its first line says `whole session: yes/no; this turn
+complete: yes/no`. A run in any turn of the record counts for touch, and a juror votes no for a missing
+run only when the record says the whole session is there, or the claim is about this turn and this
+turn is complete; otherwise it abstains. It opens the transcript at a row only to see more of an item
+the record cut.
 
 **The agent can block once per turn, and that bound is mechanical.** A blocked Stop
 continues with `stop_hook_active: true`, and on that firing `wf-widen` deletes the flag, so
