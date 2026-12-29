@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.126.0 | 2026-12-29 | changes, hooks, scripts, installer, platform | no | Release 1.126.0: the jury reads a record of the whole session and opens what the record cut before it votes no |
 | 1.125.0 | 2026-12-27 | changes, hooks, scripts | no | Release 1.125.0: the Work list finishes one batch before the next, and no heavy job starts while the computer is hot |
 | 1.124.0 | 2026-12-27 | changes, hooks, scripts, platform | no | Release 1.124.0: the Work list shows five items and finishes every one behind them |
 | 1.123.0 | 2026-12-27 | changes, hooks, scripts, installer | no | Release 1.123.0: the Work list keeps every request until you or the session closes it |
