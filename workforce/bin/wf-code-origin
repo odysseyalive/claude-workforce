@@ -140,22 +140,35 @@ def ranges(lines):
 # A working file read for the carry-over, at most this many bytes; a bigger one gets no report.
 MAX_BYTES = 8 << 20
 NOTE_MAX_BYTES = 64 << 10
+# The `working-tree-encoding` values decoded, a fixed list: the name comes from the
+# repository, and a codec such as punycode took 2.5 s on 256 KiB and over 90 s on 2 MiB.
+WORK_ENCODINGS = frozenset((
+    "UTF-16", "UTF-16LE", "UTF-16BE", "UTF-32", "UTF-32LE", "UTF-32BE",
+    "SHIFT-JIS", "SHIFT_JIS", "SJIS", "CP932", "EUC-JP", "EUC-KR", "GBK", "GB18030", "BIG5",
+    "ISO-8859-1", "ISO8859-1", "LATIN1", "CP1252", "WINDOWS-1252"))
+# Work `carry_lines` may do on one file, in lines scanned: an ordinary file of 34,000 lines
+# needs about 80,000 of it with 3,000 edits and 65,000 with 30. A file built so that every gap holds more
+# unique lines (190 KB took 18 s) stops there, and the lines left are unknown.
+CARRY_BUDGET = 2000000
 NOT_IN_HEAD = re.compile(rb"^fatal: no such path .* in HEAD$", re.M)
 
 
-def carry_lines(then, now):
+def carry_lines(then, now, budget=None):
     """For each line of `now`, the index of the line of `then` it still is, or -1.
 
     Patience diff: the same start and the same end; then the lines that occur once on both
     sides, in the same order (their longest rising run, by patience sorting); then the same
-    again inside every gap those lines leave. A line in doubt is -1: unknown is said, a wrong
-    author is not. Every line carried has the same text as the committed line it is carried
-    from, and no committed line is carried twice. OpenCode Workforce's `carryLines` takes the
+    again inside every gap those lines leave, while `budget` lines of work last; a line not
+    matched by then is -1, unknown. Every line carried has the same text as the committed line
+    it is carried from, and no committed line is carried twice. Where equal lines repeat
+    ("}", "pass"), the copy it is carried from may not be the one git's own blame of the file
+    would pick, so its author can differ from git's. OpenCode Workforce's `carryLines` takes the
     same first steps and then grows each pair over its equal neighbours; on a file full of
     repeated lines (a JSON file, 3,000 random edits) that left 4,216 lines unknown that git's
     own blame placed, and recursing into the gaps left 41."""
     out = [-1] * len(now)
     todo = [(0, len(then), 0, len(now))]
+    left = CARRY_BUDGET if budget is None else budget
     while todo:
         a0, a, b0, b = todo.pop()
         while a0 < a and b0 < b and then[a0] == now[b0]:
@@ -168,6 +181,10 @@ def carry_lines(then, now):
             out[b] = a
         if a0 == a or b0 == b:
             continue
+        # The same start and end match each line once in all; the scans below are the cost.
+        left -= (a - a0) + (b - b0)
+        if left < 0:
+            break
         before = _once(then, a0, a)
         tops, piles = [], []             # tops[i] is piles[i]'s old index, rising
         for line, at in _once(now, b0, b).items():
@@ -238,10 +255,10 @@ def as_committed(root, rel, data):
     parts = p.stdout.split("\0")
     if p.returncode or len(parts) < 3 or parts[2] in ("unspecified", "unset", "set", ""):
         return None
-    enc = parts[2]
-    if enc.upper().endswith("-BOM"):
+    enc = parts[2].upper()
+    if enc.endswith("-BOM"):
         enc = enc[:-4]
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", enc):   # a codec name, from the repository
+    if enc not in WORK_ENCODINGS:
         return None
     try:
         return data.decode(enc).lstrip("\ufeff").encode("utf-8")
