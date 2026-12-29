@@ -434,6 +434,11 @@ def _run_in(tree, script, spec):
     # CLAUDE_CONFIG_DIR relocates the whole personal tree, so an empty HOME hides nothing
     # while it is inherited: `sa-hook-display` passed or failed by which account ran it.
     env.pop("CLAUDE_CONFIG_DIR", None)
+    # GIT'S OWN CONFIG FILES ARE THE MACHINE TOO. With HOME empty and XDG_CONFIG_HOME gone,
+    # git's global file is inside the case; an inherited GIT_CONFIG_GLOBAL or _SYSTEM would
+    # point a script's `git config --global` back at the maintainer's real one.
+    env.pop("GIT_CONFIG_GLOBAL", None)
+    env.pop("GIT_CONFIG_SYSTEM", None)
 
     # THE CHILD ENV IS PART OF THE FIXTURE when the script reads it. wf-preflight's
     # runtime-override receipt reads CLAUDE_CODE_SUBAGENT_MODEL and CLAUDE_EFFORT out
