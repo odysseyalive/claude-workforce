@@ -484,6 +484,12 @@ def _git_varint(buf, pos):
     return None, pos
 
 
+# A sparse index's folder entry (`.claude/`) holding the target: only its tree knows whether
+# the target is in it, and that tree is not in the index. Not None, which would try the next
+# hash length on bytes that already parsed.
+SPARSE_DIR = object()
+
+
 def _index_scan(idx, version, hashlen, target, prefix=False):
     """True when `target` is an entry in these index bytes, False when it provably is not,
     None when they do not parse as a version-`version` index of `hashlen`-byte ids.
@@ -538,6 +544,8 @@ def _index_scan(idx, version, hashlen, target, prefix=False):
             nxt = end + 1
         if name == target or (prefix and name.startswith(target)):
             return True
+        if name.endswith(b"/") and target.startswith(name):
+            return SPARSE_DIR
         if name > target:
             return False
         prev, pos = name, nxt
@@ -561,6 +569,8 @@ def _index_tracks(idx, target, prefix=False):
         return None
     for hashlen in (20, 32):
         answer = _index_scan(idx, version, hashlen, target, prefix)
+        if answer is SPARSE_DIR:
+            return None
         if answer is not None:
             return answer
     return None
