@@ -283,7 +283,7 @@ copied.
    holds a character other than letters, digits, `.`, `_` and `-`:
 
    ```bash
-   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name";; *) "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" check "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n";; esac
+   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name"; false;; *) "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" check "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n";; esac
    ```
 
    `HERE` (exit 0): follow it. `NOT FROM HERE` (exit 3) says why: git tracks it, so it came with
@@ -327,7 +327,7 @@ copied.
    checklist` line names, and the name is step 2's, checked the same way:
 
    ```bash
-   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name";; *) "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" load "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n" <the checklist path>;; esac
+   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name"; false;; *) "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" load "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n" <the checklist path>;; esac
    ```
 
    It adds one row per item to this message's issue on the ledger, not to the checklist file, and
