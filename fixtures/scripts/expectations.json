@@ -17549,6 +17549,24 @@
       "Traceback"
     ]
   },
+  "replay-seating-case-counts-lines-as-read": {
+    "_why": "LINE IS A LINE AS READ COUNTS IT. Row 2 holds a raw U+2028 inside its text, which JSON leaves unescaped. Split on newline alone, line 4 is the reply and a case is built. Fails when the transcript is split with `splitlines`, which cuts row 2 in two so that line 4 is the user's question and no case is built.",
+    "script": "../../bin/replay-seating",
+    "args": [
+      "--case",
+      "4",
+      "t.jsonl",
+      "out"
+    ],
+    "exit": 0,
+    "want": [
+      "/out/c"
+    ],
+    "not": [
+      "Traceback",
+      "not an assistant row"
+    ]
+  },
   "replay-seating-case-refuses-a-user-row": {
     "_why": "A CASE IS BUILT ONLY FOR AN ASSISTANT REPLY. Line 7 is the hand-back that opened the turn, so nothing is built and the reason is printed.",
     "script": "../../bin/replay-seating",

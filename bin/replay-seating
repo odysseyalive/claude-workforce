@@ -370,8 +370,13 @@ def make_case(path, row, outdir):
     `transcript.jsonl`, the flag, the record beside it, `hook-input.json` and `prompt.txt`, the
     jury prompt with `$ARGUMENTS` filled in. What it cannot reproduce: a checklist the session
     filled in (the case's is empty), and agents and skills installed on the live machine."""
+    # SPLIT ON "\n" ALONE, as Read and `wf-widen.record_lines` count lines. `splitlines` also
+    # splits on U+2028, U+0085 and a lone "\r", which JSON leaves raw inside a string, so a row
+    # holding one was cut in two in the case's transcript and LINE named the wrong row.
     with open(path, "rb") as fh:
-        lines = fh.read().decode("utf-8", "replace").splitlines()
+        lines = fh.read().decode("utf-8", "replace").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
     if not 0 < row <= len(lines):
         return None, f"line {row} is outside the transcript's {len(lines)} lines"
     try:
