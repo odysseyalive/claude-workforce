@@ -32430,6 +32430,111 @@
       "NOT FROM HERE"
     ]
   },
+  "handoff-check-refuses-a-sparse-index-missing-its-tree": {
+    "_why": "GIT CAN PRINT `error:` AND STILL EXIT 0, AND THAT IS NOT KNOWN, NEVER \"NOT TRACKED\". The project ships its own `.git`: the handoff is committed, the checkout is sparse with a sparse index, so `.claude/` is one index entry standing for a tree, the files are back on the disk, and that tree object is gone. `ls-files` prints `error: invalid object` and `error: Could not read`, lists nothing and exits 0. Through 1.126.1 that read as \"not tracked\" and `check` said HERE (exit 0).",
+    "git": {
+      "init": true,
+      "commit": true,
+      "sparse_index": true,
+      "drop_tree": ".claude"
+    },
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 3,
+    "want": [
+      "NOT FROM HERE: git could not say whether this handoff came with the repository (",
+      "said \"error: "
+    ],
+    "not": [
+      "Traceback",
+      "HERE: no repository"
+    ]
+  },
+  "handoff-check-runs-no-program-a-promisor-remote-names": {
+    "_why": "ASKING GIT WHERE A HANDOFF CAME FROM RUNS NO PROGRAM THE PROJECT CHOSE. The sparse index above, plus a promisor remote in the project's own config whose `uploadpack` is a command. To read the missing tree git fetches it, and through 1.126.1 that ran the command (it writes `RAN`) and `check` still said HERE. Now git is told not to fetch (`GIT_NO_LAZY_FETCH`) and no transport is allowed (`GIT_ALLOW_PROTOCOL` empty, for a git too old for the first), and the answer is not known.",
+    "git": {
+      "init": true,
+      "commit": true,
+      "sparse_index": true,
+      "drop_tree": ".claude",
+      "config": {
+        "core.repositoryformatversion": "1",
+        "extensions.partialclone": "origin",
+        "remote.origin.promisor": "true",
+        "remote.origin.url": "${TREE}/nowhere",
+        "remote.origin.uploadpack": "touch ${TREE}/RAN; false"
+      }
+    },
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 3,
+    "want": [
+      "NOT FROM HERE: git could not say whether this handoff came with the repository ("
+    ],
+    "not": [
+      "Traceback",
+      "HERE: no repository"
+    ],
+    "after": {
+      "RAN": {
+        "absent": true
+      }
+    }
+  },
+  "handoff-check-healthy-sparse-index-reads-tracked": {
+    "_why": "THE NEGATIVE HALF OF `handoff-check-refuses-a-sparse-index-missing-its-tree`: with every object present, the same sparse index answers. Git expands it and prints `hint:` lines, which are not errors, and `check` says git tracks the handoff, not that git could not say. A rule that read any stderr as a failure would fail this row. Passes on 1.126.1 too.",
+    "git": {
+      "init": true,
+      "commit": true,
+      "sparse_index": true
+    },
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 3,
+    "want": [
+      "NOT FROM HERE: git tracks this handoff, so it came with the repository"
+    ],
+    "not": [
+      "Traceback",
+      "could not say"
+    ]
+  },
+  "handoff-check-healthy-sparse-index-untracked-is-here": {
+    "_why": "A HANDOFF A SESSION HERE WROTE STILL LOADS IN A SPARSE CHECKOUT. The project commits `.claude/workforce/notes.md` and checks out sparsely with a sparse index, so `.claude/` is one index entry; the handoff is written after that. Git expands the index, finds nothing tracked, and `check` says HERE (exit 0).",
+    "git": {
+      "init": true,
+      "commit": true,
+      "sparse_index": true
+    },
+    "before": [
+      {
+        "write": "handoff: open\nnext: join the orders table\n",
+        "path": ".claude/workforce/jobs/handoff-20261224-120000/JOB.md"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 0,
+    "want": [
+      "HERE: no repository tracks this handoff"
+    ],
+    "not": [
+      "Traceback",
+      "NOT FROM HERE"
+    ]
+  },
   "handoff-tracked-named-from-the-repository": {
     "_why": "THE SESSION START DOES NOT OFFER A HANDOFF THAT CAME WITH THE PROJECT AS THE ONE TO PICK UP. The newer handoff is tracked by the project's repository; the older one was written after the commit, as a session here writes one. 1.126.0 named the tracked one `HANDOFF  the newest not yet picked up` and listed the session's own as a job left by another session. Now the tracked one is named as having come with the repository, read from the index with no git run, and the own one is still named as the handoff to pick up.",
     "git": {
@@ -32487,6 +32592,28 @@
     "exit": 0,
     "want": [
       "HANDOFF FROM THE REPOSITORY  .claude/workforce/jobs/handoff-20261224-120000/JOB.md"
+    ],
+    "not": [
+      "HANDOFF  the newest not yet picked up",
+      "Traceback"
+    ]
+  },
+  "handoff-sparse-index-named-not-known": {
+    "_why": "A SPARSE INDEX DOES NOT SAY WHAT A FOLDER HOLDS, SO THE SESSION START DOES NOT NAME THE HANDOFF AS WRITTEN HERE. The handoff is committed and the checkout is sparse with a sparse index, so the index holds `.claude/` as one entry and no JOB.md. Through 1.126.1 the session start read that as \"not tracked\" and named it `HANDOFF  the newest not yet picked up`. Now it is named as not known and points at the skill's check, which asks git.",
+    "git": {
+      "init": true,
+      "commit": true,
+      "sparse_index": true
+    },
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/nocfg"
+    },
+    "exit": 0,
+    "want": [
+      "HANDOFF ORIGIN NOT KNOWN  .claude/workforce/jobs/handoff-20261224-120000/JOB.md",
+      "run the handoff skill's check"
     ],
     "not": [
       "HANDOFF  the newest not yet picked up",
