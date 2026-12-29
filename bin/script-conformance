@@ -69,7 +69,7 @@ BIN = os.path.join(ROOT, "workforce", "bin")
 # be invented, but it can no longer be ignored. Measured 2026-09-13.
 NEGATIVE_KEYS = ("not", "must_not", "reject")
 ROW_KEYS = {"script", "exit", "args", "env", "want", "after", "chmod", "concurrent", "mtime",
-            "subst", "hardlink", "git", "before", "cwd", "timeout",
+            "subst", "hardlink", "git", "fifo", "before", "cwd", "timeout",
             "stdin_file", "stdin_raw", "_why", "xfail", *NEGATIVE_KEYS}
 AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_KEYS}
 GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index",
@@ -484,6 +484,19 @@ def _run_in(tree, script, spec):
         _gp = _git_fixture(tree, spec["git"], env)
         if _gp:
             return False, _gp
+
+    # `fifo` PUTS A NAMED PIPE AT EACH PATH, after `git`, in place of whatever the commit
+    # left there. Neither git nor a checkout stores one, and an archive can: a read of it
+    # never ends, which is what a case about a hook that must not wait on one needs.
+    # Added 2026-12-29 for wf-code-origin.
+    for _rel in spec.get("fifo") or []:
+        _fp = _inside(tree, _rel)
+        if not _fp or not hasattr(os, "mkfifo"):
+            return False, f"fifo {_rel!r}: not a path inside the tree, or no mkfifo here"
+        if os.path.lexists(_fp):
+            os.remove(_fp)
+        os.makedirs(os.path.dirname(_fp), exist_ok=True)
+        os.mkfifo(_fp)
 
     # `before` RUNS EARLIER HOOK EVENTS IN THE SAME TREE, in order, so a case can be the
     # LAST event of a real sequence instead of a hand-written picture of the state before

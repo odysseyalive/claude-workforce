@@ -43,9 +43,11 @@ FAIL-OPEN AND SILENT ON NO SIGNAL. Always exits 0, never denies, never asks. Not
 git repository, git missing, a timeout, a binary file: no origin report. A new file gets
 the human-created files beside it instead of a blame.
 """
+import bisect
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 
@@ -53,6 +55,10 @@ AI_MARK = re.compile(r"Co-Authored-By:\s*Claude|Claude-Session:|Generated with \
                      re.IGNORECASE)
 NOTE = ".claude/code-origin.json"
 TIMEOUT = 4
+# A commit line of `blame --line-porcelain`: SHA-1 or SHA-256, then the line numbers.
+BLAME_HEAD = re.compile(rb"^([0-9a-f]{40}(?:[0-9a-f]{24})?) \d+ \d+")
+# Git's `error:` and `fatal:` lines (`wf-task-tag.GIT_FAILED`), on bytes.
+GIT_FAILED = re.compile(rb"^(?:error|fatal): ", re.M)
 # The definitions a `model:` line lives in — the set `wf-model-lanes.candidates` reads,
 # at any depth, so a source tree that ships skills is covered as well as a `.claude/`.
 AGENT_DEF = re.compile(r"^(.*)/\.claude/agents/(?:.+/)?[^/]+\.md$")
@@ -63,11 +69,13 @@ USER_DEF = re.compile(r"^(?:agents/(?:.+/)?[^/]+\.md|skills/[^/]+/(?:SKILL\.md|a
 _TT = []
 
 
-def git(root, *args, check=True):
+def git(root, *args, check=True, text=True):
     """Git as `wf-task-tag.GIT_SAFE`: this runs on every edit, in whatever repository holds
     the file, and that repository's config can name programs for git to run (a planted
     `core.fsmonitor` ran on `ls-files` and `blame`, a `gpg.program` on `log`). NO FETCH: in a
-    partial clone a blame whose old blobs are not local fails, and nothing is said."""
+    partial clone a blame whose old blobs are not local fails, and nothing is said. No call
+    here makes git read a file of the work tree: no setting turns a clean filter off
+    (`describe_file`). `text=False` returns bytes."""
     if not _TT:
         try:
             _TT.append(_sibling("wf-task-tag"))
@@ -76,7 +84,7 @@ def git(root, *args, check=True):
     tt = _TT[0]
     # Python 3.6 floor (RHEL 8): no capture_output= or text=.
     return subprocess.run(tt.GIT_SAFE + ["-C", root] + list(args), stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, universal_newlines=True,
+                          stderr=subprocess.PIPE, universal_newlines=text,
                           stdin=subprocess.DEVNULL, env=tt.git_env(), timeout=TIMEOUT,
                           check=check)
 
@@ -105,10 +113,10 @@ def commit_origins(root):
 
 
 def read_note(root):
+    data = read_capped(os.path.join(root, NOTE), NOTE_MAX_BYTES)
     try:
-        with open(os.path.join(root, NOTE), encoding="utf-8") as fh:
-            return json.load(fh).get("unmarked_after_ai")
-    except (OSError, ValueError, AttributeError):
+        return json.loads(data.decode("utf-8")).get("unmarked_after_ai")
+    except (ValueError, AttributeError):
         return None
 
 
@@ -129,20 +137,158 @@ def ranges(lines):
     return text + (f", +{len(spans) - 8} more" if len(spans) > 8 else "")
 
 
-def describe_file(root, rel, origins):
-    blame = git(root, "blame", "--no-textconv", "--line-porcelain", "--", rel).stdout
-    per = {"human": [], "ai": [], "unknown": []}
-    sha, lineno = None, None
-    for line in blame.splitlines():
-        m = re.match(r"^([0-9a-f]{40}) \d+ (\d+)", line)
-        if m:
-            sha, lineno = m.group(1), int(m.group(2))
+# A working file read for the carry-over, at most this many bytes; a bigger one gets no report.
+MAX_BYTES = 8 << 20
+NOTE_MAX_BYTES = 64 << 10
+NOT_IN_HEAD = re.compile(rb"^fatal: no such path .* in HEAD$", re.M)
+
+
+def carry_lines(then, now):
+    """For each line of `now`, the index of the line of `then` it still is, or -1.
+
+    Patience diff: the same start and the same end; then the lines that occur once on both
+    sides, in the same order (their longest rising run, by patience sorting); then the same
+    again inside every gap those lines leave. A line in doubt is -1: unknown is said, a wrong
+    author is not. Every line carried has the same text as the committed line it is carried
+    from, and no committed line is carried twice. OpenCode Workforce's `carryLines` takes the
+    same first steps and then grows each pair over its equal neighbours; on a file full of
+    repeated lines (a JSON file, 3,000 random edits) that left 4,216 lines unknown that git's
+    own blame placed, and recursing into the gaps left 41."""
+    out = [-1] * len(now)
+    todo = [(0, len(then), 0, len(now))]
+    while todo:
+        a0, a, b0, b = todo.pop()
+        while a0 < a and b0 < b and then[a0] == now[b0]:
+            out[b0] = a0
+            a0 += 1
+            b0 += 1
+        while a > a0 and b > b0 and then[a - 1] == now[b - 1]:
+            a -= 1
+            b -= 1
+            out[b] = a
+        if a0 == a or b0 == b:
             continue
-        if line.startswith("\t") and sha:
-            kind = origins.get(sha, "unknown")
-            if sha.startswith("0000000"):   # not committed yet: no record of who wrote it
-                kind = "unknown"
-            per[kind].append(lineno)
+        before = _once(then, a0, a)
+        tops, piles = [], []             # tops[i] is piles[i]'s old index, rising
+        for line, at in _once(now, b0, b).items():
+            old = before.get(line, -1)
+            if at < 0 or old < 0:
+                continue
+            low = bisect.bisect_left(tops, old)
+            node = (old, at, piles[low - 1] if low else None)
+            if low == len(piles):
+                tops.append(old)
+                piles.append(node)
+            else:
+                tops[low], piles[low] = old, node
+        node, end_a, end_b = (piles[-1] if piles else None), a, b
+        while node:
+            out[node[1]] = node[0]
+            todo.append((node[0] + 1, end_a, node[1] + 1, end_b))
+            end_a, end_b, node = node[0], node[1], node[2]
+        if piles:
+            todo.append((a0, end_a, b0, end_b))
+    return out
+
+
+def _once(lines, start, end):
+    """{line: its index in lines[start:end], or -1 when it occurs there more than once}."""
+    seen = {}
+    for at in range(start, end):
+        seen[lines[at]] = -1 if lines[at] in seen else at
+    return seen
+
+
+def lines_of(data):
+    """Lines of `data` (bytes) without their ends; a carriage return before one is ignored,
+    as `core.autocrlf` stores the line without it."""
+    lines = [ln[:-1] if ln.endswith(b"\r") else ln for ln in data.split(b"\n")]
+    if lines and lines[-1] == b"":
+        lines.pop()
+    return lines
+
+
+def read_capped(path, cap):
+    """The bytes of the regular file at `path`, or None: not a regular file, unreadable, or
+    over `cap` bytes. Asked of the open fd, opened without blocking: a tracked link to
+    /dev/zero survives a clone, and a read of it, or of a FIFO, never ends."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data if len(data) <= cap else None
+
+
+def as_committed(root, rel, data):
+    """`data` in UTF-8 when its attributes give it a `working-tree-encoding`, as git stores
+    it, or None. Asked only when a line did not match, so an edit of an unchanged file pays no
+    extra git call; `check-attr` reads attributes and runs nothing the config names."""
+    p = git(root, "check-attr", "-z", "working-tree-encoding", "--", rel, check=False)
+    parts = p.stdout.split("\0")
+    if p.returncode or len(parts) < 3 or parts[2] in ("unspecified", "unset", "set", ""):
+        return None
+    enc = parts[2]
+    if enc.upper().endswith("-BOM"):
+        enc = enc[:-4]
+    try:
+        return data.decode(enc).lstrip("\ufeff").encode("utf-8")
+    except (LookupError, ValueError):
+        return None
+
+
+def describe_file(root, rel, origins):
+    """HEAD IS BLAMED, NOT THE FILE ON DISK. Blame of a working file makes git read it through
+    the clean or process filter its attributes name, also for an unchanged file, and no `-c`
+    turns a filter off: overriding it by name fails for a name holding `=` and would break a
+    user's own LFS filter. So HEAD's copy is blamed from the object store, and its lines are
+    carried over to the file as it is now (`carry_lines`). A line that is not committed, or
+    that cannot be matched, is unknown, as git's own blame of the file says. A file in the
+    index but not in HEAD is all unknown. A file with a line that does not match is read in the
+    `working-tree-encoding` its attributes give, if any (`as_committed`). When not one
+    committed line matches (an LFS pointer, a filter that rewrites the file), nothing is said."""
+    p = git(root, "blame", "--no-textconv", "--line-porcelain", "HEAD", "--", rel,
+            check=False, text=False)
+    if p.returncode == 0 and not GIT_FAILED.search(p.stderr):
+        blame = p.stdout
+    elif NOT_IN_HEAD.search(p.stderr):
+        blame = b""
+    else:
+        return None
+    data = read_capped(os.path.join(root, rel), MAX_BYTES)
+    if data is None:
+        return None
+    now = lines_of(data)
+    then, kinds, sha = [], [], None
+    for line in blame.split(b"\n"):
+        m = BLAME_HEAD.match(line)
+        if m:
+            sha = m.group(1).decode("ascii")
+            continue
+        if line.startswith(b"\t") and sha:
+            then.append(line[1:-1] if line.endswith(b"\r") else line[1:])
+            kinds.append(origins.get(sha, "unknown"))
+    carried = carry_lines(then, now)
+    if then and -1 in carried:
+        recoded = as_committed(root, rel, data)
+        if recoded is not None:
+            now = lines_of(recoded)
+            carried = carry_lines(then, now)
+        if now and all(old < 0 for old in carried):
+            return None
+    per = {"human": [], "ai": [], "unknown": []}
+    for at, old in enumerate(carried):
+        per["unknown" if old < 0 else kinds[old]].append(at + 1)
     total = sum(len(v) for v in per.values())
     if not total:
         return None

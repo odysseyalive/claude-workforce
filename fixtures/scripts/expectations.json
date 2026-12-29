@@ -502,6 +502,50 @@
       "textconv-ran": {"absent": true}
     }
   },
+  "code-origin-runs-no-filter-the-config-names": {
+    "_why": "NO FILTER THE REPOSITORY NAMES RUNS AT AN EDIT, AND THE LINES ARE STILL TOLD APART. `.gitattributes` gives `a.py` the filter `x`, whose clean program the repository's own config names (`./flt`, which writes its mark). Git runs a clean filter whenever it reads a working file, blame included, also for an unchanged one, and no setting turns it off: through 1.126.1 an edit of `a.py` ran it. Now HEAD is blamed from the object store and its lines are carried over to the file on disk, here changed after the commit: lines 2-3 are the committed ones, line 1 is new and line 4 changed.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "chmod": {"flt": "0755"},
+    "git": {
+      "init": true,
+      "commit": true,
+      "config": {"filter.x.clean": "./flt"}
+    },
+    "before": [
+      {"path": "a.py", "write": "import os\ndef f():\n    x = 1\n    return x + 1\n"}
+    ],
+    "want": ["2 human lines, 0 AI lines, 2 unknown", "Human lines: 2-3.", "Unknown lines: 1, 4."],
+    "not": ["Traceback"],
+    "after": {
+      "filter-ran": {"absent": true}
+    }
+  },
+  "code-origin-reads-no-device": {
+    "_why": "A TRACKED LINK TO A DEVICE IS NOT READ. A link survives a clone, and `z.py` here leads to /dev/zero, whose read never ends. The edit hook reads the working file to carry HEAD's lines over to it, and says nothing about a path that is not a regular file. Through 1.126.1 it blamed the link's own text and named its one line.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"z.py\"}}",
+    "exit": 0,
+    "timeout": 20,
+    "git": {
+      "init": true,
+      "links": {"z.py": "/dev/zero"},
+      "commit": true
+    },
+    "not": ["hookSpecificOutput", "Traceback"]
+  },
+  "code-origin-note-is-a-fifo": {
+    "_why": "THE ORIGIN NOTE IS NOT WAITED ON. `.claude/code-origin.json` is read before every edit, and here it is a named pipe, which an archive can carry: through 1.126.1 the read never returned and the edit hung until the hook's timeout. A note that is not a small regular file is no note, and the lines are still told apart.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "timeout": 20,
+    "git": {"init": true, "commit": true},
+    "fifo": [".claude/code-origin.json"],
+    "want": ["2 human lines", "Human lines: 1-2."],
+    "not": ["Traceback"]
+  },
   "code-origin-not-git": {
     "_why": "The hook runs before every edit in every project, git or not. Outside a repository there is no history to classify, so it must stay silent and exit 0 rather than guess authorship from style.",
     "exit": 0,
