@@ -484,6 +484,24 @@
       ".git/config": {"not": ["hooksPath"]}
     }
   },
+  "code-origin-runs-no-program-the-config-names": {
+    "_why": "THE EDIT HOOK RUNS NO PROGRAM THE REPOSITORY'S OWN CONFIG NAMES. It runs before every edit, in whatever repository holds the file, and a `.git` can come from a download. This one names `./fsm` as `core.fsmonitor`, which git runs on `ls-files` and `blame`, and `./tc` as the textconv driver `.gitattributes` gives `a.py`, which `blame` applies. Through 1.126.1 an edit of `a.py` ran both (each writes its mark); now git is told `core.fsmonitor=false` and `blame --no-textconv`, and the lines are still told apart.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "chmod": {"fsm": "0755", "tc": "0755"},
+    "git": {
+      "init": true,
+      "commit": true,
+      "config": {"core.fsmonitor": "./fsm", "diff.x.textconv": "./tc"}
+    },
+    "want": ["hookSpecificOutput", "human"],
+    "not": ["Traceback"],
+    "after": {
+      "fsmonitor-ran": {"absent": true},
+      "textconv-ran": {"absent": true}
+    }
+  },
   "code-origin-not-git": {
     "_why": "The hook runs before every edit in every project, git or not. Outside a repository there is no history to classify, so it must stay silent and exit 0 rather than guess authorship from style.",
     "exit": 0,
