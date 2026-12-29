@@ -560,7 +560,8 @@ def _split_index(gitdir):
     sits after every entry and the read stops long before it (`_index_scan`). A stale shared
     file left after splitting was turned off reads as split too: not known, never wrong."""
     try:
-        return any(n.startswith("sharedindex.") for n in os.listdir(gitdir))
+        with os.scandir(gitdir) as it:
+            return any(e.name.startswith("sharedindex.") for e in it)
     except OSError:
         return True
 
@@ -969,7 +970,8 @@ def _handoff_origin(root, folder):
     git. A `.git` that is a file (a linked worktree, a submodule) or a link keeps its index
     where only git can name it, so that one is not known here and `wf-handoff-items check`
     asks git at pick-up; so is an index these bytes do not settle, a split index
-    (`_split_index`), and a `.git` with neither an index nor a HEAD. A repository with no index yet but a HEAD tracks nothing. Read as `origin` decides:
+    (`_split_index`), and a `.git` with neither an index nor a HEAD. A repository with no
+    index yet but a HEAD tracks nothing. Read as `origin` decides:
     tracked anywhere wins, then not known, and "here" needs every repository to say no."""
     import posixpath
     real = os.path.realpath(folder)

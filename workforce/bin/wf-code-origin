@@ -241,6 +241,8 @@ def as_committed(root, rel, data):
     enc = parts[2]
     if enc.upper().endswith("-BOM"):
         enc = enc[:-4]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", enc):   # a codec name, from the repository
+        return None
     try:
         return data.decode(enc).lstrip("\ufeff").encode("utf-8")
     except (LookupError, ValueError):
