@@ -561,6 +561,10 @@ def _index_tracks(idx, target, prefix=False):
     honest way to read the entries is to try a length and require the result to validate
     (`_index_scan`). A version this cannot read — 1, or a 5 that does not exist yet — is
     UNKNOWN rather than parsed as the nearest one it knows.
+
+    SPARSE_DIR, NEITHER TRUE NOR FALSE, when a sparse index holds the folder `target` is in
+    as one entry: the index reads, and only git can say what that folder holds. A caller
+    testing `is True` or `is not False` reads it as not known.
     """
     if len(idx) < 12 or idx[:4] != b"DIRC":
         return None
@@ -569,8 +573,6 @@ def _index_tracks(idx, target, prefix=False):
         return None
     for hashlen in (20, 32):
         answer = _index_scan(idx, version, hashlen, target, prefix)
-        if answer is SPARSE_DIR:
-            return None
         if answer is not None:
             return answer
     return None
@@ -975,6 +977,9 @@ def _handoff_origin(root, folder):
                 for n in ("JOB.md", "items.json")}
         if True in said:
             tracked = True
+        elif SPARSE_DIR in said:
+            unknown = unknown or ("its repository has a sparse checkout, whose index lists the "
+                                  "folder as one entry, so only git can say what is in it")
         elif None in said:
             unknown = unknown or "its repository's index does not read"
     if tracked:
