@@ -546,6 +546,30 @@
     "want": ["2 human lines", "Human lines: 1-2."],
     "not": ["Traceback"]
   },
+  "code-origin-carry-has-a-budget": {
+    "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"f.txt\"}}",
+    "exit": 0,
+    "timeout": 10,
+    "git": {"init": true, "commit": true},
+    "before": [{"copy": "work.txt", "path": "f.txt"}],
+    "want": ["Where the code in f.txt came from, by git history"],
+    "not": ["Traceback"]
+  },
+  "code-origin-reads-no-codec-the-repository-names": {
+    "_why": "ONLY A FIXED LIST OF WORKING-TREE ENCODINGS IS DECODED. `.gitattributes` on disk gives `f.txt` the encoding `punycode`, a codec whose decoding is quadratic (1 MiB took 9 s, 2 MiB 39 s, before this). On disk `f.txt` is the committed text plus a line `-`, which is that text in punycode: through 7ee679b1 the hook decoded it and said 0 unknown lines. Punycode is not on the list now, so the file is compared as it is, and the `-` line is unknown.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"f.txt\"}}",
+    "exit": 0,
+    "git": {"init": true, "commit": true},
+    "before": [
+      {"path": ".gitattributes", "write": "f.txt working-tree-encoding=punycode\n"},
+      {"path": "f.txt", "write": "abc\nde\n-"}
+    ],
+    "want": ["2 human lines, 0 AI lines, 1 unknown"],
+    "not": ["0 unknown", "Traceback"]
+  },
   "code-origin-not-git": {
     "_why": "The hook runs before every edit in every project, git or not. Outside a repository there is no history to classify, so it must stay silent and exit 0 rather than guess authorship from style.",
     "exit": 0,
@@ -32770,6 +32794,21 @@
       "HANDOFF  the newest not yet picked up",
       "Traceback"
     ]
+  },
+  "handoff-own-repository-named-from-the-repository": {
+    "_why": "A HANDOFF FOLDER THAT IS ITSELF A REPOSITORY TRACKING ITS JOB.md CAME WITH THAT REPOSITORY. The project has no .git; the handoff folder has one, whose index (`staged-index`, copied in) lists JOB.md and items.json. The folder is that repository's top, so its path there is `.`, and through f1328765 the session start asked the index for `./`, which matches no entry, and named the handoff as written here while `check` said NOT FROM HERE. Every entry is in the folder now.",
+    "before": [
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/.git/HEAD", "write": "ref: refs/heads/main\n"},
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/.git/objects/.keep", "write": ""},
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/.git/refs/.keep", "write": ""},
+      {"copy": "staged-index", "path": ".claude/workforce/jobs/handoff-20261224-120000/.git/index"}
+    ],
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {"CLAUDE_CONFIG_DIR": "${TREE}/nocfg"},
+    "exit": 0,
+    "want": ["HANDOFF FROM THE REPOSITORY  .claude/workforce/jobs/handoff-20261224-120000/JOB.md"],
+    "not": ["HANDOFF  the newest not yet picked up", "Traceback"]
   },
   "handoff-unreadable-index-named-not-known": {
     "_why": "AN INDEX THE SESSION START CANNOT READ IS NOT KNOWN, NEVER \"NOT TRACKED\". The handoff is committed and the index is then made unreadable. The line says whether a session here wrote it is not known and points at the skill's check. Fails on 1.126.0, which named it `HANDOFF  the newest not yet picked up`.",

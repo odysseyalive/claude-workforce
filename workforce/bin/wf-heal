@@ -988,7 +988,9 @@ def _handoff_origin(root, folder):
             if not os.path.isfile(os.path.join(git, "HEAD")):
                 unknown = unknown or "its repository's .git holds no HEAD"
             continue
-        said = {_index_tracks(idx, (posixpath.normpath(rel) + "/").encode("utf-8"), prefix=True)}
+        # The folder itself as a repository's top: every entry is in it ("./" matches none).
+        pre = b"" if rel == "." else (posixpath.normpath(rel) + "/").encode("utf-8")
+        said = {_index_tracks(idx, pre, prefix=True)}
         if True in said:
             tracked = True
         elif _split_index(git):
