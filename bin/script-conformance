@@ -72,7 +72,8 @@ ROW_KEYS = {"script", "exit", "args", "env", "want", "after", "chmod", "concurre
             "subst", "hardlink", "git", "before", "cwd", "timeout",
             "stdin_file", "stdin_raw", "_why", "xfail", *NEGATIVE_KEYS}
 AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_KEYS}
-GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index"}
+GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index",
+            "sparse_index", "drop_tree"}
 STEP_KEYS = {"script", "args", "stdin_raw", "want", "after", *NEGATIVE_KEYS}
 WRITE_STEP_KEYS = {"write", "path_from", "path_rx", "path"}
 COPY_STEP_KEYS = {"copy", "path"}
@@ -240,7 +241,7 @@ def case_timeout(spec):
 def _git_fixture(tree, g, env):
     """Build the case's git repository inside the COPY. Returns a problem string, or "".
 
-    FIVE STEPS, IN THIS ORDER, and the order is the assertion:
+    THE STEPS, IN THIS ORDER, and the order is the assertion:
       `init`        — `git init` the copy.
       `hooks_from`  — a directory in the fixture whose files are MOVED into the repo's own
                       hooks directory, resolved with `git rev-parse --git-path hooks`. The
@@ -258,6 +259,12 @@ def _git_fixture(tree, g, env):
                       tracked-vs-untracked half of a report. `--no-verify`: the fixture's
                       own `pre-commit` is the retired guard the heal exists to remove, and
                       a fixture that executed it would be testing the script 1.30.2 retired.
+      `sparse_index` — after the commit, a cone sparse checkout of the top-level files
+                      only, with a sparse index, so every folder is one index entry
+                      standing for a tree; the files it takes off the disk are put back.
+      `drop_tree`   — delete the loose tree object of this committed folder, AFTER
+                      `sparse_index`: git then cannot expand that entry, the way a `.git`
+                      an archive brought can be missing objects.
       `config`      — set LAST, after the commit, for that same reason.
       `corrupt_index` — overwrite `.git/index` with bytes git refuses to read, AFTER the
                       commit. A plumbing command that consults the index then exits
@@ -327,6 +334,22 @@ def _git_fixture(tree, g, env):
                 "commit", "-q", "--no-verify", "-m", "fixture")
         if p.returncode:
             return fail("commit", p)
+    if g.get("sparse_index"):
+        saved = tempfile.mkdtemp(prefix="wfsc-sparse-")
+        shutil.copytree(tree, saved, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git"))
+        p = run("sparse-checkout", "set", "--cone", "--sparse-index")
+        shutil.copytree(saved, tree, dirs_exist_ok=True)
+        shutil.rmtree(saved)
+        if p.returncode:
+            return fail("sparse-checkout set", p)
+    if g.get("drop_tree"):
+        p = run("rev-parse", "HEAD:" + g["drop_tree"])
+        q = run("rev-parse", "--git-path", "objects")
+        if p.returncode or q.returncode:
+            return fail("rev-parse of the tree to drop", p if p.returncode else q)
+        oid, objs = p.stdout.strip(), q.stdout.strip()
+        objs = objs if os.path.isabs(objs) else os.path.join(tree, objs)
+        os.remove(os.path.join(objs, oid[:2], oid[2:]))
     if g.get("corrupt_index"):
         p = run("rev-parse", "--git-path", "index")
         if p.returncode:
