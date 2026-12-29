@@ -12609,6 +12609,84 @@
           }
       }
   },
+  "settings-rewire-jury-prompt-from-1125": {
+    "_why": "AN UPDATE REWIRES THE JURY PROMPT IN PLACE FROM 1.125.0. The tree is `settings-surgical-rewire-noop`'s file with the jury hook still holding that release's prompt. The hook is found by its marker, its prompt is replaced in the same row, and the file then holds the shipped prompt, the sentence telling the juror that row N is line N included. Every other hook stays NOOP. Fails when an old prompt reads as current, which would keep a machine on the old jury after an update.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--scope",
+      "user",
+      "--wire-defaults",
+      "--execute"
+    ],
+    "subst": [
+      "cfg/settings.json"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "wf-widen-agent  Stop  prompt updated in place",
+      "wf-heal already registered on SessionStart \u2014 NOOP"
+    ],
+    "not": [
+      "Traceback",
+      "HOOK UNVERIFIED",
+      "wf-widen-agent already registered"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "want": [
+          "Row N is line N of that file: Read it with offset N and limit 1. When a claim turns on an item that is cut, you must open that row, before you vote no and before you abstain: what you miss may stand in the part that was cut."
+        ],
+        "once": [
+          "wf-widen-flag"
+        ],
+        "not": [
+          "Grep it, since it can be megabytes"
+        ]
+      }
+    }
+  },
+  "settings-rewire-jury-prompt-from-jury-record": {
+    "_why": "AN UPDATE REWIRES THE JURY PROMPT IN PLACE FROM THE FIRST RECORD BUILD (jury-record). The tree is `settings-surgical-rewire-noop`'s file with the jury hook still holding that release's prompt. The hook is found by its marker, its prompt is replaced in the same row, and the file then holds the shipped prompt, the sentence telling the juror that row N is line N included. Every other hook stays NOOP. Fails when an old prompt reads as current, which would keep a machine on the old jury after an update.",
+    "script": "wf-settings-apply",
+    "args": [
+      "--scope",
+      "user",
+      "--wire-defaults",
+      "--execute"
+    ],
+    "subst": [
+      "cfg/settings.json"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+    },
+    "exit": 0,
+    "want": [
+      "wf-widen-agent  Stop  prompt updated in place",
+      "wf-heal already registered on SessionStart \u2014 NOOP"
+    ],
+    "not": [
+      "Traceback",
+      "HOOK UNVERIFIED",
+      "wf-widen-agent already registered"
+    ],
+    "after": {
+      "cfg/settings.json": {
+        "want": [
+          "Row N is line N of that file: Read it with offset N and limit 1. When a claim turns on an item that is cut, you must open that row, before you vote no and before you abstain: what you miss may stand in the part that was cut."
+        ],
+        "once": [
+          "wf-widen-flag"
+        ],
+        "not": [
+          "Grep it, since it can be megabytes"
+        ]
+      }
+    }
+  },
   "settings-surgical-rewire-noop": {
       "_why": "A RE-RUN WITH NOTHING TO CHANGE WRITES NOTHING. The tree is `settings-surgical-first-wire`'s file as that case's run left it: every default hook and the update rule present, in the user's odd spacing and key order. Every writer reports NOOP, and the file keeps its bytes, its mtime and its inode (`unchanged`), so an install or update that changes nothing does not touch the user's settings at all. Fails when a writer writes back an unchanged file.",
       "script": "wf-settings-apply",
@@ -17653,6 +17731,38 @@
           "cat logs/part0.log",
           "USER check every log file",
           "fix the date parser"
+        ]
+      }
+    }
+  },
+  "widen-record-row-is-line-n": {
+    "_why": "ROW N OF THE RECORD IS LINE N OF THE FILE, AS THE JUROR'S READ COUNTS IT. The prompt tells the juror to open a cut row with Read at offset N and limit 1, so the record's numbers must be Read's line numbers. The transcript has blank lines (2, 3, 7, 11), a CRLF row (4), a torn line holding a lone carriage return (5) and a row with U+2028 inside its text (8). Read splits on newline alone, so each row is numbered by its own line. Fails when the record is numbered by a universal-newline read, which splits line 5 in two and numbers every later row one too high.",
+    "script": "wf-widen",
+    "exit": 0,
+    "env": {
+      "WF_BLIND_SAMPLE": "0",
+      "WF_AUDIT_SAMPLE": "1"
+    },
+    "stdin_raw": "{\"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"The parser handles leap years now, and the date tests pass.\"}",
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "wf-widen-record.s1.txt": {
+        "want": [
+          "whole session: yes; this turn complete: yes",
+          "14 SAID The parser handles leap years now",
+          "13 RESULT 4 passed in 0.02s",
+          "12 CALL Bash python3 -m pytest tests/test_dates.py -q",
+          "10 USER run the date tests again",
+          "8 SAID Fixed; the four date tests pass.",
+          "6 RESULT tests/test_dates.py .... 4 passed in 0.03s",
+          "4 CALL Bash python3 -m pytest tests/test_dates.py\n",
+          "1 USER fix the date parser for leap years"
+        ],
+        "not": [
+          "15 SAID",
+          "torn line"
         ]
       }
     }

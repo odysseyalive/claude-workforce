@@ -225,7 +225,10 @@ rows in order inside a turn, one line per item as `<row> USER|SAID|HOOK|CALL <to
 complete: yes/no`. A run in any turn of the record counts for touch, and a juror votes no for a missing
 run only when the record says the whole session is there, or the claim is about this turn and this
 turn is complete; otherwise it abstains. It opens the transcript at a row only to see more of an item
-the record cut.
+the record cut. Row N is line N of the transcript, so it reads that row with offset N and limit 1. When
+a claim turns on an item that is cut, it must open that row before it votes no or abstains, because
+what it misses may stand in the part that was cut. MEASURED 2026-12-29 in a blind test: all three
+wrong verdicts of the first round came from a cut item the juror never opened.
 
 **The agent can block once per turn, and that bound is mechanical.** A blocked Stop
 continues with `stop_hook_active: true`, and on that firing `wf-widen` deletes the flag, so

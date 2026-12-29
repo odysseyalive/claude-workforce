@@ -247,11 +247,27 @@ def record_digest(lines, upto=None, cap=RECORD_CAP):
     return "\n\n".join([head] + ["\n".join(t) for t in turns if t]) + "\n"
 
 
+def record_lines(path):
+    """The transcript's lines split on "\\n" alone, so row N of the record is line N of the file
+    as the juror's Read counts it (offset N, limit 1). `TL._read_lines` opens in universal-newline
+    mode, which also splits on a lone "\\r": one in a line put every later row one off. MEASURED
+    2026-12-29 on a 5 MB transcript with blank lines, a CRLF row and a U+2028 row: Read shows
+    the recorded row at every number checked; with one lone "\\r" added, Read's line N was the
+    record's row N-1. Read only when a record is written, which is only when a flag is raised."""
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8", errors="replace", newline="\n") as fh:
+            return fh.readlines()
+    except OSError:
+        return None
+
+
 def write_record(payload):
     """Write this Stop's record beside the flag, 0600; its path, or None when it could not be
     built or written, in which case the flag simply names none."""
     try:
-        text = record_digest(transcript_lines(TL.reply_transcript(payload)) or [])
+        text = record_digest(record_lines(TL.reply_transcript(payload)) or [])
         path = widen_record(payload)
         return path if TT.write_text_atomic(path, text) else None
     except Exception:
