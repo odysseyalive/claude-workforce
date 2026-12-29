@@ -466,6 +466,10 @@ def origin(folder):
     """("here" | "tracked" | "unknown", why): whether a session here wrote the handoff in
     `folder`, as git can tell it. `why` is "" unless the answer is "unknown".
 
+    ANY FILE GIT TRACKS IN THE FOLDER COUNTS, not only JOB.md and items.json: a folder whose
+    only tracked file is an attachment came with the repository just the same, and the
+    handoff skill's Write step 3 must not fold it into a new handoff as one of its own.
+
     NOT KNOWN IS NOT "NOT TRACKED". Through 1.126.0 a git that failed, or a repository planted
     nearer the handoff than the project's own (`TT.git_holders`), read as "not tracked", and
     `load` put a cloned handoff's rows on the Work list unasked. Now every repository from the
@@ -493,8 +497,7 @@ def origin(folder):
     for root in holders:
         env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(root)
         rel = os.path.relpath(real, root).replace(os.sep, "/")
-        names = [":(literal,icase)" + posixpath.normpath(posixpath.join(rel, n))
-                 for n in ("JOB.md", ITEMS)]
+        names = [":(literal,icase)" + posixpath.normpath(rel)]
         git = TT.GIT_SAFE + ["-C", root]
         try:
             top = subprocess.run(git + ["rev-parse", "--show-toplevel"], capture_output=True,
@@ -528,8 +531,8 @@ def origin(folder):
 def origin_sentence(state, why):
     """What `load` and `check` say about a handoff `origin` did not place here."""
     if state == "tracked":
-        return "git tracks this handoff, so it came with the repository and was not written " \
-               "by a session here."
+        return "git tracks this handoff, so it is in the repository's history and may have " \
+               "come with it rather than from a session here."
     return (f"git could not say whether this handoff came with the repository ({why}), so it "
             "may not have been written by a session here.")
 

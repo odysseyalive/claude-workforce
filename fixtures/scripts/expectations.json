@@ -32327,7 +32327,7 @@
     ],
     "exit": 3,
     "want": [
-      "REFUSED: git tracks this handoff, so it came with the repository",
+      "REFUSED: git tracks this handoff, so it is in the repository's history",
       "--user-agreed only after they say to"
     ],
     "not": [
@@ -32366,7 +32366,7 @@
     ],
     "exit": 3,
     "want": [
-      "REFUSED: git tracks this handoff, so it came with the repository",
+      "REFUSED: git tracks this handoff, so it is in the repository's history",
       "--user-agreed only after they say to"
     ],
     "not": [
@@ -32413,7 +32413,7 @@
     ],
     "exit": 3,
     "want": [
-      "REFUSED: git tracks this handoff, so it came with the repository",
+      "REFUSED: git tracks this handoff, so it is in the repository's history",
       "--user-agreed only after they say to"
     ],
     "not": [
@@ -32505,13 +32505,40 @@
     ],
     "exit": 3,
     "want": [
-      "NOT FROM HERE: git tracks this handoff, so it came with the repository",
+      "NOT FROM HERE: git tracks this handoff, so it is in the repository's history",
       "--user-agreed"
     ],
     "not": [
       "Traceback",
       "HERE: no repository"
     ]
+  },
+  "handoff-check-only-an-attachment-tracked-is-not-from-here": {
+    "_why": "ANY FILE GIT TRACKS IN THE HANDOFF FOLDER COUNTS. Here the repository tracks only an attachment in it (`from-x/s.sh`); JOB.md and items.json were written after the commit. Through 1.126.1 `check` asked git only about those two and said HERE, so the handoff skill's Write step folded a folder that came with the repository into a new handoff as its own.",
+    "git": {"init": true, "commit": true},
+    "before": [
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/JOB.md", "write": "goal: finish the import\nsession: w1\ncreated: 2026-12-24 12:00\nnext: join the orders table\nhandoff: open\n"},
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/items.json", "write": "{\"version\": 1, \"items\": [{\"id\": \"join-orders\", \"title\": \"Join the orders table\", \"kind\": \"open\", \"ask\": \"Join orders to customers in load.py\", \"done_when\": \"the orders case passes\"}]}"}
+    ],
+    "script": "wf-handoff-items",
+    "args": ["check", "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"],
+    "exit": 3,
+    "want": ["NOT FROM HERE: git tracks this handoff, so it is in the repository's history"],
+    "not": ["Traceback", "HERE: no repository"]
+  },
+  "handoff-only-an-attachment-tracked-named-from-the-repository": {
+    "_why": "THE SESSION START FOLLOWS `check`'S RULE: any file the index lists in the handoff folder counts. Only the attachment `from-x/s.sh` is committed; through 1.126.1 the session start read JOB.md and items.json alone and named the handoff as the one to pick up.",
+    "git": {"init": true, "commit": true},
+    "before": [
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/JOB.md", "write": "goal: finish the import\nsession: w1\ncreated: 2026-12-24 12:00\nnext: join the orders table\nhandoff: open\n"},
+      {"path": ".claude/workforce/jobs/handoff-20261224-120000/items.json", "write": "{\"version\": 1, \"items\": [{\"id\": \"join-orders\", \"title\": \"Join the orders table\", \"kind\": \"open\", \"ask\": \"Join orders to customers in load.py\", \"done_when\": \"the orders case passes\"}]}"}
+    ],
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {"CLAUDE_CONFIG_DIR": "${TREE}/nocfg"},
+    "exit": 0,
+    "want": ["HANDOFF FROM THE REPOSITORY  .claude/workforce/jobs/handoff-20261224-120000/JOB.md"],
+    "not": ["HANDOFF  the newest not yet picked up", "Traceback"]
   },
   "handoff-check-untracked-is-here": {
     "_why": "THE NEGATIVE HALF OF `handoff-check-tracked-is-not-from-here`: in no repository at all git cannot say anything, and the handoff counts as written here (exit 0). Fails on 1.126.0, which has no `check`.",
@@ -32600,7 +32627,7 @@
     ],
     "exit": 3,
     "want": [
-      "NOT FROM HERE: git tracks this handoff, so it came with the repository"
+      "NOT FROM HERE: git tracks this handoff, so it is in the repository's history"
     ],
     "not": [
       "Traceback",
