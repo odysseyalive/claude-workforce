@@ -37,10 +37,11 @@ for its manager at a turn limit.
 
    ```bash
    J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; H=<the folder from step 2>
+   WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/workforce"
    for d in "$J"/*/; do
      n=$(basename "$d"); [ "$J/$n" = "$H" ] && continue; echo "== $n"
      [ -L "$J/$n" ] && { echo "a link: leave it"; continue; }
-     o=$("${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" check "$J/$n") || { echo "$o"; continue; }
+     o=$("$WF/bin/wf-handoff-items" check "$J/$n") || { echo "$o"; continue; }
      ls -A "$J/$n"; (cd "$J/$n" && find . -mindepth 1 -type d -name 'from-*' | sed 's/^/fold-in: /')
      f="$J/$n/JOB.md"
      if [ -f "$f" ] && [ ! -L "$f" ]; then cat "$f"; else echo "no JOB.md"; continue; fi
@@ -168,7 +169,8 @@ for its manager at a turn limit.
    in the batch it belongs to. Then run this, and fix each problem it prints:
 
    ```bash
-   "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" render "$H"
+   WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/workforce"
+   "$WF/bin/wf-handoff-items" render "$H"
    ```
 
    It writes those three sections of JOB.md from `items.json`, keeping every other line. It also
@@ -181,7 +183,7 @@ for its manager at a turn limit.
    folder that playbook rebuilds it from, so the next session follows the same process.
 
    An audit in progress is resumed from its own record, not from this file: run
-   `"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-audit" --root <project> release`,
+   `WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/workforce"; "$WF/bin/wf-audit" --root <project> release`,
    so the next session continues it without waiting for this one to go quiet, and write `next:
    /workforce audit (continues <run-id>; wf-audit next lists what is left)`. List its steps under
    `## Open items` only as that command prints them.
@@ -283,7 +285,7 @@ copied.
    holds a character other than letters, digits, `.`, `_` and `-`:
 
    ```bash
-   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name"; false;; *) "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" check "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n";; esac
+   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name"; false;; *) WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/workforce"; "$WF/bin/wf-handoff-items" check "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n";; esac
    ```
 
    `HERE` (exit 0): follow it. `NOT FROM HERE` (exit 3) says why: git tracks it, so it came with
@@ -327,7 +329,7 @@ copied.
    checklist` line names, and the name is step 2's, checked the same way:
 
    ```bash
-   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name"; false;; *) "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce/bin/wf-handoff-items" load "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n" <the checklist path>;; esac
+   n='<the handoff folder name>'; case "$n" in ""|.*|*[!A-Za-z0-9._-]*) echo "stop: not a plain folder name"; false;; *) WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/workforce"; "$WF/bin/wf-handoff-items" load "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/$n" <the checklist path>;; esac
    ```
 
    It adds one row per item to this message's issue on the ledger, not to the checklist file, and
