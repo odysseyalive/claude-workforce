@@ -32196,6 +32196,326 @@
       "REFUSED"
     ]
   },
+  "handoff-load-refuses-a-handoff-under-a-nested-repository": {
+    "_why": "A REPOSITORY NEARER THE HANDOFF THAN THE PROJECT'S OWN DOES NOT GET TO ANSWER FOR IT. The project's repository tracks the handoff (it came with the project), and an archive also brought a `.git` inside `.claude/workforce/`. Git asked from the handoff folder found that nearer repository, which tracks nothing, so `load` read \"not tracked\" and put the rows on the Work list unasked. Now every repository from the folder up to the project's own is asked (`TT.git_holders`), and the project's says it tracks the handoff. Fails on 1.126.0: `Loaded 4 row(s)`, exit 0.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "write": "ref: refs/heads/main\n",
+        "path": ".claude/workforce/.git/HEAD"
+      },
+      {
+        "write": "",
+        "path": ".claude/workforce/.git/objects/.keep"
+      },
+      {
+        "write": "",
+        "path": ".claude/workforce/.git/refs/.keep"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 3,
+    "want": [
+      "REFUSED: git tracks this handoff, so it came with the repository",
+      "--user-agreed only after they say to"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "not": [
+          "Join the orders table"
+        ]
+      }
+    }
+  },
+  "handoff-load-refuses-a-handoff-behind-a-dotgit-file": {
+    "_why": "A `.git` FILE POINTING NOWHERE IS AN ERROR, NOT A NO. An archive brought `.claude/workforce/jobs/.git` holding `gitdir: /nonexistent` beside a handoff the project's repository tracks. Git asked from the handoff folder failed, and 1.126.0 read the failure as \"not tracked\" and loaded the rows (exit 0). Now the project's own repository is asked too, and it tracks the handoff; the broken nearer one alone would have made the answer \"not known\", which refuses as well.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "write": "gitdir: /nonexistent\n",
+        "path": ".claude/workforce/jobs/.git"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 3,
+    "want": [
+      "REFUSED: git tracks this handoff, so it came with the repository",
+      "--user-agreed only after they say to"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "not": [
+          "Join the orders table"
+        ]
+      }
+    }
+  },
+  "handoff-load-refuses-a-handoff-in-a-bare-shaped-folder": {
+    "_why": "A FOLDER SHAPED LIKE A BARE REPOSITORY IS NOT TAKEN FOR ONE, and this is the case a plain clone can plant: a clone cannot carry a `.git`, but it can carry `HEAD`, `objects/` and `refs/` inside the handoff folder. Git's default (`safe.bareRepository=all`) took the folder for a repository, `ls-files` failed there, and 1.126.0 loaded the rows (exit 0). Now git is asked at the project's own repository with `safe.bareRepository=explicit`, and it tracks the handoff. The three files are written after the commit so this repository does not carry a bare-shaped folder; tracked or not, git finds them the same way.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      },
+      {
+        "write": "ref: refs/heads/main\n",
+        "path": ".claude/workforce/jobs/handoff-20261224-120000/HEAD"
+      },
+      {
+        "write": "",
+        "path": ".claude/workforce/jobs/handoff-20261224-120000/objects/.keep"
+      },
+      {
+        "write": "",
+        "path": ".claude/workforce/jobs/handoff-20261224-120000/refs/.keep"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 3,
+    "want": [
+      "REFUSED: git tracks this handoff, so it came with the repository",
+      "--user-agreed only after they say to"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "not": [
+          "Join the orders table"
+        ]
+      }
+    }
+  },
+  "handoff-load-refuses-when-git-cannot-read-the-index": {
+    "_why": "WHEN GIT CANNOT ANSWER, `load` REFUSES AND SAYS WHY. The project's index is bytes git refuses to read, as a broken `.git` from an archive can be, so nobody can say whether the handoff came with the repository. 1.126.0 read the failure as \"not tracked\" and loaded the rows (exit 0). Now the refusal names what git said and how to go on.",
+    "git": {
+      "init": true,
+      "commit": true,
+      "corrupt_index": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 3,
+    "want": [
+      "REFUSED: git could not say whether this handoff came with the repository (",
+      "index file",
+      "--user-agreed only after they say to"
+    ],
+    "not": [
+      "Traceback",
+      "Loaded",
+      "git tracks"
+    ],
+    "after": {
+      "wf-asks.s1.i1.json": {
+        "not": [
+          "Join the orders table"
+        ]
+      }
+    }
+  },
+  "handoff-load-untracked-in-a-repository-loads": {
+    "_why": "THE NEGATIVE HALF: A HANDOFF A SESSION HERE WROTE STILL LOADS INSIDE A REPOSITORY. The project is a repository with nothing committed, so git answers and tracks nothing, and the rows load with no `--user-agreed`. A rule that refused every handoff inside a repository would pass the four refusal rows above and fail this one. Passes on 1.126.0 too.",
+    "git": {
+      "init": true
+    },
+    "before": [
+      {
+        "script": "wf-task-tag",
+        "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\", \"prompt\": \"pick up from the latest handoff\"}"
+      }
+    ],
+    "script": "wf-handoff-items",
+    "args": [
+      "load",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000",
+      "${TREE}/wf-asks.s1.i1.json"
+    ],
+    "exit": 0,
+    "want": [
+      "Loaded 4 row(s) onto i1"
+    ],
+    "not": [
+      "Traceback",
+      "REFUSED"
+    ]
+  },
+  "handoff-check-tracked-is-not-from-here": {
+    "_why": "`check` SAYS WHAT `load` WOULD DECIDE, before anything in the handoff is followed (handoff skill, Pick up step 2, which ran a bare `git ls-files` with the same fault until now). A handoff the project's repository tracks: exit 3 and the sentence `load` refuses with. Fails on 1.126.0, which has no `check` (usage, exit 2).",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 3,
+    "want": [
+      "NOT FROM HERE: git tracks this handoff, so it came with the repository",
+      "--user-agreed"
+    ],
+    "not": [
+      "Traceback",
+      "HERE: no repository"
+    ]
+  },
+  "handoff-check-untracked-is-here": {
+    "_why": "THE NEGATIVE HALF OF `handoff-check-tracked-is-not-from-here`: in no repository at all git cannot say anything, and the handoff counts as written here (exit 0). Fails on 1.126.0, which has no `check`.",
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/handoff-20261224-120000"
+    ],
+    "exit": 0,
+    "want": [
+      "HERE: no repository tracks this handoff"
+    ],
+    "not": [
+      "Traceback",
+      "NOT FROM HERE"
+    ]
+  },
+  "handoff-tracked-named-from-the-repository": {
+    "_why": "THE SESSION START DOES NOT OFFER A HANDOFF THAT CAME WITH THE PROJECT AS THE ONE TO PICK UP. The newer handoff is tracked by the project's repository; the older one was written after the commit, as a session here writes one. 1.126.0 named the tracked one `HANDOFF  the newest not yet picked up` and listed the session's own as a job left by another session. Now the tracked one is named as having come with the repository, read from the index with no git run, and the own one is still named as the handoff to pick up.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "write": "goal: tidy the docs\nsession: w0\ncreated: 2026-11-01 09:00\nnext: proofread the guide\nhandoff: open\n",
+        "path": ".claude/workforce/jobs/handoff-20261101-090000/JOB.md"
+      }
+    ],
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/nocfg"
+    },
+    "exit": 0,
+    "want": [
+      "HANDOFF FROM THE REPOSITORY  .claude/workforce/jobs/handoff-20261224-120000/JOB.md",
+      "Git tracks it, so it came with the project and no session here wrote it",
+      "HANDOFF  the newest not yet picked up is .claude/workforce/jobs/handoff-20261101-090000/JOB.md"
+    ],
+    "not": [
+      "HANDOFF  the newest not yet picked up is .claude/workforce/jobs/handoff-20261224-120000",
+      "  - handoff-20261101-090000",
+      "Traceback"
+    ]
+  },
+  "handoff-nested-repository-named-from-the-repository": {
+    "_why": "THE SESSION START ASKS EVERY REPOSITORY UP TO THE PROJECT'S OWN, as `load` does. The project's repository tracks the handoff and an archive brought a `.git` inside `.claude/workforce/`, whose index (none) tracks nothing. Fails on 1.126.0, which ran no check and named it `HANDOFF  the newest not yet picked up`.",
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "write": "ref: refs/heads/main\n",
+        "path": ".claude/workforce/.git/HEAD"
+      },
+      {
+        "write": "",
+        "path": ".claude/workforce/.git/objects/.keep"
+      },
+      {
+        "write": "",
+        "path": ".claude/workforce/.git/refs/.keep"
+      }
+    ],
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/nocfg"
+    },
+    "exit": 0,
+    "want": [
+      "HANDOFF FROM THE REPOSITORY  .claude/workforce/jobs/handoff-20261224-120000/JOB.md"
+    ],
+    "not": [
+      "HANDOFF  the newest not yet picked up",
+      "Traceback"
+    ]
+  },
+  "handoff-unreadable-index-named-not-known": {
+    "_why": "AN INDEX THE SESSION START CANNOT READ IS NOT KNOWN, NEVER \"NOT TRACKED\". The handoff is committed and the index is then made unreadable. The line says whether a session here wrote it is not known and points at the skill's check. Fails on 1.126.0, which named it `HANDOFF  the newest not yet picked up`.",
+    "git": {
+      "init": true,
+      "commit": true,
+      "corrupt_index": true
+    },
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/nocfg"
+    },
+    "exit": 0,
+    "want": [
+      "HANDOFF ORIGIN NOT KNOWN  .claude/workforce/jobs/handoff-20261224-120000/JOB.md",
+      "not known at session start (its repository's index does not read)",
+      "run the handoff skill's check"
+    ],
+    "not": [
+      "HANDOFF  the newest not yet picked up",
+      "Traceback"
+    ]
+  },
   "handoff-load-refuses-one-another-live-session-took": {
     "_why": "A HANDOFF ANOTHER SESSION PICKED UP, AND THAT SESSION STILL RUNS, IS THAT SESSION'S: loading it here would put the same work on two lists. The registry (pid 1, no procStart) shows both s1 and other1 live. Fails on HEAD, which has no loader.",
     "env": {

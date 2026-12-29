@@ -1327,6 +1327,37 @@ def issues_dir(payload, create=False):
     return d
 
 
+def git_holders(project, folder):
+    """Every folder from `folder` up that holds a `.git`, nearest first, ending with the
+    project's own repository: the repositories that could have brought `folder` with them.
+    [] when no folder up to the root holds one, which is the only case where git cannot say
+    anything about `folder` at all.
+
+    A WALK BY NAME, AND NOTHING IS RUN. Git asked from `folder` answers for the nearest
+    repository it finds there, and a project can plant one: an archive can carry any `.git`,
+    and a clone can carry a folder shaped like a bare repository. A planted repository says
+    "not tracked" about a handoff the project's own repository tracks, so each repository
+    found here is asked on its own: by git with discovery fenced off
+    (`wf-handoff-items.origin`), and by reading its index at session start
+    (`wf-heal._handoff_origin`). A folder shaped like a bare repository holds no `.git`, so
+    it is not on this list, and git is told to ignore it (`safe.bareRepository=explicit`).
+
+    Links are followed (`realpath`), so a link on the way is asked about where it leads. The
+    walk stops at the first holder that holds the project too: a repository above the
+    project's own is not the project's."""
+    real, top = os.path.realpath(folder), os.path.realpath(project)
+    found, at = [], real
+    while True:
+        if os.path.lexists(os.path.join(at, ".git")):
+            found.append(at)
+            if top == at or top.startswith(at.rstrip(os.sep) + os.sep):
+                return found
+        up = os.path.dirname(at)
+        if up == at:
+            return found
+        at = up
+
+
 def ledger_path(payload, create=False):
     """This SESSION's ledger file inside the project's issues directory, or None.
 

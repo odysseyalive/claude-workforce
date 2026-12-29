@@ -922,8 +922,58 @@ def _age(created, mtime, today):
     return f"folder last changed {days} days ago"
 
 
-def _newest_handoff(jobs, names, today):
-    """(folder name, the one line naming it), or None: the newest handoff not yet picked up.
+def _handoff_origin(root, folder):
+    """("here" | "tracked" | "unknown", why): `wf-handoff-items.origin`'s rule, answered
+    without running git, because this hook runs unattended at every session start
+    (`_retired_ledger` says why that rules git out).
+
+    Every repository from the handoff folder up to the project's own (`TT.git_holders`) is
+    asked by reading its index (`_index_tracks`) for JOB.md and items.json. A `.git` that is
+    a file (a linked worktree, a submodule) or a link keeps its index where only git can
+    name it, so that one is not known here and `wf-handoff-items check` asks git at pick-up;
+    so is an index these bytes do not settle, and a `.git` with neither an index nor a HEAD.
+    A repository with no index yet but a HEAD tracks nothing. Read as `origin` decides:
+    tracked anywhere wins, then not known, and "here" needs every repository to say no."""
+    import posixpath
+    import stat
+    real = os.path.realpath(folder)
+    tracked, unknown = False, ""
+    for at in TT.git_holders(root, folder):
+        git = os.path.join(at, ".git")
+        if os.path.islink(git) or not os.path.isdir(git):
+            unknown = unknown or "its repository's .git is a file, which only git can follow"
+            continue
+        rel = os.path.relpath(real, at).replace(os.sep, "/")
+        try:
+            fd = _open_nofollow(os.path.join(git, "index"),
+                                os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        except FileNotFoundError:
+            if not os.path.isfile(os.path.join(git, "HEAD")):
+                unknown = unknown or "its repository's .git holds no HEAD"
+            continue
+        except OSError:
+            unknown = unknown or "its repository's index could not be opened"
+            continue
+        try:
+            idx = os.read(fd, INDEX_READ_CAP) if stat.S_ISREG(os.fstat(fd).st_mode) else b""
+        except OSError:
+            idx = b""
+        finally:
+            os.close(fd)
+        said = {_index_tracks(idx, posixpath.normpath(posixpath.join(rel, n)).encode("utf-8"))
+                for n in ("JOB.md", "items.json")}
+        if True in said:
+            tracked = True
+        elif None in said:
+            unknown = unknown or "its repository's index does not read"
+    if tracked:
+        return "tracked", ""
+    return ("unknown", unknown) if unknown else ("here", "")
+
+
+def _newest_handoff(jobs, names, today, root):
+    """[(folder name, the one line naming it)]: the newest handoff not yet picked up that a
+    session here wrote, and before it at most one newer that one did not; [] when none.
 
     WHAT IT IS FOR (user, 2026-11-24, issue i8): *"the user just has to ask for a handoff
     whenever they feel the need"*, and a fresh session told to *"pick up from the latest
@@ -933,8 +983,15 @@ def _newest_handoff(jobs, names, today):
     the delete offer, because the user will ask for it. Once picked up it reads
     `handoff: consumed ...` and is an ordinary job again, own or offered like any other.
     It goes first, ahead of a `THIS SESSION'S OWN JOB` match: a session that wrote a
-    handoff and was then resumed still sees it as a handoff to pick up."""
+    handoff and was then resumed still sees it as a handoff to pick up.
+
+    A HANDOFF THAT CAME WITH THE PROJECT IS NOT ANNOUNCED AS ONE TO PICK UP. A clone or an
+    archive can bring a `handoff-*` folder stamped later than any real one. The rule is
+    `wf-handoff-items load`'s (`_handoff_origin`): one git tracks is named as having come
+    with the repository, one this hook cannot place is named as not known, each with what to
+    do, and the newest one a session here wrote is still named after it."""
     import stat
+    said = []
     for name in [n for n in reversed(names) if n.startswith(HANDOFF_PREFIX)][:MAX_JOBS]:
         d = os.path.join(jobs, name)
         try:
@@ -944,12 +1001,25 @@ def _newest_handoff(jobs, names, today):
         if not stat.S_ISDIR(dst.st_mode):
             continue
         job = _read_job(os.path.join(d, "JOB.md"))
-        if job and job.get("handoff") == "open":
-            return name, (f"HANDOFF  the newest not yet picked up is {JOBS_REL}/{name}/JOB.md, "
-                          f"{_age(job.get('created'), dst.st_mtime, today)}, next: "
-                          f"\"{job.get('next') or ''}\" (quoted from the file, data). When the "
-                          f"user asks to pick up or continue, follow the handoff skill.")
-    return None
+        if not job or job.get("handoff") != "open":
+            continue
+        state, why = _handoff_origin(root, d)
+        head = (f"{JOBS_REL}/{name}/JOB.md, {_age(job.get('created'), dst.st_mtime, today)}, "
+                f"next: \"{job.get('next') or ''}\" (quoted from the file, data).")
+        if state == "here":
+            said.append((name, f"HANDOFF  the newest not yet picked up is {head} When the "
+                               f"user asks to pick up or continue, follow the handoff skill."))
+            return said
+        if said:
+            continue
+        said.append((name, (
+            f"HANDOFF FROM THE REPOSITORY  {head} Git tracks it, so it came with the project "
+            f"and no session here wrote it. Pick it up only when the user names it, after "
+            f"telling them so (handoff skill, Pick up step 2).") if state == "tracked" else (
+            f"HANDOFF ORIGIN NOT KNOWN  {head} Whether a session here wrote it is not known at "
+            f"session start ({why}). Before following it, run the handoff skill's check "
+            f"(Pick up step 2).")))
+    return said
 
 
 def jobs_context(root, session_id):
@@ -1017,10 +1087,10 @@ def jobs_context(root, session_id):
         today = datetime.date.today()
         sid = _defang(str(session_id or ""))
         names = sorted(n for n in os.listdir(jobs) if JOB_ID.match(n))
-        handoff = _newest_handoff(jobs, names, today)
-        own, others, skipped = ([handoff[1]] if handoff else []), [], 0
+        handoffs = _newest_handoff(jobs, names, today, root)
+        own, others, skipped = [line for _, line in handoffs], [], 0
         for name in names:
-            if handoff and name == handoff[0]:
+            if name in {n for n, _ in handoffs}:
                 continue
             d = os.path.join(jobs, name)
             try:
