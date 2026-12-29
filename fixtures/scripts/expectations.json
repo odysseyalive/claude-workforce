@@ -32721,6 +32721,29 @@
       "Traceback"
     ]
   },
+  "handoff-split-index-named-not-known": {
+    "_why": "A SPLIT INDEX DOES NOT SAY WHAT IS NOT IN IT, SO THE SESSION START DOES NOT NAME THE HANDOFF AS WRITTEN HERE. The handoff is committed, and `update-index --split-index` moved every entry to `.git/sharedindex.<id>`, leaving `.git/index` with a `link` to it and no JOB.md. Through 1.126.1 the session start read that as not tracked and named the handoff as the one to pick up; now it is not known, because of the split index.",
+    "git": {
+      "init": true,
+      "commit": true,
+      "split_index": true
+    },
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\", \"session_id\": \"s-now\"}",
+    "env": {
+      "CLAUDE_CONFIG_DIR": "${TREE}/nocfg"
+    },
+    "exit": 0,
+    "want": [
+      "HANDOFF ORIGIN NOT KNOWN  .claude/workforce/jobs/handoff-20261224-120000/JOB.md",
+      "(its repository's index is split (core.splitIndex), and the shared part only git reads may list it)",
+      "run the handoff skill's check"
+    ],
+    "not": [
+      "HANDOFF  the newest not yet picked up",
+      "Traceback"
+    ]
+  },
   "handoff-unreadable-index-named-not-known": {
     "_why": "AN INDEX THE SESSION START CANNOT READ IS NOT KNOWN, NEVER \"NOT TRACKED\". The handoff is committed and the index is then made unreadable. The line says whether a session here wrote it is not known and points at the skill's check. Fails on 1.126.0, which named it `HANDOFF  the newest not yet picked up`.",
     "git": {

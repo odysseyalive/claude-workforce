@@ -552,6 +552,19 @@ def _index_scan(idx, version, hashlen, target, prefix=False):
     return False
 
 
+def _split_index(gitdir):
+    """Does this `.git` hold a split index's shared part (`core.splitIndex`, `git update-index
+    --split-index`)? Then `.git/index` lists only the entries changed since the split, and
+    its `link` extension names `sharedindex.<id>` beside it for the rest, so an entry missing
+    from it is not "not tracked". The shared file's name is the sign, because the extension
+    sits after every entry and the read stops long before it (`_index_scan`). A stale shared
+    file left after splitting was turned off reads as split too: not known, never wrong."""
+    try:
+        return any(n.startswith("sharedindex.") for n in os.listdir(gitdir))
+    except OSError:
+        return True
+
+
 def _index_tracks(idx, target, prefix=False):
     """Is `target` an entry in `.git/index`? True, False, or None for "these bytes do not
     say" — and None is answered by printing nothing, never by guessing either way.
@@ -955,7 +968,8 @@ def _handoff_origin(root, folder):
     asked by reading its index (`_index_tracks`) for JOB.md and items.json. A `.git` that is
     a file (a linked worktree, a submodule) or a link keeps its index where only git can
     name it, so that one is not known here and `wf-handoff-items check` asks git at pick-up;
-    so is an index these bytes do not settle, and a `.git` with neither an index nor a HEAD.
+    so is an index these bytes do not settle, a split index (`_split_index`), and a `.git`
+    with neither an index nor a HEAD.
     A repository with no index yet but a HEAD tracks nothing. Read as `origin` decides:
     tracked anywhere wins, then not known, and "here" needs every repository to say no."""
     import posixpath
@@ -977,6 +991,9 @@ def _handoff_origin(root, folder):
                 for n in ("JOB.md", "items.json")}
         if True in said:
             tracked = True
+        elif _split_index(git):
+            unknown = unknown or ("its repository's index is split (core.splitIndex), and the "
+                                  "shared part only git reads may list it")
         elif SPARSE_DIR in said:
             unknown = unknown or ("its repository has a sparse checkout, whose index lists the "
                                   "folder as one entry, so only git can say what is in it")
@@ -1181,7 +1198,7 @@ def work_ignore(root):
                 return
             with os.fdopen(_open_nofollow(os.path.join(git, "index"), os.O_RDONLY), "rb") as fh:
                 idx = fh.read(INDEX_READ_CAP)
-            if _index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is not False:
+            if _index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is not False or _split_index(git):
                 return
         prune = _sibling("wf-prune")
         text = prune.work_ignore_text(prune.cited_work_paths(root))
