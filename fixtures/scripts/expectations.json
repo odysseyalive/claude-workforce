@@ -26105,6 +26105,20 @@
     ],
     "not": ["packer unknown", "hint:", "Lattice C (", "PLINK86", "Traceback"]
   },
+  "dispatch-guard-design-check-runs-no-fsmonitor": {
+    "_why": "THE DESIGN REFUSAL RUNS NO PROGRAM THE REPOSITORY'S OWN CONFIG NAMES. Before refusing a design file the hook asks `git check-ignore` whether git ignores it, and git runs a `core.fsmonitor` program on that command. This project's `.git/config` names `./fsm`, as a downloaded `.git` can. Through 1.126.1 the refusal ran `./fsm` (it writes `fsmonitor-ran`); now git is told `core.fsmonitor=false`, and the edit is refused the same way.",
+    "script": "wf-dispatch-guard",
+    "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"fx\", \"cwd\": \"${TREE}\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/src/a.css\", \"old_string\": \"red\", \"new_string\": \"navy\"}, \"model\": \"claude-sonnet-5-6\"}",
+    "exit": 0,
+    "chmod": {"fsm": "0755"},
+    "git": {"init": true, "commit": true, "config": {"core.fsmonitor": "./fsm"}},
+    "want": [
+      "\"permissionDecision\": \"deny\"",
+      "src/a.css is a design file"
+    ],
+    "not": ["Traceback"],
+    "after": {"fsmonitor-ran": {"absent": true}}
+  },
   "dispatch-guard-design-file-off-lane-denied": {
     "_why": "DESIGN WORK RUNS ON THE DESIGN MODEL WHATEVER THE SESSION RUNS ON. User, 2026-12-21, who chose to block and hand over. With no org, a stylesheet edit from Sonnet is refused by the Edit tool, by `sed -i`, by a heredoc and from inside a general-purpose subagent, and the reason names the installed design agent. Fails on the old code, which never read the model.",
     "script": "wf-dispatch-guard",
