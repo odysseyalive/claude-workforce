@@ -446,18 +446,7 @@ def render(folder):
 
 
 # ── load ─────────────────────────────────────────────────────────────────────
-# The variables that only say where the user's own config files are. Every other GIT_* one is
-# dropped before git is asked (`origin`): GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the rest
-# point git at another repository, and GIT_LITERAL_PATHSPECS changes what a pathspec matches.
-GIT_ENV_KEPT = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
-# What git is told on top (`origin`). LC_ALL=C keeps its `error:` and `fatal:` words English.
-# A missing object in a repository that names a promisor remote makes git FETCH it, and the
-# repository's own config chooses how: `remote.<name>.uploadpack`, `ext::` or a helper is a
-# program of the project's choosing. GIT_NO_LAZY_FETCH stops the fetch on a git that knows
-# it; on an older one, an empty GIT_ALLOW_PROTOCOL refuses every transport, over any
-# `protocol.*.allow` the repository sets.
-GIT_ENV_SET = {"LC_ALL": "C", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
-GIT_FAILED = re.compile(r"^(?:error|fatal): ", re.M)
+# Git is asked as `TT.GIT_SAFE` with `TT.git_env()` (`origin`).
 
 
 def _git_says(p, root):
@@ -466,7 +455,7 @@ def _git_says(p, root):
     if "dubious ownership" in err:
         return f"git will not read the repository at {root}, because another user owns it"
     # Quoted as git's words: a `.git` file an archive brought can put any text in them.
-    m = GIT_FAILED.search(err)
+    m = TT.GIT_FAILED.search(err)
     line = err[m.start():].splitlines()[0] if m else next(
         (ln for ln in err.splitlines() if ln.strip()), "")
     first = flat(line, 160).replace('"', "'")
@@ -487,34 +476,30 @@ def origin(folder):
     EACH REPOSITORY IS ASKED ABOUT ITSELF AND NOTHING ELSE. `-C` its folder with
     GIT_CEILING_DIRECTORIES at its parent, so a broken `.git` is an error and never a walk up
     to another repository; GIT_* variables naming another repository are dropped
-    (`GIT_ENV_KEPT`); `--show-toplevel` must be the folder asked, so a `.git` whose config
-    moves the work tree elsewhere is not known. `core.fsmonitor=false` because a
-    repository's own config can name a program for git to run, and
-    `safe.bareRepository=explicit` so a folder shaped like a bare repository is not taken
-    for one. `:(literal,icase)`: a disk that ignores case reads a `job.md` as JOB.md.
+    (`TT.git_env`); `--show-toplevel` must be the folder asked, so a `.git` whose config
+    moves the work tree elsewhere is not known. `TT.GIT_SAFE` because a repository's own
+    config can name a program for git to run. `:(literal,icase)`: a disk that ignores case reads a `job.md` as JOB.md.
 
     AN `error:` OR `fatal:` LINE IS NOT KNOWN, WHATEVER THE EXIT CODE. Through 1.126.1 a
     sparse index whose tree for `.claude` was missing made `ls-files` print errors, list
     nothing and exit 0, which read as "not tracked"; with a promisor remote it also ran the
-    repository's `uploadpack` command first (`GIT_ENV_SET` stops that)."""
+    repository's `uploadpack` command first (`TT.GIT_ENV_SET` stops that)."""
     holders = TT.git_holders(project_of(folder), folder)
     if not holders:
         return "here", ""
     real = os.path.realpath(folder)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in GIT_ENV_KEPT}
-    env.update(GIT_ENV_SET)
+    env = TT.git_env()
     tracked, unknown = False, ""
     for root in holders:
         env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(root)
         rel = os.path.relpath(real, root).replace(os.sep, "/")
         names = [":(literal,icase)" + posixpath.normpath(posixpath.join(rel, n))
                  for n in ("JOB.md", ITEMS)]
-        git = ["git", "-C", root, "-c", "core.fsmonitor=false",
-               "-c", "safe.bareRepository=explicit"]
+        git = TT.GIT_SAFE + ["-C", root]
         try:
             top = subprocess.run(git + ["rev-parse", "--show-toplevel"], capture_output=True,
                                  text=True, timeout=20, stdin=subprocess.DEVNULL, env=env)
-            if top.returncode or GIT_FAILED.search(top.stderr):
+            if top.returncode or TT.GIT_FAILED.search(top.stderr):
                 unknown = unknown or _git_says(top, root)
                 continue
             said = top.stdout.strip()
@@ -531,7 +516,7 @@ def origin(folder):
         except OSError as exc:
             unknown = unknown or f"git could not start: {exc.strerror}"
             continue
-        if p.returncode or GIT_FAILED.search(p.stderr):
+        if p.returncode or TT.GIT_FAILED.search(p.stderr):
             unknown = unknown or _git_says(p, root)
         elif p.stdout.strip("\0\n"):
             tracked = True

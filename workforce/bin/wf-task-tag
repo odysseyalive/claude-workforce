@@ -1358,6 +1358,41 @@ def git_holders(project, folder):
         at = up
 
 
+# ── git in a repository somebody else may have written ──────────────────────────────────
+# A project's `.git` can come from a clone or an archive, and its config can name programs
+# for git to run. MEASURED 2026-12-29, git 2.56.1: `core.fsmonitor` runs on `ls-files`,
+# `check-ignore`, `blame`, `diff`, `status` and `grep`; `log.showSignature` with
+# `gpg.program` runs on `log` over a signed commit; a missing object in a repository naming
+# a promisor remote makes git fetch it through `remote.<name>.uploadpack` or a helper the
+# config chooses. `config`, `rev-parse` and `show HEAD:<path>` ran none of them. Every
+# workforce script that runs git in a project without the user asking (a hook, the session
+# start) runs it as `GIT_SAFE + [...]` with `git_env()`. `safe.bareRepository=explicit`: a
+# folder shaped like a bare repository is not taken for one. A command that applies a
+# textconv driver (`blame`) is also given `--no-textconv` by its caller.
+GIT_SAFE = ["git", "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit",
+            "-c", "log.showSignature=false"]
+# The variables that only say where the user's own config files are. Every other GIT_* one is
+# dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the rest point git at another
+# repository, and GIT_LITERAL_PATHSPECS changes what a pathspec matches.
+GIT_ENV_KEPT = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
+# LC_ALL=C keeps git's `error:` and `fatal:` words English (`GIT_FAILED`). GIT_NO_LAZY_FETCH
+# stops the fetch on a git that knows it; on an older one, an empty GIT_ALLOW_PROTOCOL
+# refuses every transport, over any `protocol.*.allow` the repository sets. A command that
+# truly needs a missing object then fails, and its caller says it does not know.
+GIT_ENV_SET = {"LC_ALL": "C", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
+# Git can print an error and still exit 0 (a sparse index whose tree is missing makes
+# `ls-files` list nothing and exit 0), so a caller reads either line as a failed run.
+GIT_FAILED = re.compile(r"^(?:error|fatal): ", re.M)
+
+
+def git_env():
+    """The environment for `GIT_SAFE`: this process's, minus the GIT_* variables that point
+    git elsewhere, plus `GIT_ENV_SET`."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in GIT_ENV_KEPT}
+    env.update(GIT_ENV_SET)
+    return env
+
+
 def ledger_path(payload, create=False):
     """This SESSION's ledger file inside the project's issues directory, or None.
 

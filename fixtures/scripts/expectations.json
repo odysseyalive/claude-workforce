@@ -150,6 +150,29 @@
       ".claude/workforce/.settings-owned.json": {"not": ["git_config"]}
     }
   },
+  "commitments-heal-runs-no-fsmonitor": {
+    "_why": "OPENING A PROJECT RUNS NO PROGRAM ITS OWN .git CONFIG NAMES. The tree of `commitments-heals-git-hook`, whose `.git/config` also names `.claude/fsm` as `core.fsmonitor`: a downloaded `.git` can carry both lines, and the retired guard's `core.hooksPath` is what makes the session start run git there at all. Git runs an fsmonitor program on `ls-files`, which the heal asks after its changes. Through 1.126.1 the session start ran `.claude/fsm` (it writes `fsmonitor-ran`); now git is told `core.fsmonitor=false`, and the heal is the same.",
+    "script": "wf-heal",
+    "stdin_raw": "{\"cwd\": \".\", \"hook_event_name\": \"SessionStart\", \"source\": \"startup\"}",
+    "exit": 0,
+    "chmod": {".claude/fsm": "0755"},
+    "git": {
+      "init": true,
+      "hooks_from": "_git_hooks",
+      "commit": true,
+      "config": {"core.hooksPath": ".claude/workforce/git-hooks", "core.fsmonitor": ".claude/fsm"}
+    },
+    "want": [
+      "{\"systemMessage\": \"HEALED  unwired the retired wf-pin-check git hook",
+      "commit them so the other clones heal and stop carrying the hook"
+    ],
+    "not": ["Traceback", "NOT HEALED", "INTERRUPTED"],
+    "after": {
+      "fsmonitor-ran": {"absent": true},
+      ".claude/workforce/git-hooks": {"absent": true},
+      ".git/config": {"not": ["hooksPath"]}
+    }
+  },
   "githook-stranded": {
     "_why": "THE FULL STRANDED INSTALL, the shape measured in four repositories on this workstation on 2026-10-10: core.hooksPath set to the guard directory, a 48 KB copy of the retired wf-pin-check running on every commit, git-lfs hooks beside it, and the ownership record in the sidecar. The guard was deleted from the distribution in 1.30.2 and nothing removed it from a project that already had it. post-merge exists ONLY in the guard directory, so unsetting the config without carrying it across would silently stop running it; pre-push is byte-identical to the repository's own copy, which is why the whole directory can go. Every file here is committed, so the report has to say the deletion is unstaged.",
     "script": "wf-settings-apply",
