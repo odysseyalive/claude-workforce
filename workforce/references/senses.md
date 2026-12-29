@@ -229,6 +229,9 @@ the record cut. Row N is line N of the transcript, so it reads that row with off
 a claim turns on an item that is cut, it must open that row before it votes no or abstains, because
 what it misses may stand in the part that was cut. MEASURED 2026-12-29 in a blind test: all three
 wrong verdicts of the first round came from a cut item the juror never opened.
+A session that ends after a record is written and before the next message leaves it in that
+session's private scratchpad until the session resumes or the host clears the scratchpad, beside
+the full transcript the host already keeps for the same session.
 
 **The agent can block once per turn, and that bound is mechanical.** A blocked Stop
 continues with `stop_hook_active: true`, and on that firing `wf-widen` deletes the flag, so
