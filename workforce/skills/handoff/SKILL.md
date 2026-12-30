@@ -30,14 +30,20 @@ for its manager at a turn limit.
    in step 5's shape, keep its `created:` line, and add any heading or key line it lacks.
 
    ```bash
-   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; if [ -L "${J%/jobs}" ] || [ -L "$J" ]; then echo "STOP: .claude/workforce or its jobs folder is a link"; else H="$J/handoff-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$H"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; echo "$H"; fi
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J"; do [ -L "$p" ] && L="$p"; done
+   if [ -n "$L" ]; then echo "STOP: $L is a link"; else H="$J/handoff-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$H"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; echo "$H"; fi
    ```
+
+   After a `STOP` line, save nothing there and do no later step: tell the user which folder is a
+   link. A job folder or JOB.md that is itself a link stops the same way.
 
 3. Fold in every other job folder, so this handoff is the only one left open. List them:
 
    ```bash
    J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; H=<the folder from step 2>
    WF="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workforce"; [ -d "$WF" ] || WF="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/skills/workforce"
+   L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J"; do [ -L "$p" ] && L="$p"; done
+   if [ -n "$L" ]; then echo "STOP: $L is a link"; else
    for d in "$J"/*/; do
      n=$(basename "$d"); [ "$J/$n" = "$H" ] && continue; echo "== $n"
      [ -L "$J/$n" ] && { echo "a link: leave it"; continue; }
@@ -50,7 +56,7 @@ for its manager at a turn limit.
      t=$({ find "$HOME" -maxdepth 1 -name '.claude*' -type d; echo "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"; } |
        while IFS= read -r c; do find "$c/projects" -mindepth 2 -maxdepth 2 -name "$s.jsonl" -mmin -60 2>/dev/null; done | head -1)
      [ -n "$t" ] && echo "held: session $s active $(python3 -c 'import os,sys,time; print(int(time.time()-os.path.getmtime(sys.argv[1]))//60)' "$t")m ago"
-   done
+   done; fi
    ```
 
    A folder the listing prints `NOT FROM HERE` under came with the repository or cannot be placed:
@@ -210,7 +216,8 @@ for its manager at a turn limit.
    letters, digits, `.`, `_` and `-`:
 
    ```bash
-   rm -rf "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/<folder>"
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; F="$J/<folder>"; L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J" "$F"; do [ -L "$p" ] && L="$p"; done
+   if [ -n "$L" ]; then echo "STOP: $L is a link"; else rm -rf "$F"; fi
    ```
 
 7. Tell the user the path, the `next:` line, what step 4 stopped, and which folders were folded

@@ -33,8 +33,12 @@ the user to pick a scope or an account.
    and covers `jobs/` only, never `.claude/` itself:
 
    ```bash
-   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; if [ -L "${J%/jobs}" ] || [ -L "$J" ]; then echo "STOP: .claude/workforce or its jobs folder is a link"; else mkdir -p "$J/<job-id>"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; fi
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J" "$J/<job-id>"; do [ -L "$p" ] && L="$p"; done
+   if [ -n "$L" ]; then echo "STOP: $L is a link"; else mkdir -p "$J/<job-id>"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; fi
    ```
+
+   After a `STOP` line, save nothing there and do no later step: tell the user which folder is a
+   link. A job folder or JOB.md that is itself a link stops the same way.
 
 3. Write `$J/<job-id>/JOB.md` in this exact shape. The session start reads the four `key:` lines,
    so keep each on one line:
@@ -87,7 +91,8 @@ When the job's deliverable is in its real place, close the job.
    line can point to it. Nothing in the job folder stays:
 
    ```bash
-   rm -rf "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs/<job-id>"
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; F="$J/<job-id>"; L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J" "$F"; do [ -L "$p" ] && L="$p"; done
+   if [ -n "$L" ]; then echo "STOP: $L is a link"; else rm -rf "$F"; fi
    ```
 
 Delete only your own job's folder this way. The user decides about every other one, and
