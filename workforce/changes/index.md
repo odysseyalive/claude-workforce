@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.127.0 | 2026-12-30 | changes, hooks, scripts, installer, platform | no | Release 1.127.0: an agent's report is checked before the session gets it |
 | 1.126.5 | 2026-12-30 | changes, scripts | no | Release 1.126.5: work you put on hold stays on hold |
 | 1.126.4 | 2026-12-29 | changes, scripts | no | Release 1.126.4: a project from someone else can no longer use Workforce to hang your session |
 | 1.126.3 | 2026-12-29 | chart, principles, changes, scripts | no | Release 1.126.3: one agent takes everything that belongs to one part of the project |
