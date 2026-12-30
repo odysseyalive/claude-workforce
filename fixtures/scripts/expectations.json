@@ -35479,6 +35479,26 @@
     }
    }
   },
+  "handin-handbook-found-by-name": {
+   "_why": "AN AGENT IS REGISTERED BY ITS `name:`: this handbook sits in a subfolder under another file name, says cap 10, and nine turns are spent, so the report is delivered unchecked.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0",
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Fixed add in calc.py. I ran python3 and add(2,3) printed 5.\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "absent": true
+    }
+   }
+  },
   "handin-handbook-without-maxturns-judged": {
    "_why": "A HANDBOOK WITH NO `maxTurns` HAS NO CAP, so a long run is still judged.",
    "script": "wf-widen",

@@ -460,7 +460,7 @@ commit, apply, merge, cherry-pick, mv, rm, restore, revert, rebase, pull, am, `c
 `xargs`, landing inside the project, or outside it and outside /dev, /tmp and the system temp dir. A write to
 the scratchpad, `.claude/workforce/work/` or `.claude/workforce/jobs/` does not count, nor does
 `>/dev/null`, `mkdir` or a heredoc into an interpreter. MEASURED over 14 days, 2,204 hand-ins: the
-ledger's write classifier would have judged 95%, the narrow gate at most 66%. **Not judged:** a hook's
+ledger's write classifier would have judged 95%, the finished gate judged 204 of 274 in a sample before `rm`, wrappers and more git writes were added. **Not judged:** a hook's
 own agent, a `HANDOFF` verdict, an empty report, and an agent that may have fewer than three turns left,
 because an agent at its cap gets no turn after hook feedback: a type whose handbook cannot be named
 (`plugin:name`), a handbook cap of 3 or less, or a known cap (project or personal handbook) with fewer
@@ -471,7 +471,8 @@ and is judged.
 newest delivered hand-back means the run was sent back already, whatever messages arrived since. A
 resumed agent's new report is checked again. A refused hand-back is this juror's when its case file is still there,
 whatever the host's words, or when the host's words for an agent hook's refusal carry its closing
-sentence; another hook's refusal is not taken for one.
+sentence; another hook's refusal counts as this juror's while the case
+file is there, and the note then quotes that hook.
 
 **Measured on 2026-12-30** (this case file and prompt as a real hook, 36 fresh saved reports, Claude
 Code 2.1.358): all 12 reports with a planted false claim were sent back naming it, and 1 of 24 real

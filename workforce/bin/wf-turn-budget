@@ -496,21 +496,36 @@ def handbook_turns(root, agent_type):
     """`(found, maxTurns or None)` for this agent's handbook, project scope first, then personal:
     `read_cap` without its lower bound, for a caller that must tell a tiny cap from none."""
     found = False
-    for base in (os.path.join(root, ".claude", "agents"),
-                 os.path.join(config_root(), "agents")):
-        raw = _read_regular(os.path.join(base, agent_type + ".md"), FRONTMATTER_BYTES,
-                            follow=True, head=True)
-        if raw is None:
-            continue
-        head = raw.decode("utf-8", "replace")
-        if not head.startswith("---"):
-            continue
-        end = head.find("\n---", 3)
-        m = MAX_TURNS_RX.search(head[:end] if end > 0 else head)
-        if m:
-            return True, int(m.group(1))
-        found = True
+    bases = (os.path.join(root, ".claude", "agents"), os.path.join(config_root(), "agents"))
+    name = re.compile(r"(?m)^name:[ \t]*[\"']?" + re.escape(agent_type) + r"[\"']?[ \t]*\r?$")
+    for by_name in (False, True):
+        for base in bases:
+            # The host registers an agent by its `name:`, in a subfolder too, so a handbook
+            # whose file is called something else is looked for once the plain name gave no cap.
+            for path in _handbooks(base) if by_name else [os.path.join(base, agent_type + ".md")]:
+                raw = _read_regular(path, FRONTMATTER_BYTES, follow=True, head=True)
+                head = raw.decode("utf-8", "replace") if raw is not None else ""
+                if not head.startswith("---"):
+                    continue
+                end = head.find("\n---", 3)
+                head = head[:end] if end > 0 else head
+                if by_name and not name.search(head):
+                    continue
+                m = MAX_TURNS_RX.search(head)
+                if m:
+                    return True, int(m.group(1))
+                found = True
     return found, None
+
+
+def _handbooks(base, most=2000):
+    """The `.md` files under an agents folder, subfolders included, at most `most`."""
+    got = []
+    for folder, _dirs, files in os.walk(base):
+        got += [os.path.join(folder, f) for f in sorted(files) if f.endswith(".md")]
+        if len(got) >= most:
+            break
+    return got[:most]
 
 
 def read_cap(root, agent_type):
