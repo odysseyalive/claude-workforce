@@ -3778,6 +3778,62 @@ def issue_named(led, text):
     return None
 
 
+# A HAND-BACK IS NOT FOREVER: a `SendMessage` to an agent that handed back resumes it, and the
+# host's structured record of that tool result names it under this key (`"message": "Resuming
+# agent …"`). Written by the host, outside any text a tool printed, so quoted output cannot
+# forge it: in a transcript line it is a JSON key only where the host wrote it.
+RESUMED_KEY = "resumedAgentId"
+
+
+def resumes(transcript_path):
+    """`{agent id: epoch second of its latest resume}`, read off the host's `RESUMED_KEY`
+    records in the main transcript. Only the lines naming the key are parsed."""
+    out = {}
+    for line in transcript_lines_of(transcript_path):
+        if RESUMED_KEY not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        tur = row.get("toolUseResult") if isinstance(row, dict) else None
+        aid = tur.get(RESUMED_KEY) if isinstance(tur, dict) else None
+        ts = row.get("timestamp")
+        if not (bare_name(aid) and isinstance(ts, str)):
+            continue
+        try:
+            at = calendar.timegm(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S"))
+        except ValueError:
+            continue
+        out[aid] = max(at, out.get(aid, 0))
+    return out
+
+
+def agents_answered(led, transcript_path):
+    """Retire every `handoff` mark the session already answered by resuming that agent with
+    `SendMessage` after the mark (`resumes`, against `handoff_at`). The count.
+
+    agent_resumed'S RULE, ON THE TRANSCRIPT'S EVIDENCE: the id's newest entry is `running`
+    again and an older one `returned`. MEASURED 2026-12-30 in this repository's session
+    `35eb62f9`: coder `a2f86353abd5df478` handed back `HANDOFF` at 01:11:16 and was marked,
+    the session resumed it at 01:11:27 and 01:41:19, it handed back twice more, and its
+    first issue still held the mark, so every later Stop said "RESUME a2f86353abd5df478"
+    beside rows it never had. An agent cut again after its resume is stamped again
+    (`agent_handoff`), later than the resume, and is still named. A mark with no stamp is
+    left as it is."""
+    marked = [a for iss in open_issues(led) for a in issue_agents(iss)
+              if a.get("state") == "handoff" and type(a.get("handoff_at")) is int]
+    if not marked:
+        return 0
+    seen = resumes(transcript_path)
+    n = 0
+    for a in marked:
+        if seen.get(a["agent_id"], 0) > a["handoff_at"]:
+            a["state"] = "running" if newest_entry(led, a["agent_id"])[1] is a else "returned"
+            n += 1
+    return n
+
+
 def agents_stopped(led, transcript_path):
     """Mark `stopped` every running agent the main transcript says was stopped. The count.
 
@@ -5904,9 +5960,18 @@ def main():
         # session, so it is the only place the link can be made before the agent's
         # hand-back needs somewhere to land. A failure here is silent: the ledger is a
         # record, and no record is worth erasing a spawn over.
+        #
+        # A RESUME FIRES THIS EVENT TOO (measured, `agent_resumed`), so a `handoff` mark the
+        # agent left is answered here: the agent is running again. MEASURED 2026-12-30 in
+        # this repository's session `35eb62f9`: coder `a2f86353abd5df478` handed back
+        # `HANDOFF` after its 80% notice, `wf-widen` marked it at that `SubagentStop`, and
+        # `wf-turn-budget` puts back to running only a cut it announced itself ("fired-final"),
+        # so nothing did. Its resume at 01:41 was linked on a newer issue and the mark on i1
+        # stayed, named at every Stop.
         try:
             _led = load_ledger(payload)
-            if link_agent(payload, _led):
+            linked = link_agent(payload, _led)
+            if agent_resumed(payload, _led) or linked:
                 save_ledger(payload, _led)
         except OSError:
             pass

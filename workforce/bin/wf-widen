@@ -1139,7 +1139,7 @@ BG_TASK_KEY = "backgroundTaskId"
 # agent is running again until its next hand-back. MEASURED 2026-12-30 in this repository's
 # session `35eb62f9`: four Stops named shells (`bam9tfdor` among them) that a resumed agent
 # had just started and was still reading, because the hand-back before the resume counted.
-RESUMED_KEY = "resumedAgentId"
+RESUMED_KEY = TT.RESUMED_KEY
 BG_START = re.compile(
     r"^Command (?:running in background with ID: "
     r"|did not complete[^.\n]{0,60}moved to the background \(ID: "
@@ -4071,6 +4071,7 @@ def ledger_verdict(payload, decided):
     # AND THE MARKS THE SESSION WROTE INTO AN EARLIER MESSAGE'S LIST after that turn's Stop,
     # forward moves only (`TT.late_marks`).
     TT.late_marks(payload, led)
+    TT.agents_answered(led, payload.get("transcript_path"))
     TT.agents_stopped(led, payload.get("transcript_path"))
     TT.agents_finished(led, payload)
     silent = [] if again else silent_agents(payload, led)

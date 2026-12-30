@@ -34674,5 +34674,42 @@
     "close-out",
     "buqyin1sk"
    ]
+  },
+  "widen-handoff-answered-by-a-resume-is-not-named": {
+   "_why": "A HANDOFF MARK THE SESSION ANSWERED WITH A RESUME IS NOT NAMED AGAIN. MEASURED 2026-12-30 in this repository's session `35eb62f9`: coder `a2f86353abd5df478` was marked `handoff` at 01:11:16, the session resumed it with SendMessage at 01:11:27 (the host's `resumedAgentId` record) and again later on another issue, and every later Stop said \"RESUME a2f86353abd5df478 with SendMessage\" under i1, whose open rows were never its work. Here `a1` is that agent: marked at 01:11:16, resumed at 01:11:27, its later entry on i3 returned, so it is not named. `b1` and `c1` are real cuts and still are: `b1`'s resume is only text a tool printed, and `c1` was resumed before its mark. Fails on 51ec4e13, which said \"RESUME a1\".",
+   "env": {
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "exit": 0,
+   "script": "wf-widen",
+   "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"session_id\": \"s1\", \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"Everything is handed back.\"}",
+   "want": [
+    "  i1  open  ship the turn boundary",
+    "RESUME b1, c1 with SendMessage"
+   ],
+   "not": [
+    "Traceback",
+    "RESUME a1"
+   ]
+  },
+  "tasktag-resume-start-retires-the-older-handoff-mark": {
+   "_why": "A RESUME'S OWN START ANSWERS THE MARK IT LEFT. A resume fires SubagentStart, and `wf-turn-budget` puts back to running only a cut it announced itself, so a mark `wf-widen` wrote at a `HANDOFF` hand-back after the 80% notice was never retired. MEASURED 2026-12-30 in this repository's session `35eb62f9`: the resume of `a2f86353abd5df478` was linked on the newer issue and its mark on i1 stayed. Here `a1` starts again with no order on disk, is linked running on i2, and its mark on i1 is `returned`. Fails on 51ec4e13, which left it `handoff`.",
+   "exit": 0,
+   "script": "wf-task-tag",
+   "stdin_raw": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"s1\", \"cwd\": \".\", \"agent_id\": \"a1\", \"agent_type\": \"engineering-coder\"}",
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    ".claude/workforce/issues/s1.json": {
+     "want": [
+      "{\"agent_id\": \"a1\", \"agent_type\": \"engineering-coder\", \"state\": \"returned\"",
+      "\"state\": \"running\""
+     ],
+     "not": [
+      "\"state\": \"handoff\""
+     ]
+    }
+   }
   }
 }
