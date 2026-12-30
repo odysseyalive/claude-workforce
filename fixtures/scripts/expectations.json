@@ -34660,5 +34660,19 @@
     "Traceback",
     "  i1  open  Deploy the server"
    ]
+  },
+  "widen-closeout-resumed-agent-running-again-is-silent": {
+   "_why": "A RESUMED AGENT IS RUNNING AGAIN UNTIL ITS NEXT HAND-BACK. MEASURED 2026-12-30 in this repository's session `35eb62f9`: four Stops said \"Background shells still open, whose starting agent has already handed back\" for shells (`bam9tfdor`, `bu2tr61dc`, `btp569h5z`) that agents resumed with SendMessage after their hand-back had started and were still reading. `a2cd0001` hands back, is resumed (the host's `resumedAgentId` record), and opens `buqyin1sk`; a later copy of the old hand-back (the host writes each one more than once) does not end the new run. `widen-shell-outlives-agent-blocks` is the same agent with no resume, and still blocks. Fails on 51ec4e13, which named the shell.",
+   "exit": 0,
+   "script": "wf-widen",
+   "env": {
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"transcript_path\": \"t.jsonl\", \"cwd\": \".\", \"hook_event_name\": \"Stop\", \"scratchpad_dir\": \"no-such-dir\", \"session_id\": \"fx\", \"last_assistant_message\": \"The docs agent is writing the Windows part.\"}",
+   "not": [
+    "Traceback",
+    "close-out",
+    "buqyin1sk"
+   ]
   }
 }

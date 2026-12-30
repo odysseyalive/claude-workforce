@@ -1134,6 +1134,12 @@ MAY_RESUME = re.compile(r"background work of its own still running"
 # shells in one film-studio project agent, `b48srplko` among them). Every phrase found WITHOUT the key, 57
 # of them, sat mid-line: a turn quoting a transcript, which is the case the anchor exists for.
 BG_TASK_KEY = "backgroundTaskId"
+# A HAND-BACK IS NOT FOREVER: a `SendMessage` to an agent that handed back resumes it, and the
+# host's structured record of that result names it here (`"message": "Resuming agent …"`). The
+# agent is running again until its next hand-back. MEASURED 2026-12-30 in this repository's
+# session `35eb62f9`: four Stops named shells (`bam9tfdor` among them) that a resumed agent
+# had just started and was still reading, because the hand-back before the resume counted.
+RESUMED_KEY = "resumedAgentId"
 BG_START = re.compile(
     r"^Command (?:running in background with ID: "
     r"|did not complete[^.\n]{0,60}moved to the background \(ID: "
@@ -1256,10 +1262,15 @@ def closeout_facts(lines):
       shells     background shell id -> (the command that made it, the file it writes to
                  or "" when the host named none)
       closed     shell and task ids closed by a terminal notification or an explicit stop
+      running    agent ids resumed with `SendMessage` after their last hand-back
+                 (`RESUMED_KEY`), which are working again
     """
     spawned, pending, tool_cmd = {}, {}, {}
     f = {"teammates": {}, "handed": set(), "finished": set(), "shutdown": set(),
-         "shells": {}, "closed": set()}
+         "shells": {}, "closed": set(), "running": set()}
+    # ONE HAND-BACK IS WRITTEN SEVERAL TIMES (queued, removed, attached), so only its first
+    # copy ends a resumed run (`RESUMED_KEY`); a later copy of an older one does not.
+    told = set()
     for line in lines:
         try:
             d = json.loads(line)
@@ -1290,6 +1301,8 @@ def closeout_facts(lines):
         c = (d.get("message") or {}).get("content")
         tur = d.get("toolUseResult")
         keyed = tur.get(BG_TASK_KEY) if isinstance(tur, dict) else None
+        if isinstance(tur, dict) and isinstance(tur.get(RESUMED_KEY), str):
+            f["running"].add(_norm_agent(tur[RESUMED_KEY]))
         for b in (c if isinstance(c, list) else []):
             if not (isinstance(b, dict) and b.get("type") == "tool_result"):
                 continue
@@ -1319,11 +1332,18 @@ def closeout_facts(lines):
         if HANDBACK_MARK in text:
             for who in FROM_ID.findall(text):
                 f["handed"].add(_norm_agent(who))
+                if text not in told:
+                    f["running"].discard(_norm_agent(who))
+            told.add(text)
         for tid, body in NOTIFICATION_ROW.findall(text):
             # ONLY THE DELIVERED SENTENCE IS A HAND-BACK. See `HANDBACK_DELIVERED`.
             delivered = HANDBACK_DELIVERED in body
+            ends = body not in told
+            told.add(body)
             if delivered:
                 f["handed"].add(_norm_agent(tid))
+                if ends:
+                    f["running"].discard(_norm_agent(tid))
             # A `running` notification is progress, not a close, and is the reason this is
             # gated on the status rather than on the notification arriving at all. A STOP THE
             # AGENT CAN BE RESUMED FROM IS PROGRESS FOR THE SAME REASON, and the harness says
@@ -1333,6 +1353,8 @@ def closeout_facts(lines):
             if TERMINAL.search(body) and (delivered or not MAY_RESUME.search(body)):
                 f["closed"].add(tid)
                 f["finished"].add(_norm_agent(tid))
+                if ends:
+                    f["running"].discard(_norm_agent(tid))
     return f
 
 
@@ -1424,7 +1446,7 @@ def closeout(payload):
     # A SHELL LEFT OPEN BY AN AGENT THAT IS ALREADY DONE. Read from the agent's own
     # transcript, because that is where its shells are recorded; the session's transcript
     # only says that the agent finished.
-    done = f["handed"] | f["finished"]
+    done = (f["handed"] | f["finished"]) - f["running"]
     shells = []
     for aid, apath in sorted(agent_transcripts(path or "").items()):
         if _norm_agent(aid) not in done or ("s:" + aid) in seen:
