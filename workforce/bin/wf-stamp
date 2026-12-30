@@ -1618,6 +1618,7 @@ def select_targets(root, names):
 # Each record names the file, what it held before, what it holds now and the authority,
 # so a restamp is recoverable after the fact rather than erased by the act of making it.
 LEDGER_REL = os.path.join(".claude", "workforce", "stamp-ledger.jsonl")
+LEDGER_CAP = 64 << 20     # the most of the ledger read; one line per stamp, a few hundred bytes each
 CONTRACT_EVENTS = ("stamped", "upgraded", "restamped")
 
 
@@ -1625,11 +1626,15 @@ def ledger_read(root):
     """([record], unreadable line count). Readers are liberal: a line that does not parse
     is counted and reported, never taken as evidence of anything."""
     out, bad = [], 0
-    try:
-        text = open(os.path.join(root, LEDGER_REL), encoding="utf-8").read()
-    except FileNotFoundError:
+    path = os.path.join(root, LEDGER_REL)
+    if not os.path.lexists(path):
         return out, 0
-    except (OSError, UnicodeDecodeError):
+    raw = _read_regular(path, LEDGER_CAP, follow=True)   # a FIFO or a device is unreadable
+    try:
+        text = raw.decode("utf-8") if raw is not None else None
+    except UnicodeDecodeError:
+        text = None
+    if text is None:
         return out, 1
     for line in text.splitlines():
         if not line.strip():

@@ -1582,7 +1582,8 @@ def _git_repo_guard(top, dot):
         if not ref.startswith(b"ref:"):
             break
         name = os.fsdecode(ref[4:].strip())
-        if not name.startswith("refs/") or ".." in name.split("/"):
+        if not (name.startswith("refs/") or re.fullmatch(r"[A-Z][A-Z_]*", name)) \
+                or ".." in name.split("/"):
             break
         checks += [(gd, name, GIT_SMALL), (cd, name, GIT_SMALL)]
         ref = (read_regular(os.path.join(gd, *name.split("/")), GIT_SMALL, True)
@@ -1648,7 +1649,8 @@ def _git_once(key, seen, depth=0):
 
 
 def _git_objects(objects, depth, seen):
-    """The object folder at `objects` and those it borrows from, five deep as git goes."""
+    """The object folder at `objects` and those it borrows from, five deep as git goes, and
+    the files of the sixth, which git still opens."""
     skip, why = _git_once(os.path.realpath(objects), seen)
     if skip:
         return why
@@ -1660,7 +1662,7 @@ def _git_objects(objects, depth, seen):
             return why
     why = (_git_folder(os.path.join(info, "commit-graphs"), None)
            or _git_folder(os.path.join(objects, "pack"), None))
-    if why or depth >= 5:
+    if why or depth >= 6:                    # git opens the files of the sixth, then stops
         return why
     # A line as git reads it: split at newlines only, no blank stripped, so `../o2 ` is that
     # folder with its blank, not `../o2`.
@@ -1682,6 +1684,12 @@ def _git_objects(objects, depth, seen):
 _GIT_PATH_KEYS = {("core", "attributesfile"), ("core", "excludesfile"), ("diff", "orderfile")}
 
 
+def _git_prefix():
+    """Where git is installed (`/usr` for `/usr/bin/git`), as a config's `%(prefix)/` means."""
+    import shutil
+    return os.path.dirname(os.path.dirname(os.path.realpath(shutil.which("git") or "/usr/bin/git")))
+
+
 def _git_config(path, top, depth, seen):
     """Why the config file at `path`, a file it includes, or a file it names (`_GIT_PATH_KEYS`)
     could hold git up, or None. Includes are followed ten deep, as git does, whatever their
@@ -1696,15 +1704,17 @@ def _git_config(path, top, depth, seen):
     if why:
         return why
     data = read_regular(path, GIT_TEXT, True) or b""
-    # Only keys named `path` or `...file` matter here, so text with neither is not parsed: a
+    # Only these four keys matter here, so text without one of them as a word is not parsed: a
     # 16 MiB config of `c=1` lines cost 10 s and 604 MB in the parser.
-    if not re.search(rb"(?i)path|file", data):
+    if not re.search(rb"(?i)\b(?:path|attributesfile|excludesfile|orderfile)\b", data):
         return None
     for sec, sub, key, val in _config_items(data):
         if not val or key not in ("path", "attributesfile", "excludesfile", "orderfile"):
             continue
         val = val[len(":(optional)"):] if val.startswith(":(optional)") else val
         val = os.path.expanduser(val) if val.startswith("~/") else val
+        if val.startswith("%(prefix)/"):     # git's own install prefix, guessed from its path
+            val = os.path.join(_git_prefix(), val[len("%(prefix)/"):])
         if key == "path" and ((sec == "include" and sub is None) or sec == "includeif"):
             if depth < 10:
                 why = _git_config(os.path.join(os.path.dirname(path), val), top, depth + 1, seen)
