@@ -99,8 +99,12 @@ def _open_nofollow(path, flags, mode=0o600):
     `open(p)` is two separate resolutions of the same name, and the link can be planted
     between them (CWE-59); the flag is checked by the kernel in the same call that opens.
 
-    The flag is absent on some platforms; `getattr` keeps this importable there.
+    A READ DOES NOT BLOCK: `O_NONBLOCK` joins a read-only open, as in `wf-task-tag`'s.
+
+    The flags are absent on some platforms; `getattr` keeps this importable there.
     """
+    if not flags & (os.O_WRONLY | os.O_RDWR):
+        flags |= getattr(os, "O_NONBLOCK", 0)
     return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
 
 
@@ -219,13 +223,10 @@ def _heal_settings(root, progress):
         # whether to run the classifier over this project's settings, so a link planted at
         # the name hands that decision a file the project never wrote. Refusing reads it as
         # "no workforce row", which is the same answer an unreadable settings file already
-        # gets one line below.
-        try:
-            with os.fdopen(_open_nofollow(os.path.join(root, ".claude", n), os.O_RDONLY),
-                           encoding="utf-8", errors="replace") as fh:
-                texts[os.path.join(".claude", n)] = fh.read()
-        except OSError:
-            continue
+        # gets one line below. A FIFO, a device or a file over `TT.TEXT_CAP` is refused too.
+        text = TT.read_regular_text(os.path.join(root, ".claude", n))
+        if text is not None:
+            texts[os.path.join(".claude", n)] = text
     notice = os.path.join(root, ".claude", "workforce", ".heal-notice")
     # TWO CHEAP GATES before anything is imported: no `wf-` after a path separator in any
     # settings file means no workforce row at all; then the retired names themselves.
@@ -293,14 +294,12 @@ def _heal_git_hooks(root, progress):
     git can name, so the gate falls through to the classifier, which resolves it.
     """
     dot = os.path.join(root, ".git")
-    try:
-        if os.path.isdir(dot):
-            with open(os.path.join(dot, "config"), encoding="utf-8", errors="replace") as fh:
-                if "hooksPath" not in fh.read():
-                    return ""
-        elif not os.path.isfile(dot):
+    if os.path.isdir(dot):
+        # A link to /dev/zero or a FIFO at the config is not read (`TT.read_regular`).
+        if "hooksPath" not in (TT.read_regular_text(os.path.join(dot, "config"), TT.GIT_TEXT,
+                                                    follow=True) or ""):
             return ""
-    except OSError:
+    elif not os.path.isfile(dot):
         return ""
     res = _wsa().heal_git_hooks(root, True, quiet=True, progress=progress)
     lines = list(res.get("lines") or [])
@@ -417,12 +416,8 @@ def _heal_regions(root, progress):
         # NOT THROUGH A LINK. The stamp sits in `.claude/workforce/` in a shared
         # checkout, and a link planted at its name hands this gate a file somebody else
         # chose — which decides whether the refresh below runs at all.
-        try:
-            with os.fdopen(_open_nofollow(stamp, os.O_RDONLY), encoding="utf-8") as fh:
-                if fh.read().strip() == want:
-                    return ""
-        except OSError:
-            pass
+        if (TT.read_regular_text(stamp) or "").strip() == want:
+            return ""
     refreshed, failures = _wsc().refresh_drifted(root, wf)
     progress["wrote"] += [f".claude/skills/{n}/SKILL.md" for n, _d in refreshed]
     lines = []
@@ -643,13 +638,8 @@ def _retired_ledger(root, progress):
     progress["wrote"].append(LEDGER_REL)
     if not os.path.isdir(os.path.join(root, ".git")):
         return ""
-    try:
-        with os.fdopen(_open_nofollow(os.path.join(root, ".git", "index"),
-                                      os.O_RDONLY), "rb") as fh:
-            idx = fh.read(INDEX_READ_CAP)
-    except OSError:
-        return ""
-    if _index_tracks(idx, LEDGER_REL.encode("utf-8")) is not True:
+    idx = TT.read_regular(os.path.join(root, ".git", "index"), INDEX_READ_CAP, head=True)
+    if idx is None or _index_tracks(idx, LEDGER_REL.encode("utf-8")) is not True:
         return ""
     return (f"RETIRED  removed {LEDGER_REL}, the old list of what turns said they would "
             f"do; WORK now shows those as `noted` lines. Git tracks this file, so its "
@@ -737,11 +727,7 @@ OWNED_RECORD = ("workforce", ".settings-owned.json")
 def _advisor_pending(path, record_path, key):
     """True when the settings file at `path` names `advisorModel` and the record names no
     removal or refusal for `key` yet. A substring test, then the record: no import."""
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            if ADVISOR_NEEDLE not in fh.read():
-                return False
-    except OSError:
+    if ADVISOR_NEEDLE not in (TT.read_regular_text(path, follow=True) or ""):
         return False
     rec = TT.read_json_nofollow(record_path)
     rows = rec.get(ADVISOR_RECORD) if isinstance(rec, dict) else None
@@ -809,14 +795,8 @@ def _heal_directive_keys(root, progress):
     NEAR ZERO WHEN THERE IS NOTHING TO DO: no sidecar costs one failed open, and a sidecar
     already keyed by content costs one read with nothing imported. The open refuses a link.
     """
-    p = os.path.join(root, *DIRECTIVES_REL.split("/"))
-    try:
-        with os.fdopen(_open_nofollow(p, os.O_RDONLY), "r", encoding="utf-8",
-                       errors="replace") as fh:
-            text = fh.read()
-    except OSError:
-        return ""
-    if ":directive:" not in text:
+    text = TT.read_regular_text(os.path.join(root, *DIRECTIVES_REL.split("/")))
+    if text is None or ":directive:" not in text:
         return ""
     return _sibling("wf-stamp").migrate_sidecar(root, True, progress)["line"]
 
@@ -844,12 +824,10 @@ def _heal_shipped_rows(root, progress):
     """
     texts = []
     for rel in (DIRECTIVES_REL, SHIPPED_STAMP_REL):
-        try:
-            with os.fdopen(_open_nofollow(os.path.join(root, *rel.split("/")), os.O_RDONLY),
-                           "r", encoding="utf-8", errors="replace") as fh:
-                texts.append(fh.read())
-        except OSError:
+        text = TT.read_regular_text(os.path.join(root, *rel.split("/")))
+        if text is None:
             return ""
+        texts.append(text)
     shipped, rows = {}, {}
     for d, p in _SHIPPED_ROW.findall(texts[1]):
         shipped.setdefault(INSTALLED_PREFIX + p, set()).add(d.lower())
@@ -1198,9 +1176,9 @@ def work_ignore(root):
         if os.path.lexists(git):
             if os.path.islink(git) or not os.path.isdir(git):
                 return
-            with os.fdopen(_open_nofollow(os.path.join(git, "index"), os.O_RDONLY), "rb") as fh:
-                idx = fh.read(INDEX_READ_CAP)
-            if _index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is not False or _split_index(git):
+            idx = TT.read_regular(os.path.join(git, "index"), INDEX_READ_CAP, head=True)
+            if (idx is None or _index_tracks(idx, WORK_GIT_PREFIX, prefix=True) is not False
+                    or _split_index(git)):
                 return
         prune = _sibling("wf-prune")
         text = prune.work_ignore_text(prune.cited_work_paths(root))

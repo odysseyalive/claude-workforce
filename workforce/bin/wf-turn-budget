@@ -789,8 +789,11 @@ def _open_nofollow(path, flags, mode=0o600):
     """`os.open` with `O_NOFOLLOW` added, so a planted symlink at `path` is refused.
 
     The flag is absent on some platforms; `getattr` keeps this importable there, and on
-    such a platform the directory ownership check above is the control that remains.
+    such a platform the directory ownership check above is the control that remains. A read
+    does not block: `O_NONBLOCK` joins a read-only open, as in `wf-task-tag`'s.
     """
+    if not flags & (os.O_WRONLY | os.O_RDWR):
+        flags |= getattr(os, "O_NONBLOCK", 0)
     return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
 
 

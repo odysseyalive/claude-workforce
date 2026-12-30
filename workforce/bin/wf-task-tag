@@ -1174,8 +1174,14 @@ def _open_nofollow(path, flags, mode=0o600):
     `issues/<session>.json` would otherwise aim this hook's write at whatever it points to.
     The pattern is `wf-turn-budget`'s (5579c64) and is deliberately not a second design.
 
-    The flag is absent on some platforms; `getattr` keeps this importable there.
+    A READ DOES NOT BLOCK: `O_NONBLOCK` joins a read-only open, so a FIFO planted at the name
+    opens at once and reads as empty instead of waiting for a writer that never comes. On a
+    regular file the flag changes nothing.
+
+    The flags are absent on some platforms; `getattr` keeps this importable there.
     """
+    if not flags & (os.O_WRONLY | os.O_RDWR):
+        flags |= getattr(os, "O_NONBLOCK", 0)
     return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
 
 
@@ -1196,11 +1202,10 @@ def read_json_nofollow(path, default=None):
     somebody else put there first is read and believed, and nothing else here would notice.
     S_ISREG is defence in depth beside it and is not claimed as more than that — MEASURED
     2026-10-12 by deleting it, with the owner check left in place, and nothing changed. A
-    FIFO IS NOT WHAT IT STOPS: `os.open` on a fifo blocks before any `fstat` can run, so
-    that one is out of reach of this function entirely. A directory and a socket fail in
-    `os.fdopen` on their own. What is left for S_ISREG is a device, which on this host
-    needs root to create and is therefore already refused by the owner check — it is kept
-    because it is free and correct, not because a test can tell it apart.
+    FIFO this account made (an archive it unpacked can carry one) opens without waiting,
+    since `_open_nofollow` adds `O_NONBLOCK` to a read, and S_ISREG refuses it. A directory
+    and a socket fail in `os.fdopen` on their own. A file over `TEXT_CAP` is no state either:
+    a sparse file of gigabytes costs nothing to plant and its parse would fill the memory.
 
     `os.getuid` does not exist on Windows, where this ownership model does not apply, so
     its absence skips the owner half rather than failing the import.
@@ -1212,12 +1217,15 @@ def read_json_nofollow(path, default=None):
         return default
     try:
         # `with` owns the fd from here, so the early return below closes it too.
-        with os.fdopen(fd, encoding="utf-8") as fh:
+        with os.fdopen(fd, "rb") as fh:
             st = os.fstat(fh.fileno())
             uid = getattr(os, "getuid", None)
             if not stat.S_ISREG(st.st_mode) or (uid is not None and st.st_uid != uid()):
                 return default
-            d = json.load(fh)
+            raw = fh.read(TEXT_CAP + 1)
+        if len(raw) > TEXT_CAP:
+            return default
+        d = json.loads(raw.decode("utf-8"))
     except (OSError, ValueError):
         return default
     return d if isinstance(d, dict) else default
@@ -1396,6 +1404,17 @@ def git_env():
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in GIT_ENV_KEPT}
     env.update(GIT_ENV_SET)
     return env
+
+
+# A project file read whole as text or JSON: a ledger, a settings file, a handbook. The
+# largest seen on this machine is under 200 KB; the cap is what a planted file may cost.
+TEXT_CAP = 16 << 20
+
+
+def read_regular_text(path, cap=TEXT_CAP, follow=False):
+    """`read_regular`, decoded as UTF-8 with undecodable bytes replaced, or None."""
+    data = read_regular(path, cap, follow)
+    return None if data is None else data.decode("utf-8", "replace")
 
 
 def read_regular(path, cap, follow=False, head=False):
@@ -5664,18 +5683,10 @@ def _read_capped(path, cap):
     None covers every refusal there is — absent, unreadable, a planted link, or larger
     than `cap` — because the caller treats them identically: it does not know the file's
     content, so it does not claim to. `_open_nofollow` is the ledger's helper and the
-    reason a link planted AT the name is refused instead of followed (CWE-59).
+    reason a link planted AT the name is refused instead of followed (CWE-59), and
+    `read_regular` the reason a FIFO or a device there is not read.
     """
-    try:
-        fd = _open_nofollow(path, os.O_RDONLY)
-    except OSError:
-        return None
-    try:
-        with os.fdopen(fd, "rb") as fh:
-            data = fh.read(cap + 1)
-    except OSError:
-        return None
-    return None if len(data) > cap else data
+    return read_regular(path, cap)
 
 
 def _inside(root, path):

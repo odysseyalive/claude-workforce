@@ -630,6 +630,19 @@
       "Traceback"
     ]
   },
+  "task-tag-ledger-index-is-a-fifo": {
+    "_why": "A LEDGER FILE THAT IS A FIFO DOES NOT HOLD UP A PROMPT. `.claude/workforce/issues/index.json` is read at every prompt, and here it is a named pipe, which an archive can carry. Through 1.126.2 the open waited for a writer and the prompt hook ran into its timeout. A read now opens without blocking and takes only a regular file under a size cap, so the hook answers at once.",
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"session_id\": \"s1\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"hi\"}",
+    "exit": 0,
+    "timeout": 5,
+    "fifo": [
+      ".claude/workforce/issues/index.json"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",
