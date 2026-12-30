@@ -643,6 +643,66 @@
       "Traceback"
     ]
   },
+  "code-origin-git-commondir-is-a-fifo": {
+    "_why": "A .GIT WHOSE `commondir` WOULD HOLD GIT UP IS NOT ASKED. Git reads `commondir` whole on every command; as a link to /dev/zero it took git to 2 GB in under a second (measured on 1.126.2 under a 3 GB cap), and as a FIFO, as here, every git call before an edit waited until the 4-second timeout. `wf-task-tag.git_guard` refuses the repository before git runs, and the hook says nothing. A FIFO stands in for /dev/zero so the case is safe on a machine with no memory cap.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "timeout": 3,
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "fifo": [
+      ".git/commondir"
+    ],
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "code-origin-git-branch-ref-is-a-fifo": {
+    "_why": "A .GIT WHOSE BRANCH REF WOULD HOLD GIT UP IS NOT ASKED. The loose ref HEAD names is read on every command; as a link to /dev/zero it took git to 2 GB in under a second (measured on 1.126.2 under a 3 GB cap), and as a FIFO, as here, git waited until the timeout. `wf-task-tag.git_guard` refuses the repository before git runs, and the hook says nothing.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "timeout": 3,
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "fifo": [
+      ".git/refs/heads/main"
+    ],
+    "not": [
+      "hookSpecificOutput",
+      "Traceback"
+    ]
+  },
+  "code-origin-mailmap-file-is-a-fifo": {
+    "_why": "A MAILMAP FILE THE CONFIG NAMES IS NOT READ. Git reads `mailmap.file` on `log` and `blame`; as /dev/zero it kept the hook busy until its 4-second timeout on 1.126.2, and as a FIFO, as here, it waits the same way. No caller reads an author's name, so git is told `-c mailmap.file=` and the lines are still told apart.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "timeout": 3,
+    "git": {
+      "init": true,
+      "commit": true,
+      "config": {
+        "mailmap.file": "mm"
+      }
+    },
+    "fifo": [
+      "mm"
+    ],
+    "want": [
+      "2 human lines",
+      "Human lines: 1-2."
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",
