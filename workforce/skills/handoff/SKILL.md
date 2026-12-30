@@ -171,7 +171,7 @@ for its manager at a turn limit.
    split the way a message is split into asks, so "join a, b and c" is three items. Each entry of
    `## Stopped at handoff` is a `resume` item, each entry of `## Open items` an `open` item, and
    each entry of `## Waiting on the user` a `decision` item, or an `open` item with
-   `"held": true` for a row marked `held`. Group like items into batches that
+   `"held"` for a row marked `held`. Group like items into batches that
    are built and tested together before the next one starts: give each its `batch`, list the
    batches in the order they run under `batches`, and put each thing the user noticed in review
    in the batch it belongs to. Then run this, and fix each problem it prints:
@@ -252,8 +252,10 @@ here is a change to both.
   TaskStop, SendMessage, agent id or run id. Paths are relative to the handoff folder or the
   repository, never into the scratchpad or an account folder.
 - `options`, required for `decision`: two or more one-line choices.
-- `held`, optional, only `true` and only on an `open` item: the user said to wait with it. It
-  loads as `held`, waits with the rows put to the user, and is never handed out as work.
+- `held`, optional, only on an `open` item: the user said to wait with it. One line, the user's
+  own words for the wait, or `"until the user says go"` when they are not known (`true` is read
+  as the same). It loads as `held`, waits with the rows put to the user, and is never handed out
+  as work.
 - `after`, optional: the ids this item waits for. Within its batch the Work list hands it out only
   once those are finished.
 - `batch`, optional: the batch the item belongs to, in the shape of an `id`.

@@ -192,8 +192,12 @@ def validate(raw):
             if (not isinstance(opts, list) or len(opts) < 2
                     or any(one_line(o) is None for o in opts)):
                 problems.append(f"{where}: a decision item needs \"options\", two or more lines")
-        if "held" in it and (it["held"] is not True or kind != "open"):
-            problems.append(f"{where}: \"held\" is only ever true, on an open item")
+        # `"held"`: the user's words for the wait, one line, or `true` when they are not
+        # known. Text is the shared form, the one Pi Workforce 1.6.0 reads.
+        if "held" in it and (kind != "open" or not (it["held"] is True or (
+                one_line(it["held"]) and len(it["held"]) <= TEXT_MAX))):
+            problems.append(f"{where}: \"held\" must be the user's words, one line of "
+                            f"1-{TEXT_MAX} characters, or true, on an open item")
         if "batch" in it and (not isinstance(it["batch"], str)
                               or not ID_RX.fullmatch(it["batch"])):
             problems.append(f"{where}: \"batch\" must match [a-z0-9][a-z0-9-]{{0,39}}")
@@ -330,6 +334,11 @@ def check_folder(folder):
 SECTIONS = ("## Stopped at handoff", "## Open items", "## Waiting on the user")
 
 
+def held(it):
+    """Whether an item is held by the user: its `"held"` is his words or `true`."""
+    return it.get("held") is True or bool(one_line(it.get("held")))
+
+
 def sentence(text):
     """`text` ending in a full stop, unless it already ends a sentence."""
     return text if text[-1:] in ".?!" else text + "."
@@ -343,8 +352,9 @@ def item_line(it, by_id):
         text += f" Resume: {flat(it['resume'])}"
     elif it["kind"] == "decision":
         text += " Options: " + " | ".join(flat(o, 200) for o in it["options"]) + "."
-    elif it.get("held") is True:
-        text += " Held: until the user says go."
+    elif held(it):
+        text += (" Held: until the user says go." if it["held"] is True
+                 else f" Held: \"{flat(it['held'], 200)}\".")
     after = [a for a in it.get("after", []) if a in by_id]
     if after:
         text += " After: " + ", ".join(after) + "."
@@ -359,7 +369,7 @@ def render_sections(items):
     out = {h: [] for h in SECTIONS}
     where = {"resume": SECTIONS[0], "open": SECTIONS[1], "decision": SECTIONS[2]}
     for it in items:
-        out[SECTIONS[2] if it.get("held") is True else where[it["kind"]]].append(
+        out[SECTIONS[2] if held(it) else where[it["kind"]]].append(
             item_line(it, by_id))
     return out
 
@@ -641,7 +651,7 @@ def load(folder, checklist, agreed):
     # file the session cannot read in one call, and the Work list shows the queue's first rows
     # and hands them to the session to mark (`TT.carry_rows`). A decision keeps that word as
     # its status, so it waits with the rows put to the user and never holds up the work, and
-    # so does an item the user said to wait with (`"held": true`), as "held" (`TT.waiting`):
+    # so does an item the user said to wait with (`"held"`, `held`), as "held" (`TT.waiting`):
     # loaded "open", it came back workable and a pick-up's first Stop ordered it.
     #
     # A ROW KEEPS ITS BATCH, which the queue reads (`TT.place_rows`); the batches' order and
@@ -655,7 +665,7 @@ def load(folder, checklist, agreed):
             skipped.append(it["id"])
             continue
         row = {"ask": title, "status": "decision" if it["kind"] == "decision"
-               else "held" if it.get("held") is True else "open"}
+               else "held" if held(it) else "open"}
         if it.get("batch"):
             row["batch"] = it["batch"]
         # BY `TT.item_key`, a digest of the row's words, so the ledger holds each ask once.

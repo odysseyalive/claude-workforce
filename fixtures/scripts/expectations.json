@@ -34751,5 +34751,53 @@
      ]
     }
    }
+  },
+  "handoff-held-words-render-and-load-held": {
+   "_why": "THE SHARED FORM OF A HELD ITEM IS THE USER'S WORDS, one line: Pi Workforce 1.6.0 reads `\"held\"` only as text, so a handoff any of the three versions wrote loads held in the others. `render` writes the deploy under `## Waiting on the user` with the words, and `load` puts it on the ledger as `held`. `handoff-load-held-item-is-not-handed-out` is the `true` form. Fails on 51ec4e13, which rendered the deploy as an open item and loaded it `open`.",
+   "before": [
+    {
+     "script": "wf-task-tag",
+     "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"pick up from the latest handoff\"}"
+    },
+    {
+     "script": "wf-handoff-items",
+     "args": [
+      "render",
+      "${TREE}/.claude/workforce/jobs/handoff-20261230-120000"
+     ],
+     "after": {
+      ".claude/workforce/jobs/handoff-20261230-120000/JOB.md": {
+       "want": [
+        "## Waiting on the user\n\n- deploy: Deploy the server. Deploy the server once the user says go. Done when: the server runs the new build. Held: \"wait with the deploy until I say go\"."
+       ]
+      }
+     }
+    }
+   ],
+   "env": {
+    "WF_BLIND_SAMPLE": "0",
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "script": "wf-handoff-items",
+   "args": [
+    "load",
+    "${TREE}/.claude/workforce/jobs/handoff-20261230-120000",
+    "${TREE}/wf-asks.s1.i1.json"
+   ],
+   "exit": 0,
+   "want": [
+    "Loaded 2 row(s) onto i1"
+   ],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    ".claude/workforce/issues/s1.json": {
+     "want": [
+      "{\"ask\": \"Deploy the server\", \"status\": \"held\"}",
+      "{\"ask\": \"Fix the title typo\", \"status\": \"open\"}"
+     ]
+    }
+   }
   }
 }
