@@ -30,7 +30,7 @@ for its manager at a turn limit.
    in step 5's shape, keep its `created:` line, and add any heading or key line it lacks.
 
    ```bash
-   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; H="$J/handoff-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$H"; [ -e "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; echo "$H"
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; if [ -L "${J%/jobs}" ] || [ -L "$J" ]; then echo "STOP: .claude/workforce or its jobs folder is a link"; else H="$J/handoff-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$H"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; echo "$H"; fi
    ```
 
 3. Fold in every other job folder, so this handoff is the only one left open. List them:

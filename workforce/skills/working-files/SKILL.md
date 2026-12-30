@@ -33,7 +33,7 @@ the user to pick a scope or an account.
    and covers `jobs/` only, never `.claude/` itself:
 
    ```bash
-   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; mkdir -p "$J/<job-id>"; [ -e "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; if [ -L "${J%/jobs}" ] || [ -L "$J" ]; then echo "STOP: .claude/workforce or its jobs folder is a link"; else mkdir -p "$J/<job-id>"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; fi
    ```
 
 3. Write `$J/<job-id>/JOB.md` in this exact shape. The session start reads the four `key:` lines,
