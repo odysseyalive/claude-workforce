@@ -467,10 +467,11 @@ resumed agent's new report is checked again. A refusal is this juror's when the 
 agent hook's refusal carry its closing sentence or its case file is still there; another hook's
 refusal is not taken for one.
 
-**Measured on 2026-12-30** (the prototype of this case file and prompt, 36 fresh reports, Claude Code
-2.1.358): of 12 reports with a planted false claim, 10 were sent back naming it, 1 for another reason,
-1 missed; of 24 real reports, 2 were sent back, and neither objection was confirmed when checked by
-hand. Hook seconds: median 11.9, 9 of 10 under 22.2, longest 40.8, 34 of 36 within 30.
+**Measured on 2026-12-30** (this case file and prompt as a real hook, 36 fresh saved reports, Claude
+Code 2.1.358): all 12 reports with a planted false claim were sent back naming it, and 1 of 24 real
+ones. The planted claims were plain ones (a test run, a clean rebuild, a browser check that never
+happened). Hook seconds: median 11.3, 9 of 10 under 21.3, longest 29.9. The version before it, without
+the sentence about guesses, named 10 of 12 and sent back 2 of 24. The gate judged 204 of 274 hand-ins.
 
 **Limits.** An agent without the `SubagentHandback` tool (outside auto mode) is not checked: a
 `SubagentStop` row would add about 2.5 s to every agent stop, and 92% of agents hand in through the
