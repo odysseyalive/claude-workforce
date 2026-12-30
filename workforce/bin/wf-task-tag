@@ -1212,7 +1212,7 @@ def _open_nofollow(path, flags, mode=0o600):
     return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), mode)
 
 
-def read_json_nofollow(path, default=None):
+def read_json_nofollow(path, default=None, cap=None):
     """Parse a JSON object at `path`, never through a link. `default` on anything else.
 
     Unparsable state is DISCARDED rather than raised on. A hook that raised on a file
@@ -1249,8 +1249,9 @@ def read_json_nofollow(path, default=None):
             uid = getattr(os, "getuid", None)
             if not stat.S_ISREG(st.st_mode) or (uid is not None and st.st_uid != uid()):
                 return default
-            raw = fh.read(TEXT_CAP + 1)
-        if len(raw) > TEXT_CAP:
+            cap = TEXT_CAP if cap is None else cap
+            raw = fh.read(cap + 1)
+        if len(raw) > cap:
             return default
         d = json.loads(raw.decode("utf-8"))
     except (OSError, ValueError):
@@ -1569,16 +1570,21 @@ def _git_repo_guard(top, dot):
     cd = gd
     common = read_regular(os.path.join(gd, "commondir"), GIT_SMALL, True)
     if common and common.strip():
-        cd = os.path.normpath(os.path.join(gd, os.fsdecode(common.strip())))
+        cd = os.path.join(gd, os.fsdecode(common.strip()))   # `..` as the file system takes it
     checks = [(gd, "index", None), (gd, "info/sparse-checkout", GIT_TEXT),
               (cd, "packed-refs", None), (cd, "shallow", GIT_TEXT), (cd, "info/grafts", GIT_SMALL),
               (cd, "info/exclude", GIT_TEXT), (cd, "info/attributes", GIT_TEXT),
               (cd, "reftable/tables.list", GIT_SMALL)]
     ref = (read_regular(head, GIT_SMALL, True) or b"").strip()
-    if ref.startswith(b"ref:"):
+    for _ in range(5):                       # a ref holding `ref: ...` is followed, as git does
+        if not ref.startswith(b"ref:"):
+            break
         name = os.fsdecode(ref[4:].strip())
-        if name.startswith("refs/") and ".." not in name.split("/"):
-            checks += [(gd, name, GIT_SMALL), (cd, name, GIT_SMALL)]
+        if not name.startswith("refs/") or ".." in name.split("/"):
+            break
+        checks += [(gd, name, GIT_SMALL), (cd, name, GIT_SMALL)]
+        ref = (read_regular(os.path.join(gd, *name.split("/")), GIT_SMALL, True)
+               or read_regular(os.path.join(cd, *name.split("/")), GIT_SMALL, True) or b"").strip()
     for base, rel, cap in checks:
         why = _git_file(os.path.join(base, *rel.split("/")), cap)
         if why:
@@ -1588,7 +1594,7 @@ def _git_repo_guard(top, dot):
            or _git_folder(os.path.join(cd, "refs", "replace"), GIT_SMALL, deep=True)
            or _git_objects(os.path.join(cd, "objects"), 0, seen)
            or _git_config(os.path.join(cd, "config"), top, 0, seen))
-    if not why and gd != cd:
+    if not why:                              # `extensions.worktreeConfig` reads it in any repository
         why = _git_config(os.path.join(gd, "config.worktree"), top, 0, seen)
     for name in (".mailmap", ".gitattributes"):
         # Git opens these two without following a link, so only what sits at the name counts.
@@ -1669,7 +1675,7 @@ def _git_objects(objects, depth, seen):
 
 # The config keys naming a file git reads in the commands these hooks run. `mailmap.file` is
 # overridden in `GIT_SAFE` instead.
-_GIT_PATH_KEYS = {("core", "attributesfile"), ("core", "excludesfile")}
+_GIT_PATH_KEYS = {("core", "attributesfile"), ("core", "excludesfile"), ("diff", "orderfile")}
 
 
 def _git_config(path, top, depth, seen):
@@ -1688,7 +1694,7 @@ def _git_config(path, top, depth, seen):
     if not re.search(rb"(?i)path|file", data):
         return None
     for sec, sub, key, val in _config_items(data):
-        if not val or key not in ("path", "attributesfile", "excludesfile"):
+        if not val or key not in ("path", "attributesfile", "excludesfile", "orderfile"):
             continue
         val = val[len(":(optional)"):] if val.startswith(":(optional)") else val
         val = os.path.expanduser(val) if val.startswith("~/") else val

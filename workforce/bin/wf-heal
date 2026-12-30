@@ -694,7 +694,8 @@ def _heal_superseded(root, progress):
     digest = _template_digest()
     if digest is None:
         return ""
-    marker = TT.read_json_nofollow(os.path.join(root, *SUPERSEDED_MARKER_REL.split("/")))
+    # 1 MiB: the largest marker seen is 374 bytes, and 16 MiB of `{},` cost 0.75 s to parse.
+    marker = TT.read_json_nofollow(os.path.join(root, *SUPERSEDED_MARKER_REL.split("/")), cap=1 << 20)
     if isinstance(marker, dict) and marker.get("template") == digest:
         return ""
     return "\n".join(_sibling("wf-model-lanes").heal_superseded(root, True, progress)["lines"])

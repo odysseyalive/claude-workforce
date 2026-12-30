@@ -138,6 +138,9 @@ def config_root():
 
 # A project file read whole: the most a planted one may cost (`wf-task-tag.TEXT_CAP`).
 TEXT_CAP = 16 << 20
+# A handbook read whole: far over the largest seen on this machine (137 KB), and a 16 MiB one
+# of blank lines cost the session start a second.
+DOC_CAP = 4 << 20
 
 
 def _read_regular(path, cap, follow=False, head=False):
@@ -399,7 +402,7 @@ def run(root, execute):
     code = 0
     for path in handbooks(root):
         name = os.path.basename(path)
-        raw = _read_regular(path, TEXT_CAP, follow=True)
+        raw = _read_regular(path, DOC_CAP, follow=True)
         try:
             body = raw.decode("utf-8") if raw is not None else None
         except UnicodeDecodeError:
@@ -436,7 +439,7 @@ def heal(root, progress=None):
     if not paths:
         return ""
     for p in paths:
-        text = (_read_regular(p, TEXT_CAP, follow=True) or b"").decode("utf-8", "replace")
+        text = (_read_regular(p, DOC_CAP, follow=True) or b"").decode("utf-8", "replace")
         if fetches(text) or names_server(text):
             break
     else:
