@@ -4166,10 +4166,12 @@ def ledger_verdict(payload, decided):
 # case file the juror (`wf-report-agent`) reads in one call. No case file, no check.
 HANDIN_TOOL = "SubagentHandback"
 REPORT_FLAG = "wf-report-flag"
-# THE PLACE THE JUROR CAN NAME. It sees only the payload, and on this event the host sends no
-# `scratchpad_dir` (measured), so the fallback is a fixed path its prompt spells out. A fixed
-# name another account can squat only turns the check off, the trade `wf-turn-budget` made.
-REPORT_TMP = "/tmp/wf-report"
+# THE PLACE THE JUROR CAN NAME AND READ: `wf-report/` in the session's own folder beside its
+# transcript. It sees only the payload, and MEASURED on 2.1.358 (platform.md fact 22h) a hook
+# agent's Read is refused, silently, outside the project and that folder: a case file in /tmp
+# was never read and two false claims went through. The folder is the user's own, so no other
+# account can put anything there first.
+REPORT_DIR = "wf-report"
 REPORT_STALE = 24 * 3600
 # The host's words for a refusal by an agent hook, and the sentence this juror's own ends on.
 REFUSED = "Agent hook condition was not met:"
@@ -4190,16 +4192,15 @@ HANDIN_NOTE = ("\n\n---\nNote from the report check: this report was sent back t
 
 
 def report_place(payload, create=False):
-    """The directory a hand-in's case file lives in, or "": the session's scratchpad when the
-    payload names one, else `REPORT_TMP`, created or accepted only as a private directory."""
-    scratch = payload.get("scratchpad_dir")
-    if isinstance(scratch, str) and scratch and os.path.isdir(scratch):
-        return scratch
-    if os.name == "nt":
+    """The directory a hand-in's case file lives in, or "": `wf-report` in the session's own
+    folder beside its transcript, created or accepted only as a private directory."""
+    path = payload.get("transcript_path")
+    if not isinstance(path, str) or not path.endswith(".jsonl"):
         return ""
+    place = os.path.join(path[:-len(".jsonl")], REPORT_DIR)
     if create:
-        return REPORT_TMP if _turn_budget()._safe_dir(REPORT_TMP) else ""
-    return REPORT_TMP if _ours(REPORT_TMP, stat.S_ISDIR) else ""
+        return place if _turn_budget()._safe_dir(place) else ""
+    return place if _ours(place, stat.S_ISDIR) else ""
 
 
 def report_flag(place, call_id):
@@ -4637,7 +4638,7 @@ def handin_sweep(payload):
             ids |= {b.get("id") for b in TL.last_assistant_blocks([line])
                     if b.get("type") == "tool_use" and b.get("name") == HANDIN_TOOL}
     slow, now = 0, time.time()
-    for place in {report_place(payload), report_place({})} - {""}:
+    for place in {report_place(payload)} - {""}:
         for cid in ids:
             flag = report_flag(place, cid)
             if not _ours(flag, stat.S_ISREG):
@@ -4661,6 +4662,10 @@ def handin_sweep(payload):
                     os.remove(e.path)
             except OSError:
                 pass
+        try:
+            os.rmdir(place)                   # only when empty: another agent's case stays
+        except OSError:
+            pass
     if slow <= 1000:
         return ""
     return (f"REPORT CHECK  the case file for {payload.get('agent_type') or 'an agent'}'s "
