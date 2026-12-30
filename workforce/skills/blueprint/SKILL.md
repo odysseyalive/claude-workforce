@@ -179,8 +179,9 @@ names the directory or module it works in and its items name files as they becom
 | Open questions | As in a plan |
 | Unverified | Every claim still marked unverified, and what would verify it |
 
-**Stages.** Size each stage to finish in one session. Group items into stages by the files or
-area they touch, so the session running a stage loads only the context that stage needs.
+**Stages.** A stage is one part of the project (a feature, a subsystem), sized to finish in one
+session. Group items into stages by that part, not by file, so the session running a stage
+loads that part once and only that part.
 
 **Checkboxes.**
 

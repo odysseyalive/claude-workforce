@@ -629,8 +629,9 @@ someone can read instead of re-derive.
 
 12c. **A running employee is sent only its own task**, whether it is an IC, a lead or the CEO. A
    message to it carries a correction, or work very closely related to its current task: the same
-   deliverable, grouped with it by the files or areas they touch, as `wf-task-tag`'s Work list
-   partitions its items. A completely different task is not sent to it. It goes on the Work list
+   deliverable, or work on the part of the project it already has loaded (a feature, a
+   subsystem), while it has room, as `wf-task-tag`'s Work list groups its items; a different
+   part does not ride along. A completely different task is not sent to it. It goes on the Work list
    as one item of its own and is dispatched from there like any other item, to the employee that
    fits it (a new lead run, or an IC directly when that is the fit). Whether a task is related is
    judged by the work, not by its issue id. **Measured cost for an IC**

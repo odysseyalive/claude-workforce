@@ -698,14 +698,14 @@ CLEANUP_RULE = (
 # `templates.md` and `org.md` 12c carry the same rule for orgs that re-audit.
 #
 # IT ADDS NO DISPATCH OF ITS OWN (issue i8). "Related" is `PARTITION_LINE`'s own grouping, by
-# the files or areas touched, so one rule decides both what rides a message and what shares an
-# agent. The unrelated task returns as ONE Work list item per task and is dispatched from the
+# the part of the project an agent has to understand, so one rule decides both what rides a
+# message and what shares an agent. The unrelated task returns as ONE Work list item per task and is dispatched from the
 # list, so `PARTITION_LINE` and `DISPATCH_LINE` still decide when, by whom and how many at once,
 # and an earlier session's carried rows stay out of it as `earlier_lines` already keeps them.
 TASK_SCOPE_RULE = (
     "A message to an employee that is already running carries a correction, or work very "
-    "closely related to its current task: the same deliverable, grouped with it by the files "
-    "or areas they touch, as the Work list groups its items. A completely different task is "
+    "closely related to its current task: the same deliverable, or work on the part of the "
+    "project it already has loaded, while it has room, as the Work list groups its items. A completely different task is "
     "never sent to the running employee; it goes on the main session's Work list as one item "
     "of its own and is dispatched from there like any other item. Whether a task is related "
     "is judged by the work, not by its issue id. An employee whose mid-run message asks for a "
@@ -4115,16 +4115,24 @@ CARRIED_LINE = ("\"carried\" holds the next %d row(s) of the Work list's queue o
 # that overheated the machine, and the user found "it was the shell scripts and not the agents".
 # So it says the agents still overlap and the heavy jobs queue on their own (`wf-heavy`), and
 # asks nothing of the agents.
+# ONE AGENT PER PART OF THE PROJECT, NOT PER FILE (user, 2026-12-29: "Some projects can have
+# thousands of files, but several of the files could belong to one portion of the project that
+# has a functionality. So if there's like five items in the list, and hopefully they're in the
+# same batch, that when an agent takes care of all five of those things, if it's already
+# pulling that system into context and is working with it, why give all of those a separate
+# agent? It just takes longer and you're wasting tokens."). The line grouped rows by the files
+# they touch, so the rows of one functionality went to separate agents whenever their files
+# differed, each reading that part again.
 PARTITION_MIN = 3
-PARTITION_TEXT = ("With several rows of %s workable, the rows shown are partitioned "
-                  "rather than worked one after another: grouped by the files or areas they "
-                  "touch, the groups that share no file go to parallel background subagents "
-                  "now, each told which files it owns and to stay out of the rest, or each in "
-                  "its own worktree when they edit the same checkout; only groups that overlap "
-                  "wait, one small row can be done inline, a row an agent already holds stays "
-                  "with it, and the rows that move up are taken the same way. Agents overlap "
-                  "freely: heavy shell jobs (full test suites, builds, browser or 3D runs) take "
-                  "turns through one queue for the whole computer by themselves.")
+PARTITION_TEXT = ("With several rows of %s workable, group the rows shown by the part of the "
+                  "project an agent must know (a feature, a subsystem), not by file. One agent "
+                  "takes a whole group, across files, reading that part once; a later row there "
+                  "goes to the agent that knows it while it has room. Only groups of different "
+                  "parts run as parallel background subagents, each told its area and to stay "
+                  "in it, or each in its own worktree on one checkout; overlapping "
+                  "groups wait. One small row may go inline; a row an agent holds stays with "
+                  "it. Agents overlap freely: heavy shell jobs (test suites, builds, browser or "
+                  "3D runs) queue for the whole computer by themselves.")
 PARTITION_LINE = PARTITION_TEXT % "the Work list"
 
 
