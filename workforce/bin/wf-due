@@ -424,7 +424,9 @@ def release_reasons_of(root, unsure):
 # `.claude/workforce/org-config.md`, as `wf-context` reads its ceilings there.
 DROP_BYTES = 100 * 1024 * 1024
 DROP_FILES = 2000
-DROP_LINE_RX = re.compile(r"^\s*[-*]?\s*`?bloat-due-(mb|files)`?\s*:\s*`?(\d+)`?\s*$", re.M | re.I)
+# Blanks within a line only: `\s` on both sides of `[-*]?` matched across lines, and a run of
+# newlines took cubic time (2000 of them: 26 s).
+DROP_LINE_RX = re.compile(r"^[ \t]*[-*]?[ \t]*`?bloat-due-(mb|files)`?[ \t]*:[ \t]*`?(\d+)`?[ \t]*$", re.M | re.I)
 
 
 def drop_limits(root):

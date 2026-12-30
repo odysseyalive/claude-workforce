@@ -1380,6 +1380,38 @@ def due_line(root):
         return ""
 
 
+_DUE_LOCK = []
+
+
+def _due_lock(root):
+    """False when another refresh of this project runs, else True. The lock is an `flock` on a
+    file beside the cache, held while this process lives, so a refresh that a slow project keeps
+    busy is never joined by a second one (`DUE_REFRESH_TTL` alone would start one every 180 s).
+    True where there is no flock or no config root: then the alarm alone bounds a refresh."""
+    import hashlib
+    try:
+        import fcntl
+    except ImportError:
+        return True
+    path = _due_cache_path()
+    if not path:
+        return True
+    key = hashlib.sha256(os.path.realpath(root).encode("utf-8", "surrogateescape")).hexdigest()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fd = os.open("%s.%s.lock" % (path, key[:16]),
+                     os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    except OSError:
+        return True
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return False
+    _DUE_LOCK.append(fd)
+    return True
+
+
 def due_refresh(root):
     """Measure with `wf-due` now and record it: (verdict, line). What the detached refresh
     runs, and `--due-refresh` by hand. The key is taken BEFORE measuring, so a change made
@@ -1395,6 +1427,8 @@ def due_refresh(root):
     stop.start()
     if not _org_chart(root):
         return "no org", ""
+    if not _due_lock(root):
+        return "busy", ""
     key, at = due_key(root), time.time()
     try:
         due = _sibling("wf-due")

@@ -75,8 +75,10 @@ SKILL_CEILING = 16 * 1024
 SPAWN_CEILING = 64 * 1024
 CLAUDE_MD_CEILING = 16 * 1024
 CEILING_KINDS = ("handbook", "principles", "skill", "spawn", "claude_md")
-CEILING_RX = re.compile(r"^\s*[-*]?\s*`?context-ceiling-"
-                        r"(handbook|principles|skill|spawn|claude-md)`?\s*:\s*`?(\d+)\s*(KB|KiB|B)?`?\s*$", re.M | re.I)
+# Blanks within a line only: `\s` on both sides of `[-*]?` matched across lines, and a run of
+# newlines took cubic time (2000 of them: 26 s).
+CEILING_RX = re.compile(r"^[ \t]*[-*]?[ \t]*`?context-ceiling-"
+                        r"(handbook|principles|skill|spawn|claude-md)`?[ \t]*:[ \t]*`?(\d+)[ \t]*(KB|KiB|B)?`?[ \t]*$", re.M | re.I)
 SKILLS_RX = re.compile(r"^skills:\s*(.+)$", re.M)
 ORG_CHAIN_RX = re.compile(
     r"^[ \t]*<!-- ORG-CHAIN START.*?^[ \t]*<!-- ORG-CHAIN END -->", re.S | re.M)

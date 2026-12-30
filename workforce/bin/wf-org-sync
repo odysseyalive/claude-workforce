@@ -682,10 +682,30 @@ def apply_roster(lines, authored, root, notes, problems):
 MODEL_ID_RX = re.compile(r"(?<![0-9A-Za-z_-])claude-[a-z0-9]+(?:-[a-z0-9]+)*(?![0-9A-Za-z_-])")
 # What a `model:` or `effort:` value may be to be written into a cell (`claude-opus-5[1m]`, `high`).
 MODEL_VALUE_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,79}$")
-# A cell's value with the markup around it kept: leading space and emphasis/backticks, the
-# value, then the same on the way out.
-_ONE_RX = re.compile(r"^(\s*[`*_]*)(.*?)([`*_]*\s*)$", re.S)
-_TWO_RX = re.compile(r"^(\s*[`*_]*)(.*?)([`*_]*\s*/\s*[`*_]*)(.*?)([`*_]*\s*)$", re.S)
+
+
+def _wrap(text):
+    """(lead, value, trail) of a cell's text: leading space then emphasis or backticks, the
+    value, then emphasis or backticks then space. By string ends, not a pattern: the pattern
+    `^(\\s*[`*_]*)(.*?)([`*_]*\\s*)$` this replaces took minutes on a cell of blanks a chart can
+    carry."""
+    rest = text.lstrip()
+    rest = rest.lstrip("`*_")
+    value = rest.rstrip().rstrip("`*_")
+    return text[:len(text) - len(rest)], value, rest[len(value):]
+
+
+def _two(cell):
+    """(lead, model, middle, effort, trail) of a `model / effort` cell, split at its first `/`,
+    or None when it has none."""
+    left, slash, right = cell.partition("/")
+    if not slash:
+        return None
+    lead, model, mid = _wrap(left)
+    rest = right.lstrip()
+    rest = rest.lstrip("`*_")
+    effort = rest.rstrip().rstrip("`*_")
+    return lead, model, mid + "/" + right[:len(right) - len(rest)], effort, rest[len(effort):]
 
 
 def _set_cell(cell, want):
@@ -693,16 +713,14 @@ def _set_cell(cell, want):
     member None to keep what is there), every other byte kept. None when the cell does not
     read as that shape, which is reported rather than overwritten."""
     if isinstance(want, tuple):
-        m = _TWO_RX.match(cell)
-        if not m or not m.group(2).strip() or not m.group(4).strip():
+        m = _two(cell)
+        if not m or not m[1].strip() or not m[3].strip():
             return None
-        model = want[0] if want[0] is not None else m.group(2)
-        effort = want[1] if want[1] is not None else m.group(4)
-        return m.group(1) + model + m.group(3) + effort + m.group(5)
-    m = _ONE_RX.match(cell)
-    if not m:
-        return None
-    return m.group(1) + want + m.group(3)
+        model = want[0] if want[0] is not None else m[1]
+        effort = want[1] if want[1] is not None else m[3]
+        return m[0] + model + m[2] + effort + m[4]
+    lead, _value, trail = _wrap(cell)
+    return lead + want + trail
 
 
 def apply_models(lines, agents, root, notes, problems, stale):
