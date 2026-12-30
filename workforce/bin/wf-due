@@ -179,16 +179,50 @@ def handbooks(root):
         return None
 
 
+# A project file read whole: the most a planted one may cost (`wf-task-tag.TEXT_CAP`).
+TEXT_CAP = 16 << 20
+
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def handbook_stamps(paths):
     """(authored, unstamped, unreadable) over the handbooks workforce authored.
     `authored` is [(name, stamp or None, body)]; `unstamped` names the files with no stamp."""
     authored, unstamped, unreadable = [], [], []
     for p in paths:
         name = os.path.basename(p)
+        raw = _read_regular(p, TEXT_CAP, follow=True)
         try:
-            with open(p, encoding="utf-8") as fh:
-                body = fh.read()
-        except (OSError, UnicodeDecodeError):
+            body = raw.decode("utf-8") if raw is not None else None
+        except UnicodeDecodeError:
+            body = None
+        if body is None:
             unreadable.append(name)
             continue
         if not ORG_RECORD_RX.search(body):
@@ -397,12 +431,9 @@ def drop_limits(root):
     """(bytes, files) past which the DROP set is a reason: org-config.md's lines, else the
     named defaults."""
     lim = {"mb": DROP_BYTES, "files": DROP_FILES}
-    try:
-        with open(os.path.join(root, ".claude", "workforce", "org-config.md"),
-                  encoding="utf-8") as fh:
-            text = fh.read(1 << 20)
-    except (OSError, UnicodeDecodeError):
-        text = ""
+    raw = _read_regular(os.path.join(root, ".claude", "workforce", "org-config.md"), 1 << 20,
+                        follow=True, head=True)
+    text = (raw or b"").decode("utf-8", "replace")
     for kind, num in DROP_LINE_RX.findall(text):
         lim[kind.lower()] = int(num) * (1048576 if kind.lower() == "mb" else 1)
     return lim["mb"], lim["files"]
@@ -477,10 +508,10 @@ def size_record(root, chart):
     work = os.path.join(root, ".claude", "workforce", "work")
     for run in audit_runs(root, chart):
         path = os.path.join(work, run, *SIZE_RECORD)
-        if os.path.isfile(path) and not os.path.islink(path):
+        raw = _read_regular(path, TEXT_CAP)
+        if raw is not None:
             try:
-                with open(path, encoding="utf-8") as fh:
-                    data = json.load(fh)
+                data = json.loads(raw.decode("utf-8"))
                 if isinstance(data, dict) and isinstance(data.get("employees"), list):
                     return run, data
             except (OSError, UnicodeDecodeError, ValueError, RecursionError):

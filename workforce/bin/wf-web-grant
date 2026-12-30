@@ -136,13 +136,45 @@ def config_root():
     return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
 
 
-def _load(path):
+# A project file read whole: the most a planted one may cost (`wf-task-tag.TEXT_CAP`).
+TEXT_CAP = 16 << 20
+
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
     try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
         return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
+def _load(path):
+    raw = _read_regular(path, TEXT_CAP, follow=True)
+    try:
+        data = json.loads(raw.decode("utf-8")) if raw is not None else None
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _claude_json_paths():
@@ -367,11 +399,13 @@ def run(root, execute):
     code = 0
     for path in handbooks(root):
         name = os.path.basename(path)
+        raw = _read_regular(path, TEXT_CAP, follow=True)
         try:
-            with open(path, encoding="utf-8") as fh:
-                body = fh.read()
-        except OSError as exc:
-            lines.append(f"  ! {name}  not read ({exc.strerror})")
+            body = raw.decode("utf-8") if raw is not None else None
+        except UnicodeDecodeError:
+            body = None
+        if body is None:
+            lines.append(f"  ! {name}  not read (not UTF-8, or not a regular file of at most 16 MiB)")
             code = 1
             continue
         state, new, changes = plan(body)
@@ -402,13 +436,9 @@ def heal(root, progress=None):
     if not paths:
         return ""
     for p in paths:
-        try:
-            with open(p, encoding="utf-8") as fh:
-                text = fh.read()
-            if fetches(text) or names_server(text):
-                break
-        except OSError:
-            continue
+        text = (_read_regular(p, TEXT_CAP, follow=True) or b"").decode("utf-8", "replace")
+        if fetches(text) or names_server(text):
+            break
     else:
         return ""
     _, lines = run(root, True)

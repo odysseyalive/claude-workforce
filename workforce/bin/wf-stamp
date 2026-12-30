@@ -425,6 +425,38 @@ def scan_blocks(root, unreadable):
     return blocks, scope
 
 
+# A project file read whole: the most a planted one may cost (`wf-task-tag.TEXT_CAP`).
+TEXT_CAP = 16 << 20
+
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def read_sidecar(path, malformed, legacy=None):
     """{relpath: {sha256}} from an existing sidecar. Readers are liberal, so an unparseable
     data line is COLLECTED and reported rather than dropped — a row nobody can read is
@@ -433,13 +465,12 @@ def read_sidecar(path, malformed, legacy=None):
 
     A LEGACY row (`…:directive:<N>`) is read exactly like a canonical one, by its digest,
     and is also appended to `legacy` when the caller passes a list. Nothing here trusts N."""
-    if not os.path.isfile(path):
-        return {}
+    raw = _read_regular(path, TEXT_CAP, follow=True)
     try:
-        body = open(path, encoding="utf-8").read()
-    except (OSError, UnicodeDecodeError):
-        return {}
-    return parse_sidecar(body, malformed, legacy)
+        body = raw.decode("utf-8") if raw is not None else None
+    except UnicodeDecodeError:
+        body = None
+    return {} if body is None else parse_sidecar(body, malformed, legacy)
 
 
 def parse_sidecar(body, malformed, legacy=None):
@@ -820,9 +851,9 @@ def migrate_sidecar(root, execute=True, progress=None):
         return out
     n_new = sum(len(v) for v in rows.values())
     try:
-        parsed = sum(1 for line in open(path, encoding="utf-8").read().splitlines()
-                     if ROW_RX.match(line))
-    except (OSError, UnicodeDecodeError):
+        parsed = sum(1 for line in _read_regular(path, TEXT_CAP, follow=True).decode(
+            "utf-8").splitlines() if ROW_RX.match(line))
+    except (AttributeError, UnicodeDecodeError):
         parsed = len(legacy)
     out.update(legacy=len(legacy), rows=n_new, collapsed=parsed - n_new)
     refusal = None if not malformed else (
@@ -889,9 +920,8 @@ def shipped_stamps(root):
     if not os.path.realpath(path).startswith(os.path.realpath(root) + os.sep):
         return None
     try:
-        with open(path, encoding="utf-8") as fh:
-            text = fh.read()
-    except (OSError, UnicodeDecodeError):
+        text = _read_regular(path, TEXT_CAP).decode("utf-8")
+    except (AttributeError, UnicodeDecodeError):
         return None
     out = {}
     for line in text.splitlines():
@@ -927,9 +957,8 @@ def refresh_shipped(root, progress=None):
     path = os.path.join(root, DIRECTIVES_REL)
     rel_side = DIRECTIVES_REL.replace(os.sep, "/")
     try:
-        with open(path, encoding="utf-8") as fh:
-            text = fh.read()
-    except (OSError, UnicodeDecodeError):
+        text = _read_regular(path, TEXT_CAP, follow=True).decode("utf-8")
+    except (AttributeError, UnicodeDecodeError):
         return out
     shipped = shipped_stamps(root)
     if shipped is None:
@@ -946,9 +975,8 @@ def refresh_shipped(root, progress=None):
         if os.path.islink(fpath) or not os.path.isfile(fpath):
             continue
         try:
-            with open(fpath, encoding="utf-8") as fh:
-                held = set(block_digests(fh.read()))
-        except (OSError, UnicodeDecodeError):
+            held = set(block_digests(_read_regular(fpath, TEXT_CAP).decode("utf-8")))
+        except (AttributeError, UnicodeDecodeError):
             continue
         if held == want:
             moves[rel] = want

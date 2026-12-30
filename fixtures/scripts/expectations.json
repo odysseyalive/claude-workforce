@@ -703,6 +703,32 @@
       "Traceback"
     ]
   },
+  "orgsync-chart-is-a-fifo": {
+    "_why": "AN ORG CHART THAT IS A FIFO DOES NOT HOLD UP THE SESSION. `wf-org-sync` reads `.claude/workforce/org-chart.md` at session start and after every edit, and here it is a named pipe, which an archive can carry. Through 1.126.2 the read waited for a writer until the hook's timeout. Project files are now read only when they are a regular file under a size cap, opened without blocking, so the hook finishes at once.",
+    "script": "wf-org-sync",
+    "exit": 0,
+    "timeout": 5,
+    "fifo": [
+      ".claude/workforce/org-chart.md"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "webfetch-guard-mcp-json-is-a-fifo": {
+    "_why": "A PROJECT `.mcp.json` THAT IS A FIFO DOES NOT HOLD UP A FETCH. The guard reads the project's `.mcp.json` before every WebFetch, and here it is a named pipe. Through 1.126.2 the read waited until the hook's timeout. It is now read only as a regular file under a size cap, opened without blocking, so the guard answers at once, finding no server there.",
+    "script": "wf-webfetch-guard",
+    "stdin_raw": "{\"tool_name\": \"WebFetch\", \"tool_input\": {\"url\": \"https://example.com\"}, \"cwd\": \".\", \"hook_event_name\": \"PreToolUse\"}",
+    "exit": 0,
+    "timeout": 5,
+    "fifo": [
+      ".mcp.json"
+    ],
+    "not": [
+      "\"permissionDecision\": \"deny\"",
+      "Traceback"
+    ]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",

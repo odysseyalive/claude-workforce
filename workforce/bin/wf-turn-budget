@@ -446,6 +446,38 @@ def config_root():
         os.path.expanduser("~"), ".claude")
 
 
+# A project file read whole: the most a planted one may cost (`wf-task-tag.TEXT_CAP`).
+TEXT_CAP = 16 << 20
+
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def read_cap(root, agent_type):
     """The `maxTurns` in this agent's handbook, or None.
 
@@ -458,13 +490,10 @@ def read_cap(root, agent_type):
     for base in (os.path.join(root, ".claude", "agents"),
                  os.path.join(config_root(), "agents")):
         path = os.path.join(base, agent_type + ".md")
-        if not os.path.isfile(path):
+        raw = _read_regular(path, FRONTMATTER_BYTES, follow=True, head=True)
+        if raw is None:
             continue
-        try:
-            with open(path, "rb") as fh:
-                head = fh.read(FRONTMATTER_BYTES).decode("utf-8", "replace")
-        except OSError:
-            continue
+        head = raw.decode("utf-8", "replace")
         if not head.startswith("---"):
             continue
         end = head.find("\n---", 3)
@@ -1149,11 +1178,11 @@ def _defined_here(root, name):
             for f in files:
                 if not f.endswith(".md"):
                     continue
-                try:
-                    with open(os.path.join(dirpath, f), "rb") as fh:
-                        head = fh.read(FRONTMATTER_BYTES).decode("utf-8", "replace")
-                except OSError:
+                raw = _read_regular(os.path.join(dirpath, f), FRONTMATTER_BYTES, follow=True,
+                                    head=True)
+                if raw is None:
                     continue
+                head = raw.decode("utf-8", "replace")
                 if f == name + ".md" or rx.search(head):
                     return True
     return False

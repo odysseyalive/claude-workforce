@@ -66,6 +66,38 @@ BLOCK_RX = re.compile(
 ROW_RX = re.compile(r"^\s*([0-9a-f]{64})\s+(\S+?)(?::directive:(\d+))?\s*$", re.I)
 
 
+# A project file read whole: the most a planted one may cost (`wf-task-tag.TEXT_CAP`).
+TEXT_CAP = 16 << 20
+
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def emit(message, system=False):
     """The only output channel. Never silent when something was checked."""
     key = "systemMessage" if system else "additionalContext"
@@ -135,10 +167,14 @@ def main():
         pass
     sidecar = os.path.join(root, ".claude", "workforce", ".directives.sha")
 
+    raw = _read_regular(path, TEXT_CAP, follow=True)
+    why = "not a regular file of at most 16 MiB" if raw is None else None
     try:
-        body = open(path, encoding="utf-8").read()
-    except (OSError, UnicodeDecodeError) as exc:
-        emit(f"wf-protect-directives: {path} unreadable ({type(exc).__name__}) — "
+        body = raw.decode("utf-8") if raw is not None else None
+    except UnicodeDecodeError as exc:
+        body, why = None, type(exc).__name__
+    if body is None:
+        emit(f"wf-protect-directives: {path} unreadable ({why}) — "
              "directive protection was NOT verified for this edit", system=True)
         return 0
 
@@ -153,9 +189,9 @@ def main():
                  f"to stamp them. Until then no edit to a sacred block is detectable.")
         return 0
 
-    try:
-        side_text = open(sidecar, encoding="utf-8").read()
-    except OSError:
+    side_raw = _read_regular(sidecar, TEXT_CAP, follow=True)
+    side_text = side_raw.decode("utf-8", "replace") if side_raw is not None else None
+    if side_text is None:
         emit(f"SIDECAR UNREADABLE: {sidecar} could not be opened. Treat as NO coverage "
              f"at all — {len(blocks)} block(s) in {os.path.basename(path)} are unverified.")
         return 0

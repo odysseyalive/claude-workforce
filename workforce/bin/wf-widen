@@ -2141,16 +2141,9 @@ def cap_perf(payload, path, ask, capped):
         return {"systemMessage": note}
     handbook = os.path.join(".claude", "agents", f"{agent}.md")
     sha = "unread"
-    try:
-        hfd = TT._open_nofollow(os.path.join(root, handbook), os.O_RDONLY)
-    except OSError:
-        hfd = None
-    if hfd is not None:
-        try:
-            with os.fdopen(hfd, "rb") as fh:
-                sha = hashlib.sha256(fh.read()).hexdigest()[:12]
-        except OSError:
-            sha = "unread"
+    hbytes = TT.read_regular(os.path.join(root, handbook), TT.TEXT_CAP)
+    if hbytes is not None:
+        sha = hashlib.sha256(hbytes).hexdigest()[:12]
     quoted = "\n".join("> " + ln for ln in (ask or "").strip().splitlines()[:12]) \
         or "> (the order was not recorded)"
     # Joined here rather than spelled in the record, so a host that patched `WORK_DIRS`
