@@ -76,7 +76,7 @@ AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_
 GIT_KEYS = {"init", "hooks_from", "history", "commit", "config", "links", "corrupt_index",
             "split_index", "sparse_index", "drop_tree"}
 STEP_KEYS = {"script", "args", "stdin_raw", "want", "after", *NEGATIVE_KEYS}
-WRITE_STEP_KEYS = {"write", "path_from", "path_rx", "path"}
+WRITE_STEP_KEYS = {"write", "path_from", "path_rx", "path", "repeat"}
 COPY_STEP_KEYS = {"copy", "path"}
 AGE_STEP_KEYS = {"age", "key", "seconds"}
 
@@ -613,8 +613,14 @@ def _run_in(tree, script, spec):
                 if not _dest:
                     return False, f"before[{_i}] path {_rel!r} is not inside the tree"
                 os.makedirs(os.path.dirname(_dest), exist_ok=True)
+                # `repeat` writes the text that many times, for a file too large to keep in
+                # this file: a transcript of hundreds of MB, made when the case runs.
+                _n = _step.get("repeat", 1)
+                if isinstance(_n, bool) or not isinstance(_n, int) or _n < 1:
+                    return False, f"before[{_i}] repeat {_n!r} is not a count"
                 with open(_dest, "w", encoding="utf-8") as _fh:
-                    _fh.write(_step["write"])
+                    for _k in range(0, _n, 4096):
+                        _fh.write(_step["write"] * min(4096, _n - _k))
                 _outs.append("")
                 continue
             _from = _step.get("path_from")

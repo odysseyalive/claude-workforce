@@ -44,8 +44,11 @@ import sys
 
 # THE NET, BEFORE ANYTHING ELSE RUNS. Files found one by one are never the last, so a hook as the
 # host runs it (no arguments) ends itself after its seconds and allocates at most 1 GiB of data, a
-# limit only ever lowered and inherited by the git it runs (`GIT_DATA_LIMIT`). The alarm keeps its
-# default action, which ends the process inside a regex or a blocked open, where no handler runs.
+# limit only ever lowered; git children get their own (`GIT_DATA_LIMIT`). A hook that reads a
+# transcript gets 4 GiB: the host writes that file, not the project, and a long session's runs to
+# hundreds of MB (a 268 MB one, or 130 MB with an emoji on every line, passed 1 GiB). The alarm
+# keeps its default action, which ends the process inside a regex or a blocked open, where no
+# handler runs.
 # MEASURED 2026-12-29 on Claude Code 2.1.358: a hook ended by a signal is logged as exit 1, outcome
 # error, with nothing for the model; the user sees "<event> hook failed / Hook [name] ended without
 # an exit code", and the prompt, tool call, start or stop goes on. The seconds are far over the
@@ -54,7 +57,7 @@ import sys
 # 30 for wf-heal, wf-code-origin (5.9 s), wf-turn-ledger (3.2 s), wf-chooser (1.1 s) and
 # wf-dispatch-guard (0.8 s); 60 for wf-widen (9.5 s); 120 for the detached audit refresh (9.9 s).
 # The two guards answer instead of ending unseen (`wf-dispatch-guard`, `wf-protect-directives`).
-# The same lines are in every wired hook but the seconds; nothing is loaded for them.
+# The same lines are in every wired hook but the seconds and the cap; nothing is loaded for them.
 if __name__ == "__main__" and len(sys.argv) == 1:
     try:
         import resource
@@ -62,8 +65,8 @@ if __name__ == "__main__" and len(sys.argv) == 1:
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(10)
         _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
-        if not 0 <= _soft <= 1 << 30:
-            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+        if not 0 <= _soft <= 4 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (4 << 30, _hard))
     except (ImportError, AttributeError, ValueError, OSError):
         pass
 
@@ -5525,7 +5528,7 @@ def _issue_id(iss):
 
 def transcript_lines_of(path):
     """The transcript's lines, or [] when it cannot be read. Read without following a link,
-    like every other file this hook opens."""
+    like every other file this hook opens, and a line at a time, so only the lines are held."""
     if not isinstance(path, str) or not path:
         return []
     try:
@@ -5534,7 +5537,7 @@ def transcript_lines_of(path):
         return []
     try:
         with os.fdopen(fd, "rb") as fh:
-            return fh.read().decode("utf-8", "replace").splitlines()
+            return [line.decode("utf-8", "replace").rstrip("\r\n") for line in fh]
     except OSError:
         return []
 

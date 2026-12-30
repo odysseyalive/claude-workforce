@@ -103,7 +103,7 @@ under the host's own permission rules.
 import os
 import sys
 
-# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds and the cap).
 # A GUARD ANSWERS WHEN ITS TIME RUNS OUT: ended by a signal, it would let the call through unseen,
 # so the alarm's handler denies the call and says why. The handler runs in a blocked open and
 # between regex steps; a CPU timer with the default action ends whatever holds it off longer.
@@ -120,8 +120,8 @@ if __name__ == "__main__" and len(sys.argv) == 1:
         signal.alarm(30)
         signal.setitimer(signal.ITIMER_VIRTUAL, 30)
         _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
-        if not 0 <= _soft <= 1 << 30:
-            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+        if not 0 <= _soft <= 4 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (4 << 30, _hard))
     except (ImportError, AttributeError, ValueError, OSError):
         pass
 import json
