@@ -108,11 +108,46 @@ LAYER_OF = {
 }
 
 
-def read(path, errs):
+# The most a handbook, skill or config file read here may be (largest seen: 137 KB).
+DOC_CAP = 4 << 20
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
     try:
-        with open(path, encoding="utf-8") as fh:
-            return fh.read()
-    except (OSError, UnicodeDecodeError) as exc:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
+def read(path, errs):
+    raw = _read_regular(path, DOC_CAP, follow=True)
+    if raw is None:
+        errs.append(f"{path}: " + ("not a regular file of at most 4 MiB" if os.path.exists(path)
+                                   else "FileNotFoundError"))
+        return None
+    try:
+        return raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeDecodeError as exc:
         errs.append(f"{path}: {type(exc).__name__}")
         return None
 

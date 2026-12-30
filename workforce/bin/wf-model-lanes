@@ -313,10 +313,11 @@ def lineup_source(root):
     places = [] if root is None else [(os.path.join(root, CONFIG_REL), CONFIG_REL)]
     places.append((TEMPLATE, "the shipped org-config.template.md (no project org-config.md)"))
     for path, label in places:
+        raw = _read_regular(path, SMALL_CAP, follow=True)
         try:
-            with open(path, encoding="utf-8") as fh:
-                return fh.read(), label
-        except (OSError, UnicodeDecodeError):
+            if raw is not None:
+                return raw.decode("utf-8"), label
+        except UnicodeDecodeError:
             continue
     return None
 
@@ -402,17 +403,51 @@ def _realpath(p):
         return p
 
 
+# The most a project file read here may be: org-config.md and `.installed-external` (largest
+# seen on this machine: 25 KB and 457 bytes), a handbook or SKILL.md (137 KB), the marker.
+SMALL_CAP = 1 << 20
+DOC_CAP = 4 << 20
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def installer_paths(root):
     """Every path a workforce install recorded writing, from both possible records."""
     cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
     out = set()
     for base in (os.path.join(root, ".claude"), cfg):
+        raw = _read_regular(os.path.join(base, "skills", "workforce", ".installed-external"),
+                            SMALL_CAP, follow=True)
         try:
-            with open(os.path.join(base, "skills", "workforce", ".installed-external"),
-                      encoding="utf-8") as fh:
-                out.update(_realpath(l.strip()) for l in fh if l.strip())
-        except (OSError, UnicodeDecodeError):
+            text = raw.decode("utf-8") if raw is not None else ""
+        except UnicodeDecodeError:
             continue
+        out.update(_realpath(l.strip()) for l in text.splitlines() if l.strip())
     return out
 
 
@@ -432,10 +467,10 @@ def candidates(root):
 
 
 def _read(path):
+    raw = _read_regular(path, DOC_CAP, follow=True)
     try:
-        with open(path, encoding="utf-8", newline="") as fh:
-            return fh.read()
-    except (OSError, UnicodeDecodeError):
+        return None if raw is None else raw.decode("utf-8")
+    except UnicodeDecodeError:
         return None
 
 
@@ -782,11 +817,9 @@ def read_marker(root):
     """`{"template": digest, "moved": {old: {"to", "on"}}}` — what this project was moved off.
     A link at the name is not read (O_NOFOLLOW), and reads as no marker."""
     try:
-        fd = os.open(os.path.join(root, SUPERSEDED_REL),
-                     os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        with os.fdopen(fd, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError, UnicodeDecodeError):
+        data = json.loads((_read_regular(os.path.join(root, SUPERSEDED_REL), SMALL_CAP)
+                           or b"").decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
         return {"moved": {}}
     if not isinstance(data, dict) or not isinstance(data.get("moved"), dict):
         return {"moved": {}}

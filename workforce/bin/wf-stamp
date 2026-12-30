@@ -1662,6 +1662,10 @@ def ledger_append(root, records):
     blob = "".join(json.dumps({"at": at, **rec, "argv": sys.argv[1:]}, sort_keys=True,
                               ensure_ascii=False) + "\n" for rec in records)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    # Only a regular file is appended to and read back: a FIFO there would hold the session
+    # start, and a link to /dev/zero would be read back without end (`_read_regular`).
+    if os.path.lexists(path) and _read_regular(path, 0, follow=True, head=True) is None:
+        raise OSError(errno.EINVAL, "is not a regular file; nothing is written there", path)
     try:
         with open(path, "rb") as fh:
             fh.seek(0, os.SEEK_END)
@@ -1675,7 +1679,11 @@ def ledger_append(root, records):
         fh.write(blob)
         fh.flush()
         os.fsync(fh.fileno())
-    if not open(path, encoding="utf-8").read().endswith(blob):
+    with open(path, "rb") as fh:             # its end only: the file was just appended to
+        size = os.fstat(fh.fileno()).st_size
+        fh.seek(size - min(size, len(blob.encode("utf-8")) + blob.count("\n")))
+        tail = fh.read().decode("utf-8", "replace").replace("\r\n", "\n")
+    if not tail.endswith(blob):
         raise OSError(0, "read back a ledger that does not end with the lines appended", path)
 
 

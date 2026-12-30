@@ -56,6 +56,34 @@ def installed_version():
         return None
 
 
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def chart_stamp(root):
     """The release that last indexed this project's org, from the chart header.
 
@@ -65,9 +93,8 @@ def chart_stamp(root):
     the caller reports it as unknown rather than assuming equality.
     """
     p = os.path.join(root, ".claude", "workforce", "org-chart.md")
-    try:
-        head = open(p).read(4000)
-    except OSError:
+    head = (_read_regular(p, 4000, follow=True, head=True) or b"").decode("utf-8", "replace")
+    if not head:
         return None
     m = re.search(r"workforce-version:\s*([0-9][0-9.]*)", head)
     return m.group(1) if m else None

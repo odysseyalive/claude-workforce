@@ -273,16 +273,44 @@ def append(base, run_dir, event):
     return event
 
 
+# The most an audit record read here may be (largest seen: 3.8 KB; it grows during an audit).
+RECORD_CAP = 16 << 20
+
+def _read_regular(path, cap, follow=False, head=False):
+    """`wf-task-tag.read_regular`, COPIED WORD FOR WORD below this docstring so a hook that does
+    not load that module (35 ms) reads a downloaded project's files the same way. Keep every
+    copy identical to it. The bytes of the regular file at `path`, or None: absent,
+    unreadable, a link (unless `follow`), not a regular file, or over `cap` bytes (with
+    `head`, its first `cap` bytes instead). The type is asked of the open fd, and the open
+    does not block: a link to /dev/zero survives a clone and its read never ends, and an
+    archive can carry a FIFO, whose plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
 def read_record(run_dir):
     """(events, torn) — every line that parses as an object, in order, each with its index."""
     path = os.path.join(run_dir, RECORD)
-    try:
-        if os.path.islink(path):
-            return None, 0
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-    except OSError:
+    raw = _read_regular(path, RECORD_CAP)
+    if raw is None:
         return None, 0
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
     events, torn = [], 0
     for line in text.splitlines():
         if not line.strip():
