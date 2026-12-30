@@ -241,9 +241,14 @@ def read_capped(path, cap):
 
 
 def as_committed(root, rel, data):
-    """`data` in UTF-8 when its attributes give it a `working-tree-encoding`, as git stores
-    it, or None. Asked only when a line did not match, so an edit of an unchanged file pays no
-    extra git call; `check-attr` reads attributes and runs nothing the config names."""
+    """The lines of `data` in UTF-8 when its attributes give it a `working-tree-encoding`, as
+    git stores it, or None. Asked only when a line did not match, so an edit of an unchanged
+    file pays no extra git call; `check-attr` reads attributes and runs nothing the config
+    names. BYTES DECIDE: in CP932, Shift_JIS, GBK, Big5 and the like two byte forms can decode
+    to one character (CP932 `81 E0` and `87 90` are both U+2252), so a line changed from one
+    form to the other decoded equal to the committed line. A line whose bytes do not come back
+    from its text is carried over as nothing (`object()`, equal to no line), and so is
+    unknown. UTF-16 and UTF-32 have one byte form per character and are decoded whole."""
     p = git(root, "check-attr", "-z", "working-tree-encoding", "--", rel, check=False)
     parts = p.stdout.split("\0")
     if p.returncode or len(parts) < 3 or parts[2] in ("unspecified", "unset", "set", ""):
@@ -254,7 +259,19 @@ def as_committed(root, rel, data):
     if enc not in WORK_ENCODINGS:
         return None
     try:
-        return data.decode(enc).lstrip("\ufeff").encode("utf-8")
+        if enc.startswith(("UTF-16", "UTF-32")):
+            return lines_of(data.decode(enc).lstrip("\ufeff").encode("utf-8"))
+        # The rest keep ASCII as it is, so no character holds the byte of a line end.
+        out = []
+        for ln in data.split(b"\n"):
+            text = ln.decode(enc)
+            if text.encode(enc) != ln:
+                out.append(object())
+            else:
+                out.append(text.encode("utf-8"))
+        if out and out[-1] == b"":
+            out.pop()
+        return [x[:-1] if isinstance(x, bytes) and x.endswith(b"\r") else x for x in out]
     except (LookupError, ValueError):
         return None
 
@@ -294,7 +311,7 @@ def describe_file(root, rel, origins):
     if then and -1 in carried:
         recoded = as_committed(root, rel, data)
         if recoded is not None:
-            now = lines_of(recoded)
+            now = recoded
             carried = carry_lines(then, now)
         if now and all(old < 0 for old in carried):
             return None

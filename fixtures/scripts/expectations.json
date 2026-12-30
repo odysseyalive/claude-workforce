@@ -795,6 +795,30 @@
       "Traceback"
     ]
   },
+  "code-origin-compares-encoded-bytes": {
+    "_why": "A CHANGED LINE IN A FILE THAT IS NOT UTF-8 IS NOT CALLED COMMITTED. `.gitattributes` gives `f.txt` the encoding CP932, where the bytes `81 E0` and `87 90` both decode to U+2252. Line 2 was committed as `81 E0` and is `87 90` on disk (`work.txt`, copied over it). Through 1.126.2 the hook decoded the file and called line 2 human (`3 human lines`). A decoded line now counts only when its text encodes back to the same bytes, so line 2 is unknown.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"f.txt\"}}",
+    "exit": 0,
+    "git": {
+      "init": true,
+      "commit": true
+    },
+    "before": [
+      {
+        "copy": "work.txt",
+        "path": "f.txt"
+      }
+    ],
+    "want": [
+      "2 human lines, 0 AI lines, 1 unknown",
+      "Unknown lines: 2."
+    ],
+    "not": [
+      "3 human lines",
+      "Traceback"
+    ]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",
