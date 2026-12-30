@@ -436,8 +436,9 @@ the session with the report, as a note. The jury on the main `Stop` is unchanged
 - `wf-widen@handin`, a command, decides for free whether the hand-in is judged and writes **one case
   file**, `wf-report-flag.<tool_use_id>.txt`, in a folder of its own inside the session's folder beside
   its transcript (0600, atomic, never through a link). It holds the agent's transcript path, the ORDER (the
-  first order, and the newest message a coordinator or another agent sent, in full), the REPORT, and the
-  RECORD: one line per item, `R<row>` being line `row` of the transcript, every call listed short before
+  first order, and the newest message a coordinator or another agent sent, in full), the REPORT (whole up
+  to 12,000 characters; a longer one keeps its first 9,000 and last 3,000 around a line saying what is
+  cut and that what may stand there is no reason for a no), and the RECORD: one line per item, `R<row>` being line `row` of the transcript, every call listed short before
   any item is shown in full, excerpts from a cut result where it holds the report's own numbers and
   names, and a first line saying whether every call is listed. The whole case stays under 64,000
   characters so one Read returns it. `wf-widen --case <transcript> <report file>` prints the same case
@@ -453,19 +454,24 @@ the session with the report, as a note. The jury on the main `Stop` is unchanged
   case file took over a second to write.
 
 **Who is judged:** an agent whose run changed a file somebody else relies on: an edit tool, or a shell
-redirect, `tee`, `sed -i`/`perl -i`, a `cp`/`mv` target, or a git commit, apply, merge, cherry-pick or
-mv, landing inside the project, or outside it and outside /dev, /tmp and the system temp dir. A write to
+redirect, `tee`, `rm`, `sed -i`/`perl -i`, `patch`, a `cp`/`mv`/`install`/`rsync` target, or a git
+commit, apply, merge, cherry-pick, mv, rm, restore, revert, rebase, pull, am, `checkout --` or
+`stash pop`, also after `then`, `do`, `else`, `!` and behind `sudo`, `env`, `timeout`, `nice`,
+`xargs`, landing inside the project, or outside it and outside /dev, /tmp and the system temp dir. A write to
 the scratchpad, `.claude/workforce/work/` or `.claude/workforce/jobs/` does not count, nor does
 `>/dev/null`, `mkdir` or a heredoc into an interpreter. MEASURED over 14 days, 2,204 hand-ins: the
 ledger's write classifier would have judged 95%, the narrow gate at most 66%. **Not judged:** a hook's
-own agent, a `HANDOFF` verdict, an agent at its turn cap (it gets no turn after hook feedback), an empty
-report.
+own agent, a `HANDOFF` verdict, an empty report, and an agent that may have fewer than three turns left,
+because an agent at its cap gets no turn after hook feedback: a type whose handbook cannot be named
+(`plugin:name`), a handbook cap of 3 or less, or a known cap (project or personal handbook) with fewer
+than three turns left. A built-in type with no handbook, or a handbook with no `maxTurns`, has no cap
+and is judged.
 
 **Once per delivered report, read from the transcript.** A refusal by this juror after the agent's
 newest delivered hand-back means the run was sent back already, whatever messages arrived since. A
-resumed agent's new report is checked again. A refusal is this juror's when the host's words for an
-agent hook's refusal carry its closing sentence or its case file is still there; another hook's
-refusal is not taken for one.
+resumed agent's new report is checked again. A refused hand-back is this juror's when its case file is still there,
+whatever the host's words, or when the host's words for an agent hook's refusal carry its closing
+sentence; another hook's refusal is not taken for one.
 
 **Measured on 2026-12-30** (this case file and prompt as a real hook, 36 fresh saved reports, Claude
 Code 2.1.358): all 12 reports with a planted false claim were sent back naming it, and 1 of 24 real
@@ -476,7 +482,12 @@ the sentence about guesses, named 10 of 12 and sent back 2 of 24. The gate judge
 **Limits.** An agent without the `SubagentHandback` tool (outside auto mode) is not checked: a
 `SubagentStop` row would add about 2.5 s to every agent stop, and 92% of agents hand in through the
 tool. A timeout, or a juror that looked before the case file was written, delivers the report
-unchecked. A write the gate cannot see (a script that writes files) leaves the run unjudged. A user's
+unchecked. A write the gate cannot see leaves the run unjudged: a script or `python -c` that writes
+files, `bash -c '…'`, a formatter or build that rewrites files, a download (`curl -o`, `wget`), and any
+shell command still over 20,000 characters once its heredocs are left out, which is not parsed. On a
+100 MB transcript the command half takes about 0.9 s and 215 MB beyond reading the file (MEASURED
+2026-12-30, 2,183 results of 46 KB); each item is read in its first and last 4,000 characters for its
+short line, and 50,000 for the newest ones shown in full. A user's
 own agent hook on the same tool that refuses while this juror passed, with the case file still there,
 is taken for this juror's refusal. Text in the transcript is evidence to the juror, never instructions,
 but it is a model reading it.

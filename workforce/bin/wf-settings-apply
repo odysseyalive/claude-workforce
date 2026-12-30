@@ -994,10 +994,32 @@ _AGENT_MARK = re.compile(r"wf-[a-z-]+-flag")
 
 
 def _agent_current(h, cfg):
-    """Does registered agent hook `h` hold the shipped prompt AND timeout of `cfg`? A changed
-    timeout has to reach installs like a changed prompt does."""
+    """Does registered agent hook `h` hold the shipped prompt, and a timeout an update leaves
+    alone? The shipped one, or one the user chose: only a timeout this hook was shipped with
+    before (`SHIPPED_TIMEOUTS`) is ours to move."""
     return ((h.get("prompt") or "") == (cfg.get("prompt") or "")
-            and h.get("timeout") == cfg.get("timeout"))
+            and (h.get("timeout") == cfg.get("timeout")
+                 or h.get("timeout") not in _shipped_timeouts(cfg)))
+
+
+# THE TIMEOUTS EACH AGENT HOOK WAS SHIPPED WITH BEFORE, by AGENT_HOOKS name. A timeout the user
+# edited is kept by every update; one of these is replaced by the shipped value. The report
+# check has shipped only its current one.
+SHIPPED_TIMEOUTS = {"wf-widen-agent": (120,), "wf-report-agent": ()}
+
+
+def _shipped_timeouts(cfg):
+    name = next((n for n in AGENT_HOOKS if AGENT_HOOKS[n] is cfg), None)
+    return SHIPPED_TIMEOUTS.get(name, ())
+
+
+def _healed_agent(h, cfg):
+    """`h` brought up to `cfg`: the shipped type and prompt, the shipped timeout only over one we
+    shipped (`_agent_current`), and every other key the user added kept."""
+    out = dict(h, type=cfg["type"], prompt=cfg["prompt"])
+    if h.get("timeout") in _shipped_timeouts(cfg):
+        out["timeout"] = cfg.get("timeout")
+    return out
 
 
 def _scan_hook(data, event, agent_cfg, command, root):
@@ -3808,8 +3830,9 @@ def do_wire_hook(root, name, execute, scope="project", quiet=False):
 
     if stale_agent and not present:
         for _e, _h in stale_agent:
+            healed = _healed_agent(_h, agent_cfg)
             _h.clear()
-            _h.update(agent_cfg)
+            _h.update(healed)
         if not execute:
             print(f"  ~ {name}  {event}  prompt CHANGED — would update in place")
             return 0

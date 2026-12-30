@@ -4184,8 +4184,17 @@ REPORT_MAX = 12000
 HANDIN_CUTS = {"USER": (1500, 500), "SAID": (500, 200), "HOOK": (600, 200),
                "CALL": (500, 200), "RESULT": (700, 700)}
 # The report's own numbers and file names: what a juror looks for in a result that was cut.
-_REPORT_TOKEN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./:-]*[0-9][A-Za-z0-9_./:-]*"
-                           r"|[\w-]+\.(?:md|py|ts|js|json|css|html|png|sh|txt)\b")
+# Words first, then a test per word, so the scan is linear: the one-pattern form of the
+# prototype took quadratic time on a long run of letters with no digit.
+_REPORT_WORD = re.compile(r"[A-Za-z0-9_./:-]+")
+_REPORT_FILE = re.compile(r"\.(?:md|py|ts|js|json|css|html|png|sh|txt)$")
+_DIGIT = re.compile(r"[0-9]")
+REPORT_TOKENS = 300
+# An item is read in its first and last part only (`_window`): `SPOT_SPAN` for the items shown
+# in full, `BRIEF_SPAN` for the short line of every other. MEASURED on a 100 MB transcript: a
+# search per token over every whole result took 2.2 s of a 3.4 s case.
+SPOT_SPAN = 50000
+BRIEF_SPAN = 4000
 HANDIN_NOTE = ("\n\n---\nNote from the report check: this report was sent back to the agent "
                "once. The check's words: \"{reason}\" The corrected version above was not "
                "checked again.")
@@ -4215,16 +4224,46 @@ def _one_line(text):
     return " ".join(_CONTROL.sub(" ", text or "").split())
 
 
+def report_tokens(report):
+    """The numbers and file names of the report as the case shows it, at most `REPORT_TOKENS`."""
+    got = set()
+    for word in _REPORT_WORD.findall(shown_report(report or "")):
+        if _DIGIT.search(word):
+            got.add(word.strip(".:/-"))
+        elif _REPORT_FILE.search(word):
+            got.add(word.rsplit("/", 1)[-1])
+    return sorted(t for t in got if len(t) >= 3)[:REPORT_TOKENS]
+
+
+def _window(text, span):
+    """`(text on one line, its length)`; past `2 * span` characters only its first and last
+    `span` are flattened, so no item costs more than that however long it is."""
+    if len(text or "") <= 2 * span:
+        flat = _one_line(text)
+        return flat, len(flat)
+    return _one_line(text[:span]) + " " + _one_line(text[-span:]), len(text)
+
+
+def _cut_line(flat, total, head, tail):
+    """`_record_cut` of an item already flattened by `_window`."""
+    if total <= head + tail:
+        return flat
+    return f"{flat[:head]} …[cut, {total} chars]…" + (f" {flat[-tail:]}" if tail else "")
+
+
 def _spots(flat, tokens, gap, most):
-    """Where the first of `tokens` stand in `flat`, at least `gap` apart, at most `most`."""
+    """Where words of `flat` that are among `tokens` stand, at least `gap` apart, at most
+    `most`: one linear pass over the words, never a search per token."""
     got = []
-    for tk in tokens:
-        p = flat.find(tk)
-        if p >= 0 and all(abs(p - q) > gap for q in got):
-            got.append(p)
-            if len(got) >= most:
-                break
-    return sorted(got)
+    for m in _REPORT_WORD.finditer(flat):
+        w = m.group()
+        if w.strip(".:/-") in tokens or w.rsplit("/", 1)[-1] in tokens:
+            p = m.start()
+            if all(abs(p - q) > gap for q in got):
+                got.append(p)
+                if len(got) >= most:
+                    break
+    return got
 
 
 def handin_record(lines, report, cap=RECORD_MAX):
@@ -4235,8 +4274,7 @@ def handin_record(lines, report, cap=RECORD_MAX):
     for rows (hence `R`), missed evidence in the cut middle of a result (hence the excerpts
     around the report's own numbers and names), and judged a missing call absent when older
     calls were left out (hence the first line)."""
-    tokens = sorted({t.strip(".:/-") for t in _REPORT_TOKEN.findall(report or "")})
-    tokens = [t for t in tokens if len(t) >= 3]
+    tokens = set(report_tokens(report))
     rows = []
     for i, line in enumerate(lines):
         if '"user"' not in line and '"assistant"' not in line:
@@ -4250,30 +4288,37 @@ def handin_record(lines, report, cap=RECORD_MAX):
                      if label != f"CALL {HANDIN_TOOL}"]
     if rows and rows[0][1] == "USER":
         rows = rows[1:]                       # the order, which the case shows whole
-    full, short = [], []
+    short = []
     for n, label, text in rows:
         kind = label.split()[0]
-        line = f"R{n} {label} {_record_cut(text, *HANDIN_CUTS[kind])}"
-        flat = _one_line(text) if kind == "RESULT" else ""
-        if len(flat) > 1400:
-            mid = flat[700:-700]
-            got = _spots(mid, tokens, 150, 4)
-            if got:
-                line += " | from the cut part: " + " … ".join(
-                    mid[max(0, p - 80):p + 100] for p in got)
-        full.append(line)
+        flat, total = _window(text, BRIEF_SPAN)
         brief = None
         if kind == "CALL":
-            brief = f"R{n} {label} {_record_cut(text, 300, 100)}"
+            brief = f"R{n} {label} {_cut_line(flat, total, 300, 100)}"
         elif kind == "USER":
-            brief = f"R{n} {label} {_record_cut(text, 600, 200)}"
+            brief = f"R{n} {label} {_cut_line(flat, total, 600, 200)}"
         elif label == "RESULT ERROR":
-            brief = f"R{n} {label} {_record_cut(text, 150, 50)}"
+            brief = f"R{n} {label} {_cut_line(flat, total, 150, 50)}"
         elif kind == "RESULT":
             got = _spots(flat, tokens, 120, 3)
             if got:
                 brief = f"R{n} {label} " + " … ".join(flat[max(0, p - 60):p + 80] for p in got)
         short.append(brief)
+
+    def full(j):
+        # Built only for the newest items, the ones the case shows in full.
+        n, label, text = rows[j]
+        kind = label.split()[0]
+        flat, total = _window(text, SPOT_SPAN)
+        line = f"R{n} {label} {_cut_line(flat, total, *HANDIN_CUTS[kind])}"
+        if kind == "RESULT" and total > 1400:
+            mid = flat[700:-700]
+            got = _spots(mid, tokens, 150, 4)
+            if got:
+                line += " | from the cut part: " + " … ".join(
+                    mid[max(0, p - 80):p + 100] for p in got)
+        return line
+
     use, size, every = list(short), sum(len(b) + 1 for b in short if b), True
     budget = cap * 0.6
 
@@ -4293,16 +4338,17 @@ def handin_record(lines, report, cap=RECORD_MAX):
 
     shrink(lambda n, label, text: None if label.startswith(("RESULT", "HOOK")) else False)
     for m in (110, 50):
-        shrink(lambda n, label, text, m=m: f"R{n} {label} {_record_cut(text, m, 0)}"
+        shrink(lambda n, label, text, m=m: f"R{n} {label} {_cut_line(*_window(text, m), m, 0)}"
                if label.startswith("CALL") else False)
     shrink(lambda n, label, text: None)
     used, start = size, len(rows)
     for j in range(len(rows) - 1, -1, -1):
-        grow = len(full[j]) + 1 - (len(use[j]) + 1 if use[j] else 0)
+        line = full(j)
+        grow = len(line) + 1 - (len(use[j]) + 1 if use[j] else 0)
         if used + grow > cap:
             break
         used += grow
-        use[j], start = full[j], j
+        use[j], start = line, j
     head = (f"every call of this run is listed: {'yes' if every else 'no, the oldest are left out'}"
             f"; rows from R{rows[start][0] if start < len(rows) else '-'} on are in full, "
             "older ones are shortened")
@@ -4356,13 +4402,25 @@ def handin_order(lines):
             + _cut_text(later[-1], 5000, 1500))
 
 
-_FORGED_LINE = re.compile(r"^(?=={3}|R\d+ )", re.M)
+_FORGED_LINE = re.compile(r"^(?=[ \t]*(?:={3}|R\d+ ))", re.M)
+REPORT_CUT = ("\n…[cut: {n} characters of the report are not shown here; what may stand in them is "
+              "no reason for a no]…\n")
 
 
 def _inert(text):
     """The agent's or a coordinator's words, with no line that reads as a part of the case: a
-    report holding its own `=== RECORD ===` or `R12 RESULT` line would forge evidence."""
-    return _FORGED_LINE.sub("| ", text)
+    report holding its own `=== RECORD ===` or `R12 RESULT` line would forge evidence. Every line
+    break Python knows (a lone CR, U+2028 …) is made a newline first, since a reader may break
+    the line there too."""
+    return _FORGED_LINE.sub("| ", "\n".join(text.splitlines()))
+
+
+def shown_report(report):
+    """The report as the case shows it: whole, or its head and tail around a marked cut."""
+    if len(report) <= REPORT_MAX:
+        return report
+    head, tail = REPORT_MAX * 3 // 4, REPORT_MAX // 4
+    return report[:head] + REPORT_CUT.format(n=len(report) - head - tail) + report[-tail:]
 
 
 def handin_case(path, report, lines=None):
@@ -4371,7 +4429,7 @@ def handin_case(path, report, lines=None):
     `wf-widen --case <transcript> <report file>` prints it."""
     lines = record_lines(path) if lines is None else lines
     head = (f"TRANSCRIPT {path}\n\n=== ORDER ===\n{_inert(handin_order(lines or []))}\n\n"
-            f"=== REPORT ===\n{_inert(report[:REPORT_MAX])}\n\n=== RECORD ===\n")
+            f"=== REPORT ===\n{_inert(shown_report(report))}\n\n=== RECORD ===\n")
     return head + handin_record(lines or [], report, min(RECORD_MAX, CASE_MAX - len(head)))
 
 
@@ -4383,9 +4441,18 @@ def handin_case(path, report, lines=None):
 NOT_DELIVERED = ("/dev", "/tmp", "/private/tmp")
 NOT_DELIVERED_SEGMENTS = ("/.claude/workforce/work/", "/.claude/workforce/jobs/")
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
-GIT_WRITES = frozenset({"commit", "apply", "merge", "cherry-pick", "mv"})
+GIT_WRITES = frozenset({"commit", "apply", "merge", "cherry-pick", "mv", "rm", "restore",
+                        "revert", "rebase", "pull", "am"})
 _REDIRECT = frozenset({">", ">>", "&>", "&>>", ">|"})
-_WRAPPER = frozenset({"sudo", "env", "command", "time", "nohup", "exec", "builtin", "nice"})
+_WRAPPER = frozenset({"sudo", "env", "command", "time", "nohup", "exec", "builtin", "nice",
+                      "timeout", "xargs", "then", "do", "else", "elif", "if", "while", "until",
+                      "!"})
+# A wrapper's own options, and the one argument each takes (`timeout 10`, `nice -n 5`).
+_WRAPPER_ARG = {"timeout": ("-s", "--signal", "-k", "--kill-after"), "nice": ("-n",),
+                "sudo": ("-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"),
+                "xargs": ("-I", "-n", "-L", "-P", "-d", "-E", "-a", "-s")}
+# Above this, a command is decided without parsing it: shlex on megabytes is too slow here.
+SHELL_PARSE_MAX = 20000
 _HEREDOC_OPEN = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 _ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _IN_PLACE = re.compile(r"^(?:-[A-Za-z]*i|--in-place)")
@@ -4416,7 +4483,8 @@ def _delivered_to(path, cwd, scratch, project=None):
 
 def _shell_words(cmd):
     """The words of a shell command, separators kept as words, heredoc bodies and comments
-    dropped, unquoted newlines read as `;`. None when the quoting cannot be read."""
+    dropped, unquoted newlines read as `;`. None when the quoting cannot be read, or when what is
+    left after the heredocs is over `SHELL_PARSE_MAX` characters (decided as no write)."""
     import shlex
     kept, ends = [], []
     for line in cmd.split("\n"):
@@ -4426,6 +4494,8 @@ def _shell_words(cmd):
             continue
         kept.append(line)
         ends = [m.group(2) for m in _HEREDOC_OPEN.finditer(line)]
+    if sum(len(k) + 1 for k in kept) > SHELL_PARSE_MAX:
+        return None
     out, quote, esc, comment, prev = [], None, False, False, " "
     for ch in "\n".join(kept):
         if comment:
@@ -4468,8 +4538,15 @@ def _segment_targets(words, cwd):
             skip = True                       # an input, a heredoc marker, an fd copy
         else:
             args.append(w)
+    piped = False                             # file names come from stdin (`xargs`)
     while args and (_ASSIGN.match(args[0]) or args[0] in _WRAPPER):
-        args = args[1:]
+        wrapper, args = args[0], args[1:]
+        piped = piped or wrapper == "xargs"
+        takes = _WRAPPER_ARG.get(wrapper, ())
+        while args and args[0].startswith("-"):
+            args = args[2:] if args[0] in takes else args[1:]
+        if wrapper == "timeout" and args:
+            args = args[1:]                   # the duration
     if not args:
         return targets, cwd
     name, rest = os.path.basename(args[0]), args[1:]
@@ -4479,11 +4556,13 @@ def _segment_targets(words, cwd):
         if os.path.isabs(to) or cwd:
             cwd = os.path.normpath(os.path.join(cwd or "", to))
         return targets, cwd
-    if name == "tee":
-        targets += plain
+    if name in ("tee", "rm"):
+        targets += plain or (["."] if piped else [])
     elif name in ("sed", "gsed", "perl") and any(_IN_PLACE.match(a) for a in rest):
-        targets += plain[1:]                  # the first is the script
-    elif name in ("cp", "mv"):
+        targets += plain[1:] or (["."] if piped else [])   # the first is the script
+    elif name == "patch":
+        targets.append(plain[0] if plain else ".")
+    elif name in ("cp", "mv", "install", "rsync"):
         for j, a in enumerate(rest):
             if a in ("-t", "--target-directory") and j + 1 < len(rest):
                 return targets + [rest[j + 1]], cwd
@@ -4500,7 +4579,9 @@ def _segment_targets(words, cwd):
             elif rest[j].startswith("--work-tree="):
                 repo = rest[j].split("=", 1)[1]
             j += 1
-        if j < len(rest) and rest[j] in GIT_WRITES:
+        sub, after = (rest[j], rest[j + 1:]) if j < len(rest) else ("", [])
+        if sub in GIT_WRITES or (sub == "checkout" and "--" in after) \
+                or (sub == "stash" and after[:1] == ["pop"]):
             targets.append(repo)
     return targets, cwd
 
@@ -4558,8 +4639,8 @@ def sent_back(lines, payload, call_id):
     newest DELIVERED hand-back means the run was sent back already, whatever messages arrived
     since: a coordinator's note mid-correction must not open a second check. A resumed agent
     hands in after a delivered report, so its new report is checked. A refusal is this juror's
-    when the host's words for an agent hook's refusal open it and either its case file is still
-    there or its reason ends on `JUROR_CLOSE`; a refusal by anything else is not taken for one."""
+    when its case file is still there, whatever the host's words, or when the host's words for an
+    agent hook's refusal carry `JUROR_CLOSE`; a refusal by anything else is not taken for one."""
     calls, results = [], {}
     for line in lines:
         if HANDIN_TOOL not in line and '"is_error"' not in line:
@@ -4585,9 +4666,9 @@ def sent_back(lines, payload, call_id):
         text = results.get(cid)
         if text is None:
             reason = None                     # delivered: a new run starts after it
-        elif REFUSED in text and (JUROR_CLOSE in text
-                                  or _ours(report_flag(place, cid), stat.S_ISREG)):
-            reason = text.split(REFUSED, 1)[1]
+        elif _ours(report_flag(place, cid), stat.S_ISREG) or (REFUSED in text
+                                                               and JUROR_CLOSE in text):
+            reason = text.split(REFUSED, 1)[-1]
     return reason
 
 
@@ -4625,14 +4706,44 @@ def hand_in(payload):
             "hookEventName": "PreToolUse",
             "updatedInput": dict(inp, message=report + handin_note(reason))}}
     if HANDOFF_VERDICT_RX.match(report) or not changed_deliverable(lines, payload) \
-            or _cap_stop(payload):
+            or last_turns(payload, path):
         return None
     case = handin_case(path, report, lines)
     flag = report_flag(report_place(payload, create=True), call_id)
     if flag:
         ms = int((time.monotonic() - started) * 1000)
-        TT.write_text_atomic(flag, f"{case}\n\n=== END (written in {ms} ms) ===\n")
+        text = f"{case}\n\n=== END (written in {ms} ms) ===\n"
+        # A lone surrogate in the report cannot be encoded, and the writer would leave its temp.
+        TT.write_text_atomic(flag, text.encode("utf-8", "replace").decode("utf-8"))
     return None
+
+
+def last_turns(payload, path):
+    """True when a send-back could cost the report: the agent may have fewer than three turns
+    left, because an agent at its cap got ZERO turns after hook feedback (`count_turns`).
+
+    A type that names no handbook file (`plugin:name`) has a cap nobody can read, and a cap of
+    three or less leaves no turn to spare: both are delivered unchecked. A built-in type with no
+    handbook, or a handbook with no `maxTurns`, has no cap and is judged. A known cap is read off
+    `wf-turn-budget`'s counter (`_cap_stop`), or off the transcript when no counter can be read."""
+    TB = _turn_budget()
+    agent_type = payload.get("agent_type")
+    if not TB.bare(agent_type):
+        return True
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd")
+    if not isinstance(root, str) or not os.path.isdir(root):
+        return False
+    _found, cap = TB.handbook_turns(root, agent_type)
+    if cap is None:
+        return False
+    if cap <= 3:
+        return True
+    stop = _cap_stop(payload)
+    if stop is not None:
+        return bool(stop)
+    tail = TB.count_turns(path, 0)
+    in_round, _rounds, _start = TB.turn_round(TB.fold_tail({}, tail), cap)
+    return tail["turns"] is None or in_round >= TB.final_at(cap)
 
 
 _WRITTEN_MS = re.compile(rb"=== END \(written in (\d+) ms\) ===\s*$")

@@ -492,6 +492,27 @@ def _read_regular(path, cap, follow=False, head=False):
     return data[:cap] if head else data if len(data) <= cap else None
 
 
+def handbook_turns(root, agent_type):
+    """`(found, maxTurns or None)` for this agent's handbook, project scope first, then personal:
+    `read_cap` without its lower bound, for a caller that must tell a tiny cap from none."""
+    found = False
+    for base in (os.path.join(root, ".claude", "agents"),
+                 os.path.join(config_root(), "agents")):
+        raw = _read_regular(os.path.join(base, agent_type + ".md"), FRONTMATTER_BYTES,
+                            follow=True, head=True)
+        if raw is None:
+            continue
+        head = raw.decode("utf-8", "replace")
+        if not head.startswith("---"):
+            continue
+        end = head.find("\n---", 3)
+        m = MAX_TURNS_RX.search(head[:end] if end > 0 else head)
+        if m:
+            return True, int(m.group(1))
+        found = True
+    return found, None
+
+
 def read_cap(root, agent_type):
     """The `maxTurns` in this agent's handbook, or None.
 
