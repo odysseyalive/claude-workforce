@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.126.3 | 2026-12-29 | chart, principles, changes, scripts | no | Release 1.126.3: one agent takes everything that belongs to one part of the project |
 | 1.126.2 | 2026-12-29 | changes, scripts | no | Release 1.126.2: a downloaded project's own git folder can no longer start a program |
 | 1.126.1 | 2026-12-29 | changes, scripts | no | Release 1.126.1: a handoff that came with a project waits for your yes |
 | 1.126.0 | 2026-12-29 | changes, hooks, scripts, installer, platform | no | Release 1.126.0: the jury reads a record of the whole session and opens what the record cut before it votes no |
