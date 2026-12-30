@@ -86,6 +86,7 @@ for its manager at a turn limit.
 
    ```bash
    J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; H=<the folder from step 2>; n=<a name the listing printed after ==>
+   L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J"; do [ -L "$p" ] && L="$p"; done; [ -z "$L" ] || { echo "STOP: $L is a link"; exit 1; }
    case "$n" in ""|.*|*[!A-Za-z0-9._-]*) n=;; esac; { [ -L "$J/$n" ] || [ "$J/$n" = "$H" ]; } && n=
    set -- <each path inside the folder the work needs, single-quoted: a file, a directory, or . for all of it>
    R=$(cd -P -- "$J/${n:?not a folder to fold}" && pwd -P) && HR=$(cd -P -- "$H" && pwd -P) || exit 1

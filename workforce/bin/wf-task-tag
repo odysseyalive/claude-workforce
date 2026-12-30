@@ -1473,22 +1473,16 @@ def read_regular(path, cap, follow=False, head=False):
 
 
 # ── the files git reads in a repository somebody else may have written ──────────────────
-# MEASURED 2026-12-29, git 2.56.1, under a 3 GB address-space cap, on `rev-parse`, `log`,
-# `ls-files`, `blame`, `check-attr`, `check-ignore` and `config`: with one of these a link to
-# /dev/zero or a 3 GB sparse file, git took 2 GB in 0.5 s and died: `info/grafts`,
-# `objects/info/alternates`, `commondir`, the loose ref HEAD names, a ref under
-# `refs/replace`, `info/attributes`, and the files the config names as
-# `blame.ignoreRevsFile` and `core.attributesFile`. With a FIFO at any of those, or at HEAD,
-# the config or a file it includes, the index, `packed-refs`, the commit-graph, `shallow`,
-# `info/exclude`, `core.excludesFile` or the work tree's `.mailmap` or `.gitattributes`, git
-# waited until the timeout. `git_guard` refuses such a repository before git is asked, and
-# `git_run` caps what git may allocate, for whatever the list misses. RLIMIT_DATA, not
-# RLIMIT_AS: the pack files git maps are address space, and a 3 GB address cap broke `log` in
-# a repository with two 2 GB packs; with a 256 MB data cap that repository's `log` and the
-# blame of a 4.5 MB file still finished. No limit on macOS or Windows, where the list alone
-# stands.
+# MEASURED 2026-12-29, git 2.56.1: git reads some files of a repository whole, so one that
+# never ends (a link to a device, a sparse file) took it to gigabytes in under a second, and
+# it opens others and waits, so a named pipe held it until the timeout. A downloaded `.git`
+# can carry either. `git_guard` refuses such a repository before git is asked, and `git_run`
+# caps what git may allocate, for whatever the guard misses. RLIMIT_DATA, not RLIMIT_AS: the
+# pack files git maps are address space, and a 3 GB address cap broke `log` in a repository
+# with two 2 GB packs; with a 256 MB data cap that repository's `log` and the blame of a
+# 4.5 MB file still finished. No limit on macOS or Windows, where the guard alone stands.
 GIT_DATA_LIMIT = 1 << 30
-GIT_SMALL = 1 << 20       # read whole: HEAD, a ref, commondir, a `.git` file, grafts, alternates
+GIT_SMALL = 1 << 20       # HEAD, a ref, commondir, a `.git` file, grafts, alternates
 GIT_TEXT = 16 << 20       # read a line at a time, with no limit on a line: config, attributes
 GIT_SCAN = 4096           # entries of one folder looked at (`objects/pack`, commit-graphs)
 # Config files and object folders looked at for one repository, in all. Each is looked at once
@@ -1534,8 +1528,8 @@ def _git_guard(at):
 
 
 def _git_file(path, cap):
-    """None when `path` is absent or a regular file of at most `cap` bytes (any size for
-    None), followed through links; else why not."""
+    """None when `path` is absent, /dev/null, or a regular file of at most `cap` bytes (any
+    size for None), followed through links; else why not."""
     import stat
     try:
         st = os.stat(path)
@@ -1544,6 +1538,11 @@ def _git_file(path, cap):
     except OSError as exc:
         return f"{path} cannot be looked at ({exc.strerror})"
     if not stat.S_ISREG(st.st_mode):
+        try:
+            if stat.S_ISCHR(st.st_mode) and st.st_rdev == os.stat(os.devnull).st_rdev:
+                return None
+        except OSError:
+            pass
         return f"{path} is not a regular file"
     if cap is not None and st.st_size > cap:
         return f"{path} is over {cap >> 20} MiB"

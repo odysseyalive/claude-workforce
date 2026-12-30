@@ -33,7 +33,7 @@ the user to pick a scope or an account.
    and covers `jobs/` only, never `.claude/` itself:
 
    ```bash
-   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J" "$J/<job-id>"; do [ -L "$p" ] && L="$p"; done
+   J="${CLAUDE_PROJECT_DIR:-$PWD}/.claude/workforce/jobs"; L=""; for p in "${J%/workforce/jobs}" "${J%/jobs}" "$J" "$J/<job-id>" "$J/<job-id>/JOB.md"; do [ -L "$p" ] && L="$p"; done
    if [ -n "$L" ]; then echo "STOP: $L is a link"; else mkdir -p "$J/<job-id>"; [ -e "$J/.gitignore" ] || [ -L "$J/.gitignore" ] || printf '*\n' > "$J/.gitignore"; fi
    ```
 
