@@ -8,6 +8,7 @@
 
 | Version | Date | Surface | Org | Change |
 |---|---|---|---|---|
+| 1.126.4 | 2026-12-29 | changes, scripts | no | Release 1.126.4: a project from someone else can no longer use Workforce to hang your session |
 | 1.126.3 | 2026-12-29 | chart, principles, changes, scripts | no | Release 1.126.3: one agent takes everything that belongs to one part of the project |
 | 1.126.2 | 2026-12-29 | changes, scripts | no | Release 1.126.2: a downloaded project's own git folder can no longer start a program |
 | 1.126.1 | 2026-12-29 | changes, scripts | no | Release 1.126.1: a handoff that came with a project waits for your yes |
