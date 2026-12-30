@@ -819,6 +819,59 @@
       "Traceback"
     ]
   },
+  "handoff-check-jobs-folder-is-a-link": {
+    "_why": "A HANDOFF REACHED THROUGH A LINKED JOBS FOLDER IS NOT FROM HERE. In a project without git, `.claude/workforce/jobs` is a link to a folder outside it, as a downloaded project can carry. Through 1.126.2 `check` of a folder in it said HERE, so the handoff skill's Write step 3 would list it and fold it in and step 6 would delete it. Any link between the project and the handoff folder now answers NOT FROM HERE, before git is asked.",
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/Documents"
+    ],
+    "exit": 3,
+    "want": [
+      "NOT FROM HERE",
+      ".claude/workforce/jobs is a link"
+    ],
+    "not": [
+      "HERE: no repository",
+      "Traceback"
+    ]
+  },
+  "handoff-check-job-folder-is-a-link": {
+    "_why": "A HANDOFF FOLDER THAT IS ITSELF A LINK IS NOT FROM HERE. `.claude/workforce/jobs/h1` leads to a folder outside the project. Through 1.126.2 `check` called it no handoff folder at all (exit 2), which the skill's listing prints and moves past; now it answers NOT FROM HERE and names the link, so the user is told.",
+    "script": "wf-handoff-items",
+    "args": [
+      "check",
+      "${TREE}/.claude/workforce/jobs/h1"
+    ],
+    "exit": 3,
+    "want": [
+      "NOT FROM HERE",
+      "jobs/h1 is a link"
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "handoff-render-through-linked-jobs": {
+    "_why": "RENDER WRITES NOTHING THROUGH A LINKED JOBS FOLDER. Through 1.126.2 `render` of a handoff reached through a linked `.claude/workforce/jobs` rewrote the JOB.md it found outside the project. Now it refuses before reading.",
+    "script": "wf-handoff-items",
+    "args": [
+      "render",
+      "${TREE}/.claude/workforce/jobs/Documents"
+    ],
+    "exit": 2,
+    "want": [
+      "is a link"
+    ],
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "outside/Documents/JOB.md": {
+        "unchanged": true
+      }
+    }
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",

@@ -297,6 +297,25 @@ def key_line(text, key):
     return m.group(1).strip() if m else ""
 
 
+def linked_on_way(folder):
+    """The first link between the project and the handoff `folder`, or None: `.claude`,
+    `workforce`, `jobs`, the folder itself, and a JOB.md or items.json in it. THE PROJECT
+    FOLDER ITSELF MAY BE A LINK, and only what lies below it is asked. A linked jobs folder
+    leads anywhere the user can write, and no git there can say the handoff is foreign, so
+    a handoff reached through a link is never "here": the handoff skill would fold in and
+    delete what it found there."""
+    folder = os.path.abspath(folder)
+    project = os.path.abspath(project_of(folder))
+    rel = os.path.relpath(folder, project)
+    paths, at = [], project
+    if rel != os.curdir and not rel.startswith(os.pardir):
+        for part in rel.split(os.sep):
+            at = os.path.join(at, part)
+            paths.append(at)
+    paths = (paths or [folder]) + [os.path.join(folder, "JOB.md"), os.path.join(folder, ITEMS)]
+    return next((p for p in paths if os.path.islink(p)), None)
+
+
 def check_folder(folder):
     """The folder as an absolute path, or None when it is not a real directory."""
     folder = os.path.abspath(folder)
@@ -752,6 +771,16 @@ def main(argv):
             return 2
         os.environ["CLAUDE_PROJECT_DIR"] = os.path.abspath(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
+    if len(argv) >= 2 and argv[0] in ("render", "check", "load"):
+        link = linked_on_way(argv[1])
+        if link and argv[0] == "check":
+            print(f"NOT FROM HERE: {link} is a link, so this handoff may be a folder outside the "
+                  "project. Tell the user which folder is a link, and save, fold in or delete "
+                  "nothing there.")
+            return 3
+        if link:
+            print(f"{link} is a link, so {argv[1]} is not read as a handoff of this project")
+            return 2
     if len(argv) == 2 and argv[0] == "render":
         folder = check_folder(argv[1])
         if folder is None:
