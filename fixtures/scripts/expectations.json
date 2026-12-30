@@ -34864,5 +34864,534 @@
     "This short message is issue i2",
     "(\\\"held\\\" if it waits for a go)"
    ]
+  },
+  "handin-edit-is-judged": {
+   "_why": "A HAND-IN THAT CHANGED A DELIVERABLE IS JUDGED. The agent edited /srv/proj/calc.py and hands in; `wf-widen@handin` writes ONE case file named by the call's `tool_use_id`, holding the order, the report and a record whose rows are labelled R<row> and whose first line says every call is listed. The juror reads only this file, so no file means no check. Fails when the gate misses an Edit, or the case loses a part.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Fixed add in calc.py. I ran python3 and add(2,3) printed 5.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback",
+    "updatedInput"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "want": [
+      "TRANSCRIPT s1/subagents/agent-a1.jsonl",
+      "=== ORDER ===\nthe order: fix add in calc.py",
+      "=== REPORT ===\nFixed add in calc.py. I ran python3 and add(2,3) printed 5.",
+      "every call of this run is listed: yes",
+      "R2 CALL Edit",
+      "R3 RESULT The file /srv/proj/calc.py",
+      "=== END (written in "
+     ],
+     "not": [
+      "CALL SubagentHandback",
+      "R1 USER"
+     ]
+    }
+   }
+  },
+  "handin-scratch-writes-not-judged": {
+   "_why": "WRITES NOBODY RELIES ON ARE NOT A DELIVERABLE. MEASURED over 2,204 hand-ins (design review): the ledger's write classifier counts `>/dev/null`, `mkdir` and every heredoc, and judged 95% of hand-ins. Here the run only sent output to /dev/null, made a directory, wrote under /tmp through a heredoc, ran a heredoc into an interpreter, and wrote its OUTPUT.md under .claude/workforce/work: no case file. Fails when any of these counts as a deliverable.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Looked around; nothing to change.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-shell-write-is-judged": {
+   "_why": "A SHELL WRITE TO A PROJECT FILE COUNTS, and the excluded places are excluded by where the write lands, not by the command. `sed -i` on a source file, after a redirect to /dev/null in the same command, is a deliverable change: a case file is written. Fails when the gate reads only the edit tools.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Fixed src/app.py.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "want": [
+      "R2 CALL Bash"
+     ]
+    }
+   }
+  },
+  "handin-handoff-not-judged": {
+   "_why": "A `HANDOFF` VERDICT IS NOT A FINISHED REPORT: the agent asks to be resumed, so nothing is judged and no case file is written.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"HANDOFF .claude/workforce/work/r1/me/OUTPUT.md\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-hook-agent-not-judged": {
+   "_why": "A HOOK'S OWN AGENT IS NOT JUDGED (platform.md fact 22a b: no `agent_type`, an id `hook-agent-<uuid>`), or the juror would judge itself.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Fixed add in calc.py. I ran python3 and add(2,3) printed 5.\"}, \"agent_id\": \"hook-agent-1\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-near-cap-not-judged": {
+   "_why": "AN AGENT AT ITS TURN CAP IS NOT SENT BACK: an agent at its cap got ZERO turns after hook feedback (`wf-turn-budget` `count_turns`), so a send-back would lose the report. Cap 10, counter at 8 turns, which is past the final threshold: no case file. Fails when the cap is not read.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Fixed add in calc.py. I ran python3 and add(2,3) printed 5.\"}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\", \"scratchpad_dir\": \".\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-corrected-gets-note": {
+   "_why": "SENT BACK ONCE AT MOST, AND WHAT IS OPEN RIDES ALONG. The first hand-in was refused by this juror (the host's words, ending on the juror's closing sentence), the agent ran the missing check and hands in again. No second case file; the delivered message gets a note through `updatedInput` saying it was sent back once, the check's words quoted, and that the corrected version was not checked again. Fails when a corrected report is judged a second time.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_B\", \"tool_input\": {\"message\": \"Fixed add; add(2,3) printed 5 (R13).\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [
+    "updatedInput",
+    "Fixed add; add(2,3) printed 5 (R13).",
+    "Note from the report check: this report was sent back to the agent once.",
+    "The check's words: \\\"The report says add(2,3) printed 5",
+    "was not checked again"
+   ],
+   "not": [
+    "Traceback",
+    "hand the report in again"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_B.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-corrected-known-by-case-file": {
+   "_why": "A REFUSAL IS THIS JUROR'S WHEN ITS CASE FILE IS STILL THERE, even if the juror left out its closing sentence. Fails when only the sentence is trusted.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_B\", \"tool_input\": {\"message\": \"Corrected.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [
+    "Note from the report check"
+   ],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_B.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-message-during-correction-no-second-check": {
+   "_why": "A MESSAGE ARRIVING DURING THE CORRECTION OPENS NO SECOND CHECK. The coordinator wrote to the agent after the refusal and before the corrected hand-in; the boundary is the last DELIVERED report, so this is still the corrected one and gets the note. Fails when any later message reopens the loop.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_B\", \"tool_input\": {\"message\": \"Corrected.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [
+    "Note from the report check"
+   ],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_B.txt": {
+     "absent": true
+    }
+   }
+  },
+  "handin-resumed-agent-judged-again": {
+   "_why": "A RESUMED AGENT'S NEW REPORT GETS ITS OWN CHECK. After a refusal and a delivered correction, the coordinator gave a new order and the agent edited and handed in again: a new case file, whose ORDER shows that message as the NEWEST MESSAGE the report answers (proto5: two measured false send-backs came from missing the later order). Fails when one send-back is counted for the agent's whole life.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_C\", \"tool_input\": {\"message\": \"Added sub.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback",
+    "Note from the report check"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_C.txt": {
+     "want": [
+      "--- NEWEST MESSAGE, what this report answers ---\nThe coordinator sent a message while you were working:\nAlso make sub subtract."
+     ]
+    }
+   }
+  },
+  "handin-other-hooks-refusal-not-ours": {
+   "_why": "A REFUSAL BY SOMETHING OTHER THAN THIS JUROR IS NOT TAKEN FOR ONE. The host's words for an agent hook's refusal, without this juror's closing sentence and with no case file of its own: the next hand-in is judged, with no note. Fails when any refusal is read as this juror's.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_B\", \"tool_input\": {\"message\": \"Corrected.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback",
+    "Note from the report check"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_B.txt": {
+     "want": [
+      "=== REPORT ===\nCorrected."
+     ]
+    }
+   }
+  },
+  "handin-two-agents-two-cases": {
+   "_why": "TWO AGENTS IN ONE SESSION HAND IN AND EACH HAS ITS OWN CASE FILE: the name carries the call's `tool_use_id`, so neither reads nor removes the other's. Fails when the case is keyed by session.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_B\", \"tool_input\": {\"message\": \"Second agent's report.\"}, \"agent_id\": \"a2\", \"agent_type\": \"general-purpose\"}",
+   "before": [
+    {
+     "script": "wf-widen",
+     "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Fixed add in calc.py. I ran python3 and add(2,3) printed 5.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}"
+    }
+   ],
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "want": [
+      "=== REPORT ===\nFixed add in calc.py. I ran python3 and add(2,3) printed 5."
+     ]
+    },
+    "s1/wf-report/wf-report-flag.toolu_B.txt": {
+     "want": [
+      "=== REPORT ===\nSecond agent's report.",
+      "agent-a2.jsonl"
+     ]
+    }
+   }
+  },
+  "handin-large-run-case-fits-one-read": {
+   "_why": "A LONG RUN STILL FITS ONE READ. 450 calls with long results (the transcript is written when the case runs): the record keeps every call short until the case is too long, then leaves the oldest out and says so on its first line, and the whole case stays under 64,000 characters (Read returns 25,000 tokens in one call). Fails when the cap is not applied or the first line claims every call.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"cwd\": \".\", \"tool_name\": \"SubagentHandback\", \"tool_use_id\": \"toolu_A\", \"tool_input\": {\"message\": \"Wrote out.txt.\"}, \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\"}",
+   "before": [
+    {
+     "write": "{\"type\": \"assistant\", \"isSidechain\": true, \"agentId\": \"a1\", \"cwd\": \"/srv/proj\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"id\": \"t2\", \"input\": {\"command\": \"echo step > /srv/proj/out.txt && cat /srv/proj/out.txt xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}]}}\n{\"type\": \"user\", \"isSidechain\": true, \"agentId\": \"a1\", \"cwd\": \"/srv/proj\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t2\", \"content\": \"line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output line of output \"}]}}\n",
+     "path": "s1/subagents/agent-a1.jsonl",
+     "repeat": 450
+    }
+   ],
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "want": [
+      "every call of this run is listed: no, the oldest are left out",
+      "R900 RESULT line of output"
+     ],
+     "not": [
+      "\nR1 CALL ",
+      "every call of this run is listed: yes"
+     ]
+    }
+   }
+  },
+  "handin-subagent-stop-sweeps-case-files": {
+   "_why": "THE CASE FILE LIVES AS LONG AS THE AGENT'S RUN. At this agent's `SubagentStop` its case files go, another agent's stays, and one that took over a second to write is named in one line: the juror may have looked before it existed and passed the report unchecked.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"SubagentStop\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"agent_transcript_path\": \"s1/subagents/agent-a1.jsonl\", \"cwd\": \".\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"last_assistant_message\": \"\"}",
+   "exit": 0,
+   "want": [
+    "REPORT CHECK  the case file for general-purpose's hand-in took 1500 ms to write"
+   ],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "s1/wf-report/wf-report-flag.toolu_A.txt": {
+     "absent": true
+    },
+    "s1/wf-report/wf-report-flag.toolu_Z.txt": {
+     "want": [
+      "TRANSCRIPT y"
+     ]
+    }
+   }
+  },
+  "handin-subagent-stop-removes-empty-place": {
+   "_why": "THE SESSION'S FOLDER IS LEFT AS IT WAS FOUND: when this agent's case file was the last one, the empty `wf-report/` folder goes with it at `SubagentStop`.",
+   "script": "wf-widen",
+   "env": {
+    "CLAUDE_PROJECT_DIR": "${TREE}",
+    "WF_BLIND_SAMPLE": "0"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"SubagentStop\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"agent_transcript_path\": \"s1/subagents/agent-a1.jsonl\", \"cwd\": \".\", \"agent_id\": \"a1\", \"agent_type\": \"general-purpose\", \"last_assistant_message\": \"\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback",
+    "REPORT CHECK"
+   ],
+   "after": {
+    "s1/wf-report": {
+     "absent": true
+    }
+   }
+  },
+  "turn-budget-refused-handback-is-not-a-fresh-allowance": {
+   "_why": "A HAND-BACK THE REPORT CHECK REFUSED DID NOT END THE RUN (platform.md fact 22f): the agent got an error result for the call and kept working, so the coordinator's message after it opens no new allowance. `turn-budget-resume-after-handback-is-a-fresh-allowance` with the hand-back's result an `is_error` refusal: the count stays in round 0. Fails when every hand-back call is read as the end of a run.",
+   "script": "wf-turn-budget",
+   "env": {
+    "TMPDIR": "${TREE}/tmp"
+   },
+   "stdin_raw": "{\"hook_event_name\": \"PostToolUse\", \"session_id\": \"s1\", \"transcript_path\": \"s1.jsonl\", \"tool_name\": \"Bash\", \"tool_input\": {}, \"agent_id\": \"a1\", \"agent_type\": \"eng-coder\"}",
+   "exit": 0,
+   "want": [],
+   "not": [
+    "Traceback"
+   ],
+   "after": {
+    "tmp/wf-turn-budget/s1/a1/count.json": {
+     "want": [
+      "\"turns\": 8",
+      "\"round\": 0"
+     ],
+     "not": [
+      "\"round_start\": 7"
+     ]
+    }
+   }
+  },
+  "settings-report-check-wired-onto-old-jury": {
+   "_why": "AN INSTALL OF 1.126.5 GETS THE REPORT CHECK BY THE NORMAL UPDATE, ONCE. The tree is `settings-surgical-rewire-noop`'s file as 1.126.5 left it: the jury and every other hook, no report check. Both new rows are registered on `PreToolUse` `SubagentHandback`, the jury is NOOP and untouched, and each flag name stands once. Before the marker fix the report check's prompt, lacking `wf-widen-flag`, could never match itself, so every run appended a duplicate.",
+   "script": "wf-settings-apply",
+   "args": [
+    "--scope",
+    "user",
+    "--wire-defaults",
+    "--execute"
+   ],
+   "subst": [
+    "cfg/settings.json"
+   ],
+   "env": {
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "exit": 0,
+   "want": [
+    "+ wf-report-agent  PreToolUse  matcher SubagentHandback  registered",
+    "+ wf-widen@handin  PreToolUse  matcher SubagentHandback  registered",
+    "wf-widen-agent already registered on Stop \u2014 NOOP"
+   ],
+   "not": [
+    "Traceback",
+    "HOOK UNVERIFIED",
+    "wf-widen-agent  Stop  prompt updated"
+   ],
+   "after": {
+    "cfg/settings.json": {
+     "once": [
+      "wf-report-flag",
+      "wf-widen-flag",
+      "The case file is wf-report/wf-report-flag.<tool_use_id>.txt in the folder that transcript_path names without its .jsonl ending"
+     ]
+    }
+   }
+  },
+  "settings-report-check-timeout-healed": {
+   "_why": "A CHANGED TIMEOUT REACHES INSTALLS. The report check is wired with the shipped prompt and a timeout of 15; the update replaces the row in place with the shipped timeout. Before, presence compared only the prompt, so a new timeout reported NOOP forever.",
+   "script": "wf-settings-apply",
+   "args": [
+    "--scope",
+    "user",
+    "--wire-defaults",
+    "--execute"
+   ],
+   "subst": [
+    "cfg/settings.json"
+   ],
+   "env": {
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "exit": 0,
+   "want": [
+    "* wf-report-agent  PreToolUse  prompt updated in place",
+    "wf-widen-agent already registered on Stop \u2014 NOOP",
+    "wf-widen@handin already registered on PreToolUse \u2014 NOOP"
+   ],
+   "not": [
+    "Traceback",
+    "HOOK UNVERIFIED",
+    "+ wf-report-agent"
+   ],
+   "after": {
+    "cfg/settings.json": {
+     "want": [
+      "\"timeout\": 30"
+     ],
+     "not": [
+      "\"timeout\": 15"
+     ],
+     "once": [
+      "wf-report-flag"
+     ]
+    }
+   }
+  },
+  "settings-report-check-stale-prompt-healed": {
+   "_why": "A STALE REPORT-CHECK PROMPT HEALS WITHOUT TOUCHING THE JURY. The row holds an older prompt naming the same flag; it is found by its flag name, replaced in place, and the jury stays NOOP.",
+   "script": "wf-settings-apply",
+   "args": [
+    "--scope",
+    "user",
+    "--wire-defaults",
+    "--execute"
+   ],
+   "subst": [
+    "cfg/settings.json"
+   ],
+   "env": {
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "exit": 0,
+   "want": [
+    "* wf-report-agent  PreToolUse  prompt updated in place",
+    "wf-widen-agent already registered on Stop \u2014 NOOP"
+   ],
+   "not": [
+    "Traceback",
+    "HOOK UNVERIFIED",
+    "+ wf-report-agent"
+   ],
+   "after": {
+    "cfg/settings.json": {
+     "want": [
+      "A guess (likely, probably, seems) is never a no"
+     ],
+     "not": [
+      "/tmp/wf-report"
+     ],
+     "once": [
+      "wf-report-flag",
+      "wf-widen-flag"
+     ]
+    }
+   }
+  },
+  "settings-unwire-removes-both-agent-hooks": {
+   "_why": "UNWIRE REMOVES WORKFORCE'S AGENT HOOKS AND KEEPS THE USER'S OWN. The record holds `command: \"\"` for both agent hooks, which `_same_command` never matched: the unwire said \"already absent\" and left them wired. Each is now found by its row in AGENT_HOOKS, the jury and the report check go, and an agent hook the user wrote stays.",
+   "script": "wf-settings-apply",
+   "args": [
+    "--scope",
+    "user",
+    "--unwire-defaults",
+    "--execute"
+   ],
+   "subst": [
+    "cfg/settings.json"
+   ],
+   "env": {
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "exit": 0,
+   "want": [
+    "- Stop:wf-widen-agent  removed",
+    "- PreToolUse:wf-report-agent  removed"
+   ],
+   "not": [
+    "Traceback",
+    "already absent"
+   ],
+   "after": {
+    "cfg/settings.json": {
+     "want": [
+      "My own check: say ok."
+     ],
+     "not": [
+      "wf-report-flag",
+      "wf-widen-flag"
+     ]
+    }
+   }
   }
 }
