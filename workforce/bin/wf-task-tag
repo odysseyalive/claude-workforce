@@ -1490,6 +1490,10 @@ GIT_DATA_LIMIT = 1 << 30
 GIT_SMALL = 1 << 20       # read whole: HEAD, a ref, commondir, a `.git` file, grafts, alternates
 GIT_TEXT = 16 << 20       # read a line at a time, with no limit on a line: config, attributes
 GIT_SCAN = 4096           # entries of one folder looked at (`objects/pack`, commit-graphs)
+# Config files and object folders looked at for one repository, in all. Each is looked at once
+# (an include of itself, or `../objects` in alternates twelve times, cost minutes walked as a
+# tree); past this many git is not asked. A real repository has a few of each.
+GIT_BUDGET = 256
 _GIT_GUARD = {}
 
 
@@ -1579,12 +1583,13 @@ def _git_repo_guard(top, dot):
         why = _git_file(os.path.join(base, *rel.split("/")), cap)
         if why:
             return why, True
+    seen = set()
     why = (_git_folder(os.path.join(cd, "reftable"), GIT_SMALL * 64)
            or _git_folder(os.path.join(cd, "refs", "replace"), GIT_SMALL, deep=True)
-           or _git_objects(os.path.join(cd, "objects"), 0)
-           or _git_config(os.path.join(cd, "config"), top, 0))
+           or _git_objects(os.path.join(cd, "objects"), 0, seen)
+           or _git_config(os.path.join(cd, "config"), top, 0, seen))
     if not why and gd != cd:
-        why = _git_config(os.path.join(gd, "config.worktree"), top, 0)
+        why = _git_config(os.path.join(gd, "config.worktree"), top, 0, seen)
     for name in (".mailmap", ".gitattributes"):
         # Git opens these two without following a link, so only what sits at the name counts.
         why = why or _git_tree_file(os.path.join(top, name))
@@ -1621,8 +1626,22 @@ def _git_folder(path, cap, deep=False):
     return None
 
 
-def _git_objects(objects, depth):
+def _git_once(path, seen):
+    """(skip, why): `path` was looked at already, or `GIT_BUDGET` is spent."""
+    key = os.path.realpath(path)
+    if key in seen:
+        return True, None
+    seen.add(key)
+    if len(seen) > GIT_BUDGET:
+        return True, f"more than {GIT_BUDGET} config files and object folders to look at"
+    return False, None
+
+
+def _git_objects(objects, depth, seen):
     """The object folder at `objects` and those it borrows from, five deep as git goes."""
+    skip, why = _git_once(objects, seen)
+    if skip:
+        return why
     info = os.path.join(objects, "info")
     for rel, cap in (("alternates", GIT_SMALL), ("commit-graph", None), ("packs", GIT_TEXT),
                      ("commit-graphs/commit-graph-chain", GIT_SMALL)):
@@ -1633,13 +1652,16 @@ def _git_objects(objects, depth):
            or _git_folder(os.path.join(objects, "pack"), None))
     if why or depth >= 5:
         return why
-    for line in (read_regular(os.path.join(info, "alternates"), GIT_SMALL, True) or b"").splitlines():
-        line = line.strip()
-        if not line or line.startswith(b"#"):
-            continue
+    # A line as git reads it: split at newlines only, no blank stripped, so `../o2 ` is that
+    # folder with its blank, not `../o2`.
+    lines = [line for line in (read_regular(os.path.join(info, "alternates"), GIT_SMALL, True)
+                               or b"").split(b"\n") if line and not line.startswith(b"#")]
+    if len(lines) > GIT_BUDGET:              # git would try every one (512K lines: 12 s)
+        return f"{info} lists more than {GIT_BUDGET} object folders"
+    for line in lines:
         if line[:1] == b'"' and line[-1:] == b'"':
             line = line[1:-1]
-        why = _git_objects(os.path.normpath(os.path.join(objects, os.fsdecode(line))), depth + 1)
+        why = _git_objects(os.path.join(objects, os.fsdecode(line)), depth + 1, seen)
         if why:
             return why
     return None
@@ -1650,21 +1672,29 @@ def _git_objects(objects, depth):
 _GIT_PATH_KEYS = {("core", "attributesfile"), ("core", "excludesfile")}
 
 
-def _git_config(path, top, depth):
+def _git_config(path, top, depth, seen):
     """Why the config file at `path`, a file it includes, or a file it names (`_GIT_PATH_KEYS`)
     could hold git up, or None. Includes are followed ten deep, as git does, whatever their
     condition: absent is fine, and a planted one is refused even where git would skip it."""
+    skip, why = _git_once(path, seen)
+    if skip:
+        return why
     why = _git_file(path, GIT_TEXT)
     if why:
         return why
-    for sec, sub, key, val in _config_items(read_regular(path, GIT_TEXT, True) or b""):
+    data = read_regular(path, GIT_TEXT, True) or b""
+    # Only keys named `path` or `...file` matter here, so text with neither is not parsed: a
+    # 16 MiB config of `c=1` lines cost 10 s and 604 MB in the parser.
+    if not re.search(rb"(?i)path|file", data):
+        return None
+    for sec, sub, key, val in _config_items(data):
         if not val or key not in ("path", "attributesfile", "excludesfile"):
             continue
         val = val[len(":(optional)"):] if val.startswith(":(optional)") else val
         val = os.path.expanduser(val) if val.startswith("~/") else val
         if key == "path" and ((sec == "include" and sub is None) or sec == "includeif"):
             if depth < 10:
-                why = _git_config(os.path.join(os.path.dirname(path), val), top, depth + 1)
+                why = _git_config(os.path.join(os.path.dirname(path), val), top, depth + 1, seen)
         elif sub is None and (sec, key) in _GIT_PATH_KEYS:
             why = _git_file(os.path.join(top, val), GIT_TEXT)
         if why:
