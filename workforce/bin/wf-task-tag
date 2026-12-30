@@ -1591,7 +1591,7 @@ def _git_repo_guard(top, dot):
         why = _git_file(os.path.join(base, *rel.split("/")), cap)
         if why:
             return why, True
-    seen = set()
+    seen = {}
     why = (_git_folder(os.path.join(cd, "reftable"), GIT_SMALL * 64)
            or _git_folder(os.path.join(cd, "refs", "replace"), GIT_SMALL, deep=True)
            or _git_objects(os.path.join(cd, "objects"), 0, seen)
@@ -1634,20 +1634,22 @@ def _git_folder(path, cap, deep=False):
     return None
 
 
-def _git_once(path, seen):
-    """(skip, why): `path` was looked at already, or `GIT_BUDGET` is spent."""
-    key = os.path.realpath(path)
-    if key in seen:
+def _git_once(key, seen, depth=0):
+    """(skip, why): `key` was looked at already, at `depth` or less deep, or `GIT_BUDGET`
+    looks are spent. `seen` maps each key to the least depth it was looked at, and `None` to
+    the looks so far."""
+    if seen.get(key, depth + 1) <= depth:
         return True, None
-    seen.add(key)
-    if len(seen) > GIT_BUDGET:
+    seen[key] = depth
+    seen[None] = seen.get(None, 0) + 1
+    if seen[None] > GIT_BUDGET:
         return True, f"more than {GIT_BUDGET} config files and object folders to look at"
     return False, None
 
 
 def _git_objects(objects, depth, seen):
     """The object folder at `objects` and those it borrows from, five deep as git goes."""
-    skip, why = _git_once(objects, seen)
+    skip, why = _git_once(os.path.realpath(objects), seen)
     if skip:
         return why
     info = os.path.join(objects, "info")
@@ -1683,8 +1685,11 @@ _GIT_PATH_KEYS = {("core", "attributesfile"), ("core", "excludesfile"), ("diff",
 def _git_config(path, top, depth, seen):
     """Why the config file at `path`, a file it includes, or a file it names (`_GIT_PATH_KEYS`)
     could hold git up, or None. Includes are followed ten deep, as git does, whatever their
-    condition: absent is fine, and a planted one is refused even where git would skip it."""
-    skip, why = _git_once(path, seen)
+    condition: absent is fine, and a planted one is refused even where git would skip it.
+    A config is remembered by its path as written, as git resolves an include from it, and by
+    its depth: one reached ten deep first is looked at again when reached less deep, where git
+    follows its includes."""
+    skip, why = _git_once(("config", path), seen, depth)
     if skip:
         return why
     why = _git_file(path, GIT_TEXT)
