@@ -4210,7 +4210,8 @@ def report_flag(place, call_id):
     return os.path.join(place, f"{REPORT_FLAG}.{call_id}.txt")
 
 
-def _flat(text):
+def _one_line(text):
+    """`text` on one line with control characters removed, uncut (`_flat` cuts)."""
     return " ".join(_CONTROL.sub(" ", text or "").split())
 
 
@@ -4253,7 +4254,7 @@ def handin_record(lines, report, cap=RECORD_MAX):
     for n, label, text in rows:
         kind = label.split()[0]
         line = f"R{n} {label} {_record_cut(text, *HANDIN_CUTS[kind])}"
-        flat = _flat(text) if kind == "RESULT" else ""
+        flat = _one_line(text) if kind == "RESULT" else ""
         if len(flat) > 1400:
             mid = flat[700:-700]
             got = _spots(mid, tokens, 150, 4)
@@ -4355,13 +4356,22 @@ def handin_order(lines):
             + _cut_text(later[-1], 5000, 1500))
 
 
+_FORGED_LINE = re.compile(r"^(?=={3}|R\d+ )", re.M)
+
+
+def _inert(text):
+    """The agent's or a coordinator's words, with no line that reads as a part of the case: a
+    report holding its own `=== RECORD ===` or `R12 RESULT` line would forge evidence."""
+    return _FORGED_LINE.sub("| ", text)
+
+
 def handin_case(path, report, lines=None):
     """The case file's text for the report `report` of the agent whose transcript is `path`,
     without its END line. Callable without a hook payload, so a replay builds the same case:
     `wf-widen --case <transcript> <report file>` prints it."""
     lines = record_lines(path) if lines is None else lines
-    head = (f"TRANSCRIPT {path}\n\n=== ORDER ===\n{handin_order(lines or [])}\n\n"
-            f"=== REPORT ===\n{report[:REPORT_MAX]}\n\n=== RECORD ===\n")
+    head = (f"TRANSCRIPT {path}\n\n=== ORDER ===\n{_inert(handin_order(lines or []))}\n\n"
+            f"=== REPORT ===\n{_inert(report[:REPORT_MAX])}\n\n=== RECORD ===\n")
     return head + handin_record(lines or [], report, min(RECORD_MAX, CASE_MAX - len(head)))
 
 
@@ -4583,7 +4593,7 @@ def sent_back(lines, payload, call_id):
 
 def handin_note(reason):
     """The note a corrected report carries to the session: the juror's words, quoted, inert."""
-    said = _flat(reason.replace(JUROR_CLOSE, "")).translate(_QUOTE_TRANS)
+    said = _one_line(reason.replace(JUROR_CLOSE, "")).translate(_QUOTE_TRANS)
     said = said if len(said) <= 600 else said[:600].rstrip() + "…"
     return HANDIN_NOTE.format(reason=said or "(no reason given)")
 
@@ -4644,7 +4654,7 @@ def handin_sweep(payload):
             if not _ours(flag, stat.S_ISREG):
                 continue
             try:
-                with open(flag, "rb") as fh:
+                with os.fdopen(TT._open_nofollow(flag, os.O_RDONLY), "rb") as fh:
                     fh.seek(max(0, os.fstat(fh.fileno()).st_size - 200))
                     m = _WRITTEN_MS.search(fh.read())
                 os.remove(flag)
