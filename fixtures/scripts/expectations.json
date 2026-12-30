@@ -729,6 +729,32 @@
       "Traceback"
     ]
   },
+  "task-tag-issues-folder-is-a-link": {
+    "_why": "A LINKED LEDGER FOLDER IS NOT WRITTEN THROUGH. `.claude/workforce/issues` is where every prompt records its issue, and here it is a link to another folder, as a downloaded project can carry one to anywhere the user can write. The hook writes no ledger, index or `.gitignore` there, and still answers the prompt.",
+    "script": "wf-task-tag",
+    "stdin_raw": "{\"session_id\": \"11111111-2222-3333-4444-555555555555\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"Please fix the bug in f.py and add a test.\"}",
+    "exit": 0,
+    "git": {
+      "init": true,
+      "links": {
+        ".claude/workforce/issues": "../../elsewhere"
+      }
+    },
+    "not": [
+      "Traceback"
+    ],
+    "after": {
+      "elsewhere/index.json": {
+        "absent": true
+      },
+      "elsewhere/.gitignore": {
+        "absent": true
+      },
+      "elsewhere/11111111-2222-3333-4444-555555555555.json": {
+        "absent": true
+      }
+    }
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",
