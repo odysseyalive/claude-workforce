@@ -328,6 +328,9 @@ BUDGET_MARK = (os.path.commonprefix([WARN_MARK, FINAL_MARK])
 # licensed by the notice as before.
 HANDBACK_TOOL = "SubagentHandback"
 HANDBACK_MARK = "handed-back"
+# A HAND-BACK A HOOK REFUSED DID NOT END THE RUN. `wf-widen`'s report check denies one
+# (MEASURED on 2.1.358, platform.md fact 22f): the agent gets an `is_error` result for the call
+# and keeps working, so a parent's message after it opens no new allowance.
 
 # AND A RUN ALSO ENDS WHEN THE AGENT ENDS ITS TURN WITHOUT A CALL: the assistant row's
 # `stop_reason` is `end_turn`. MEASURED on 2.1.314 with a `maxTurns: 3` probe
@@ -636,7 +639,13 @@ def count_turns(path, offset, needles=(), pending=False):
         return dict(unread, turns=0, seen=seen)
     turns = writes = rounds = start = 0
     ended = False                             # the agent ended its turn (`END_TURN`)
+    back, before = None, pending              # an unanswered hand-back, and `pending` before it
     for raw in chunk[:cut + 1].splitlines():
+        if back and b'"is_error"' in raw and back in raw:
+            if refused(raw, back.decode("ascii")):
+                pending = before
+            back = None
+            continue
         if b'"tool_use"' in raw or b'"end_turn"' in raw:   # cheap reject before any parse
             try:
                 row = json.loads(raw.decode("utf-8", "replace"))
@@ -652,8 +661,11 @@ def count_turns(path, offset, needles=(), pending=False):
                     turns += 1
                     writes += sum(1 for b in calls if b.get("name") in WRITE_TOOLS)
                     ended = False
-                    if any(b.get("name") == HANDBACK_TOOL for b in calls):
-                        pending = True        # the run ended here (`HANDBACK_TOOL`)
+                    ids = [b.get("id") for b in calls if b.get("name") == HANDBACK_TOOL]
+                    if ids:
+                        back = ids[-1].encode("ascii", "ignore") if isinstance(ids[-1], str) \
+                            else None
+                        before, pending = pending, True   # the run ended here (`HANDBACK_TOOL`)
                 elif message.get("stop_reason") == END_TURN:
                     ended = True
                 continue
@@ -715,6 +727,20 @@ def count_turns(path, offset, needles=(), pending=False):
         pending = ended = False
     return {"turns": turns, "off": offset + cut + 1, "seen": seen, "writes": writes,
             "rounds": rounds, "round_start": start}
+
+
+def refused(raw, call_id):
+    """True when transcript line `raw` holds an `is_error` result for the call `call_id`."""
+    try:
+        row = json.loads(raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw)
+    except ValueError:
+        return False
+    if not isinstance(row, dict) or row.get("type") != "user":
+        return False
+    content = (row.get("message") or {}).get("content")
+    return isinstance(content, list) and any(
+        isinstance(b, dict) and b.get("type") == "tool_result"
+        and b.get("tool_use_id") == call_id and b.get("is_error") is True for b in content)
 
 
 def fold_tail(state, tail):

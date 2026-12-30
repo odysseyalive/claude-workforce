@@ -696,7 +696,12 @@ def spawn_prompt(payload):
     `isSidechain` IS PART OF THE RULE, not decoration: it is what marks a row as belonging to
     the spawned side of the conversation rather than to the session that spawned it.
     """
-    for line in TL._read_lines(payload.get("agent_transcript_path")) or []:
+    return first_order(TL._read_lines(payload.get("agent_transcript_path")) or [])
+
+
+def first_order(lines):
+    """`spawn_prompt` read from an agent transcript's lines already in hand."""
+    for line in lines:
         try:
             d = json.loads(line)
         except ValueError:
@@ -4148,13 +4153,551 @@ def ledger_verdict(payload, decided):
     return "WORK\n" + "\n".join(out), "\n".join(quotes), False
 
 
+# ── THE REPORT CHECK: a juror for an agent's hand-in ─────────────────────────────────────────
+# The user, 2026-12-30: an agent that delivers finished work has its report checked BEFORE the
+# session that started it gets it, "because that agent could still be up and ready to receive an
+# update before it goes away". Sent back once at most; what is still open then rides along as a
+# note. MEASURED on 2.1.358 (platform.md facts 22f, 22g): `PreToolUse` on `SubagentHandback`
+# carries the report as `tool_input.message`, the agent's own transcript already ends on that
+# call, an agent hook answering `ok: false` denies it and the agent hands in again, and a command
+# hook on the same event runs in parallel and can rewrite the message through `updatedInput`.
+#
+# This half is the command: it decides for free whether the hand-in is judged, and writes ONE
+# case file the juror (`wf-report-agent`) reads in one call. No case file, no check.
+HANDIN_TOOL = "SubagentHandback"
+REPORT_FLAG = "wf-report-flag"
+# THE PLACE THE JUROR CAN NAME. It sees only the payload, and on this event the host sends no
+# `scratchpad_dir` (measured), so the fallback is a fixed path its prompt spells out. A fixed
+# name another account can squat only turns the check off, the trade `wf-turn-budget` made.
+REPORT_TMP = "/tmp/wf-report"
+REPORT_STALE = 24 * 3600
+# The host's words for a refusal by an agent hook, and the sentence this juror's own ends on.
+REFUSED = "Agent hook condition was not met:"
+JUROR_CLOSE = "If this objection is wrong, say so in one line and hand the report in again."
+_CALL_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+# A CASE THE JUROR READS IN ONE CALL. Read returns 25,000 tokens; the record takes what is left.
+CASE_MAX = 64000
+RECORD_MAX = 55000
+REPORT_MAX = 12000
+HANDIN_CUTS = {"USER": (1500, 500), "SAID": (500, 200), "HOOK": (600, 200),
+               "CALL": (500, 200), "RESULT": (700, 700)}
+# The report's own numbers and file names: what a juror looks for in a result that was cut.
+_REPORT_TOKEN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./:-]*[0-9][A-Za-z0-9_./:-]*"
+                           r"|[\w-]+\.(?:md|py|ts|js|json|css|html|png|sh|txt)\b")
+HANDIN_NOTE = ("\n\n---\nNote from the report check: this report was sent back to the agent "
+               "once. The check's words: \"{reason}\" The corrected version above was not "
+               "checked again.")
+
+
+def report_place(payload, create=False):
+    """The directory a hand-in's case file lives in, or "": the session's scratchpad when the
+    payload names one, else `REPORT_TMP`, created or accepted only as a private directory."""
+    scratch = payload.get("scratchpad_dir")
+    if isinstance(scratch, str) and scratch and os.path.isdir(scratch):
+        return scratch
+    if os.name == "nt":
+        return ""
+    if create:
+        return REPORT_TMP if _turn_budget()._safe_dir(REPORT_TMP) else ""
+    return REPORT_TMP if _ours(REPORT_TMP, stat.S_ISDIR) else ""
+
+
+def report_flag(place, call_id):
+    """The case file of hand-in `call_id` in `place`, or "" when the id is not one name."""
+    if not place or not isinstance(call_id, str) or not _CALL_ID.match(call_id):
+        return ""
+    return os.path.join(place, f"{REPORT_FLAG}.{call_id}.txt")
+
+
+def _flat(text):
+    return " ".join(_CONTROL.sub(" ", text or "").split())
+
+
+def _spots(flat, tokens, gap, most):
+    """Where the first of `tokens` stand in `flat`, at least `gap` apart, at most `most`."""
+    got = []
+    for tk in tokens:
+        p = flat.find(tk)
+        if p >= 0 and all(abs(p - q) > gap for q in got):
+            got.append(p)
+            if len(got) >= most:
+                break
+    return sorted(got)
+
+
+def handin_record(lines, report, cap=RECORD_MAX):
+    """The RECORD of an agent's run: `R<row> <label> <text>` per item, row N being line N of
+    its transcript. Every call short first, then the newest items in full while `cap` allows.
+
+    MEASURED 2026-12-30 on 36 saved hand-ins (handoff notes): jurors took case-file line numbers
+    for rows (hence `R`), missed evidence in the cut middle of a result (hence the excerpts
+    around the report's own numbers and names), and judged a missing call absent when older
+    calls were left out (hence the first line)."""
+    tokens = sorted({t.strip(".:/-") for t in _REPORT_TOKEN.findall(report or "")})
+    tokens = [t for t in tokens if len(t) >= 3]
+    rows = []
+    for i, line in enumerate(lines):
+        if '"user"' not in line and '"assistant"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows += [(i + 1, label, text) for label, text in _record_items(row)[0]
+                     if label != f"CALL {HANDIN_TOOL}"]
+    if rows and rows[0][1] == "USER":
+        rows = rows[1:]                       # the order, which the case shows whole
+    full, short = [], []
+    for n, label, text in rows:
+        kind = label.split()[0]
+        line = f"R{n} {label} {_record_cut(text, *HANDIN_CUTS[kind])}"
+        flat = _flat(text) if kind == "RESULT" else ""
+        if len(flat) > 1400:
+            mid = flat[700:-700]
+            got = _spots(mid, tokens, 150, 4)
+            if got:
+                line += " | from the cut part: " + " … ".join(
+                    mid[max(0, p - 80):p + 100] for p in got)
+        full.append(line)
+        brief = None
+        if kind == "CALL":
+            brief = f"R{n} {label} {_record_cut(text, 300, 100)}"
+        elif kind == "USER":
+            brief = f"R{n} {label} {_record_cut(text, 600, 200)}"
+        elif label == "RESULT ERROR":
+            brief = f"R{n} {label} {_record_cut(text, 150, 50)}"
+        elif kind == "RESULT":
+            got = _spots(flat, tokens, 120, 3)
+            if got:
+                brief = f"R{n} {label} " + " … ".join(flat[max(0, p - 60):p + 80] for p in got)
+        short.append(brief)
+    use, size, every = list(short), sum(len(b) + 1 for b in short if b), True
+    budget = cap * 0.6
+
+    def shrink(keep):
+        # Oldest first, until the short part fits `budget`. `keep` gives what an item becomes,
+        # or False to leave it as it is.
+        nonlocal size, every
+        for j, (n, label, text) in enumerate(rows):
+            if size <= budget:
+                return
+            new = keep(n, label, text) if use[j] is not None else False
+            if new is False:
+                continue
+            every = every and not (new is None and label.startswith("CALL"))
+            size += (len(new) + 1 if new else 0) - len(use[j]) - 1
+            use[j] = new
+
+    shrink(lambda n, label, text: None if label.startswith(("RESULT", "HOOK")) else False)
+    for m in (110, 50):
+        shrink(lambda n, label, text, m=m: f"R{n} {label} {_record_cut(text, m, 0)}"
+               if label.startswith("CALL") else False)
+    shrink(lambda n, label, text: None)
+    used, start = size, len(rows)
+    for j in range(len(rows) - 1, -1, -1):
+        grow = len(full[j]) + 1 - (len(use[j]) + 1 if use[j] else 0)
+        if used + grow > cap:
+            break
+        used += grow
+        use[j], start = full[j], j
+    head = (f"every call of this run is listed: {'yes' if every else 'no, the oldest are left out'}"
+            f"; rows from R{rows[start][0] if start < len(rows) else '-'} on are in full, "
+            "older ones are shortened")
+    return "\n".join([head] + [u for u in use if u])
+
+
+def _cut_text(text, head, tail):
+    return text if len(text) <= head + tail else \
+        f"{text[:head]}\n…[cut, {len(text)} chars]…\n{text[-tail:]}"
+
+
+def later_orders(lines):
+    """Every message a coordinator or another agent sent the agent after its order, oldest first.
+
+    `origin.kind` IS THE MARK, on a `user` row ("The coordinator sent a message while you were
+    working: …") and on a `queued_command` attachment. MEASURED 2026-12-30: an attachment of
+    kind `unclassified` is the MAIN session's own message replayed into the agent, never an
+    order, and two false send-backs came from missing the real later orders."""
+    out = []
+    for line in lines:
+        if '"coordinator"' not in line and '"peer"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        att = row.get("attachment") if isinstance(row.get("attachment"), dict) else {}
+        if row.get("type") == "user":
+            origin = row.get("origin")
+        elif row.get("type") == "attachment" and att.get("type") == "queued_command":
+            origin = att.get("origin")
+        else:
+            continue
+        text = _row_text(row).strip()
+        if isinstance(origin, dict) and origin.get("kind") in ("coordinator", "peer") and text:
+            out.append(text)
+    return out
+
+
+def handin_order(lines):
+    """The ORDER part of a case: the first order, and the newest later message in full."""
+    first, later = first_order(lines), later_orders(lines[:-1])
+    if not later:
+        return _cut_text(first, 6500, 2500)
+    return (_cut_text(first, 2500, 1000)
+            + "".join(f"\n\n--- LATER MESSAGE ---\n{_cut_text(t, 900, 300)}"
+                      for t in later[-4:-1])
+            + "\n\n--- NEWEST MESSAGE, what this report answers ---\n"
+            + _cut_text(later[-1], 5000, 1500))
+
+
+def handin_case(path, report, lines=None):
+    """The case file's text for the report `report` of the agent whose transcript is `path`,
+    without its END line. Callable without a hook payload, so a replay builds the same case:
+    `wf-widen --case <transcript> <report file>` prints it."""
+    lines = record_lines(path) if lines is None else lines
+    head = (f"TRANSCRIPT {path}\n\n=== ORDER ===\n{handin_order(lines or [])}\n\n"
+            f"=== REPORT ===\n{report[:REPORT_MAX]}\n\n=== RECORD ===\n")
+    return head + handin_record(lines or [], report, min(RECORD_MAX, CASE_MAX - len(head)))
+
+
+# WHO IS JUDGED: an agent whose run changed somebody's deliverable. MEASURED over 14 days, 2,204
+# hand-ins (design review): `TL.WRITE_CMD` counts `>/dev/null`, `mkdir` and every heredoc and
+# judged 95%; the edit tools, git writes and in-place edits on a project file judged at most 66%.
+# So a write counts only where it lands, and these places are nobody's deliverable, except
+# inside the project itself: a project checked out under /tmp is still somebody's.
+NOT_DELIVERED = ("/dev", "/tmp", "/private/tmp")
+NOT_DELIVERED_SEGMENTS = ("/.claude/workforce/work/", "/.claude/workforce/jobs/")
+EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+GIT_WRITES = frozenset({"commit", "apply", "merge", "cherry-pick", "mv"})
+_REDIRECT = frozenset({">", ">>", "&>", "&>>", ">|"})
+_WRAPPER = frozenset({"sudo", "env", "command", "time", "nohup", "exec", "builtin", "nice"})
+_HEREDOC_OPEN = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_IN_PLACE = re.compile(r"^(?:-[A-Za-z]*i|--in-place)")
+
+
+def _delivered_to(path, cwd, scratch, project=None):
+    """True when a write to `path`, from directory `cwd`, lands on somebody's deliverable."""
+    if not isinstance(path, str) or not path.strip():
+        return False
+    p = os.path.expanduser(os.path.expandvars(path.strip()))
+    if not os.path.isabs(p) and isinstance(cwd, str) and cwd:
+        p = os.path.join(cwd, p)
+    p = os.path.normpath(p)
+
+    def under(root):
+        return isinstance(root, str) and bool(root) and (
+            p == root.rstrip("/") or p.startswith(root.rstrip("/") + "/"))
+
+    seg = "/" + p.replace(os.sep, "/").lstrip("/") + "/"
+    if under(scratch) or any(s in seg for s in NOT_DELIVERED_SEGMENTS):
+        return False
+    if under(project):
+        return True
+    import tempfile
+    return not any(under(r) for r in NOT_DELIVERED + (tempfile.gettempdir(),
+                                                      os.environ.get("TMPDIR")))
+
+
+def _shell_words(cmd):
+    """The words of a shell command, separators kept as words, heredoc bodies and comments
+    dropped, unquoted newlines read as `;`. None when the quoting cannot be read."""
+    import shlex
+    kept, ends = [], []
+    for line in cmd.split("\n"):
+        if ends:
+            if line.strip() == ends[0]:
+                ends.pop(0)
+            continue
+        kept.append(line)
+        ends = [m.group(2) for m in _HEREDOC_OPEN.finditer(line)]
+    out, quote, esc, comment, prev = [], None, False, False, " "
+    for ch in "\n".join(kept):
+        if comment:
+            comment = ch != "\n"
+            ch = ";" if ch == "\n" else ""
+        elif esc:
+            esc = False
+        elif ch == "\\" and quote != "'":
+            esc = True
+        elif quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "\n":
+            ch = ";"
+        elif ch == "#" and prev in " \t;&|(":
+            comment, ch = True, ""
+        if ch:
+            out.append(ch)
+            prev = ch
+    lex = shlex.shlex("".join(out), posix=True, punctuation_chars=True)
+    lex.whitespace_split, lex.commenters = True, ""
+    try:
+        return list(lex)
+    except ValueError:
+        return None
+
+
+def _segment_targets(words, cwd):
+    """`(paths one simple command writes, the directory after it)`: redirect targets, `tee`
+    files, `sed -i`/`perl -i` files, a `cp`/`mv` target, and the repository of a git write."""
+    targets, args, skip = [], [], False
+    for j, w in enumerate(words):
+        if skip:
+            skip = False
+        elif w in _REDIRECT:
+            targets.append(words[j + 1] if j + 1 < len(words) else "")
+            skip = True
+        elif w and set(w) <= set("<>&"):
+            skip = True                       # an input, a heredoc marker, an fd copy
+        else:
+            args.append(w)
+    while args and (_ASSIGN.match(args[0]) or args[0] in _WRAPPER):
+        args = args[1:]
+    if not args:
+        return targets, cwd
+    name, rest = os.path.basename(args[0]), args[1:]
+    plain = [a for a in rest if not a.startswith("-")]
+    if name == "cd":
+        to = os.path.expanduser(os.path.expandvars(plain[0] if plain else "~"))
+        if os.path.isabs(to) or cwd:
+            cwd = os.path.normpath(os.path.join(cwd or "", to))
+        return targets, cwd
+    if name == "tee":
+        targets += plain
+    elif name in ("sed", "gsed", "perl") and any(_IN_PLACE.match(a) for a in rest):
+        targets += plain[1:]                  # the first is the script
+    elif name in ("cp", "mv"):
+        for j, a in enumerate(rest):
+            if a in ("-t", "--target-directory") and j + 1 < len(rest):
+                return targets + [rest[j + 1]], cwd
+            if a.startswith("--target-directory="):
+                return targets + [a.split("=", 1)[1]], cwd
+        if len(plain) >= 2:
+            targets.append(plain[-1])
+    elif name == "git":
+        repo, j = ".", 0
+        while j < len(rest) and rest[j].startswith("-"):
+            if rest[j] in ("-C", "-c") and j + 1 < len(rest):
+                repo = os.path.join(repo, rest[j + 1]) if rest[j] == "-C" else repo
+                j += 1
+            elif rest[j].startswith("--work-tree="):
+                repo = rest[j].split("=", 1)[1]
+            j += 1
+        if j < len(rest) and rest[j] in GIT_WRITES:
+            targets.append(repo)
+    return targets, cwd
+
+
+def bash_delivers(cmd, cwd, scratch=None, project=None):
+    """True when a Bash command writes somebody's deliverable (`_delivered_to`)."""
+    words = _shell_words(cmd) if isinstance(cmd, str) else None
+    if not words:
+        return False
+    seg = []
+    for w in words + [";"]:
+        if (w and set(w) <= set("();|&")) or w in ("{", "}"):
+            found, cwd = _segment_targets(seg, cwd)
+            if any(_delivered_to(t, cwd, scratch, project) for t in found):
+                return True
+            seg = []
+        else:
+            seg.append(w)
+    return False
+
+
+def changed_deliverable(lines, payload):
+    """True when the agent's run changed a file somebody else will rely on."""
+    scratch = payload.get("scratchpad_dir")
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd")
+    for line in lines:
+        if '"tool_use"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or row.get("type") != "assistant":
+            continue
+        cwd = row.get("cwd") or payload.get("cwd")
+        content = (row.get("message") or {}).get("content")
+        for b in content if isinstance(content, list) else []:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+            if b.get("name") in EDIT_TOOLS:
+                if _delivered_to(inp.get("file_path") or inp.get("notebook_path"), cwd,
+                                 scratch, project):
+                    return True
+            elif b.get("name") == "Bash" and bash_delivers(inp.get("command"), cwd, scratch,
+                                                           project):
+                return True
+    return False
+
+
+def sent_back(lines, payload, call_id):
+    """The juror's reason when this hand-in is the corrected one, else None.
+
+    ONCE PER DELIVERED REPORT, READ FROM THE TRANSCRIPT. A refusal of this juror's after the
+    newest DELIVERED hand-back means the run was sent back already, whatever messages arrived
+    since: a coordinator's note mid-correction must not open a second check. A resumed agent
+    hands in after a delivered report, so its new report is checked. A refusal is this juror's
+    when the host's words for an agent hook's refusal open it and either its case file is still
+    there or its reason ends on `JUROR_CLOSE`; a refusal by anything else is not taken for one."""
+    calls, results = [], {}
+    for line in lines:
+        if HANDIN_TOOL not in line and '"is_error"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or row.get("type") not in ("assistant", "user"):
+            continue                          # an `api-request-blob` repeats the same blocks
+        content = (row.get("message") or {}).get("content")
+        for b in content if isinstance(content, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and b.get("name") == HANDIN_TOOL:
+                calls.append(b.get("id"))
+            elif b.get("type") == "tool_result" and b.get("is_error") is True:
+                results[b.get("tool_use_id")] = _block_text(b)
+    place, reason = report_place(payload), None
+    for cid in calls:
+        if cid == call_id:
+            continue
+        text = results.get(cid)
+        if text is None:
+            reason = None                     # delivered: a new run starts after it
+        elif REFUSED in text and (JUROR_CLOSE in text
+                                  or _ours(report_flag(place, cid), stat.S_ISREG)):
+            reason = text.split(REFUSED, 1)[1]
+    return reason
+
+
+def handin_note(reason):
+    """The note a corrected report carries to the session: the juror's words, quoted, inert."""
+    said = _flat(reason.replace(JUROR_CLOSE, "")).translate(_QUOTE_TRANS)
+    said = said if len(said) <= 600 else said[:600].rstrip() + "…"
+    return HANDIN_NOTE.format(reason=said or "(no reason given)")
+
+
+def hand_in(payload):
+    """`PreToolUse` on `SubagentHandback`: write the case file when this hand-in is judged, or
+    add the note when it is the corrected one. The hook's output, or None.
+
+    NOT JUDGED: a hook's own agent (no `agent_type`, or a `hook-agent-` id, fact 22a b), a
+    `HANDOFF` verdict, an agent at its turn cap (an agent at its cap got ZERO turns after hook
+    feedback, `count_turns`), an empty report, and a run that changed no deliverable."""
+    started = time.monotonic()
+    inp = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    report = inp.get("message")
+    TB = _turn_budget()
+    agent_id, call_id = payload.get("agent_id"), payload.get("tool_use_id")
+    if not (isinstance(report, str) and report.strip() and payload.get("agent_type")
+            and TB.bare(agent_id) and not agent_id.startswith("hook-agent")
+            and isinstance(call_id, str) and _CALL_ID.match(call_id)
+            and TB.bare(payload.get("session_id"))):
+        return None
+    path = TB.agent_transcript(payload, payload["session_id"], agent_id)
+    lines = record_lines(path)
+    if not lines:
+        return None
+    reason = sent_back(lines, payload, call_id)
+    if reason is not None:
+        return {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "updatedInput": dict(inp, message=report + handin_note(reason))}}
+    if HANDOFF_VERDICT_RX.match(report) or not changed_deliverable(lines, payload) \
+            or _cap_stop(payload):
+        return None
+    case = handin_case(path, report, lines)
+    flag = report_flag(report_place(payload, create=True), call_id)
+    if flag:
+        ms = int((time.monotonic() - started) * 1000)
+        TT.write_text_atomic(flag, f"{case}\n\n=== END (written in {ms} ms) ===\n")
+    return None
+
+
+_WRITTEN_MS = re.compile(rb"=== END \(written in (\d+) ms\) ===\s*$")
+
+
+def handin_sweep(payload):
+    """On `SubagentStop`: remove this agent's case files and any left over for a day. One line
+    when one of its case files took over a second to write, else "": the juror may have looked
+    before the file was there and passed the report unchecked."""
+    ids = set()
+    for line in transcript_lines(payload.get("agent_transcript_path")) or []:
+        if HANDIN_TOOL in line:
+            ids |= {b.get("id") for b in TL.last_assistant_blocks([line])
+                    if b.get("type") == "tool_use" and b.get("name") == HANDIN_TOOL}
+    slow, now = 0, time.time()
+    for place in {report_place(payload), report_place({})} - {""}:
+        for cid in ids:
+            flag = report_flag(place, cid)
+            if not _ours(flag, stat.S_ISREG):
+                continue
+            try:
+                with open(flag, "rb") as fh:
+                    fh.seek(max(0, os.fstat(fh.fileno()).st_size - 200))
+                    m = _WRITTEN_MS.search(fh.read())
+                os.remove(flag)
+            except OSError:
+                continue
+            slow = max(slow, int(m.group(1)) if m else 0)
+        try:
+            entries = list(os.scandir(place))
+        except OSError:
+            continue
+        for e in entries:
+            try:
+                if e.name.startswith(REPORT_FLAG + ".") and _ours(e.path, stat.S_ISREG) \
+                        and now - e.stat(follow_symlinks=False).st_mtime > REPORT_STALE:
+                    os.remove(e.path)
+            except OSError:
+                pass
+    if slow <= 1000:
+        return ""
+    return (f"REPORT CHECK  the case file for {payload.get('agent_type') or 'an agent'}'s "
+            f"hand-in took {slow} ms to write, so the check may have passed it unchecked")
+
+
 def main():
+    if sys.argv[1:2] == ["--case"] and len(sys.argv) == 4:
+        # A REPLAY'S CASE: `wf-widen --case <agent transcript> <file holding the report>`.
+        with open(sys.argv[3], encoding="utf-8", errors="replace") as fh:
+            print(handin_case(sys.argv[2], fh.read()))
+        return 0
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
     except json.JSONDecodeError:
         return 0
+    # THE REPORT CHECK FAILS OPEN: any error means no case file, and the report is delivered.
+    if payload.get("hook_event_name") == "PreToolUse":
+        try:
+            out = hand_in(payload) if payload.get("tool_name") == HANDIN_TOOL else None
+        except Exception:
+            out = None
+        if out:
+            print(json.dumps(out))
+        return 0
+    try:
+        _swept = handin_sweep(payload) if payload.get("hook_event_name") == "SubagentStop" \
+            else ""
+    except Exception:
+        _swept = ""
     decided = widen(payload)
+    if _swept:
+        if not isinstance(decided, dict):
+            decided = {}
+        prior = decided.get("systemMessage") or ""
+        decided["systemMessage"] = (prior + "\n" if prior else "") + _swept
     # THE LEDGER MUST NEVER COST WIDEN ITS DECISION either, for the reason stated below the
     # checklist hand-off: its input is a file in somebody's repository, and a crash here
     # used to mean this hook exited 1 and printed nothing at all.
