@@ -50,6 +50,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -394,6 +395,32 @@ def _git_fixture(tree, g, env):
     return ""
 
 
+# A CASE'S PROCESSES END WITH IT. Each script a case runs leads a process group of its own,
+# and the whole group is killed when that run ends, on time or not. A timeout used to kill
+# only the script: a git it had started went on waiting on a named pipe, holding its pipes,
+# after the case had been reported and its tree deleted.
+def _run_group(args, input=None, timeout=None, **kw):
+    """`subprocess.run(args, input=..., timeout=..., capture_output=True, text=True, **kw)`,
+    run as its own process group and ended whole. With no `input`, stdin is inherited, as
+    `subprocess.run` leaves it."""
+    with subprocess.Popen(args, stdin=None if input is None else subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          start_new_session=True, **kw) as pr:
+        try:
+            out, err = pr.communicate(input, timeout=timeout)
+        finally:
+            _end_group(pr)
+    return subprocess.CompletedProcess(args, pr.returncode, out, err)
+
+
+def _end_group(pr):
+    """Kill every process left in the group `pr` leads."""
+    try:
+        os.killpg(pr.pid, signal.SIGKILL)
+    except (OSError, AttributeError):        # nothing left, or no process groups here
+        pass
+
+
 def run_case(name, spec):
     src = os.path.join(FIX, name)
     script = os.path.join(BIN, spec["script"])
@@ -607,10 +634,10 @@ def _run_in(tree, script, spec):
         # A STEP'S `args`, added 2026-12-05 for the AUDIT DUE cache: the hook's foreground
         # refresh (`wf-heal --due-refresh --root ${TREE}`) is how a case fills the cache the
         # next event reads, since the hook itself refreshes it detached and nothing waits.
-        _sp = subprocess.run([sys.executable, os.path.join(BIN, _step["script"])]
-                             + [_sub_tree(_sub_version(a), tree) for a in _step.get("args", [])],
-                             input=_sub_tree(_step.get("stdin_raw") or "", tree), text=True,
-                             capture_output=True, env=env, cwd=tree, timeout=CASE_TIMEOUT)
+        _sp = _run_group([sys.executable, os.path.join(BIN, _step["script"])]
+                         + [_sub_tree(_sub_version(a), tree) for a in _step.get("args", [])],
+                         input=_sub_tree(_step.get("stdin_raw") or "", tree),
+                         env=env, cwd=tree, timeout=CASE_TIMEOUT)
         if _sp.returncode != 0:
             return False, (f"before[{_i}] {_step['script']} exit {_sp.returncode}: "
                            f"{(_sp.stdout + _sp.stderr)[-400:]}")
@@ -663,10 +690,15 @@ def _run_in(tree, script, spec):
             [] if "stdin_file" in spec or "stdin_raw" in spec
             else ["--root", tree] + [_sub_tree(_sub_version(a), tree) for a in spec.get("args", [])])
         _procs = [subprocess.Popen(_cargs, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, text=True, env=env, cwd=tree)
+                                   stderr=subprocess.STDOUT, text=True, env=env, cwd=tree,
+                                   start_new_session=True)
                   for _ in range(int(spec["concurrent"]))]
-        _outs = [pr.communicate(_sub_tree(spec.get("stdin_raw") or "", tree))
-                 for pr in _procs]
+        try:
+            _outs = [pr.communicate(_sub_tree(spec.get("stdin_raw") or "", tree),
+                                    timeout=_limit) for pr in _procs]
+        finally:
+            for pr in _procs:
+                _end_group(pr)
         p = subprocess.CompletedProcess(_cargs, _procs[0].returncode, _outs[0][0], "")
     elif "stdin_file" in spec or "stdin_raw" in spec:
         # `${TREE}` IN A PAYLOAD, added 2026-10-29 for the checklist display: a `PostToolUse`
@@ -676,8 +708,8 @@ def _run_in(tree, script, spec):
             payload = _sub_tree(payload, tree)
         if payload is None:
             payload = json.dumps({"tool_input": {"file_path": os.path.join(tree, spec["stdin_file"])}})
-        p = subprocess.run([sys.executable, script], input=payload, text=True,
-                           capture_output=True, env=env, cwd=tree, timeout=_limit)
+        p = _run_group([sys.executable, script], input=payload, env=env, cwd=tree,
+                       timeout=_limit)
     else:
         # `${VERSION}` RESOLVES TO THE INSTALLED RELEASE, so a case about "the current
         # version" is not a literal that goes stale on the next bump. MEASURED
@@ -696,8 +728,8 @@ def _run_in(tree, script, spec):
             _cwd = os.path.normpath(os.path.join(tree, str(spec["cwd"])))
             if _cwd != os.path.normpath(tree) and not _cwd.startswith(os.path.normpath(tree) + os.sep):
                 return False, f"cwd {spec['cwd']!r} is not inside the tree"
-        p = subprocess.run([sys.executable, script, "--root", tree] + _args,
-                           text=True, capture_output=True, env=env, cwd=_cwd, timeout=_limit)
+        p = _run_group([sys.executable, script, "--root", tree] + _args,
+                       env=env, cwd=_cwd, timeout=_limit)
 
     shutil.rmtree(_home, ignore_errors=True)
 
