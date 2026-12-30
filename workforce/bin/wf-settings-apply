@@ -2825,9 +2825,10 @@ def _git(root, *args):
     """`(returncode, stdout)`. NEVER RAISES: git may be absent, and this runs from the
     SessionStart hook that must go on regardless (`wf-heal.heal_settings`).
 
-    AS `wf-task-tag.GIT_SAFE`, because this runs at session start in a project whose `.git`
-    may have come in an archive: through 1.126.1 a `core.fsmonitor` beside the retired
-    guard's `core.hooksPath` ran on the `ls-files` here when the project was opened. An
+    THROUGH `wf-task-tag.git_run`, because this runs at session start in a project whose
+    `.git` may have come in an archive: through 1.126.1 a `core.fsmonitor` beside the retired
+    guard's `core.hooksPath` ran on the `ls-files` here when the project was opened, and a
+    `.git` can also hold files that make git eat memory or wait (`git_guard`). An
     `error:` or `fatal:` line is a failure (128) whatever the exit code, so a `ls-files`
     that could not read the index is never "untracked" (`_tracked`)."""
     import shutil
@@ -2841,11 +2842,7 @@ def _git(root, *args):
         return 127, ""
     tt = _TT[0]
     try:
-        # NOT `capture_output=`/`text=`: both are 3.7+, and PYTHON-FLOOR here is 3.6
-        # (RHEL 8's python3 — customer DEF-Q-001).
-        p = subprocess.run(tt.GIT_SAFE + ["-C", root] + list(args), stdout=subprocess.PIPE,
-                           stderr=subprocess.PIPE, universal_newlines=True,
-                           stdin=subprocess.DEVNULL, timeout=30, env=tt.git_env())
+        p = tt.git_run(root, args, 30)
     except (OSError, subprocess.SubprocessError):
         return 127, ""
     if tt.GIT_FAILED.search(p.stderr or ""):

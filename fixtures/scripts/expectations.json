@@ -546,6 +546,16 @@
     "want": ["2 human lines", "Human lines: 1-2."],
     "not": ["Traceback"]
   },
+  "code-origin-git-alternates-is-a-fifo": {
+    "_why": "A .GIT THAT WOULD HOLD GIT UP IS NOT ASKED. A downloaded project's `.git` can hold files git reads whole or waits on: `objects/info/alternates`, `info/grafts` or the file `blame.ignoreRevsFile` names as a link to /dev/zero took git to 2 GB in half a second, and as a FIFO, as here, made every git call before an edit wait until the 4-second timeout. Through 1.126.2 this edit took over 4 s; now `wf-task-tag.git_guard` refuses the repository before git runs, and the hook says nothing. A FIFO stands in for /dev/zero so the case is safe on a machine with no memory cap.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"a.py\"}}",
+    "exit": 0,
+    "timeout": 3,
+    "git": {"init": true, "commit": true},
+    "fifo": [".git/objects/info/alternates"],
+    "not": ["hookSpecificOutput", "Traceback"]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",

@@ -446,7 +446,7 @@ def render(folder):
 
 
 # ── load ─────────────────────────────────────────────────────────────────────
-# Git is asked as `TT.GIT_SAFE` with `TT.git_env()` (`origin`).
+# Git is asked through `TT.git_run` (`origin`).
 
 
 def _git_says(p, root):
@@ -481,8 +481,10 @@ def origin(folder):
     GIT_CEILING_DIRECTORIES at its parent, so a broken `.git` is an error and never a walk up
     to another repository; GIT_* variables naming another repository are dropped
     (`TT.git_env`); `--show-toplevel` must be the folder asked, so a `.git` whose config
-    moves the work tree elsewhere is not known. `TT.GIT_SAFE` because a repository's own
-    config can name a program for git to run. `:(literal,icase)`: a disk that ignores case reads a `job.md` as JOB.md.
+    moves the work tree elsewhere is not known. `TT.git_run` because a repository's own
+    config can name a program for git to run, and its files can make git eat memory or
+    wait: such a repository is not known. `:(literal,icase)`: a disk that ignores case reads
+    a `job.md` as JOB.md.
 
     AN `error:` OR `fatal:` LINE IS NOT KNOWN, WHATEVER THE EXIT CODE. Through 1.126.1 a
     sparse index whose tree for `.claude` was missing made `ls-files` print errors, list
@@ -498,10 +500,8 @@ def origin(folder):
         env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(root)
         rel = os.path.relpath(real, root).replace(os.sep, "/")
         names = [":(literal,icase)" + posixpath.normpath(rel)]
-        git = TT.GIT_SAFE + ["-C", root]
         try:
-            top = subprocess.run(git + ["rev-parse", "--show-toplevel"], capture_output=True,
-                                 text=True, timeout=20, stdin=subprocess.DEVNULL, env=env)
+            top = TT.git_run(root, ["rev-parse", "--show-toplevel"], 20, env=env)
             if top.returncode or TT.GIT_FAILED.search(top.stderr):
                 unknown = unknown or _git_says(top, root)
                 continue
@@ -509,8 +509,7 @@ def origin(folder):
             if os.path.normcase(os.path.realpath(said)) != os.path.normcase(root):
                 unknown = unknown or f"git at {root} answers for {flat(said, 160)}"
                 continue
-            p = subprocess.run(git + ["ls-files", "-z", "--"] + names, capture_output=True,
-                               text=True, timeout=20, stdin=subprocess.DEVNULL, env=env)
+            p = TT.git_run(root, ["ls-files", "-z", "--"] + names, 20, env=env)
         except FileNotFoundError:
             return "unknown", f"git is not installed, and {root} holds a .git"
         except subprocess.TimeoutExpired:

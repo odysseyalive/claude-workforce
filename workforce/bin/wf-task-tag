@@ -1368,9 +1368,15 @@ def git_holders(project, folder):
 # workforce script that runs git in a project without the user asking (a hook, the session
 # start) runs it as `GIT_SAFE + [...]` with `git_env()`. `safe.bareRepository=explicit`: a
 # folder shaped like a bare repository is not taken for one. A command that applies a
-# textconv driver (`blame`) is also given `--no-textconv` by its caller.
+# textconv driver (`blame`) is also given `--no-textconv` by its caller. `mailmap.file=` and
+# `mailmap.blob=`: git reads a mailmap file the config names on `log` and `blame`, and a link
+# to /dev/zero there kept `log` busy until the timeout; no caller reads an author's name.
+# `blame.ignoreRevsFile=`: a project's ignore list moves lines onto older commits and so turns
+# AI lines human. It does NOT stop git reading the file the repository names, which is
+# `git_guard`'s job. Run it all through `git_run`, which adds that guard and a memory limit.
 GIT_SAFE = ["git", "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit",
-            "-c", "log.showSignature=false"]
+            "-c", "log.showSignature=false", "-c", "mailmap.file=", "-c", "mailmap.blob=",
+            "-c", "blame.ignoreRevsFile="]
 # The variables that only say where the user's own config files are. Every other GIT_* one is
 # dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the rest point git at another
 # repository, and GIT_LITERAL_PATHSPECS changes what a pathspec matches.
@@ -1391,6 +1397,360 @@ def git_env():
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k in GIT_ENV_KEPT}
     env.update(GIT_ENV_SET)
     return env
+
+
+def read_regular(path, cap, follow=False, head=False):
+    """The bytes of the regular file at `path`, or None: absent, unreadable, a link (unless
+    `follow`), not a regular file, or over `cap` bytes (with `head`, its first `cap` bytes
+    instead). THE READER FOR A FILE A DOWNLOADED
+    PROJECT CAN PLANT. The type is asked of the open fd, and the open does not block: a link to
+    /dev/zero survives a clone and its read never ends, and an archive can carry a FIFO, whose
+    plain open waits for a writer that never comes."""
+    import stat
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                     | (0 if follow else getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = None
+            data = fh.read(cap + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data[:cap] if head else data if len(data) <= cap else None
+
+
+# ── the files git reads in a repository somebody else may have written ──────────────────
+# MEASURED 2026-12-29, git 2.56.1, under a 3 GB address-space cap, on `rev-parse`, `log`,
+# `ls-files`, `blame`, `check-attr`, `check-ignore` and `config`: with one of these a link to
+# /dev/zero or a 3 GB sparse file, git took 2 GB in 0.5 s and died: `info/grafts`,
+# `objects/info/alternates`, `commondir`, the loose ref HEAD names, a ref under
+# `refs/replace`, `info/attributes`, and the files the config names as
+# `blame.ignoreRevsFile` and `core.attributesFile`. With a FIFO at any of those, or at HEAD,
+# the config or a file it includes, the index, `packed-refs`, the commit-graph, `shallow`,
+# `info/exclude`, `core.excludesFile` or the work tree's `.mailmap` or `.gitattributes`, git
+# waited until the timeout. `git_guard` refuses such a repository before git is asked, and
+# `git_run` caps what git may allocate, for whatever the list misses. RLIMIT_DATA, not
+# RLIMIT_AS: the pack files git maps are address space, and a 3 GB address cap broke `log` in
+# a repository with two 2 GB packs; with a 256 MB data cap that repository's `log` and the
+# blame of a 4.5 MB file still finished. No limit on macOS or Windows, where the list alone
+# stands.
+GIT_DATA_LIMIT = 1 << 30
+GIT_SMALL = 1 << 20       # read whole: HEAD, a ref, commondir, a `.git` file, grafts, alternates
+GIT_TEXT = 16 << 20       # read a line at a time, with no limit on a line: config, attributes
+GIT_SCAN = 4096           # entries of one folder looked at (`objects/pack`, commit-graphs)
+_GIT_GUARD = {}
+
+
+def git_guard(where):
+    """None when git may be asked in `where`, else why not, as one clause. Asked once per
+    folder in a process; costs a few dozen `stat` calls and three small reads.
+
+    THE REPOSITORIES GIT WOULD USE: from `where` up, every folder holding a `.git` (a folder,
+    a link to one, or a `gitdir:` file), on the same file system as `where`, as git's own
+    discovery goes, up to the first that holds a HEAD. A LINK INSIDE `.git` IS FOLLOWED, and
+    what it leads to is judged: `git worktree`, `git clone --shared` and `--reference` and
+    tools that link a `.git` together are ordinary, and a link to a regular file is fine."""
+    key = os.path.realpath(where)
+    if key not in _GIT_GUARD:
+        _GIT_GUARD[key] = _git_guard(key)
+    return _GIT_GUARD[key]
+
+
+def _git_guard(at):
+    try:
+        dev = os.stat(at).st_dev
+    except OSError:
+        return None                          # git fails here by itself
+    while True:
+        dot = os.path.join(at, ".git")
+        if os.path.lexists(dot):
+            why, found = _git_repo_guard(at, dot)
+            if why or found:
+                return why
+        up = os.path.dirname(at)
+        try:
+            if up == at or os.stat(up).st_dev != dev:
+                return None
+        except OSError:
+            return None
+        at = up
+
+
+def _git_file(path, cap):
+    """None when `path` is absent or a regular file of at most `cap` bytes (any size for
+    None), followed through links; else why not."""
+    import stat
+    try:
+        st = os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as exc:
+        return f"{path} cannot be looked at ({exc.strerror})"
+    if not stat.S_ISREG(st.st_mode):
+        return f"{path} is not a regular file"
+    if cap is not None and st.st_size > cap:
+        return f"{path} is over {cap >> 20} MiB"
+    return None
+
+
+def _git_repo_guard(top, dot):
+    """(why or None, whether this `.git` is a repository git stops at)."""
+    gd = dot
+    if not os.path.isdir(dot):
+        why = _git_file(dot, GIT_SMALL)
+        if why:
+            return why, True
+        m = re.match(rb"gitdir: (.+?)[\r\n]*\Z", read_regular(dot, GIT_SMALL, True) or b"")
+        if not m:
+            return None, True                # git stops at a bad `.git` file and says so
+        gd = os.path.join(top, os.fsdecode(m.group(1)))
+    head = os.path.join(gd, "HEAD")
+    why = _git_file(head, GIT_SMALL) or _git_file(os.path.join(gd, "commondir"), GIT_SMALL)
+    if why:
+        return why, True
+    if not os.path.exists(head):
+        return None, False                   # not a repository: git goes on up
+    cd = gd
+    common = read_regular(os.path.join(gd, "commondir"), GIT_SMALL, True)
+    if common and common.strip():
+        cd = os.path.normpath(os.path.join(gd, os.fsdecode(common.strip())))
+    checks = [(gd, "index", None), (gd, "info/sparse-checkout", GIT_TEXT),
+              (cd, "packed-refs", None), (cd, "shallow", GIT_TEXT), (cd, "info/grafts", GIT_SMALL),
+              (cd, "info/exclude", GIT_TEXT), (cd, "info/attributes", GIT_TEXT),
+              (cd, "reftable/tables.list", GIT_SMALL)]
+    ref = (read_regular(head, GIT_SMALL, True) or b"").strip()
+    if ref.startswith(b"ref:"):
+        name = os.fsdecode(ref[4:].strip())
+        if name.startswith("refs/") and ".." not in name.split("/"):
+            checks += [(gd, name, GIT_SMALL), (cd, name, GIT_SMALL)]
+    for base, rel, cap in checks:
+        why = _git_file(os.path.join(base, *rel.split("/")), cap)
+        if why:
+            return why, True
+    why = (_git_folder(os.path.join(cd, "reftable"), GIT_SMALL * 64)
+           or _git_folder(os.path.join(cd, "refs", "replace"), GIT_SMALL, deep=True)
+           or _git_objects(os.path.join(cd, "objects"), 0)
+           or _git_config(os.path.join(cd, "config"), top, 0))
+    if not why and gd != cd:
+        why = _git_config(os.path.join(gd, "config.worktree"), top, 0)
+    for name in (".mailmap", ".gitattributes"):
+        # Git opens these two without following a link, so only what sits at the name counts.
+        why = why or _git_tree_file(os.path.join(top, name))
+    return why, True
+
+
+def _git_tree_file(path):
+    import stat
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    if stat.S_ISLNK(st.st_mode) or (stat.S_ISREG(st.st_mode) and st.st_size <= GIT_TEXT):
+        return None
+    return f"{path} is not a regular file of at most {GIT_TEXT >> 20} MiB"
+
+
+def _git_folder(path, cap, deep=False):
+    """Why an entry of the folder at `path` is not a regular file, or None. The first
+    `GIT_SCAN` entries are looked at."""
+    try:
+        walk = os.walk(path) if deep else [(path, [], os.listdir(path))]
+        seen = 0
+        for d, _dirs, names in walk:
+            for n in names:
+                seen += 1
+                if seen > GIT_SCAN:
+                    return None
+                why = _git_file(os.path.join(d, n), cap)
+                if why:
+                    return why
+    except OSError:
+        return None
+    return None
+
+
+def _git_objects(objects, depth):
+    """The object folder at `objects` and those it borrows from, five deep as git goes."""
+    info = os.path.join(objects, "info")
+    for rel, cap in (("alternates", GIT_SMALL), ("commit-graph", None), ("packs", GIT_TEXT),
+                     ("commit-graphs/commit-graph-chain", GIT_SMALL)):
+        why = _git_file(os.path.join(info, *rel.split("/")), cap)
+        if why:
+            return why
+    why = (_git_folder(os.path.join(info, "commit-graphs"), None)
+           or _git_folder(os.path.join(objects, "pack"), None))
+    if why or depth >= 5:
+        return why
+    for line in (read_regular(os.path.join(info, "alternates"), GIT_SMALL, True) or b"").splitlines():
+        line = line.strip()
+        if not line or line.startswith(b"#"):
+            continue
+        if line[:1] == b'"' and line[-1:] == b'"':
+            line = line[1:-1]
+        why = _git_objects(os.path.normpath(os.path.join(objects, os.fsdecode(line))), depth + 1)
+        if why:
+            return why
+    return None
+
+
+# The config keys naming a file git reads in the commands these hooks run. `mailmap.file` is
+# overridden in `GIT_SAFE` instead.
+_GIT_PATH_KEYS = {("blame", "ignorerevsfile"), ("core", "attributesfile"),
+                  ("core", "excludesfile")}
+
+
+def _git_config(path, top, depth):
+    """Why the config file at `path`, a file it includes, or a file it names (`_GIT_PATH_KEYS`)
+    could hold git up, or None. Includes are followed ten deep, as git does, whatever their
+    condition: absent is fine, and a planted one is refused even where git would skip it."""
+    why = _git_file(path, GIT_TEXT)
+    if why:
+        return why
+    for sec, sub, key, val in _config_items(read_regular(path, GIT_TEXT, True) or b""):
+        if not val or key not in ("path", "ignorerevsfile", "attributesfile", "excludesfile"):
+            continue
+        val = val[len(":(optional)"):] if val.startswith(":(optional)") else val
+        val = os.path.expanduser(val) if val.startswith("~/") else val
+        if key == "path" and ((sec == "include" and sub is None) or sec == "includeif"):
+            if depth < 10:
+                why = _git_config(os.path.join(os.path.dirname(path), val), top, depth + 1)
+        elif sub is None and (sec, key) in _GIT_PATH_KEYS:
+            why = _git_file(os.path.join(top, val), GIT_TEXT)
+        if why:
+            return why
+    return None
+
+
+_CONFIG_NAME = re.compile(r"[A-Za-z0-9.-]*")
+_CONFIG_KEY = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
+_CONFIG_ESC = {"n": "\n", "t": "\t", "b": "\b", '"': '"', "\\": "\\"}
+
+
+def _config_items(data):
+    """[(section, subsection or None, key, value or None)] of git config text, section and key
+    lowercased, read the way git reads it: a key may follow its `[section]` on the same line,
+    `[a.b]` is section `a` subsection `b`, a value may be quoted, escaped, carried on with a
+    backslash at the line end and ended by `#` or `;`. A line git would refuse ends the read
+    there, as git stops there."""
+    s = data.decode("utf-8", "replace").replace("\r\n", "\n").lstrip("\ufeff")
+    i, n, sec, sub, out = 0, len(s), None, None, []
+    while i < n:
+        c = s[i]
+        if c.isspace():
+            i += 1
+        elif c in "#;":
+            j = s.find("\n", i)
+            i = n if j < 0 else j + 1
+        elif c == "[":
+            m = _CONFIG_NAME.match(s, i + 1)
+            name, i = m.group(0), m.end()
+            if i < n and s[i] == "]":
+                sec, _, rest = name.partition(".")
+                sec, sub, i = sec.lower(), (rest.lower() if rest else None), i + 1
+                continue
+            while i < n and s[i] in " \t":
+                i += 1
+            if i >= n or s[i] != '"' or "." in name:
+                return out
+            i, buf = i + 1, []
+            while i < n and s[i] not in '"\n':
+                if s[i] == "\\" and i + 1 < n:
+                    i += 1
+                buf.append(s[i])
+                i += 1
+            if s[i:i + 2] != '"]':
+                return out
+            sec, sub, i = name.lower(), "".join(buf), i + 2
+        else:
+            m = _CONFIG_KEY.match(s, i)
+            if not m or sec is None:
+                return out
+            key, i = m.group(0).lower(), m.end()
+            while i < n and s[i] in " \t":
+                i += 1
+            if i >= n or s[i] in "\n#;":
+                out.append((sec, sub, key, None))
+                continue
+            if s[i] != "=":
+                return out
+            i += 1
+            while i < n and s[i] in " \t":
+                i += 1
+            buf, quoted, spaces = [], False, ""
+            while i < n:
+                c = s[i]
+                i += 1
+                if c == "\n" and not quoted:
+                    break
+                if c in " \t" and not quoted:
+                    spaces += c
+                    continue
+                if c in "#;" and not quoted:
+                    j = s.find("\n", i)
+                    i = n if j < 0 else j + 1
+                    break
+                if buf or spaces:
+                    buf.append(spaces)
+                spaces = ""
+                if c == "\\" and i < n:
+                    c, i = s[i], i + 1
+                    if c == "\n":
+                        continue
+                    if c not in _CONFIG_ESC:
+                        return out
+                    buf.append(_CONFIG_ESC[c])
+                elif c == '"':
+                    quoted = not quoted
+                else:
+                    buf.append(c)
+            out.append((sec, sub, key, "".join(buf)))
+    return out
+
+
+def _git_limit(resource):
+    """`preexec_fn` for git: data at most `GIT_DATA_LIMIT`, below a lower limit already set."""
+    def cap():
+        soft, hard = resource.getrlimit(resource.RLIMIT_DATA)
+        lim = GIT_DATA_LIMIT if hard == resource.RLIM_INFINITY else min(GIT_DATA_LIMIT, hard)
+        if soft == resource.RLIM_INFINITY or soft > lim:
+            resource.setrlimit(resource.RLIMIT_DATA, (lim, hard))
+    return cap
+
+
+def git_run(where, args, timeout, text=True, env=None, check=False):
+    """`GIT_SAFE + ["-C", where] + args` with `git_env()` (or `env`), no stdin, both outputs
+    captured, git's data capped at `GIT_DATA_LIMIT` where the platform has the limit. In a
+    repository `git_guard` refuses, git is not run: the result is exit 128 with a `fatal:` line
+    saying why, which every caller already reads as git failing (`GIT_FAILED`). `check` raises
+    `CalledProcessError` on a nonzero exit, as `subprocess.run` does."""
+    import subprocess
+    cmd = GIT_SAFE + ["-C", where] + list(args)
+    why = git_guard(where)
+    if why:
+        err = f"fatal: {why}\n"
+        p = subprocess.CompletedProcess(cmd, 128, "" if text else b"",
+                                        err if text else os.fsencode(err))
+    else:
+        kw = {}
+        try:
+            import resource
+            kw["preexec_fn"] = _git_limit(resource)
+        except ImportError:
+            pass
+        # Python 3.6 floor (RHEL 8): no capture_output= or text=.
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           stdin=subprocess.DEVNULL, universal_newlines=text,
+                           env=git_env() if env is None else env, timeout=timeout, **kw)
+    if check:
+        p.check_returncode()
+    return p
 
 
 def ledger_path(payload, create=False):

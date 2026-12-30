@@ -381,21 +381,19 @@ def design_kind(path, project):
 
 def generated(path, project):
     """True when the file says it is generated or git ignores it. Asked only of a file about
-    to be refused, because it costs a read and a subprocess."""
+    to be refused, because it costs a read and a subprocess. The read does not wait on a
+    FIFO a downloaded project put at the name (`wf-task-tag.read_regular`)."""
     try:
-        with open(path, "rb") as fh:
-            if GENERATED_MARK.search(fh.read(600)):
-                return True
-    except OSError:
-        pass
-    import subprocess
-    try:
-        # As `wf-task-tag.GIT_SAFE`: a planted `core.fsmonitor` runs on `check-ignore`.
         tt = _sibling("wf-task-tag")
-        return subprocess.call(tt.GIT_SAFE + ["-C", project, "check-ignore", "-q", "--", path],
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, timeout=3, env=tt.git_env()) == 0
-    except Exception:  # noqa: BLE001 — git, or the module naming its settings, failed
+    except Exception:  # noqa: BLE001 — the module naming the safe reads failed
+        return False
+    if GENERATED_MARK.search(tt.read_regular(path, 600, follow=True, head=True) or b""):
+        return True
+    try:
+        # Through `wf-task-tag.git_run`: a planted `core.fsmonitor` runs on `check-ignore`,
+        # and a planted `info/exclude` FIFO makes it wait.
+        return tt.git_run(project, ["check-ignore", "-q", "--", path], 3).returncode == 0
+    except Exception:  # noqa: BLE001 — git failed
         return False
 
 
