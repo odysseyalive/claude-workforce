@@ -257,7 +257,8 @@ def project_of(folder):
 
 
 def read_text(path):
-    """A regular file this account owns, never through a link, as text; "" otherwise."""
+    """A regular file this account owns, never through a link, as text of at most
+    `TT.TEXT_CAP` characters; "" otherwise."""
     import stat
     try:
         fd = TT._open_nofollow(path, os.O_RDONLY)
@@ -269,9 +270,10 @@ def read_text(path):
             uid = getattr(os, "getuid", None)
             if not stat.S_ISREG(st.st_mode) or (uid is not None and st.st_uid != uid()):
                 return ""
-            return fh.read()
+            text = fh.read(TT.TEXT_CAP + 1)
     except (OSError, ValueError):
         return ""
+    return text if len(text) <= TT.TEXT_CAP else ""
 
 
 def write_text(path, text):
