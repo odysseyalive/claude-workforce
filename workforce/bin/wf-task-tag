@@ -2846,7 +2846,10 @@ def elsewhere_items(cl):
 # it (`wf-widen.keep_going`). Measured at 1.126.4 (review of 2026-12-30): "wait with the
 # deploy until I say go", the row left `held`, and a later turn that closed an older row was
 # told to "Work them". A `held` handoff item loads with that status (`wf-handoff-items load`).
-WAITING_WORDS = ("blocked", "decision", "waiting", "standing", "held", "on hold", "not yet")
+# Nor does a held row stand among the rows handed out to work: `carry_rows` leaves it out of
+# "carried", and the Stop's continuation out of the rows it says to work (`held`).
+HELD_WORDS = ("held", "on hold", "not yet")
+WAITING_WORDS = ("blocked", "decision", "waiting", "standing") + HELD_WORDS
 # HOW MANY ROWS LEFT THE QUEUE FOR GOOD SINCE THE LAST STOP, kept on this session's ledger: a
 # backlog row finished or put to the user (`moves`). The Stop reads it and clears it, and so
 # does the submit; `wf-widen.keep_going` continues the turn only while it moves.
@@ -2858,6 +2861,11 @@ CONTINUE_KEY = "continued"
 def waiting(status):
     """Whether a status says the row waits on the user or on something outside (`WAITING_WORDS`)."""
     return status_word({"status": status}).startswith(WAITING_WORDS)
+
+
+def held(item):
+    """Whether a row waits for the user's go (`HELD_WORDS`)."""
+    return status_word(item).startswith(HELD_WORDS)
 
 
 # A ROW MAY NAME A BATCH, AND THE QUEUE HANDS OUT ONE BATCH AT A TIME (`place_rows`). The user,
@@ -3376,13 +3384,14 @@ def waiting_on_test(rows):
 
 def carry_rows(queue, cl, own=None, short=False):
     """The `carried` rows a list is handed: the queue's first `SHOW_ROWS` rows not already in its
-    `items`, so the rows the user is shown are the rows the session can mark. `own` is the
+    `items`, so the rows the user is shown are the rows the session can mark. A held row is
+    not handed out (`held`); the session opens it again by adding it, as any row. `own` is the
     list's issue; its hook row is left out, since the session writes that message's asks into
     `items`, except on a SHORT message (`SHORT_LINE`), whose own row comes first."""
     have = {i["ask"][:CARRY_ASK] for i in checklist_items(cl)}
     first, rest = [], []
     for r in queue:
-        if r.get("lock"):
+        if r.get("lock") or held(r["item"]):
             continue
         if r["session"] is None and r["issue"] == own:
             if r["ask"] in have:

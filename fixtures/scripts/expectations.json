@@ -34711,5 +34711,45 @@
      ]
     }
    }
+  },
+  "work-list-held-row-stays-out-of-the-rows-to-work": {
+   "_why": "A HELD ROW IS NOT AMONG THE ROWS HANDED OUT TO WORK. With the deploy `held` and the release notes still open, the turn closes i1's backlog row and the Stop continues for the notes: its rows end in \"Work them\", so the held deploy stands neither there nor in the list's \"carried\" rows. The WORK block still shows it when the turn ends (`work-list-held-rows-are-never-ordered`). Fails on 1a9486c0, which listed \"i2  held  Deploy the server\" among the rows to work, and on 51ec4e13, which counted it workable.",
+   "before": [
+    {
+     "script": "wf-task-tag",
+     "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please keep working through whatever the work list still holds open for me today.\"}"
+    },
+    {
+     "path": "wf-asks.s1.i3.json",
+     "write": "{\"items\": [{\"ask\": \"keep working the list\", \"status\": \"done\"}], \"carried\": [{\"ask\": \"Update the changelog\", \"status\": \"done\", \"issue\": \"i1\"}]}"
+    }
+   ],
+   "env": {
+    "WF_BLIND_SAMPLE": "0",
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "script": "wf-widen",
+   "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": false, \"last_assistant_message\": \"The changelog is updated.\"}",
+   "exit": 0,
+   "want": [
+    "\"decision\": \"block\"",
+    "still holds 1 row(s) the session can work",
+    "  i2  open  Write the release notes",
+    "Work them"
+   ],
+   "not": [
+    "Traceback",
+    "Deploy the server"
+   ],
+   "after": {
+    "wf-asks.s1.i3.json": {
+     "want": [
+      "Write the release notes"
+     ],
+     "not": [
+      "Deploy the server"
+     ]
+    }
+   }
   }
 }

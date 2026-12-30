@@ -3932,8 +3932,9 @@ def keep_going(payload, led, record, queue, reply, decided, moved, path):
              and not record.get("ended") and TT.pick_up_issue(own))
     if left and (moved or first) and n < CONTINUE_MAX:
         led[TT.CONTINUE_KEY] = {"n": n + 1}
-        return CONTINUE_REASON.format(left=len(left), path=path,
-                                      rows="\n".join(TT.queue_lines(queue)))
+        # A HELD ROW IS NOT AMONG THE ROWS IT SAYS TO WORK (`TT.held`).
+        return CONTINUE_REASON.format(left=len(left), path=path, rows="\n".join(
+            TT.queue_lines([r for r in queue if not TT.held(r["item"])])))
     if not n or st.get("told"):
         return ""
     led[TT.CONTINUE_KEY] = {"n": n, "told": True}
