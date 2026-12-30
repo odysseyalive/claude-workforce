@@ -1700,17 +1700,20 @@ def _git_config(path, top, depth, seen):
     skip, why = _git_once(("config", path), seen, depth)
     if skip:
         return why
-    why = _git_file(path, GIT_TEXT)
-    if why:
-        return why
-    data = read_regular(path, GIT_TEXT, True) or b""
-    # Only these four keys matter here, so text without one of them as a word is not parsed: a
-    # 16 MiB config of `c=1` lines cost 10 s and 604 MB in the parser.
-    if not re.search(rb"(?i)\b(?:path|attributesfile|excludesfile|orderfile)\b", data):
-        return None
-    for sec, sub, key, val in _config_items(data):
-        if not val or key not in ("path", "attributesfile", "excludesfile", "orderfile"):
-            continue
+    items = seen.get(("items", path))        # parsed once, however many depths meet it
+    if items is None:
+        why = _git_file(path, GIT_TEXT)
+        if why:
+            return why
+        data = read_regular(path, GIT_TEXT, True) or b""
+        # Only these four keys matter here, so text without one of them as a word is not
+        # parsed: a 16 MiB config of `c=1` lines cost 10 s and 604 MB in the parser.
+        items = [] if not re.search(rb"(?i)\b(?:path|attributesfile|excludesfile|orderfile)\b",
+                                    data) else \
+            [it for it in _config_items(data)
+             if it[3] and it[2] in ("path", "attributesfile", "excludesfile", "orderfile")]
+        seen[("items", path)] = items
+    for sec, sub, key, val in items:
         val = val[len(":(optional)"):] if val.startswith(":(optional)") else val
         val = os.path.expanduser(val) if val.startswith("~/") else val
         if val.startswith("%(prefix)/"):     # git's own install prefix, guessed from its path
