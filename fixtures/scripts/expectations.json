@@ -755,6 +755,46 @@
       }
     }
   },
+  "code-origin-ai-mark-at-line-start": {
+    "_why": "ONLY A TRAILER ON A LINE OF ITS OWN MARKS AN AI COMMIT. The first commit's subject talks about the trailer, and the second, a person's, has a subject naming the `Generated with` line and a co-author called Claude Dupont. Through 1.126.2 all three counted as AI (`0 human lines, 3 AI lines`), and the first AI commit moved back to the first. Now only the third commit, with a real `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>` trailer, is AI.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"f.py\"}}",
+    "exit": 0,
+    "git": {
+      "init": true,
+      "history": [
+        {
+          "message": "Stop adding Co-Authored-By: Claude trailers",
+          "date": 1000000000,
+          "files": {
+            "f.py": "a\n"
+          }
+        },
+        {
+          "message": "Fix: Generated with [Claude Code] is printed twice\n\nCo-Authored-By: Claude Dupont <claude@example.com>",
+          "date": 1000000100,
+          "files": {
+            "f.py": "a\nb\n"
+          }
+        },
+        {
+          "message": "Add c\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>",
+          "date": 1000000200,
+          "files": {
+            "f.py": "a\nb\nc\n"
+          }
+        }
+      ]
+    },
+    "want": [
+      "2 human lines, 1 AI lines, 0 unknown",
+      "Human lines: 1-2.",
+      "AI lines: 3."
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",

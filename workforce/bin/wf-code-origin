@@ -50,8 +50,17 @@ import re
 import subprocess
 import sys
 
-AI_MARK = re.compile(r"Co-Authored-By:\s*Claude|Claude-Session:|Generated with \[?Claude Code",
-                     re.IGNORECASE)
+# A trailer on a line of its own, the pattern every Workforce port shares (OpenCode's, with
+# the `Generated with` line tightened). Not tied to a line start, a subject that talked about
+# the trailer and a person named Claude counted as AI and moved the date of the first AI
+# commit; `Fix: Generated with [Claude Code] is printed twice` still did in the shared form.
+AI_MARK = re.compile(
+    r"^(?:Co-Authored-By:[ \t]*Claude\b(?:[^<\n]*<noreply@anthropic\.com>"
+    r"|(?: Code)?(?: (?:Opus|Sonnet|Haiku|Fable|Instant|[0-9.]+))+(?: \([^)\n]*\))?"
+    r"(?: <[^>\n]*>)?)[ \t]*$"
+    r"|Claude-Session:[ \t]*https://claude\.ai/"
+    r"|(?:[^\w\s]{1,4} )?Generated with \[Claude Code\](?:\(|[ \t]*$))",
+    re.IGNORECASE | re.MULTILINE)
 NOTE = ".claude/code-origin.json"
 TIMEOUT = 4
 # A commit line of `blame --line-porcelain`: SHA-1 or SHA-256, then the line numbers.
