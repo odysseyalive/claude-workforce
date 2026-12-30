@@ -2848,8 +2848,12 @@ def elsewhere_items(cl):
 # told to "Work them". A `held` handoff item loads with that status (`wf-handoff-items load`).
 # Nor does a held row stand among the rows handed out to work: `carry_rows` leaves it out of
 # "carried", and the Stop's continuation out of the rows it says to work (`held`).
-HELD_WORDS = ("held", "on hold", "not yet")
-WAITING_WORDS = ("blocked", "decision", "waiting", "standing") + HELD_WORDS
+# A HELD WORD STANDS ALONE: "held", "held: user", "held until I say go", "on hold", "not yet"
+# and "not yet, waits for go" are held; "not yet started", "not yet tested" and "held-out
+# test set to run" are open work, and a bare prefix had dropped them from the queue (review
+# of 6e806a95, 2026-12-30).
+HELD_WORD = re.compile(r"(?:held|on hold)(?![-\w])|not yet(?! *[-\w])")
+WAITING_WORDS = ("blocked", "decision", "waiting", "standing")
 # HOW MANY ROWS LEFT THE QUEUE FOR GOOD SINCE THE LAST STOP, kept on this session's ledger: a
 # backlog row finished or put to the user (`moves`). The Stop reads it and clears it, and so
 # does the submit; `wf-widen.keep_going` continues the turn only while it moves.
@@ -2859,13 +2863,15 @@ CONTINUE_KEY = "continued"
 
 
 def waiting(status):
-    """Whether a status says the row waits on the user or on something outside (`WAITING_WORDS`)."""
-    return status_word({"status": status}).startswith(WAITING_WORDS)
+    """Whether a status says the row waits on the user or on something outside
+    (`WAITING_WORDS`), or for the user's go (`held`)."""
+    return (status_word({"status": status}).startswith(WAITING_WORDS)
+            or held({"status": status}))
 
 
 def held(item):
-    """Whether a row waits for the user's go (`HELD_WORDS`)."""
-    return status_word(item).startswith(HELD_WORDS)
+    """Whether a row waits for the user's go (`HELD_WORD`)."""
+    return HELD_WORD.match(status_word(item)) is not None
 
 
 # A ROW MAY NAME A BATCH, AND THE QUEUE HANDS OUT ONE BATCH AT A TIME (`place_rows`). The user,
@@ -4693,7 +4699,8 @@ TITLES_LINE = ("No title yet on %s: give each a few words in "
 # two ways it is finished. Said in place of the checklist paragraph, so "yes" stays cheap.
 SHORT_LINE = (" This short message is issue %s, and the first row of \"carried\" is the "
               "message itself: mark it \"answered\" when it was a comment or a plain yes, or "
-              "\"done\" once its work is; when it asks for work, write that into \"items\". "
+              "\"done\" once its work is; when it asks for work, write that into \"items\" "
+              "(\"held\" if it waits for a go). "
               "An item that only continues or confirms an earlier issue carries \"issue\": "
               "<that id>.")
 # A USER'S MESSAGE THE TURN THAT ANSWERED IT LEFT HOLDING ONLY THE HOOK'S ROW, said once at the

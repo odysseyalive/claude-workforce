@@ -34799,5 +34799,70 @@
      ]
     }
    }
+  },
+  "work-list-not-yet-rows-that-go-on-stay-workable": {
+   "_why": "A HELD WORD STANDS ALONE (review of 6e806a95, 2026-12-30): `held` and `waiting` matched a bare prefix, so honest open rows written \"not yet started\", \"not yet tested\", \"not yet implemented\" or \"held-out test set to run\" counted as held and left the work without a word. Here the turn closes i1's backlog row and the Stop continues for those four, which stand in its rows and in \"carried\"; \"not yet, waits for go\" is still held and stands in neither. Fails on 6e806a95, which ended the turn with nothing workable.",
+   "before": [
+    {
+     "script": "wf-task-tag",
+     "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"prompt\": \"Please keep working through whatever the work list still holds open for me today.\"}"
+    },
+    {
+     "path": "wf-asks.s1.i3.json",
+     "write": "{\"items\": [{\"ask\": \"keep working the list\", \"status\": \"done\"}], \"carried\": [{\"ask\": \"Update the changelog\", \"status\": \"done\", \"issue\": \"i1\"}]}"
+    }
+   ],
+   "env": {
+    "WF_BLIND_SAMPLE": "0",
+    "CLAUDE_CONFIG_DIR": "${TREE}/cfg"
+   },
+   "script": "wf-widen",
+   "stdin_raw": "{\"hook_event_name\": \"Stop\", \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"scratchpad_dir\": \"${TREE}\", \"stop_hook_active\": false, \"last_assistant_message\": \"The changelog is updated.\"}",
+   "exit": 0,
+   "want": [
+    "\"decision\": \"block\"",
+    "still holds 4 row(s) the session can work",
+    "  i2  not yet started  Build the importer",
+    "  i2  held-out test set to run  Score the model"
+   ],
+   "not": [
+    "Traceback",
+    "Deploy the server"
+   ],
+   "after": {
+    "wf-asks.s1.i3.json": {
+     "want": [
+      "Build the importer",
+      "Test the exporter",
+      "Add the retry",
+      "Score the model"
+     ],
+     "not": [
+      "Deploy the server"
+     ]
+    }
+   }
+  },
+  "issues-short-message-names-held": {
+   "_why": "A SHORT MESSAGE IS TOLD ABOUT HELD TOO (review of 6e806a95, 2026-12-30): a message under `CHECKLIST_MIN_WORDS` gets `SHORT_LINE` in place of the checklist paragraph, so \"Wait with the deploy until I say go.\" never heard the word. Its line now says to write the work \"held\" when it waits for a go. Fails on 6e806a95.",
+   "after": {
+    "wf-task-tag.s1.json": {
+     "want": [
+      "\"short\": true"
+     ]
+    }
+   },
+   "exit": 0,
+   "not": [
+    "Traceback",
+    "start empty",
+    "widening agent"
+   ],
+   "script": "wf-task-tag",
+   "stdin_raw": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"s1\", \"cwd\": \".\", \"scratchpad_dir\": \".\", \"prompt\": \"Wait with the deploy until I say go.\"}",
+   "want": [
+    "This short message is issue i2",
+    "(\\\"held\\\" if it waits for a go)"
+   ]
   }
 }
