@@ -72,7 +72,7 @@ ROW_KEYS = {"script", "exit", "args", "env", "want", "after", "chmod", "concurre
             "subst", "hardlink", "git", "fifo", "before", "cwd", "timeout",
             "stdin_file", "stdin_raw", "_why", "xfail", *NEGATIVE_KEYS}
 AFTER_KEYS = {"want", "once", "absent", "unchanged", "inserted_only", *NEGATIVE_KEYS}
-GIT_KEYS = {"init", "hooks_from", "commit", "config", "links", "corrupt_index",
+GIT_KEYS = {"init", "hooks_from", "history", "commit", "config", "links", "corrupt_index",
             "split_index", "sparse_index", "drop_tree"}
 STEP_KEYS = {"script", "args", "stdin_raw", "want", "after", *NEGATIVE_KEYS}
 WRITE_STEP_KEYS = {"write", "path_from", "path_rx", "path"}
@@ -255,6 +255,11 @@ def _git_fixture(tree, g, env):
                       on 2026-10-14; nothing checks it now. A link whose target
                       is deliberately absent is exactly what a write-through-a-symlink case
                       needs, so it is made here instead.
+      `history`     — commits made in order, each `{"message", "date", "files"}`: `files`
+                      maps a tree path to its new text, `date` is seconds since 1970 for
+                      both dates, and `"revs_to": <path>` appends that commit's id to a file,
+                      the shape of a `.git-blame-ignore-revs`. A case about who wrote a line
+                      needs commits whose messages differ, which `commit` cannot make.
       `commit`      — one commit of everything, which is the only way a case can see the
                       tracked-vs-untracked half of a report. `--no-verify`: the fixture's
                       own `pre-commit` is the retired guard the heal exists to remove, and
@@ -328,6 +333,24 @@ def _git_fixture(tree, g, env):
             _at = _at if os.path.isabs(_at) else os.path.join(tree, _at)
             os.makedirs(os.path.dirname(_at), exist_ok=True)
             os.symlink(_hp(_tgt), _at)
+    for _c in g.get("history") or []:
+        for _rel, _text in _c["files"].items():
+            _fp = os.path.join(tree, _rel)
+            os.makedirs(os.path.dirname(_fp), exist_ok=True)
+            with open(_fp, "w", encoding="utf-8") as fh:
+                fh.write(_text)
+        _when = "@%d +0000" % _c["date"]
+        _env = dict(genv, GIT_AUTHOR_DATE=_when, GIT_COMMITTER_DATE=_when)
+        for _args in (["add", "-A"], ["-c", "user.email=fixture@local", "-c", "user.name=Fixture",
+                                      "commit", "-q", "--no-verify", "-m", _c["message"]]):
+            p = subprocess.run(["git", "-C", tree, *_args], capture_output=True, text=True,
+                               env=_env, timeout=CASE_TIMEOUT)
+            if p.returncode:
+                return fail("history " + _args[-1][:40], p)
+        if _c.get("revs_to"):
+            p = run("rev-parse", "HEAD")
+            with open(os.path.join(tree, _c["revs_to"]), "a", encoding="utf-8") as fh:
+                fh.write(p.stdout.strip() + "\n")
     if g.get("commit"):
         p = run("add", "-A")
         if p.returncode:

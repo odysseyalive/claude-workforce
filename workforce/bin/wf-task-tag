@@ -1371,12 +1371,11 @@ def git_holders(project, folder):
 # textconv driver (`blame`) is also given `--no-textconv` by its caller. `mailmap.file=` and
 # `mailmap.blob=`: git reads a mailmap file the config names on `log` and `blame`, and a link
 # to /dev/zero there kept `log` busy until the timeout; no caller reads an author's name.
-# `blame.ignoreRevsFile=`: a project's ignore list moves lines onto older commits and so turns
-# AI lines human. It does NOT stop git reading the file the repository names, which is
-# `git_guard`'s job. Run it all through `git_run`, which adds that guard and a memory limit.
+# A `blame` is also given `--no-ignore-revs-file` by its caller: `-c blame.ignoreRevsFile=`
+# does not stop git opening the file the config names (measured), and that option does. Run
+# it all through `git_run`, which adds `git_guard` and a memory limit.
 GIT_SAFE = ["git", "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit",
-            "-c", "log.showSignature=false", "-c", "mailmap.file=", "-c", "mailmap.blob=",
-            "-c", "blame.ignoreRevsFile="]
+            "-c", "log.showSignature=false", "-c", "mailmap.file=", "-c", "mailmap.blob="]
 # The variables that only say where the user's own config files are. Every other GIT_* one is
 # dropped: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the rest point git at another
 # repository, and GIT_LITERAL_PATHSPECS changes what a pathspec matches.
@@ -1602,8 +1601,7 @@ def _git_objects(objects, depth):
 
 # The config keys naming a file git reads in the commands these hooks run. `mailmap.file` is
 # overridden in `GIT_SAFE` instead.
-_GIT_PATH_KEYS = {("blame", "ignorerevsfile"), ("core", "attributesfile"),
-                  ("core", "excludesfile")}
+_GIT_PATH_KEYS = {("core", "attributesfile"), ("core", "excludesfile")}
 
 
 def _git_config(path, top, depth):
@@ -1614,7 +1612,7 @@ def _git_config(path, top, depth):
     if why:
         return why
     for sec, sub, key, val in _config_items(read_regular(path, GIT_TEXT, True) or b""):
-        if not val or key not in ("path", "ignorerevsfile", "attributesfile", "excludesfile"):
+        if not val or key not in ("path", "attributesfile", "excludesfile"):
             continue
         val = val[len(":(optional)"):] if val.startswith(":(optional)") else val
         val = os.path.expanduser(val) if val.startswith("~/") else val

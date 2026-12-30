@@ -260,8 +260,8 @@ def describe_file(root, rel, origins):
     index but not in HEAD is all unknown. A file with a line that does not match is read in the
     `working-tree-encoding` its attributes give, if any (`as_committed`). When not one
     committed line matches (an LFS pointer, a filter that rewrites the file), nothing is said."""
-    p = git(root, "blame", "--no-textconv", "--line-porcelain", "HEAD", "--", rel,
-            check=False, text=False)
+    p = git(root, "blame", "--no-textconv", "--no-ignore-revs-file", "--line-porcelain", "HEAD",
+            "--", rel, check=False, text=False)
     if p.returncode == 0 and not GIT_FAILED.search(p.stderr):
         blame = p.stdout
     elif NOT_IN_HEAD.search(p.stderr):

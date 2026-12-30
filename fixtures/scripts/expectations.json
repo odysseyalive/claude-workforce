@@ -556,6 +556,80 @@
     "fifo": [".git/objects/info/alternates"],
     "not": ["hookSpecificOutput", "Traceback"]
   },
+  "code-origin-ignore-revs-file-missing": {
+    "_why": "A `BLAME.IGNOREREVSFILE` NAMING NO FILE DOES NOT SILENCE THE EDIT HOOK. A project's config names `.nothere` as its blame ignore list, a common setting copied between repositories. Git's blame fails when that file is absent, and through 1.126.2 the hook then said nothing about `f.py`. Blame is now run with `--no-ignore-revs-file`, so the line written by a person (`a`) and the two an AI commit wrote (`B`, `c`) are told apart.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"f.py\"}}",
+    "exit": 0,
+    "git": {
+      "init": true,
+      "history": [
+        {
+          "message": "human",
+          "date": 1000000000,
+          "files": {
+            "f.py": "a\nb\n"
+          }
+        },
+        {
+          "message": "AI edit\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>",
+          "date": 1000000100,
+          "files": {
+            "f.py": "a\nB\nc\n"
+          }
+        }
+      ],
+      "config": {
+        "blame.ignoreRevsFile": ".nothere"
+      }
+    },
+    "want": [
+      "1 human lines, 2 AI lines, 0 unknown",
+      "Human lines: 1.",
+      "AI lines: 2-3."
+    ],
+    "not": [
+      "Traceback"
+    ]
+  },
+  "code-origin-ignore-revs-file-keeps-labels": {
+    "_why": "A PROJECT'S BLAME IGNORE LIST DOES NOT TURN AI LINES HUMAN. The list names the AI commit, so git's blame hands the line it changed (`b` to `B`) to the older human commit. Through 1.126.2 the hook read that blame and called line 2 human. Blame is now run with `--no-ignore-revs-file`, so each line keeps the commit that wrote it.",
+    "script": "wf-code-origin",
+    "stdin_raw": "{\"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"f.py\"}}",
+    "exit": 0,
+    "git": {
+      "init": true,
+      "history": [
+        {
+          "message": "human",
+          "date": 1000000000,
+          "files": {
+            "f.py": "a\nb\n"
+          }
+        },
+        {
+          "message": "AI edit\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>",
+          "date": 1000000100,
+          "files": {
+            "f.py": "a\nB\nc\n"
+          },
+          "revs_to": ".git-blame-ignore-revs"
+        }
+      ],
+      "config": {
+        "blame.ignoreRevsFile": ".git-blame-ignore-revs"
+      }
+    },
+    "want": [
+      "1 human lines, 2 AI lines, 0 unknown",
+      "Human lines: 1.",
+      "AI lines: 2-3."
+    ],
+    "not": [
+      "2 human lines",
+      "Traceback"
+    ]
+  },
   "code-origin-carry-has-a-budget": {
     "_why": "A FILE BUILT TO SLOW THE LINE CARRY-OVER DOES NOT STALL THE EDIT. `f.txt` as committed and as on disk (`work.txt`, copied over it) are 32,000 lines arranged so that every gap between unique lines holds more unique lines, which made the carry-over quadratic: through 7ee679b1 this edit took about 18 s, with no program running. The carry-over now stops at a fixed amount of work and calls the rest unknown, so the hook answers well inside the limit.",
     "script": "wf-code-origin",
