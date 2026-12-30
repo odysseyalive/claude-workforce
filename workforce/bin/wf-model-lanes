@@ -513,11 +513,13 @@ def enumerate_files(root):
 # ── the record ───────────────────────────────────────────────────────────────
 
 def load_record(root):
+    """The record's `files`, or {} when it is absent or unreadable: a FIFO, a device or a file
+    over SMALL_CAP counts as unreadable, the same as one that does not parse."""
     try:
-        with open(os.path.join(root, RECORD_REL), encoding="utf-8") as fh:
-            data = json.load(fh)
+        data = json.loads((_read_regular(os.path.join(root, RECORD_REL), SMALL_CAP, follow=True)
+                           or b"{}").decode("utf-8"))
         return data.get("files", {}) if isinstance(data, dict) else {}
-    except (OSError, ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError):
         return {}
 
 
