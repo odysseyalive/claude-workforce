@@ -222,6 +222,21 @@ Usage
     wf-heavy --proof-owner <seconds>            a stand-in owner for fixtures (WF_HEAVY_DIR)
     wf-heavy                                    hook mode: PostToolUse / PostToolUseFailure
 """
+
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+if __name__ == "__main__" and len(sys.argv) == 1:
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(10)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
 import fcntl
 import hashlib
 import json
@@ -1365,6 +1380,7 @@ def gate(payload):
     key = hashlib.sha256(json.dumps([payload.get("session_id"), payload.get("agent_id"),
                                      command]).encode()).hexdigest()[:16]
     tfd, tname = _ticket(qdir, key)
+    _rearm(hold)
     started, heat, why = time.time(), Heat(), None
     # A kept ticket denied while hot keeps that reading: its retry needs the mean too.
     heat.hot = _json(os.path.join(qdir, tname)).get("hot") is True
@@ -1400,6 +1416,19 @@ def gate(payload):
             time.sleep(POLL)
     finally:
         os.close(tfd)
+
+
+def _rearm(hold):
+    """A held call waits up to `hold`. When the hook this runs in has set its net
+    (`wf-dispatch-guard`), both of its timers move past that wait, so the queue's own deny comes
+    first; under the host's 600 s hook timeout, after which the host runs the call anyway."""
+    try:
+        import signal
+        if signal.getitimer(signal.ITIMER_REAL)[0] > 0:
+            signal.alarm(min(590, int(hold) + 30))
+            signal.setitimer(signal.ITIMER_VIRTUAL, min(590, int(hold) + 30))
+    except (AttributeError, ValueError, OSError):
+        pass
 
 
 def _ordinary_turn(lane, top, slots, ahead, heat, now):

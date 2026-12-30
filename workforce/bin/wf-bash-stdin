@@ -67,6 +67,21 @@ take what it cannot resolve to the user. `wf-bg-watch`'s header has the measurem
 FAIL-OPEN AND SILENT ON NO SIGNAL. Always exits 0, never denies, never asks. A payload it
 cannot read, a tool that is not Bash, a command with no `<` and no flag pending: no output.
 """
+
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+if __name__ == "__main__" and len(sys.argv) == 1:
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(10)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
 import json
 import os
 import re

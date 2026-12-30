@@ -34571,5 +34571,6 @@
           ]
         }
       }
-    }
+    },
+  "net-dispatch-guard-denies-when-late": {"_why": "A GUARD ANSWERS WHEN ITS TIME RUNS OUT. Measured on Claude Code 2.1.358: a PreToolUse hook ended by a signal lets the call through, with nothing for the model. So wf-dispatch-guard's alarm has a handler that denies the call and says why. Here, in a project with an org chart, the transcript is a named pipe: through 2fda8a18 the guard waited on it until the host's timeout, then the edit ran unchecked.", "script": "wf-dispatch-guard", "stdin_raw": "{\"hook_event_name\": \"PreToolUse\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"${TREE}/a.md\", \"old_string\": \"x\", \"new_string\": \"y\"}, \"session_id\": \"s1\", \"cwd\": \"${TREE}\", \"transcript_path\": \"${TREE}/t.jsonl\"}", "fifo": ["t.jsonl"], "exit": 0, "timeout": 50, "want": ["\"permissionDecision\": \"deny\"", "did not finish in its time"], "not": ["Traceback"]}
 }

@@ -66,6 +66,21 @@ Exit codes
 Usage
     wf-turn-budget            # a PostToolUse hook; the payload arrives on stdin
 """
+
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+if __name__ == "__main__" and len(sys.argv) == 1:
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(10)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
 import json
 import os
 import re

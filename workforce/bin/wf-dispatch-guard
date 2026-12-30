@@ -99,6 +99,31 @@ FAIL-OPEN AND SILENT ON NO SIGNAL. Always exits 0. A payload it cannot read, a t
 cannot find, a turn it cannot delimit, a marker it cannot create: no output, so the call runs
 under the host's own permission rules.
 """
+
+import os
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+# A GUARD ANSWERS WHEN ITS TIME RUNS OUT: ended by a signal, it would let the call through unseen,
+# so the alarm's handler denies the call and says why. The handler runs in a blocked open and
+# between regex steps; a CPU timer with the default action ends whatever holds it off longer.
+# `wf-heavy.gate` moves both past a held call's wait.
+_LATE = (b'{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", '
+         b'"permissionDecisionReason": "wf-dispatch-guard did not finish in its time, so this call '
+         b'was not let through unchecked. Run it once more; if this denial comes back, tell the user '
+         b'that something in this project holds the guard up."}}\n')
+if __name__ == "__main__" and len(sys.argv) == 1:
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, lambda *_: (os.write(1, _LATE), os._exit(0)))
+        signal.alarm(30)
+        signal.setitimer(signal.ITIMER_VIRTUAL, 30)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
 import json
 import os
 import re

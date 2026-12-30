@@ -43,6 +43,21 @@ FAIL-OPEN AND SILENT ON NO SIGNAL. Always exits 0, never denies, never asks. Not
 git repository, git missing, a timeout, a binary file: no origin report. A new file gets
 the human-created files beside it instead of a blame.
 """
+
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+if __name__ == "__main__" and len(sys.argv) == 1:
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(30)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
 import bisect
 import json
 import os

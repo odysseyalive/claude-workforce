@@ -43,6 +43,29 @@ so does this. Five classes, none of which is ever a silent skip:
 Regenerate after an INTENDED directive change:  /workforce checksums --execute
 """
 
+import os
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+# A GUARD ANSWERS WHEN ITS TIME RUNS OUT: ended by a signal, it would leave the edit unchecked
+# unseen, so the alarm's handler says the edit was not checked. The handler runs in a blocked open
+# and between regex steps; a CPU timer with the default action ends whatever holds it off longer.
+_LATE = (b'{"additionalContext": "DIRECTIVES NOT CHECKED: wf-protect-directives did not finish '
+         b'within 10 s, so this edit was not checked against .directives.sha. Run /workforce '
+         b'verify before relying on the directive blocks."}\n')
+if __name__ == "__main__" and len(sys.argv) == 1:
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, lambda *_: (os.write(1, _LATE), os._exit(0)))
+        signal.alarm(10)
+        signal.setitimer(signal.ITIMER_VIRTUAL, 10)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
+
 import hashlib
 import json
 import os

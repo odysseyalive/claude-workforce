@@ -36,6 +36,22 @@ which rode that registration only because it fires once per session in every pro
 EXIT CODES: 0 always. `--due-refresh` prints `DUE <verdict>` and the line it cached.
 """
 
+import sys
+
+# THE NET (`wf-task-tag` § THE NET has the measure; the same lines in every wired hook but the seconds).
+# The detached audit refresh (`--due-refresh`) gets DUE_REFRESH_LIMIT's 120 s.
+if __name__ == "__main__" and (len(sys.argv) == 1 or "--due-refresh" in sys.argv[1:]):
+    try:
+        import resource
+        import signal
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(120 if len(sys.argv) > 1 else 30)
+        _soft, _hard = resource.getrlimit(resource.RLIMIT_DATA)
+        if not 0 <= _soft <= 1 << 30:
+            resource.setrlimit(resource.RLIMIT_DATA, (1 << 30, _hard))
+    except (ImportError, AttributeError, ValueError, OSError):
+        pass
+
 import importlib.machinery
 import importlib.util
 import json
