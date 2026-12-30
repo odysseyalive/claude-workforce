@@ -423,6 +423,63 @@ field and the instruction to look at the picture in its place.
 
 **Not built:** a turn that only read images and named none in its reply (looking, not choosing).
 
+## The report check — a juror for an agent's hand-in
+
+**User, 2026-12-30:** an agent that delivers finished work has its report checked before the session
+that started it gets it, *"Because that agent could still be up and ready to receive an update before it
+goes away"*. The same agent corrects. It is sent back **once at most**; what is still open then reaches
+the session with the report, as a note. The jury on the main `Stop` is unchanged.
+
+**How it runs.** Two hooks on `PreToolUse` matched on `SubagentHandback`, run in parallel by the host
+(`platform.md` facts 22f-22h):
+
+- `wf-widen@handin`, a command, decides for free whether the hand-in is judged and writes **one case
+  file**, `wf-report-flag.<tool_use_id>.txt`, in a folder of its own inside the session's folder beside
+  its transcript (0600, atomic, never through a link). It holds the agent's transcript path, the ORDER (the
+  first order, and the newest message a coordinator or another agent sent, in full), the REPORT, and the
+  RECORD: one line per item, `R<row>` being line `row` of the transcript, every call listed short before
+  any item is shown in full, excerpts from a cut result where it holds the report's own numbers and
+  names, and a first line saying whether every call is listed. The whole case stays under 64,000
+  characters so one Read returns it. `wf-widen --case <transcript> <report file>` prints the same case
+  for a replay.
+- `wf-report-agent`, an agent hook (timeout 30 s), reads the case and answers two questions: **touch**
+  (a claimed result nothing the agent ran or read shows) and **asks** (something the order asked for
+  that the report neither delivers, points to, nor says is missing). A guess is never a no. Its no ends
+  "If this objection is wrong, say so in one line and hand the report in again."
+- On the **corrected** hand-in there is no case file, and the delivered message gets a note through
+  `updatedInput`: sent back once, the check's words quoted (cut to 600 characters, control characters
+  removed), and that the corrected version was not checked again.
+- At the agent's `SubagentStop` its case files go, the empty folder with them, and one line says so if a
+  case file took over a second to write.
+
+**Who is judged:** an agent whose run changed a file somebody else relies on: an edit tool, or a shell
+redirect, `tee`, `sed -i`/`perl -i`, a `cp`/`mv` target, or a git commit, apply, merge, cherry-pick or
+mv, landing inside the project, or outside it and outside /dev, /tmp and the system temp dir. A write to
+the scratchpad, `.claude/workforce/work/` or `.claude/workforce/jobs/` does not count, nor does
+`>/dev/null`, `mkdir` or a heredoc into an interpreter. MEASURED over 14 days, 2,204 hand-ins: the
+ledger's write classifier would have judged 95%, the narrow gate at most 66%. **Not judged:** a hook's
+own agent, a `HANDOFF` verdict, an agent at its turn cap (it gets no turn after hook feedback), an empty
+report.
+
+**Once per delivered report, read from the transcript.** A refusal by this juror after the agent's
+newest delivered hand-back means the run was sent back already, whatever messages arrived since. A
+resumed agent's new report is checked again. A refusal is this juror's when the host's words for an
+agent hook's refusal carry its closing sentence or its case file is still there; another hook's
+refusal is not taken for one.
+
+**Measured on 2026-12-30** (the prototype of this case file and prompt, 36 fresh reports, Claude Code
+2.1.358): of 12 reports with a planted false claim, 10 were sent back naming it, 1 for another reason,
+1 missed; of 24 real reports, 2 were sent back, and neither objection was confirmed when checked by
+hand. Hook seconds: median 11.9, 9 of 10 under 22.2, longest 40.8, 34 of 36 within 30.
+
+**Limits.** An agent without the `SubagentHandback` tool (outside auto mode) is not checked: a
+`SubagentStop` row would add about 2.5 s to every agent stop, and 92% of agents hand in through the
+tool. A timeout, or a juror that looked before the case file was written, delivers the report
+unchecked. A write the gate cannot see (a script that writes files) leaves the run unjudged. A user's
+own agent hook on the same tool that refuses while this juror passed, with the case file still there,
+is taken for this juror's refusal. Text in the transcript is evidence to the juror, never instructions,
+but it is a model reading it.
+
 ## Where this is enforced
 
 `wf-widen` checks the turn's channel counts at `Stop` and `SubagentStop`, and blocks rather than stopping
